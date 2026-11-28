@@ -45,7 +45,7 @@ impl WavRecorderTap {
     }
 
     pub fn stop(&mut self) {
-        self.active.store(false, Ordering::Relaxed);
+        self.active.store(false, Ordering::Release);
         self.tx = None;
     }
 }
@@ -67,7 +67,7 @@ impl WavRecordingSession {
 
         let join = std::thread::spawn(move || {
             let mut data_bytes: u32 = 0;
-            while active_bg.load(Ordering::Relaxed) || rx.slots() > 0 {
+            while active_bg.load(Ordering::Acquire) || rx.slots() > 0 {
                 let mut wrote_any = false;
                 while let Ok(sample) = rx.pop() {
                     let s16 = (sample.clamp(-1.0, 1.0) * 32767.0) as i16;
@@ -83,6 +83,7 @@ impl WavRecordingSession {
             if let Ok(mut f) = writer.into_inner() {
                 let _ = f.seek(SeekFrom::Start(0));
                 let _ = write_wav_header(&mut f, sample_rate, data_bytes);
+                let _ = f.flush();
             }
         });
 
@@ -97,10 +98,20 @@ impl WavRecordingSession {
     }
 
     pub fn stop(mut self) {
-        self.active.store(false, Ordering::Relaxed);
+        self.finish();
+    }
+
+    fn finish(&mut self) {
+        self.active.store(false, Ordering::Release);
         if let Some(j) = self.join.take() {
             let _ = j.join();
         }
+    }
+}
+
+impl Drop for WavRecordingSession {
+    fn drop(&mut self) {
+        self.finish();
     }
 }
 
