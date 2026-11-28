@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "format": "SGIG0001",
+  "expected_bank_count": 342,
+  "android_expected_bank_count": 344,
+  "canonical_sample_rate_hz": 48000,
+  "supported_sample_rate_range_hz": [8000, 384000],
+  "codec_policy": {
+    "default": "Pcm16",
+    "supported": ["Pcm16", "ImaAdpcm"],
+    "sample_rate_normalization": "Deterministic linear resampling to 48000 Hz on import; mid-file rate changes and out-of-range rates rejected explicitly."
+  },
+  "reproducibility_policy": {
+    "pr_ci": "Use lightweight deterministic synthetic fixtures via scripts/generate-assets.ps1 -SyntheticFixture (never regenerate the 2.4 GB corpus on ordinary pushes).",
+    "release_tags_and_nightly": "Regenerate full 342-bank corpus deterministically via scripts/generate-assets.ps1 -SourcePublicDir <path> or validate existing corpus via -VerifyOnly.",
+    "generator_script": "scripts/generate-assets.ps1",
+    "packer_crate": "soundgig-packer"
+  },
+  "synthetic_ci_fixtures": [
+    {
+      "id": "sf_electric_guitar_clean",
+      "filename": "sf_electric_guitar_clean.sgig",
+      "name": "CI Electric Guitar Clean",
+      "category": "SoundFont",
+      "root_note": 60,
+      "freq_hz": 261.63,
+      "sample_rate_hz": 48000,
+      "channels": 1,
+      "frames": 2048,
+      "bytes": 4423,
+      "sha256": "ef1e594e4147c1b769de430321072576fabb8707988c0b5656cf434d24f9dd4f"
+    },
+    {
+      "id": "sf_acoustic_grand_piano",
+      "filename": "sf_acoustic_grand_piano.sgig",
+      "name": "CI Concert Grand Piano",
+      "category": "Piano",
+      "root_note": 69,
+      "freq_hz": 440.0,
+      "sample_rate_hz": 48000,
+      "channels": 1,
+      "frames": 2048,
+      "bytes": 4416,
+      "sha256": "2bba32e56af7a7891e49a775d542bb2f72f2c0030b60adaf5ec39fa547026e66"
+    }
+  ]
+}

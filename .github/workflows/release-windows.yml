@@ -1,0 +1,243 @@
+name: Release Windows & Packaging Gate
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ANDROID_NDK_VERSION: "27.0.12077973"
+  MAX_ASSET_BYTES: "2147483648" # 2 GiB hard release limit (B-4)
+
+jobs:
+  # Companion job to assemble the release Android APK so the Windows release gate
+  # verifies all four release assets together (installer, portable .7z, APK, SHA256SUMS.txt).
+  build-android-apk:
+    name: Assemble Release Android APK (B-4 Asset 3/4)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+
+      - name: Build Studio UI bundle for Android assets
+        working-directory: studio
+        run: |
+          npm ci
+          npm run build
+          mkdir -p ../android/app/src/main/assets/studio
+          cp -r dist/* ../android/app/src/main/assets/studio/
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK & NDK ${{ env.ANDROID_NDK_VERSION }}
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+            cmake;3.22.1
+            ndk;27.0.12077973
+
+      - name: Set up Rust toolchain (aarch64-linux-android)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Cross-compile libsoundgig_ffi.so (arm64-v8a release, --locked)
+        run: |
+          NDK_HOME="${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}"
+          TOOLCHAIN_BIN="${NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export ANDROID_NDK_HOME="${NDK_HOME}"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_AR="${TOOLCHAIN_BIN}/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="${TOOLCHAIN_BIN}/aarch64-linux-android26-clang"
+
+          cargo build --release --locked -p soundgig-ffi --target aarch64-linux-android
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cp target/aarch64-linux-android/release/libsoundgig_ffi.so android/app/src/main/jniLibs/arm64-v8a/libsoundgig_ffi.so
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Assemble Release APK
+        run: |
+          chmod +x android/gradlew
+          ./android/gradlew -p android assembleRelease --no-daemon
+
+      - name: Upload Release APK for packaging verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 7
+
+  package-and-verify-windows:
+    name: Windows Packaging, Checksum & <2 GiB Gate (B-4)
+    needs: build-android-apk
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --locked
+
+      - name: Install Studio dependencies
+        working-directory: studio
+        run: npm ci
+
+      - name: Prepare bank assets (verify corpus or materialize synthetic CI fixtures)
+        shell: pwsh
+        run: |
+          $banksDir = Join-Path $PWD "assets\banks"
+          $existing = Get-ChildItem -Path $banksDir -Filter "*.sgig" -ErrorAction SilentlyContinue
+          if ($null -eq $existing -or $existing.Count -eq 0) {
+            Write-Host "No pre-populated soundfont corpus on runner — generating deterministic synthetic CI fixtures (B-5)"
+            & .\scripts\generate-assets.ps1 -SyntheticFixture
+          } else {
+            & .\scripts\generate-assets.ps1 -VerifyOnly
+          }
+
+      - name: Run build-windows.ps1 (Preflight + Vite + Tauri NSIS + Portable staging)
+        shell: pwsh
+        run: .\build-windows.ps1
+
+      - name: Download Release Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: release-android-apk
+          path: release-staging
+
+      - name: Stage all 4 release assets, generate SHA256SUMS.txt, and enforce B-4 gate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $maxBytes = [int64]$env:MAX_ASSET_BYTES
+          $staging = Join-Path $PWD "release-staging"
+          New-Item -ItemType Directory -Force -Path $staging | Out-Null
+
+          # 1. NSIS Installer (*setup*.exe)
+          $nsisDir = Join-Path $PWD "target\release\bundle\nsis"
+          $installer = Get-ChildItem -Path $nsisDir -Filter "*setup*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $installer) {
+            throw "B-4 GATE FAILED: Missing NSIS installer (*setup*.exe) under $nsisDir"
+          }
+          $stagedInstaller = Join-Path $staging $installer.Name
+          Copy-Item $installer.FullName $stagedInstaller -Force
+
+          # 2. Portable .7z archive from dist-windows\SoundGig
+          $portableSrc = Join-Path $PWD "dist-windows\SoundGig"
+          if (-not (Test-Path (Join-Path $portableSrc "SoundGig.exe"))) {
+            throw "B-4 GATE FAILED: Missing staged portable binary at $portableSrc\SoundGig.exe"
+          }
+          $tagLabel = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "dev" }
+          $portableArchive = Join-Path $staging "SoundGig-Studio-$tagLabel-windows-x64-portable.7z"
+          if (Test-Path $portableArchive) { Remove-Item $portableArchive -Force }
+          7z a -t7z -mx=5 $portableArchive "$portableSrc\*"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $portableArchive)) {
+            throw "B-4 GATE FAILED: 7z portable archive creation failed!"
+          }
+
+          # 3. Android APK
+          $apk = Get-ChildItem -Path $staging -Filter "*.apk" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $apk) {
+            throw "B-4 GATE FAILED: Missing Android release APK (*.apk) in $staging"
+          }
+
+          # 4. Generate SHA256SUMS.txt for the 3 binary release assets
+          $binaryAssets = @(
+            (Get-Item $stagedInstaller),
+            (Get-Item $portableArchive),
+            (Get-Item $apk.FullName)
+          )
+          $checksumPath = Join-Path $staging "SHA256SUMS.txt"
+          $lines = foreach ($asset in $binaryAssets) {
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $asset.FullName).Hash.ToLowerInvariant()
+            "$hash  $($asset.Name)"
+          }
+          [System.IO.File]::WriteAllLines($checksumPath, $lines, [System.Text.UTF8Encoding]::new($false))
+
+          # Strict B-4 Verification Pass:
+          # (a) All 4 release assets exist
+          $allFourAssets = @(
+            (Get-Item $stagedInstaller),
+            (Get-Item $portableArchive),
+            (Get-Item $apk.FullName),
+            (Get-Item $checksumPath)
+          )
+          if ($allFourAssets.Count -ne 4) {
+            throw "B-4 GATE FAILED: Expected exactly 4 release assets, found $($allFourAssets.Count)"
+          }
+
+          # (b) Every asset is non-empty and strictly < 2 GiB (2,147,483,648 bytes)
+          Write-Host "=== B-4 Asset Size & Integrity Report ==="
+          foreach ($asset in $allFourAssets) {
+            if (-not (Test-Path $asset.FullName)) {
+              throw "B-4 GATE FAILED: Asset missing on disk: $($asset.FullName)"
+            }
+            $size = [int64]$asset.Length
+            $mib = [math]::Round($size / 1MB, 2)
+            Write-Host ("  {0,-56} {1,12} bytes ({2,8} MiB)" -f $asset.Name, $size, $mib)
+            if ($size -le 0) {
+              throw "B-4 GATE FAILED: Asset is empty (0 bytes): $($asset.Name)"
+            }
+            if ($size -ge $maxBytes) {
+              throw "B-4 GATE FAILED: Asset exceeds 2 GiB limit ($size >= $maxBytes bytes): $($asset.Name)"
+            }
+          }
+
+          # (c) Re-verify every entry in SHA256SUMS.txt and fail loudly on any mismatch
+          $recorded = Get-Content -Path $checksumPath
+          if ($recorded.Count -ne 3) {
+            throw "B-4 GATE FAILED: SHA256SUMS.txt must contain 3 binary asset checksums, found $($recorded.Count)"
+          }
+          foreach ($line in $recorded) {
+            if ($line -notmatch '^([0-9a-f]{64})\s\s(.+)$') {
+              throw "B-4 GATE FAILED: Malformed SHA256SUMS.txt line: '$line'"
+            }
+            $expectedHash = $Matches[1]
+            $fileName = $Matches[2]
+            $targetPath = Join-Path $staging $fileName
+            if (-not (Test-Path $targetPath)) {
+              throw "B-4 GATE FAILED: Checksummed file missing: $fileName"
+            }
+            $actualHash = (Get-FileHash -Algorithm SHA256 -Path $targetPath).Hash.ToLowerInvariant()
+            if ($actualHash -ne $expectedHash) {
+              throw "B-4 GATE FAILED: SHA-256 mismatch for $fileName! expected=$expectedHash actual=$actualHash"
+            }
+            Write-Host "  [OK] SHA-256 verified: $fileName ($actualHash)"
+          }
+          Write-Host "B-4 Release Packaging Gate PASSED (4/4 assets verified, all < 2 GiB)."
+
+      - name: Upload verified release staging bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: soundgig-verified-release-assets
+          path: release-staging/*
+          retention-days: 14

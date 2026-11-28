@@ -96,6 +96,44 @@ A ground-up native Rust audio architecture milestone preserving 100% of the high
 
 ---
 
+## ⌨️ Keyboard Shortcuts
+
+Press `?` (`Shift+/`) or click the `?` button in the top HUD at any time to open the in-app **Keyboard Shortcuts** reference dialog.
+
+### Piano QWERTY Play
+| Shortcut | Action |
+| :--- | :--- |
+| `Q–P / Z–/` | Play white keys (Melody layout) or `A–'` (DAW layout) |
+| `2 3 5 6 7 9 0` | Play black keys (accidentals) |
+| `Space` | Hold Damper / Sustain pedal (when no button is focused) |
+| `- / Shift+=` | Shift QWERTY octave down / up |
+| `` ` (Backquote) `` | Cycle Smart Chord voicing (Off, 7th, 9th, Dim) |
+| `\ (Backslash)` | Toggle QWERTY layout (Melody / DAW) |
+
+### Virtual Keyboard Navigation
+| Shortcut | Action |
+| :--- | :--- |
+| `ArrowLeft / ArrowRight` | Move keyboard focus to adjacent piano key |
+| `Home / End` | Jump to first / last visible piano key |
+| `Enter / Space` | Play focused piano key |
+| `Escape` | Release all held keyboard notes (Panic) |
+
+### Stage Rig Snapshots
+| Shortcut | Action |
+| :--- | :--- |
+| `F1–F8` | Recall Rig Slot 1–8 in active bank |
+| `Shift+F1–F8` | Store current sound & FX to Rig Slot 1–8 |
+| `F9–F12` | Switch Rig Banks A–D |
+
+### Workspace & Help
+| Shortcut | Action |
+| :--- | :--- |
+| `Ctrl+F4 / F4` | Toggle Piano Keys visibility |
+| `? (Shift+/)` | Open Keyboard Shortcuts dialog |
+| `Escape` | Close open dialog / popover or release held notes |
+
+---
+
 ## 🏗️ Architectural Overview & Signal Flow
 
 ```

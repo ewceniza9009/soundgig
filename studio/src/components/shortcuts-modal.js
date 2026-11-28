@@ -1,0 +1,346 @@
+/**
+ * SoundGig Studio — Accessible Keyboard Shortcuts Reference Modal (A-3)
+ *
+ * Single source of truth (`SHORTCUT_GROUPS`) for all live keyboard shortcuts,
+ * rendered purely with `document.createElement` / `textContent` (zero `innerHTML`)
+ * and strict CSP external stylesheet bundling.
+ */
+
+import "../css/shortcuts-modal.css";
+import { announceStatus } from "../utils/keyboard-note-helper.js";
+
+/**
+ * Canonical keyboard shortcut groups matching live SoundGig Studio bindings
+ * and mirrored in `README.md`.
+ *
+ * @type {ReadonlyArray<{ id: string, title: string, items: ReadonlyArray<{ keys: string, description: string }> }>}
+ */
+export const SHORTCUT_GROUPS = Object.freeze([
+  Object.freeze({
+    id: "qwerty-play",
+    title: "Piano QWERTY Play",
+    items: Object.freeze([
+      Object.freeze({
+        keys: "Q–P / Z–/",
+        description: "Play white keys (Melody layout) or A–' (DAW layout)",
+      }),
+      Object.freeze({
+        keys: "2 3 5 6 7 9 0",
+        description: "Play black keys (accidentals)",
+      }),
+      Object.freeze({
+        keys: "Space",
+        description: "Hold Damper / Sustain pedal (when no button is focused)",
+      }),
+      Object.freeze({
+        keys: "- / Shift+=",
+        description: "Shift QWERTY octave down / up",
+      }),
+      Object.freeze({
+        keys: "` (Backquote)",
+        description: "Cycle Smart Chord voicing (Off, 7th, 9th, Dim)",
+      }),
+      Object.freeze({
+        keys: "\\ (Backslash)",
+        description: "Toggle QWERTY layout (Melody / DAW)",
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "virtual-keyboard-nav",
+    title: "Virtual Keyboard Navigation",
+    items: Object.freeze([
+      Object.freeze({
+        keys: "ArrowLeft / ArrowRight",
+        description: "Move keyboard focus to adjacent piano key",
+      }),
+      Object.freeze({
+        keys: "Home / End",
+        description: "Jump to first / last visible piano key",
+      }),
+      Object.freeze({
+        keys: "Enter / Space",
+        description: "Play focused piano key",
+      }),
+      Object.freeze({
+        keys: "Escape",
+        description: "Release all held keyboard notes (Panic)",
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "rig-snapshots",
+    title: "Stage Rig Snapshots",
+    items: Object.freeze([
+      Object.freeze({
+        keys: "F1–F8",
+        description: "Recall Rig Slot 1–8 in active bank",
+      }),
+      Object.freeze({
+        keys: "Shift+F1–F8",
+        description: "Store current sound & FX to Rig Slot 1–8",
+      }),
+      Object.freeze({
+        keys: "F9–F12",
+        description: "Switch Rig Banks A–D",
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "workspace-help",
+    title: "Workspace & Help",
+    items: Object.freeze([
+      Object.freeze({
+        keys: "Ctrl+F4 / F4",
+        description: "Toggle Piano Keys visibility",
+      }),
+      Object.freeze({
+        keys: "? (Shift+/)",
+        description: "Open Keyboard Shortcuts dialog",
+      }),
+      Object.freeze({
+        keys: "Escape",
+        description: "Close open dialog / popover or release held notes",
+      }),
+    ]),
+  }),
+]);
+
+/**
+ * Accessible Keyboard Shortcuts dialog component.
+ *
+ * Uses `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, Escape dismissal,
+ * and automatic focus restoration to the invoking control on close.
+ */
+export class ShortcutsModal {
+  /**
+   * @param {object} [options] - Optional configuration.
+   * @param {ReadonlyArray} [options.groups=SHORTCUT_GROUPS] - Shortcut groups to display.
+   */
+  constructor(options = {}) {
+    this.groups = options.groups || SHORTCUT_GROUPS;
+    this.isOpen = false;
+    this._backdrop = null;
+    this._dialog = null;
+    this._closeBtn = null;
+    this._previousFocus = null;
+    this._onKeyDown = this._handleKeyDown.bind(this);
+  }
+
+  /**
+   * Open the Keyboard Shortcuts dialog.
+   *
+   * @param {HTMLElement|null} [triggerEl=null] - Element to restore focus to on close.
+   * @returns {HTMLElement|null} The rendered dialog element.
+   */
+  open(triggerEl = null) {
+    if (typeof document === "undefined" || !document.body) return null;
+    if (this.isOpen && this._dialog) {
+      this._closeBtn?.focus?.();
+      return this._dialog;
+    }
+
+    this._previousFocus = triggerEl || document.activeElement || null;
+
+    const backdrop = document.createElement("div");
+    backdrop.className = "sg-shortcuts-backdrop";
+    backdrop.id = "sg-shortcuts-backdrop";
+
+    const dialog = document.createElement("div");
+    dialog.className = "sg-shortcuts-dialog";
+    dialog.id = "sg-shortcuts-dialog";
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-labelledby", "sg-shortcuts-title");
+    dialog.setAttribute("tabindex", "-1");
+
+    // Header
+    const header = document.createElement("div");
+    header.className = "sg-shortcuts-header";
+
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "sg-shortcuts-title-wrap";
+
+    const title = document.createElement("h2");
+    title.className = "sg-shortcuts-title";
+    title.id = "sg-shortcuts-title";
+    title.textContent = "Keyboard Shortcuts";
+
+    const subtitle = document.createElement("p");
+    subtitle.className = "sg-shortcuts-subtitle";
+    subtitle.textContent = "SoundGig Studio live performance & keyboard accessibility reference";
+
+    titleWrap.appendChild(title);
+    titleWrap.appendChild(subtitle);
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "sg-shortcuts-close";
+    closeBtn.id = "sg-shortcuts-close-btn";
+    closeBtn.setAttribute("aria-label", "Close Keyboard Shortcuts");
+    closeBtn.textContent = "✕";
+    closeBtn.addEventListener("click", () => this.close());
+
+    header.appendChild(titleWrap);
+    header.appendChild(closeBtn);
+
+    // Body
+    const body = document.createElement("div");
+    body.className = "sg-shortcuts-body";
+
+    for (const group of this.groups) {
+      const section = document.createElement("section");
+      section.className = "sg-shortcuts-group";
+      section.setAttribute("aria-label", group.title);
+
+      const groupTitle = document.createElement("h3");
+      groupTitle.className = "sg-shortcuts-group-title";
+      groupTitle.textContent = group.title;
+      section.appendChild(groupTitle);
+
+      const list = document.createElement("ul");
+      list.className = "sg-shortcuts-list";
+
+      for (const item of group.items) {
+        const li = document.createElement("li");
+        li.className = "sg-shortcuts-item";
+
+        const keysSpan = document.createElement("span");
+        keysSpan.className = "sg-shortcuts-keys";
+
+        const kbd = document.createElement("kbd");
+        kbd.className = "sg-shortcuts-kbd";
+        kbd.textContent = item.keys;
+        keysSpan.appendChild(kbd);
+
+        const descSpan = document.createElement("span");
+        descSpan.className = "sg-shortcuts-desc";
+        descSpan.textContent = item.description;
+
+        li.appendChild(keysSpan);
+        li.appendChild(descSpan);
+        list.appendChild(li);
+      }
+
+      section.appendChild(list);
+      body.appendChild(section);
+    }
+
+    // Footer
+    const footer = document.createElement("div");
+    footer.className = "sg-shortcuts-footer";
+
+    const footerHint = document.createElement("span");
+    footerHint.textContent = "Press Escape or click Close to return to your session.";
+    footer.appendChild(footerHint);
+
+    dialog.appendChild(header);
+    dialog.appendChild(body);
+    dialog.appendChild(footer);
+    backdrop.appendChild(dialog);
+
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) {
+        this.close();
+      }
+    });
+
+    document.body.appendChild(backdrop);
+
+    this._backdrop = backdrop;
+    this._dialog = dialog;
+    this._closeBtn = closeBtn;
+    this.isOpen = true;
+
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("keydown", this._onKeyDown, true);
+    }
+
+    closeBtn.focus?.();
+    announceStatus("Keyboard shortcuts dialog opened");
+    return dialog;
+  }
+
+  /**
+   * Close the Keyboard Shortcuts dialog and restore focus to the previous control.
+   */
+  close() {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+
+    if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+      document.removeEventListener("keydown", this._onKeyDown, true);
+    }
+
+    if (this._backdrop && typeof this._backdrop.remove === "function") {
+      this._backdrop.remove();
+    } else if (this._backdrop?.parentNode?.removeChild) {
+      this._backdrop.parentNode.removeChild(this._backdrop);
+    }
+
+    const restoreTarget = this._previousFocus;
+    this._backdrop = null;
+    this._dialog = null;
+    this._closeBtn = null;
+    this._previousFocus = null;
+
+    if (restoreTarget && typeof restoreTarget.focus === "function") {
+      restoreTarget.focus();
+    }
+
+    announceStatus("Keyboard shortcuts dialog closed");
+  }
+
+  /**
+   * Toggle dialog visibility.
+   *
+   * @param {HTMLElement|null} [triggerEl=null] - Invoking element for focus restoration.
+   */
+  toggle(triggerEl = null) {
+    if (this.isOpen) {
+      this.close();
+    } else {
+      this.open(triggerEl);
+    }
+  }
+
+  /**
+   * Clean up listeners and remove DOM nodes.
+   */
+  dispose() {
+    this.close();
+  }
+
+  /**
+   * Handle Escape dismissal and Tab focus containment while the dialog is open.
+   *
+   * @param {KeyboardEvent} e
+   * @private
+   */
+  _handleKeyDown(e) {
+    if (!this.isOpen) return;
+    if (e.key === "Escape" || e.code === "Escape") {
+      e.preventDefault?.();
+      e.stopPropagation?.();
+      this.close();
+      return;
+    }
+    if (e.key === "Tab" && this._dialog && typeof this._dialog.querySelectorAll === "function") {
+      const focusables = Array.from(
+        this._dialog.querySelectorAll(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault?.();
+        last.focus?.();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault?.();
+        first.focus?.();
+      }
+    }
+  }
+}

@@ -1,0 +1,89 @@
+# SoundGig Studio — Architecture & Signal-Flow Map
+
+SoundGig Studio pairs a unified live-workstation UI with a single zero-allocation native Rust audio, `.sgig` sample, DSP, and hardware MIDI core across **Windows (Tauri v2 + WASAPI)** and **Android (WebView + Google Oboe AAudio)**.
+
+---
+
+## 1. End-to-End Signal Flow
+
+```text
++--------------------------------------------------------------------------------------+
+|                        STUDIO WORKSTATION UI (Vite ES6 + CSS3)                       |
+|  Gig HUD | MAIN (Triton) | STAGE (4-Timbre) | SPLIT | FX | CHORDS | GROOVES | DEMO   |
+|         88-Key Multi-Touch Keyboard + Kaoss X/Y + Pitch/Mod Wheels + Media Deck      |
++------------------------------------------+-------------------------------------------+
+                                           |
+             Windows: Tauri v2 IPC         |         Android: Origin-Locked
+             (`rustBridge._invoke`         |         `@JavascriptInterface`
+              allow-list, no global Tauri) |         (`__SOUNDGIG_ANDROID__` -> JNI)
+                                           v
++--------------------------------------------------------------------------------------+
+|                       NATIVE HOST & BRIDGE LAYER                                     |
+|  Windows (`crates/soundgig-tauri` + `crates/soundgig-host`):                         |
+|    - `AppBackend` + `EngineState(RwLock<EngineHandle>)` + `EngineSnapshot`           |
+|    - `soundgig-wasapi-host` thread (owns `!Send` `cpal::Stream`)                     |
+|    - `MidiManager` (`midir` USB MIDI + Running Status state machine)                 |
+|    - `BankCache` (LRU lossless `i16` `.sgig` cache) + strict `TritonDatabase`        |
+|    - `MediaGrantRegistry` (per-file canonical path grants, 256 MiB cap)              |
+|                                                                                      |
+|  Android (`crates/soundgig-ffi` + `android/app/src/main/cpp/oboe_engine.cpp`):       |
+|    - 36-symbol C-ABI (`libsoundgig_ffi.so`), `MAX_SUPPORTED_FRAMES = 16_384`         |
+|    - `SoundGigOboe` (`AAudio` Exclusive, `Usage::Game`, `3x` burst on <=128 frames)  |
+|    - `MidiInputManager` -> direct JNI note dispatch (0 ms WebView overhead)          |
+|    - Lazy on-demand `.sgig` extraction + latest-wins patch coalescing                |
++------------------------------------------+-------------------------------------------+
+                                           |
+                       Lock-Free `rtrb` SPSC Ring Buffers:
+                       - Control Command Ring (`EngineCommand`)
+                       - Dedicated Hardware MIDI Ring (`MidiEvent`)
+                       - WAV Recorder PCM Tap Ring (`131,072` `f32` samples)
+                       - Deferred-Drop GC Ring (`2,048` + `256` spill buffer)
+                                           v
++--------------------------------------------------------------------------------------+
+|                  REAL-TIME AUDIO CORE (`crates/soundgig-core`)                       |
+|  - 64-Voice Polyphonic Rompler (4-pt Catmull-Rom cubic Hermite, lossless `i16` PCM,  |
+|    2 ms microfade voice stealing, natural damper/sostenuto/soft-pedal decay)         |
+|  - 3-Osc + 5-Voice SuperSaw Virtual Analog (VA) Synth (TPT SVF, Hard Sync, Glide)    |
+|  - Tonic Drone + Arpeggiator + 30 s Live Looper + Backing Media Deck + One-Shot SFX  |
+|  - Studio FX Rack (Insert -> Stereo Chorus -> Ping-Pong Delay -> 8-Comb Freeverb +   |
+|    +1-Octave Shimmer -> Soft-Clipper Safety Limiter; denormal-flushed)               |
+|  - Master Bus -> `WavRecorderTap::push_stereo` (atomic stereo pair write)            |
++------------------------------------------+-------------------------------------------+
+                                           v
+                       WASAPI Output (Windows) / Oboe AAudio (Android)
+```
+
+---
+
+## 2. Thread & Ownership Model
+
+| Thread / Execution Context | Owner | Responsibilities | Synchronization & RT Rules |
+|---|---|---|---|
+| **UI / WebView Main Thread** | Vite ES6 (`studio/src/`) | DOM rendering, event-driven HUD updates, keyboard/touch input, preset browsing | Zero JS audio DSP in native mode; cached DOM refs & diffed `textContent` updates (see [perf-baseline.md](./perf-baseline.md)). |
+| **Native Control / IPC Thread(s)** | Tauri command pool (Windows) / `ioExec` & `sfxExec` (Android) | Patch & FX JSON validation, `.sgig` bank loading, media file decoding, telemetry polling | Pushes `EngineCommand` into `rtrb` SPSC ring; reclaims retired heap objects off-RT via `EngineHandle::drain_garbage()`. |
+| **WASAPI Host Thread** (`soundgig-wasapi-host`) | `AudioHostClient` (`soundgig-tauri`) | Owns `!Send` `cpal::Stream`; handles device teardown & reopen | Receives `AudioHostCmd::Start` over `mpsc`; never touches UI locks; `EngineSnapshot::restore()` replays state onto the new `EngineHandle`. |
+| **Real-Time Audio Callback Thread** | `cpal` WASAPI callback (Windows) / Oboe `onAudioReady` (Android) | Executes `Engine::render(&mut out)` / `soundgig_engine_render` | **Zero heap allocations, zero deallocations, zero blocking locks, zero syscalls.** Retired `Box<PatchState>`, `Arc<LoadedBank>`, `Arc<Vec<i16>>`, `Arc<Vec<f32>>`, and `WavRecorderTap` handles are pushed to `DeferredDrop` and freed off-RT. |
+| **Hardware MIDI Callback Thread** | `midir` callback (`soundgig-host`) / `MidiInputManager` (Android) | Parses Running Status byte streams and dispatches note/CC/aftertouch/PC events | Dedicated SPSC MIDI ring + lock-free `[AtomicU16; 128]` CC table; zero mutexes, zero `Arc` drops, zero `drain_garbage()` on callback thread. |
+| **WAV Writer Thread** (`soundgig-wav-writer`) | `WavRecordingSession` (`soundgig-core`) | Drains `rtrb::Consumer<f32>` to 16-bit stereo PCM WAV on disk | Supports deterministic `reattach_tap()` + `wait_for_reattach()` acknowledgement across audio device switches with zero sample loss. |
+
+---
+
+## 3. Workspace Crate Responsibilities
+
+- **`crates/soundgig-core`**: Platform-independent real-time DSP engine (`Engine`, `EngineHandle`, `Voice`, `dsp`, `sgig`, `arpeggiator`, `looper`, `tonic_drone`, `performance`, `recorder`). Defines shared boundary constants `MAX_SUPPORTED_FRAMES = 16_384` and `MAX_LAYERS = 8`.
+- **`crates/soundgig-host`**: Desktop host services (`audio_io` WASAPI, `midi_io` `midir` Running Status + hotplug, `bank_cache` LRU `i16` `.sgig` cache & strict import validation, `media_decode` with mid-file sample-rate/channel change rejection, `triton_db` strict bank resolution with zero arbitrary fallback, `settings`).
+- **`crates/soundgig-ffi`**: C-ABI dynamic library (`libsoundgig_ffi.so`, 36 exported `extern "C"` symbols) consumed by `android/app/src/main/cpp/oboe_engine.cpp`. Enforces `finite_clamp` / `sanitize_fx` on all untrusted inputs and SeqCst Dekker quiesce between render and destroy.
+- **`crates/soundgig-tauri`**: Windows desktop shell hosting the Vite `studio/dist` bundle, Tauri v2 IPC commands, `EngineSnapshot` device-switch recovery, and per-file `MediaGrantRegistry`.
+- **`crates/soundgig-packer`**: Offline `.sgig` bank authoring/packing CLI using the same strict `.sgig` header/payload invariants as `soundgig-core`.
+- **`crates/soundgig-desktop`**: Standalone native desktop harness and shared chord/demo databases.
+
+---
+
+## 4. Zero-Allocation & Boundary Verification
+
+- **Real-Time Allocation Audit**: Verified at **0 allocs / 0 deallocs / 0 reallocs** across render, patch remain swaps, >64 voice stealing, arpeggiator, looper, media deck, one-shots, WAV recorder reattach, and MIDI hotplug via `RtAuditAllocator` — see [rt-audit.md](./rt-audit.md).
+- **C-ABI & FFI Invariants**: All 36 exported `extern "C"` symbols, pointer/length bounds, and float sanitization rules — see [ffi-invariants.md](./ffi-invariants.md).
+- **Architectural Decision Records**:
+  - [ADR-001: Native Audio Ownership & Deterministic Reattach](./adr/001-native-audio-ownership.md)
+  - [ADR-002: WebView Bridge Security](./adr/002-webview-bridge-security.md)
+- **Operations & Accessibility**: [Operational Runbook](./runbook.md), [Performance Baseline](./perf-baseline.md), and [Accessibility Audit](./accessibility-audit.md).

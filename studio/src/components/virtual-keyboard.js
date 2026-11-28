@@ -26,6 +26,15 @@ import { scaleLock, ROOT_NAMES, SCALES } from "../midi/scale-lock.js";
 import { arpeggiator } from "../audio/arpeggiator.js";
 import { XyPadUI } from "./xy-pad-ui.js";
 import { latencyMeter } from "../audio/latency-meter.js";
+import {
+  clampMidiNote,
+  clampMidiVelocity,
+  activateKeyboardNote,
+  releaseKeyboardNote,
+  setTextIfChanged,
+  toggleClassIfChanged,
+  announceStatus,
+} from "../utils/keyboard-note-helper.js";
 
 const NOTE_NAMES = [
   "C",
@@ -76,6 +85,8 @@ export class VirtualKeyboardUI {
     this.keyElements = new Map(); // MidiNote -> DOMElement
     this.labelElements = new Map(); // MidiNote -> DOMElement
     this.keyStates = new Uint8Array(128); // Fast state deduplication cache
+    this.focusedMidi = 60; // Roving tabindex default: Middle C (C4)
+    this._hudState = {}; // Diff-only HUD state cache
     this.activeMouseChord = null;
     this.xyPad = null;
     this.isXyVisible = false;
@@ -221,6 +232,89 @@ export class VirtualKeyboardUI {
     qwertyKeyboard.onChordVisualCallback = null;
   }
 
+  /**
+   * Dispatch a single note-on event through the shared keyboard note helper.
+   * @param {number} midi
+   * @param {number} velocity
+   * @param {string} source
+   */
+  _dispatchNoteOn(midi, velocity, source) {
+    return activateKeyboardNote(multiLayerEngine, midi, velocity, source, {
+      arpeggiator,
+      onVisual: (m, pressed, vel) => this.setKeyVisualState(m, pressed, vel),
+    });
+  }
+
+  /**
+   * Dispatch a single note-off event through the shared keyboard note helper.
+   * @param {number} midi
+   * @param {string} source
+   */
+  _dispatchNoteOff(midi, source) {
+    return releaseKeyboardNote(multiLayerEngine, midi, source, {
+      arpeggiator,
+      onVisual: (m, pressed) => this.setKeyVisualState(m, pressed),
+    });
+  }
+
+  /**
+   * Update roving tabindex across the 88 piano keys so only one key is in the
+   * sequential Tab order at a time while ArrowLeft/ArrowRight/Home/End move focus.
+   *
+   * @param {number} midi - Target MIDI note number.
+   * @param {boolean} [shouldFocus=true] - Whether to move DOM focus to the key.
+   */
+  setRovingFocus(midi, shouldFocus = true) {
+    const clamped = Math.max(
+      this.startMidi,
+      Math.min(this.endMidi, clampMidiNote(midi)),
+    );
+    const prevEl = this.keyElements.get(this.focusedMidi);
+    if (prevEl && this.focusedMidi !== clamped) {
+      prevEl.setAttribute("tabindex", "-1");
+    }
+    this.focusedMidi = clamped;
+    const nextEl = this.keyElements.get(clamped);
+    if (nextEl) {
+      nextEl.setAttribute("tabindex", "0");
+      if (shouldFocus) {
+        nextEl.focus?.();
+        this.scrollToMidi(clamped, true);
+      }
+    }
+  }
+
+  /**
+   * Determine the first and last currently visible MIDI keys inside the scrollable
+   * keyboard viewport (used by Home / End navigation).
+   *
+   * @returns {{ first: number, last: number }}
+   */
+  getVisibleKeyRange() {
+    const container = document.getElementById("piano-roll-container");
+    if (!container || !container.clientWidth) {
+      return { first: this.startMidi, last: this.endMidi };
+    }
+    const viewLeft = container.scrollLeft || 0;
+    const viewRight = viewLeft + container.clientWidth;
+    let first = null;
+    let last = null;
+    for (let m = this.startMidi; m <= this.endMidi; m++) {
+      const el = this.keyElements.get(m);
+      if (!el) continue;
+      const left = el.offsetLeft || 0;
+      const right = left + (el.offsetWidth || 0);
+      if (right > viewLeft && left < viewRight) {
+        if (first === null) first = m;
+        last = m;
+      }
+    }
+    return {
+      first: first ?? this.startMidi,
+      last: last ?? this.endMidi,
+    };
+  }
+
   render() {
     if (!this.container) return;
 
@@ -230,29 +324,29 @@ export class VirtualKeyboardUI {
         <div class="keyboard-controls-bar">
           <div class="wheel-bay">
             <div class="wheel-unit">
-              <label>PITCH</label>
-              <div class="wheel-track" id="pitch-bend-track">
+              <label for="pitch-bend-track">PITCH</label>
+              <div class="wheel-track" id="pitch-bend-track" role="slider" tabindex="0" aria-label="Pitch Bend Wheel" aria-valuemin="-2" aria-valuemax="2" aria-valuenow="0">
                 <div class="wheel-thumb" id="pitch-bend-thumb"></div>
               </div>
             </div>
             <div class="wheel-unit">
-              <label>MOD / AIR</label>
-              <div class="wheel-track" id="mod-wheel-track">
+              <label for="mod-wheel-track">MOD / AIR</label>
+              <div class="wheel-track" id="mod-wheel-track" role="slider" tabindex="0" aria-label="Modulation Wheel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                 <div class="wheel-thumb" id="mod-wheel-thumb"></div>
               </div>
             </div>
           </div>
 
           <div class="octave-hud-unit">
-            <button class="hud-btn" id="oct-down-btn" title="Octave Down (Minus)">- OCT</button>
-            <div class="octave-readout" id="oct-display">C${qwertyKeyboard.baseOctave}</div>
-            <button class="hud-btn" id="oct-up-btn" title="Octave Up (Plus)">+ OCT</button>
-            <button class="hud-btn range-btn" id="hud-c3-c5-btn" title="Jump & Frame 2.5 Octaves (C3 - C5)">C3-C5</button>
+            <button class="hud-btn" id="oct-down-btn" aria-label="Octave Down" title="Octave Down (Minus)">- OCT</button>
+            <div class="octave-readout" id="oct-display" aria-live="polite">C${qwertyKeyboard.baseOctave}</div>
+            <button class="hud-btn" id="oct-up-btn" aria-label="Octave Up" title="Octave Up (Plus)">+ OCT</button>
+            <button class="hud-btn range-btn" id="hud-c3-c5-btn" aria-label="Frame C3 to C5" title="Jump & Frame 2.5 Octaves (C3 - C5)">C3-C5</button>
           </div>
 
           <!-- Kaoss-Style Touch X/Y Pad Toggle -->
           <div class="xy-toggle-unit">
-            <button class="hud-btn xy-btn ${this.isXyVisible ? "active" : ""}" id="hud-xy-btn" title="Toggle Kaoss Multi-Touch X/Y Expression Pad (Cutoff & Space)">
+            <button class="hud-btn xy-btn ${this.isXyVisible ? "active" : ""}" id="hud-xy-btn" aria-label="Toggle X/Y Expression Pad" aria-pressed="${this.isXyVisible ? "true" : "false"}" title="Toggle Kaoss Multi-Touch X/Y Expression Pad (Cutoff & Space)">
               <span class="xy-led"></span>
               X/Y PAD
             </button>
@@ -260,7 +354,7 @@ export class VirtualKeyboardUI {
 
           <!-- Magnified Left-Hand Performance Wheels Toggle -->
           <div class="wheels-toggle-unit">
-            <button class="hud-btn wheels-btn ${this.isSideWheelsVisible ? "active" : ""}" id="hud-wheels-btn" title="Toggle Magnified Performance Wheels for Touch/Tablet (Pitch Bend & Mod)">
+            <button class="hud-btn wheels-btn ${this.isSideWheelsVisible ? "active" : ""}" id="hud-wheels-btn" aria-label="Toggle Performance Wheels" aria-pressed="${this.isSideWheelsVisible ? "true" : "false"}" title="Toggle Magnified Performance Wheels for Touch/Tablet (Pitch Bend & Mod)">
               <span class="wheels-led"></span>
               WHEELS
             </button>
@@ -269,10 +363,10 @@ export class VirtualKeyboardUI {
           <!-- Smart Scale Lock (Zero Wrong Notes) -->
           <div class="scale-hud-unit" title="Zero Wrong Notes Scale Lock (Locks touch keys & highlights in-scale notes)">
             <span class="scale-label">KEY:</span>
-            <select class="hud-select hud-root-select" id="hud-scale-root" title="Root Note">
+            <select class="hud-select hud-root-select" id="hud-scale-root" aria-label="Scale Lock Root Note" title="Root Note">
               ${ROOT_NAMES.map((r, i) => `<option value="${i}" ${scaleLock.rootNote === i ? "selected" : ""}>${r}</option>`).join("")}
             </select>
-            <select class="hud-select hud-scale-select" id="hud-scale-type" title="Scale Mode">
+            <select class="hud-select hud-scale-select" id="hud-scale-type" aria-label="Scale Lock Mode" title="Scale Mode">
               ${Object.values(SCALES)
                 .map(
                   (s) =>
@@ -284,7 +378,7 @@ export class VirtualKeyboardUI {
 
           <!-- Smart Chord Voicing Button -->
           <div class="chord-hud-unit">
-            <button class="hud-btn chord-btn" id="hud-chord-btn" title="Cycle Smart Chords: 7th, 9th/11th, Diminished (HotKey: ~ / Backquote)">
+            <button class="hud-btn chord-btn" id="hud-chord-btn" aria-label="Cycle Smart Chord Voicing" aria-pressed="${qwertyKeyboard.chordMode !== "off" ? "true" : "false"}" title="Cycle Smart Chords: 7th, 9th/11th, Diminished (HotKey: ~ / Backquote)">
               CHORD: ${qwertyKeyboard.chordMode.toUpperCase()}
             </button>
           </div>
@@ -293,7 +387,7 @@ export class VirtualKeyboardUI {
           <div class="velocity-accent-unit" title="Dynamic Velocity (Use Shift for FF accent, Alt/Ctrl for PP soft)">
             <span class="accent-badge" id="hud-accent-badge">MF</span>
             <span class="velocity-readout" id="hud-velocity-readout">VEL: ${qwertyKeyboard.velocity}</span>
-            <select class="hud-dropdown-select velocity-dropdown-select" id="hud-velocity-select" title="Choose Dynamic Velocity Preset">
+            <select class="hud-dropdown-select velocity-dropdown-select" id="hud-velocity-select" aria-label="Dynamic Velocity Preset" title="Choose Dynamic Velocity Preset">
               <option value="35">35 (PP)</option>
               <option value="60">60 (MP)</option>
               <option value="95" selected>95 (MF)</option>
@@ -312,7 +406,7 @@ export class VirtualKeyboardUI {
           <!-- Velocity Curve (keybed feel) -->
           <div class="velocity-accent-unit" title="Keybed response curve for MIDI & touch keys — springy keys bite sooner on PUNCH">
             <span class="velocity-readout" id="hud-curve-readout" style="margin-right:4px;">CURVE</span>
-            <select class="hud-dropdown-select curve-dropdown-select" id="hud-curve-select" title="Choose Velocity Response Curve">
+            <select class="hud-dropdown-select curve-dropdown-select" id="hud-curve-select" aria-label="Velocity Response Curve" title="Choose Velocity Response Curve">
               <option value="linear" selected>LIN (Flat)</option>
               <option value="punch">PUNCH (Bite)</option>
               <option value="soft">SOFT (Wide)</option>
@@ -326,7 +420,7 @@ export class VirtualKeyboardUI {
 
           <!-- Sustain / Damper Pedal -->
           <div class="sustain-latch-unit">
-            <button class="hud-btn sustain-btn" id="sustain-latch-btn" title="Acoustic Damper Pedal (Hold SPACEBAR)">
+            <button class="hud-btn sustain-btn" id="sustain-latch-btn" aria-label="Toggle Sustain Damper Pedal" aria-pressed="false" title="Acoustic Damper Pedal (Hold SPACEBAR)">
               <span class="pedal-led"></span>
               SUSTAIN (SPACE)
             </button>
@@ -335,7 +429,7 @@ export class VirtualKeyboardUI {
           <!-- Key Zoom Controls for 88 Keys -->
           <div class="key-zoom-unit">
             <span class="zoom-label">KEYS:</span>
-            <select class="hud-dropdown-select zoom-dropdown-select" id="hud-zoom-select" title="Keyboard Zoom Mode">
+            <select class="hud-dropdown-select zoom-dropdown-select" id="hud-zoom-select" aria-label="Keyboard Zoom Mode" title="Keyboard Zoom Mode">
               <option value="touch" ${this.currentZoomMode === "touch" ? "selected" : ""}>2.5 OCT TOUCH</option>
               <option value="wide" ${this.currentZoomMode === "wide" ? "selected" : ""}>WIDE (3.5 OCT)</option>
               <option value="compact" ${this.currentZoomMode === "compact" ? "selected" : ""}>COMPACT (5 OCT)</option>
@@ -345,26 +439,26 @@ export class VirtualKeyboardUI {
 
           <div class="qwerty-toggle-unit">
             <label class="toggle-pill">
-              <input type="checkbox" id="show-qwerty-labels" />
+              <input type="checkbox" id="show-qwerty-labels" aria-label="Show QWERTY Key Labels" />
               <span>KB</span>
             </label>
           </div>
 
           <!-- Mobile Phone Solo Keys Mode Toggle (for small vertical phone screens) -->
           <div class="stage-toggle-unit">
-            <button class="hud-btn stage-mode-btn" id="btn-mobile-stage-toggle" title="Toggle Fullscreen Piano Keys (Phone Mode)">
+            <button class="hud-btn stage-mode-btn" id="btn-mobile-stage-toggle" aria-label="Toggle Fullscreen Phone Piano Keys" aria-pressed="false" title="Toggle Fullscreen Piano Keys (Phone Mode)">
               <span class="stage-mode-icon">📱</span>
               <span class="stage-mode-label">PHONE KEYS</span>
             </button>
           </div>
 
           <div class="panic-unit">
-            <button class="hud-btn panic-btn" id="master-panic-btn" title="Silence All Notes (ESC)">PANIC</button>
+            <button class="hud-btn panic-btn" id="master-panic-btn" aria-label="Panic: Silence All Notes" title="Silence All Notes (ESC)">PANIC</button>
           </div>
 
           <!-- Collapse / Expand Piano Keys Button (Expands Workstation & Effects to Full Screen) -->
           <div class="collapse-keys-unit">
-            <button class="hud-btn collapse-keys-btn" id="btn-collapse-piano" title="Collapse / Expand Piano Keyboard (F4)">
+            <button class="hud-btn collapse-keys-btn" id="btn-collapse-piano" aria-label="Hide or Show Piano Keyboard" aria-pressed="false" title="Collapse / Expand Piano Keyboard (F4)">
               <span class="collapse-icon">▼</span>
               <span class="collapse-text">HIDE KEYS</span>
             </button>
@@ -410,7 +504,7 @@ export class VirtualKeyboardUI {
           </div>
           <!-- Interactive Piano Bed (88 Keys) -->
           <div class="piano-roll-container zoom-${this.currentZoomMode}" id="piano-roll-container">
-            <div class="piano-bed" id="piano-keys-track">
+            <div class="piano-bed" id="piano-keys-track" role="group" aria-label="88-Key Virtual Piano Keyboard">
               ${this.buildKeysHtml()}
             </div>
           </div>
@@ -446,8 +540,8 @@ export class VirtualKeyboardUI {
              id="key-midi-${midi}" 
              data-midi="${midi}"
              role="button"
-             tabindex="0"
-             aria-label="${noteName}${octave}"
+             tabindex="${midi === this.focusedMidi ? "0" : "-1"}"
+             aria-label="Piano key ${noteName}${octave}"
              aria-pressed="false">
           <div class="key-strike-zone" title="Top: Soft (Pianissimo) | Bottom: Hard (Fortissimo)"></div>
           <span class="key-qwerty-label" id="key-label-${midi}"></span>
@@ -590,12 +684,7 @@ export class VirtualKeyboardUI {
         this.activeMouseChord = notes;
 
         notes.forEach((n) => {
-          this.setKeyVisualState(n, true, vel);
-          if (arpeggiator.enabled) {
-            arpeggiator.handleNoteOn(n, vel);
-          } else {
-            multiLayerEngine.noteOn(n, vel);
-          }
+          this._dispatchNoteOn(n, vel, "mouse");
         });
         latencyMeter.dispatchDone("touch", __latT0);
       }
@@ -631,24 +720,14 @@ export class VirtualKeyboardUI {
 
           // 1. Trigger new note(s) first for seamless legato continuity
           notes.forEach((n) => {
-            this.setKeyVisualState(n, true, vel);
-            if (arpeggiator.enabled) {
-              arpeggiator.handleNoteOn(n, vel);
-            } else {
-              multiLayerEngine.noteOn(n, vel);
-            }
+            this._dispatchNoteOn(n, vel, "mouse");
           });
 
           // 2. Release previous note(s) that are no longer active
           if (prevMouseNotes) {
             prevMouseNotes.forEach((n) => {
               if (!notes.includes(n)) {
-                this.setKeyVisualState(n, false);
-                if (arpeggiator.enabled) {
-                  arpeggiator.handleNoteOff(n);
-                } else {
-                  multiLayerEngine.noteOff(n);
-                }
+                this._dispatchNoteOff(n, "mouse");
               }
             });
           }
@@ -670,12 +749,7 @@ export class VirtualKeyboardUI {
       }
       if (isMouseDown && this.activeMouseChord) {
         this.activeMouseChord.forEach((n) => {
-          this.setKeyVisualState(n, false);
-          if (arpeggiator.enabled) {
-            arpeggiator.handleNoteOff(n);
-          } else {
-            multiLayerEngine.noteOff(n);
-          }
+          this._dispatchNoteOff(n, "mouse");
         });
         this.activeMouseChord = null;
       }
@@ -687,12 +761,7 @@ export class VirtualKeyboardUI {
         this.activeTouches.forEach((prevTouch) => {
           if (prevTouch && prevTouch.chordNotes) {
             prevTouch.chordNotes.forEach((n) => {
-              this.setKeyVisualState(n, false);
-              if (arpeggiator.enabled) {
-                arpeggiator.handleNoteOff(n);
-              } else {
-                multiLayerEngine.noteOff(n);
-              }
+              this._dispatchNoteOff(n, "touch");
             });
           }
         });
@@ -700,8 +769,7 @@ export class VirtualKeyboardUI {
       }
       if (this.activeMouseChord) {
         this.activeMouseChord.forEach((n) => {
-          this.setKeyVisualState(n, false);
-          multiLayerEngine.noteOff(n);
+          this._dispatchNoteOff(n, "mouse");
         });
         this.activeMouseChord = null;
       }
@@ -744,12 +812,7 @@ export class VirtualKeyboardUI {
         });
 
         notes.forEach((n) => {
-          this.setKeyVisualState(n, true, vel);
-          if (arpeggiator.enabled) {
-            arpeggiator.handleNoteOn(n, vel);
-          } else {
-            multiLayerEngine.noteOn(n, vel);
-          }
+          this._dispatchNoteOn(n, vel, "touch");
         });
         latencyMeter.dispatchDone("touch", __latT0);
       }
@@ -802,12 +865,7 @@ export class VirtualKeyboardUI {
 
           // 1. Trigger new note(s) first for seamless legato continuity
           notes.forEach((n) => {
-            this.setKeyVisualState(n, true, vel);
-            if (arpeggiator.enabled) {
-              arpeggiator.handleNoteOn(n, vel);
-            } else {
-              multiLayerEngine.noteOn(n, vel);
-            }
+            this._dispatchNoteOn(n, vel, "touch");
           });
 
           // 2. Release previous note(s) that are no longer active in this touch,
@@ -830,12 +888,7 @@ export class VirtualKeyboardUI {
                   }
                 }
                 if (!stillHeldByOther) {
-                  this.setKeyVisualState(n, false);
-                  if (arpeggiator.enabled) {
-                    arpeggiator.handleNoteOff(n);
-                  } else {
-                    multiLayerEngine.noteOff(n);
-                  }
+                  this._dispatchNoteOff(n, "touch");
                 }
               }
             });
@@ -867,12 +920,7 @@ export class VirtualKeyboardUI {
           }
         }
         if (!stillHeldByOther) {
-          this.setKeyVisualState(n, false);
-          if (arpeggiator.enabled) {
-            arpeggiator.handleNoteOff(n);
-          } else {
-            multiLayerEngine.noteOff(n);
-          }
+          this._dispatchNoteOff(n, "touch");
         }
       });
     };
@@ -954,17 +1002,68 @@ export class VirtualKeyboardUI {
       passive: false,
     });
 
-    // Keyboard accessibility (Enter / Space) for focusable .piano-key[tabindex="0"] buttons
-    track.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" && e.key !== " ") return;
+    // Keyboard accessibility (roving tabindex, ArrowLeft/ArrowRight, Home/End, Enter/Space, Escape)
+    track.addEventListener("focusin", (e) => {
       const keyEl = e.target?.closest?.(".piano-key[data-midi]");
       if (!keyEl) return;
+      const midi = parseInt(keyEl.dataset.midi, 10);
+      if (!Number.isNaN(midi)) {
+        this.setRovingFocus(midi, false);
+      }
+    });
+
+    track.addEventListener("keydown", (e) => {
+      const keyEl = e.target?.closest?.(".piano-key[data-midi]");
+      if (!keyEl) return;
+
+      const midi = parseInt(keyEl.dataset.midi, 10);
+      if (Number.isNaN(midi)) return;
+
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.setRovingFocus(Math.max(this.startMidi, midi - 1), true);
+        return;
+      }
+
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.setRovingFocus(Math.min(this.endMidi, midi + 1), true);
+        return;
+      }
+
+      if (e.key === "Home") {
+        e.preventDefault();
+        e.stopPropagation();
+        const { first } = this.getVisibleKeyRange();
+        this.setRovingFocus(first, true);
+        return;
+      }
+
+      if (e.key === "End") {
+        e.preventDefault();
+        e.stopPropagation();
+        const { last } = this.getVisibleKeyRange();
+        this.setRovingFocus(last, true);
+        return;
+      }
+
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        clearAllActiveTouches();
+        multiLayerEngine.allNotesOff?.();
+        synthEngine.panic?.();
+        announceStatus("All notes released");
+        return;
+      }
+
+      if (e.key !== "Enter" && e.key !== " ") return;
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat) return;
 
-      const midi = parseInt(keyEl.dataset.midi, 10);
-      if (Number.isNaN(midi)) return;
       const snappedMidi = scaleLock.isLocked
         ? scaleLock.snapToScale(midi)
         : midi;
@@ -973,7 +1072,7 @@ export class VirtualKeyboardUI {
       const touchKey = `kbd_${midi}`;
       if (this.activeTouches.has(touchKey)) return;
 
-      const vel = Math.max(1, Math.min(127, qwertyKeyboard.velocity || 100));
+      const vel = clampMidiVelocity(qwertyKeyboard.velocity || 100);
       const notes = qwertyKeyboard.generateSmartVoicing(
         snappedMidi,
         qwertyKeyboard.chordMode,
@@ -986,12 +1085,7 @@ export class VirtualKeyboardUI {
         lastGlissandoTime: performance.now(),
       });
       notes.forEach((n) => {
-        this.setKeyVisualState(n, true, vel);
-        if (arpeggiator.enabled) {
-          arpeggiator.handleNoteOn(n, vel);
-        } else {
-          multiLayerEngine.noteOn(n, vel);
-        }
+        this._dispatchNoteOn(n, vel, "keyboard");
       });
     });
 
@@ -1193,6 +1287,10 @@ export class VirtualKeyboardUI {
     bay.classList.toggle("is-open", this.isSideWheelsVisible);
     bay.style.display = this.isSideWheelsVisible ? "flex" : "none";
     wheelsBtn?.classList.toggle("active", this.isSideWheelsVisible);
+    wheelsBtn?.setAttribute(
+      "aria-pressed",
+      this.isSideWheelsVisible ? "true" : "false",
+    );
     if (typeof localStorage !== "undefined") {
       localStorage.setItem(
         "midikey_side_wheels",
@@ -1384,6 +1482,7 @@ export class VirtualKeyboardUI {
 
       if (collapseBtn) {
         collapseBtn.classList.toggle("active", nextCollapsed);
+        collapseBtn.setAttribute("aria-pressed", nextCollapsed ? "true" : "false");
         const icon = collapseBtn.querySelector(".collapse-icon");
         const text = collapseBtn.querySelector(".collapse-text");
         if (icon) icon.textContent = nextCollapsed ? "▲" : "▼";
@@ -1394,7 +1493,11 @@ export class VirtualKeyboardUI {
       const topKeysBtn = document.getElementById("btn-hud-toggle-keys");
       if (topKeysBtn) {
         topKeysBtn.classList.toggle("active", !nextCollapsed);
+        topKeysBtn.setAttribute("aria-pressed", !nextCollapsed ? "true" : "false");
       }
+      announceStatus(
+        nextCollapsed ? "Piano keyboard hidden" : "Piano keyboard shown",
+      );
     };
 
     collapseBtn?.addEventListener("click", () => toggleCollapse());
@@ -1548,19 +1651,38 @@ export class VirtualKeyboardUI {
 
   updateHudState() {
     const octDisplay = document.getElementById("oct-display");
-    if (octDisplay) {
-      octDisplay.innerText = `C${qwertyKeyboard.baseOctave}`;
-    }
+    setTextIfChanged(
+      octDisplay,
+      this._hudState,
+      "octDisplay",
+      `C${qwertyKeyboard.baseOctave}`,
+    );
 
     const velReadout = document.getElementById("hud-velocity-readout");
-    if (velReadout) {
-      velReadout.innerText = `VEL: ${qwertyKeyboard.velocity}`;
-    }
+    setTextIfChanged(
+      velReadout,
+      this._hudState,
+      "velReadout",
+      `VEL: ${qwertyKeyboard.velocity}`,
+    );
 
     const chordBtn = document.getElementById("hud-chord-btn");
     if (chordBtn) {
-      chordBtn.innerText = `CHORD: ${qwertyKeyboard.chordMode.toUpperCase()}`;
-      chordBtn.classList.toggle("active", qwertyKeyboard.chordMode !== "off");
+      const chordActive = qwertyKeyboard.chordMode !== "off";
+      setTextIfChanged(
+        chordBtn,
+        this._hudState,
+        "chordLabel",
+        `CHORD: ${qwertyKeyboard.chordMode.toUpperCase()}`,
+      );
+      toggleClassIfChanged(
+        chordBtn,
+        this._hudState,
+        "chordActive",
+        "active",
+        chordActive,
+      );
+      chordBtn.setAttribute("aria-pressed", chordActive ? "true" : "false");
     }
 
     const velSelect = document.getElementById("hud-velocity-select");
@@ -1584,14 +1706,21 @@ export class VirtualKeyboardUI {
       else if (v <= 100) tag = "MF";
       else if (v <= 120) tag = "FF";
       else tag = "SFZ";
-      accentBadge.innerText = tag;
+      setTextIfChanged(accentBadge, this._hudState, "accentBadge", tag);
     }
 
     const sustainBtn = document.getElementById("sustain-latch-btn");
     if (sustainBtn) {
       const isDown =
         qwertyKeyboard.sustainPedal || qwertyKeyboard.sustainLatched;
-      sustainBtn.classList.toggle("active", isDown);
+      toggleClassIfChanged(
+        sustainBtn,
+        this._hudState,
+        "sustainDown",
+        "active",
+        isDown,
+      );
+      sustainBtn.setAttribute("aria-pressed", isDown ? "true" : "false");
       const led = sustainBtn.querySelector(".pedal-led");
       if (led) {
         led.classList.toggle("lit", isDown);
@@ -1659,6 +1788,7 @@ export class VirtualKeyboardUI {
     mount.classList.toggle("is-open", this.isXyVisible);
     mount.style.display = this.isXyVisible ? "flex" : "none";
     xyBtn?.classList.toggle("active", this.isXyVisible);
+    xyBtn?.setAttribute("aria-pressed", this.isXyVisible ? "true" : "false");
 
     if (this.isXyVisible && !this.xyPad) {
       this.xyPad = new XyPadUI("xy-pad-mount");

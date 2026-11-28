@@ -1,0 +1,191 @@
+package com.soundgig.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * JVM unit tests for Android WebView bridge security invariants (S-3).
+ *
+ * Runs on every push and PR via `./gradlew -p android lint test` without requiring an emulator.
+ */
+class BridgeSecurityUnitTest {
+
+    @Test
+    fun originAllowList_acceptsTrustedStudioAssetOrigin() {
+        assertTrue(
+            MainActivity.isTrustedStudioOrigin(
+                "https://appassets.androidplatform.net/assets/studio/index.html"
+            )
+        )
+        assertTrue(
+            MainActivity.isTrustedStudioOrigin(
+                "https://appassets.androidplatform.net/assets/studio/app.html?view=stage"
+            )
+        )
+        assertTrue(
+            MainActivity.isTrustedAssetUrl(
+                "https://appassets.androidplatform.net/assets/studio/assets/index.js"
+            )
+        )
+    }
+
+    @Test
+    fun originAllowList_rejectsUntrustedSchemesOriginsAndTraversal() {
+        val rejectedOrigins = listOf(
+            null,
+            "",
+            "   ",
+            "file:///etc/passwd",
+            "file:///android_asset/studio/index.html",
+            "http://evil.com",
+            "http://evil.com/assets/studio/index.html",
+            "https://evil.com/assets/studio/index.html",
+            "http://appassets.androidplatform.net/assets/studio/index.html",
+            "https://appassets.androidplatform.net.evil.com/assets/studio/index.html",
+            "https://appassets.androidplatform.net/assets/other/index.html",
+            "https://appassets.androidplatform.net/assets/studio/../banks/secret.sgig",
+            "https://appassets.androidplatform.net/assets/studio\\index.html",
+            "javascript:alert(1)",
+            "javascript:__SOUNDGIG_ANDROID__.invoke('sg_panic', null)",
+            "data:text/html,<script>alert(1)</script>",
+            "about:blank"
+        )
+        for (origin in rejectedOrigins) {
+            assertFalse("Origin must be rejected: $origin", MainActivity.isTrustedStudioOrigin(origin))
+        }
+
+        val rejectedAssetUrls = listOf(
+            null,
+            "",
+            "file:///android_asset/studio/index.html",
+            "http://evil.com/assets/studio/index.js",
+            "https://appassets.androidplatform.net/assets/../AndroidManifest.xml",
+            "https://appassets.androidplatform.net/assets/studio\\escape.js",
+            "javascript:void(0)"
+        )
+        for (assetUrl in rejectedAssetUrls) {
+            assertFalse("Asset URL must be rejected: $assetUrl", MainActivity.isTrustedAssetUrl(assetUrl))
+        }
+    }
+
+    @Test
+    fun commandAllowList_acceptsDocumentedCommandsAndRejectsUnknowns() {
+        assertEquals(22, MainActivity.ALLOWED_COMMANDS.size)
+        for (cmd in MainActivity.ALLOWED_COMMANDS) {
+            assertTrue("Expected command to be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
+        }
+
+        val rejectedCommands = listOf(
+            null,
+            "",
+            " ",
+            "sg_exec",
+            "sg_read_file",
+            "sg_write_file",
+            "sg_shell",
+            "SG_NOTE_ON",
+            "sg_note_on ",
+            " sg_note_on",
+            "__proto__",
+            "constructor"
+        )
+        for (cmd in rejectedCommands) {
+            assertFalse("Unknown command must be rejected: $cmd", MainActivity.isAllowedCommand(cmd))
+        }
+    }
+
+    @Test
+    fun payloadSizeLimits_enforcePatchFxAndBridgeArgsCeilings() {
+        assertTrue(MainActivity.isArgsSizeAllowed(null))
+        assertTrue(MainActivity.isArgsSizeAllowed(""))
+        assertTrue(MainActivity.isArgsSizeAllowed("a".repeat(MainActivity.MAX_BRIDGE_ARGS_LEN)))
+        assertFalse(MainActivity.isArgsSizeAllowed("a".repeat(MainActivity.MAX_BRIDGE_ARGS_LEN + 1)))
+
+        assertFalse(MainActivity.isPatchPayloadSizeAllowed(null))
+        assertTrue(MainActivity.isPatchPayloadSizeAllowed("p".repeat(MainActivity.MAX_PATCH_JSON_LEN)))
+        assertFalse(MainActivity.isPatchPayloadSizeAllowed("p".repeat(MainActivity.MAX_PATCH_JSON_LEN + 1)))
+
+        assertFalse(MainActivity.isFxPayloadSizeAllowed(null))
+        assertTrue(MainActivity.isFxPayloadSizeAllowed("f".repeat(MainActivity.MAX_FX_JSON_LEN)))
+        assertFalse(MainActivity.isFxPayloadSizeAllowed("f".repeat(MainActivity.MAX_FX_JSON_LEN + 1)))
+    }
+
+    @Test
+    fun clampingInvariants_handleNanInfinityAndOutOfRangeValues() {
+        // Non-finite floats must always fall back safely
+        assertEquals(0f, MainActivity.clampFinite(Float.NaN, -24f, 24f, 0f), 0f)
+        assertEquals(0f, MainActivity.clampFinite(Float.POSITIVE_INFINITY, -24f, 24f, 0f), 0f)
+        assertEquals(0f, MainActivity.clampFinite(Float.NEGATIVE_INFINITY, -24f, 24f, 0f), 0f)
+        assertEquals(1f, MainActivity.clampFinite(Float.NaN, 0.05f, 4f, 1f), 0f)
+        assertEquals(0.92f, MainActivity.clampFinite(Float.POSITIVE_INFINITY, 0f, 2f, 0.92f), 0f)
+
+        // Finite out-of-range floats clamp strictly to bounds
+        assertEquals(-24f, MainActivity.clampFinite(-999f, -24f, 24f, 0f), 0f)
+        assertEquals(24f, MainActivity.clampFinite(999f, -24f, 24f, 0f), 0f)
+        assertEquals(0.05f, MainActivity.clampFinite(-10f, 0.05f, 4f, 1f), 0f)
+        assertEquals(4f, MainActivity.clampFinite(100f, 0.05f, 4f, 1f), 0f)
+        assertEquals(0.75f, MainActivity.clampFinite(0.75f, 0f, 1f, 0f), 0f)
+
+        // MIDI note & velocity integers clamp strictly to [0, 127]
+        assertEquals(0, MainActivity.clampNote(Int.MIN_VALUE))
+        assertEquals(0, MainActivity.clampNote(-1))
+        assertEquals(60, MainActivity.clampNote(60))
+        assertEquals(127, MainActivity.clampNote(127))
+        assertEquals(127, MainActivity.clampNote(999))
+        assertEquals(127, MainActivity.clampNote(Int.MAX_VALUE))
+
+        assertEquals(0, MainActivity.clampVelocity(-50))
+        assertEquals(100, MainActivity.clampVelocity(100))
+        assertEquals(127, MainActivity.clampVelocity(255))
+
+        // Instrument name length cap
+        assertEquals("", MainActivity.sanitizeInstName(null))
+        assertEquals(MainActivity.MAX_INST_NAME_LEN, MainActivity.sanitizeInstName("x".repeat(512)).length)
+    }
+
+    @Test
+    fun bridgeRequestValidator_enforcesOriginTeardownAllowListAndSizeTogether() {
+        assertTrue(
+            MainActivity.validateBridgeRequest(
+                originTrusted = true,
+                bridgeActive = true,
+                cmd = "sg_note_on",
+                argsJson = """{"note":60,"velocity":100}"""
+            )
+        )
+        assertFalse(
+            MainActivity.validateBridgeRequest(
+                originTrusted = false,
+                bridgeActive = true,
+                cmd = "sg_note_on",
+                argsJson = """{"note":60,"velocity":100}"""
+            )
+        )
+        assertFalse(
+            MainActivity.validateBridgeRequest(
+                originTrusted = true,
+                bridgeActive = false,
+                cmd = "sg_note_on",
+                argsJson = """{"note":60,"velocity":100}"""
+            )
+        )
+        assertFalse(
+            MainActivity.validateBridgeRequest(
+                originTrusted = true,
+                bridgeActive = true,
+                cmd = "sg_unknown_cmd",
+                argsJson = "{}"
+            )
+        )
+        assertFalse(
+            MainActivity.validateBridgeRequest(
+                originTrusted = true,
+                bridgeActive = true,
+                cmd = "sg_sync_patch",
+                argsJson = "x".repeat(MainActivity.MAX_BRIDGE_ARGS_LEN + 1)
+            )
+        )
+    }
+}

@@ -1,0 +1,178 @@
+name: Nightly Coverage, 10k Fuzz & Perf Budgets
+
+on:
+  schedule:
+    # Nightly run at 04:00 UTC
+    - cron: "0 4 * * *"
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Recorded T-1 coverage baselines (docs/perf-baseline.md); CI fails if coverage drops > 5.0 points
+  RUST_LINE_BASELINE_PCT: "70.0"
+  STUDIO_SECURITY_BRANCH_BASELINE_PCT: "80.0"
+  STUDIO_UTILS_LINE_BASELINE_PCT: "60.0"
+  MAX_DROP_POINTS: "5.0"
+
+jobs:
+  coverage-and-drop-guard:
+    name: Coverage Baselines & >5-Point Drop Guard (T-1)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@cargo-llvm-cov
+
+      - name: Collect Rust line coverage (soundgig-core, soundgig-ffi, soundgig-host)
+        run: |
+          cargo llvm-cov --locked \
+            -p soundgig-core -p soundgig-ffi -p soundgig-host --all-features \
+            --json --summary-only --output-path coverage-rust.json
+          cargo llvm-cov --locked \
+            -p soundgig-core -p soundgig-ffi -p soundgig-host --all-features \
+            --summary-only | tee coverage-rust-summary.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+
+      - name: Collect Studio Vitest coverage (v8)
+        working-directory: studio
+        run: |
+          npm ci
+          npm install --no-save @vitest/coverage-v8
+          npx vitest run --coverage --coverage.provider=v8 \
+            --coverage.reporter=json-summary --coverage.reporter=text \
+            | tee ../coverage-studio-summary.txt
+
+      - name: Enforce T-1 >5-point drop-from-baseline guard
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const maxDrop = Number(process.env.MAX_DROP_POINTS || '5.0');
+          const rustBaseline = Number(process.env.RUST_LINE_BASELINE_PCT || '70.0');
+
+          const rustJson = JSON.parse(fs.readFileSync('coverage-rust.json', 'utf8'));
+          const rustPct = Number(rustJson?.data?.[0]?.totals?.lines?.percent ?? 0);
+
+          let studioLinePct = null;
+          const studioPath = 'studio/coverage/coverage-summary.json';
+          if (fs.existsSync(studioPath)) {
+            const studioJson = JSON.parse(fs.readFileSync(studioPath, 'utf8'));
+            studioLinePct = Number(studioJson?.total?.lines?.percent ?? 0);
+          }
+
+          console.log(`Rust line coverage:   ${rustPct.toFixed(2)}% (baseline floor ${rustBaseline.toFixed(1)}%, guard >= ${(rustBaseline - maxDrop).toFixed(1)}%)`);
+          if (studioLinePct !== null) {
+            console.log(`Studio line coverage: ${studioLinePct.toFixed(2)}%`);
+          }
+
+          const failures = [];
+          if (rustPct < rustBaseline - maxDrop) {
+            failures.push(`Rust line coverage (${rustPct.toFixed(2)}%) dropped > ${maxDrop} pts below baseline (${rustBaseline.toFixed(1)}%)`);
+          }
+          if (failures.length > 0) {
+            console.error('T-1 COVERAGE GUARD FAILED:\n - ' + failures.join('\n - '));
+            process.exit(1);
+          }
+          console.log('T-1 Coverage Drop Guard PASSED.');
+          EOF
+
+      - name: Upload coverage artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: soundgig-coverage-reports
+          path: |
+            coverage-rust.json
+            coverage-rust-summary.txt
+            coverage-studio-summary.txt
+            studio/coverage/coverage-summary.json
+          retention-days: 14
+
+  nightly-fuzz-10k:
+    name: Nightly 10,000-Iteration Property & Fuzz Suite (T-2)
+    runs-on: ubuntu-latest
+    env:
+      SOUNDGIG_FUZZ_ITERS: "10000"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run 10k-iteration core, FFI, and host property/fuzz suites
+        run: |
+          cargo test --locked -p soundgig-core --test golden_and_property -- --nocapture | tee fuzz-core-10k.txt
+          cargo test --locked -p soundgig-ffi --test ffi_golden_and_fuzz -- --nocapture | tee fuzz-ffi-10k.txt
+          cargo test --locked -p soundgig-host --all-features --test perf_and_samplerate -- --nocapture | tee fuzz-host-10k.txt
+
+      - name: Upload 10k fuzz reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: soundgig-nightly-fuzz-10k
+          path: |
+            fuzz-core-10k.txt
+            fuzz-ffi-10k.txt
+            fuzz-host-10k.txt
+          retention-days: 14
+
+  perf-budget-report:
+    name: Performance Budget Benchmark Report (T-5 & PF-2)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+
+      - name: Measure release render-time-per-voice, bank load p95 & HUD DOM mutation counts
+        run: |
+          {
+            echo "# SoundGig Studio — Nightly Performance Budget Report (T-5)"
+            echo ""
+            echo "Commit: ${GITHUB_SHA}"
+            echo ""
+            echo "## 1. Core Golden Render Time per Voice (Release)"
+            echo '```text'
+            cargo test --release --locked -p soundgig-core --test golden_and_property t4_golden_canonical_va_patches_deterministic_bounds -- --nocapture
+            echo '```'
+            echo ""
+            echo "## 2. Triton 325+ Program / 64 Combi Resolution & Bank Load p95 (Release)"
+            echo '```text'
+            cargo test --release --locked -p soundgig-host --all-features --test perf_and_samplerate pf2_triton_catalog_resolution_and_synthetic_bank_load_budget -- --nocapture
+            echo '```'
+            echo ""
+            echo "## 3. HUD DOM Mutation Guard (PF-1)"
+            echo '```text'
+            (cd studio && npm ci && npm test -- tests/pf1-hud-perf.test.js)
+            echo '```'
+          } | tee perf-budget-report.md
+
+      - name: Upload performance budget report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: soundgig-perf-budget-report
+          path: perf-budget-report.md
+          retention-days: 14

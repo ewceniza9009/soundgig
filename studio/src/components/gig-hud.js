@@ -35,6 +35,12 @@ import { latencyMeter, runLoopbackBench } from "../audio/latency-meter.js";
 import { LoggerUI } from "./logger-ui.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import { nativeAudioCockpit } from "./native-audio-cockpit.js";
+import {
+  setTextIfChanged,
+  toggleClassIfChanged,
+  announceStatus,
+} from "../utils/keyboard-note-helper.js";
+import { ShortcutsModal } from "./shortcuts-modal.js";
 
 export class GigHudUI {
   constructor(containerId, onOpenLicenseModal) {
@@ -75,6 +81,7 @@ export class GigHudUI {
       latHot: null,
     };
     this._popoverState = null;
+    this.shortcutsModal = new ShortcutsModal();
 
     const savedTools = localStorage.getItem("midikey_tools_expanded");
     if (savedTools !== null) {
@@ -110,14 +117,8 @@ export class GigHudUI {
       if (!liveText) return;
       if (loading) {
         const nextText = `⏳ Loading ${presetName || "preset"}…`;
-        if (this._lastState.liveText !== nextText) {
-          this._lastState.liveText = nextText;
-          liveText.textContent = nextText;
-        }
-        if (liveIcon && this._lastState.liveIcon !== "⏳") {
-          this._lastState.liveIcon = "⏳";
-          liveIcon.textContent = "⏳";
-        }
+        setTextIfChanged(liveText, this._lastState, "liveText", nextText);
+        setTextIfChanged(liveIcon, this._lastState, "liveIcon", "⏳");
       } else {
         this.syncSoundDisplay();
         this.updateMemoryLogger();
@@ -893,7 +894,7 @@ export class GigHudUI {
     this.container.innerHTML = `
       <div class="gig-hud-wrapper">
         <!-- 1. PRIMARY TOP BAR (Balanced 3-column workstation cockpit) -->
-        <header class="gig-hud-bar">
+        <header class="gig-hud-bar" role="banner" aria-label="SoundGig Performance HUD">
           <!-- LEFT: Brand & Live Performance Readout + Stacks Selector -->
           <div class="hud-section hud-left-group">
             <div class="brand-logo">
@@ -902,9 +903,9 @@ export class GigHudUI {
 
             <!-- Integrated Master Sound Cockpit (Touch-friendly, zero collisions) -->
             <div class="hud-sound-cockpit" id="hud-sound-cockpit" title="Active Sound & Performance Preset Selector">
-              <span class="sound-cockpit-icon" id="hud-live-icon">${escapeHtml(soundIcon)}</span>
+              <span class="sound-cockpit-icon" id="hud-live-icon" aria-hidden="true">${escapeHtml(soundIcon)}</span>
               <span class="sound-cockpit-text" id="hud-live-text">${escapeHtml(activeSoundName)}</span>
-              <select class="hud-perf-select" id="hud-perf-select" title="Switch Signature Combis, Keyboard Splits & Solo Rigs">
+              <select class="hud-perf-select" id="hud-perf-select" aria-label="Active Sound and Performance Preset" title="Switch Signature Combis, Keyboard Splits & Solo Rigs">
                 ${presetGroups
                   .map(
                     (grp) => `
@@ -923,14 +924,14 @@ export class GigHudUI {
                   )
                   .join("")}
               </select>
-              <span class="sound-cockpit-chevron">▾</span>
+              <span class="sound-cockpit-chevron" aria-hidden="true">▾</span>
             </div>
           </div>
 
           <!-- CENTER: Workspace Navigation Engine (Fills the center void) -->
           <div class="hud-section hud-center-group">
-            <nav class="ws-tabs-bar" id="hud-workspace-tabs">
-              <select class="ws-tabs-dropdown" id="hud-ws-tabs-select" title="Switch Workspace View">
+            <nav class="ws-tabs-bar" id="hud-workspace-tabs" aria-label="Workspace Views">
+              <select class="ws-tabs-dropdown" id="hud-ws-tabs-select" aria-label="Switch Workspace View" title="Switch Workspace View">
                 <option value="triton">🎛️ MAIN</option>
                 <option value="combi">🎚️ STAGE</option>
                 <option value="split">🎹 SPLIT</option>
@@ -940,58 +941,60 @@ export class GigHudUI {
                 <option value="demo">🎬 DEMO</option>
                 <option value="player">🎵 PLAYER</option>
               </select>
-              <div class="ws-tabs-buttons">
-                <button class="ws-tab-btn active" data-view="triton" title="Main Workstation Console">MAIN</button>
-                <button class="ws-tab-btn" data-view="combi" title="SoundGig Stage Console & 4-Timbre Mixer">STAGE</button>
-                <button class="ws-tab-btn" data-view="split" title="Split Keyboard Console">SPLIT</button>
-                <button class="ws-tab-btn" data-view="fx" title="Master FX Rack">FX</button>
-                <button class="ws-tab-btn" data-view="chords" title="Chord Harmony Pads">CHORDS</button>
-                <button class="ws-tab-btn" data-view="grooves" title="Backing Grooves">GROOVES</button>
-                <button class="ws-tab-btn" data-view="demo" title="30s Interactive Song Clips">DEMO</button>
-                <button class="ws-tab-btn" data-view="player" title="Media Player">PLAYER</button>
-                <span class="hud-mem-logger" id="hud-mem-logger" title="Memory Logger: decoded sample RAM vs budget (green = healthy, yellow = warning, red = over budget)">MEM --</span>
+              <div class="ws-tabs-buttons" role="tablist" aria-label="Workspace Tabs">
+                <button class="ws-tab-btn active" data-view="triton" role="tab" aria-selected="true" title="Main Workstation Console">MAIN</button>
+                <button class="ws-tab-btn" data-view="combi" role="tab" aria-selected="false" title="SoundGig Stage Console & 4-Timbre Mixer">STAGE</button>
+                <button class="ws-tab-btn" data-view="split" role="tab" aria-selected="false" title="Split Keyboard Console">SPLIT</button>
+                <button class="ws-tab-btn" data-view="fx" role="tab" aria-selected="false" title="Master FX Rack">FX</button>
+                <button class="ws-tab-btn" data-view="chords" role="tab" aria-selected="false" title="Chord Harmony Pads">CHORDS</button>
+                <button class="ws-tab-btn" data-view="grooves" role="tab" aria-selected="false" title="Backing Grooves">GROOVES</button>
+                <button class="ws-tab-btn" data-view="demo" role="tab" aria-selected="false" title="30s Interactive Song Clips">DEMO</button>
+                <button class="ws-tab-btn" data-view="player" role="tab" aria-selected="false" title="Media Player">PLAYER</button>
+                <span class="hud-mem-logger" id="hud-mem-logger" role="button" tabindex="0" aria-label="Memory Usage and Performance Logger" title="Memory Logger: decoded sample RAM vs budget (green = healthy, yellow = warning, red = over budget)">MEM --</span>
               </div>
             </nav>
           </div>
 
-          <!-- RIGHT: Master Volume, Keys, Tools Drawer Toggle & Fullscreen -->
+          <!-- RIGHT: Master Volume, Keys, Tools Drawer Toggle, Shortcuts & Fullscreen -->
           <div class="hud-section hud-right-group">
             <!-- Master Volume Console (Proper studio fader + readout) -->
             <div class="hud-volume-unit" data-midi-param="master_vol" title="Master Volume (Right-click to MIDI Learn)">
-              <span class="hud-vol-icon">🔊</span>
-              <input type="range" id="hud-master-vol" min="0" max="100" value="${multiLayerEngine.settings?.masterVolumePct ?? 80}" class="hud-vol-slider" />
+              <span class="hud-vol-icon" aria-hidden="true">🔊</span>
+              <input type="range" id="hud-master-vol" min="0" max="100" value="${multiLayerEngine.settings?.masterVolumePct ?? 80}" class="hud-vol-slider" aria-label="Master Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${multiLayerEngine.settings?.masterVolumePct ?? 80}" />
               <span class="hud-vol-readout" id="hud-master-vol-val">${multiLayerEngine.settings?.masterVolumePct ?? 80}%</span>
             </div>
 
             <div class="hud-quick-actions">
-              <button class="ws-tab-btn keys-toggle-btn active" id="btn-hud-toggle-keys" title="Toggle Piano Keyboard (F4)">🎹 KEYS</button>
+              <button class="ws-tab-btn keys-toggle-btn active" id="btn-hud-toggle-keys" aria-label="Toggle Piano Keyboard" aria-pressed="true" title="Toggle Piano Keyboard (F4)">🎹 KEYS</button>
 
               <!-- Collapsible Tools Shelf Toggle Button -->
-              <button class="hud-tools-toggle ${this.toolsExpanded ? "active" : ""}" id="btn-hud-toggle-tools" title="Toggle Rig Snapshots, Sound Layers, Arp & Transport">
-                <span class="tools-btn-icon">${this.toolsExpanded ? "▲" : "⚙️"}</span>
+              <button class="hud-tools-toggle ${this.toolsExpanded ? "active" : ""}" id="btn-hud-toggle-tools" aria-label="Toggle Stage Tools Drawer" aria-expanded="${this.toolsExpanded ? "true" : "false"}" aria-controls="hud-tools-drawer" aria-pressed="${this.toolsExpanded ? "true" : "false"}" title="Toggle Rig Snapshots, Sound Layers, Arp & Transport">
+                <span class="tools-btn-icon" aria-hidden="true">${this.toolsExpanded ? "▲" : "⚙️"}</span>
                 <span class="tools-btn-label">TOOLS</span>
-                ${isLayerActive || arpeggiator.enabled || multiLayerEngine.isPadDuckingEnabled ? `<span class="tools-active-dot"></span>` : ""}
+                ${isLayerActive || arpeggiator.enabled || multiLayerEngine.isPadDuckingEnabled ? `<span class="tools-active-dot" aria-hidden="true"></span>` : ""}
               </button>
 
-              <button class="ws-tab-btn fullscreen-btn" id="btn-toggle-fullscreen" title="Toggle Fullscreen">⛶</button>
+              <button class="ws-tab-btn shortcuts-help-btn" id="btn-hud-shortcuts" aria-label="Keyboard Shortcuts" aria-haspopup="dialog" title="Keyboard Shortcuts (?)">?</button>
+
+              <button class="ws-tab-btn fullscreen-btn" id="btn-toggle-fullscreen" aria-label="Toggle Fullscreen" aria-pressed="false" title="Toggle Fullscreen">⛶</button>
             </div>
           </div>
         </header>
 
         <!-- 2. COLLAPSIBLE SECONDARY STAGE TOOLS SHELF -->
-        <div class="hud-tools-drawer ${this.toolsExpanded ? "expanded" : "collapsed"}" id="hud-tools-drawer">
+        <div class="hud-tools-drawer ${this.toolsExpanded ? "expanded" : "collapsed"}" id="hud-tools-drawer" role="region" aria-label="Stage Tools Shelf">
           <div class="tools-drawer-inner">
             <!-- Bay 1: Live Stage Rig Quick Bar -->
             <div class="hud-drawer-bay rig-bay">
-              <div class="hud-rig-widget" title="Live Stage Rig Snapshot (Press F1-F8 to switch, Shift+F1-F8 or STORE to save)">
+              <div class="hud-rig-widget" role="group" aria-label="Live Stage Rig Snapshots" title="Live Stage Rig Snapshot (Press F1-F8 to switch, Shift+F1-F8 or STORE to save)">
                 <span class="rig-label">RIG:</span>
-                <div class="rig-bank-pills">
-                  <button class="rig-bank-pill ${curBank === "A" ? "active" : ""}" data-bank="A" title="Bank A: Pop / Ballad Stage Set (F9)">A</button>
-                  <button class="rig-bank-pill ${curBank === "B" ? "active" : ""}" data-bank="B" title="Bank B: Studio & Groove Set (F10)">B</button>
-                  <button class="rig-bank-pill ${curBank === "C" ? "active" : ""}" data-bank="C" title="Bank C: Gospel & Worship Set (F11)">C</button>
-                  <button class="rig-bank-pill ${curBank === "D" ? "active" : ""}" data-bank="D" title="Bank D: Solo Leads & Sax Set (F12)">D</button>
+                <div class="rig-bank-pills" role="group" aria-label="Rig Banks">
+                  <button class="rig-bank-pill ${curBank === "A" ? "active" : ""}" data-bank="A" aria-label="Rig Bank A" aria-pressed="${curBank === "A" ? "true" : "false"}" title="Bank A: Pop / Ballad Stage Set (F9)">A</button>
+                  <button class="rig-bank-pill ${curBank === "B" ? "active" : ""}" data-bank="B" aria-label="Rig Bank B" aria-pressed="${curBank === "B" ? "true" : "false"}" title="Bank B: Studio & Groove Set (F10)">B</button>
+                  <button class="rig-bank-pill ${curBank === "C" ? "active" : ""}" data-bank="C" aria-label="Rig Bank C" aria-pressed="${curBank === "C" ? "true" : "false"}" title="Bank C: Gospel & Worship Set (F11)">C</button>
+                  <button class="rig-bank-pill ${curBank === "D" ? "active" : ""}" data-bank="D" aria-label="Rig Bank D" aria-pressed="${curBank === "D" ? "true" : "false"}" title="Bank D: Solo Leads & Sax Set (F12)">D</button>
                 </div>
-                <div class="rig-slot-pills">
+                <div class="rig-slot-pills" role="group" aria-label="Rig Slots">
                   ${[1, 2, 3, 4, 5, 6, 7, 8]
                     .map((num) => {
                       const slotData = currentBankSlots[num - 1];
@@ -1002,15 +1005,15 @@ export class GigHudUI {
                           curBank &&
                         (registrationManager.activeSlot || curSlot) === num;
                       return `
-                          <button class="rig-slot-pill ${isSlotActive ? "active" : ""}" data-slot="${num}" title="Rig ${curBank}-${num}: ${escapeHtml(slotTitle)} (Press F${num}, Shift+F${num} to Store)">${num}</button>
+                          <button class="rig-slot-pill ${isSlotActive ? "active" : ""}" data-slot="${num}" aria-label="Rig Slot ${num}: ${escapeAttr(slotTitle)}" aria-pressed="${isSlotActive ? "true" : "false"}" title="Rig ${curBank}-${num}: ${escapeHtml(slotTitle)} (Press F${num}, Shift+F${num} to Store)">${num}</button>
                         `;
                     })
                     .join("")}
                 </div>
                 <div class="rig-actions-capsule">
-                  <button class="rig-save-btn" id="hud-rig-save-btn" title="Store Current Sound & FX to Active Slot (Shift+F${curSlot})">💾</button>
-                  <button class="rig-save-btn" id="hud-setlist-export" title="Export Rigs & Setlist (.mkgig)">⬇️</button>
-                  <button class="rig-save-btn" id="hud-setlist-import-btn" title="Import Rigs & Setlist (.mkgig)">⬆️</button>
+                  <button class="rig-save-btn" id="hud-rig-save-btn" aria-label="Store Current Rig to Active Slot" title="Store Current Sound & FX to Active Slot (Shift+F${curSlot})">💾</button>
+                  <button class="rig-save-btn" id="hud-setlist-export" aria-label="Export Rigs and Setlist" title="Export Rigs & Setlist (.mkgig)">⬇️</button>
+                  <button class="rig-save-btn" id="hud-setlist-import-btn" aria-label="Import Rigs and Setlist" title="Import Rigs & Setlist (.mkgig)">⬆️</button>
                 </div>
                 <input type="file" id="hud-setlist-import" accept=".mkgig,application/json,.json" hidden />
               </div>
@@ -1019,10 +1022,10 @@ export class GigHudUI {
             <!-- Bay 2: Sound Layer 2 & Pad Ducking -->
             <div class="hud-drawer-bay layer-bay">
               <div class="hud-layer-box">
-                <button class="layer-toggle-btn ${isLayerActive ? "active" : ""} ${isLayerPad ? "is-pad" : ""}" id="btn-toggle-layer" title="${isLayerPad ? "Toggle Background Ambient Pad Layer" : "Toggle 2nd Sound Layer"}">
+                <button class="layer-toggle-btn ${isLayerActive ? "active" : ""} ${isLayerPad ? "is-pad" : ""}" id="btn-toggle-layer" aria-label="Toggle 2nd Sound Layer" aria-pressed="${isLayerActive ? "true" : "false"}" title="${isLayerPad ? "Toggle Background Ambient Pad Layer" : "Toggle 2nd Sound Layer"}">
                   ${layerBtnLabel}
                 </button>
-                <select class="hud-layer-select ${isLayerActive ? "active" : ""}" id="hud-layer-select" title="Choose 2nd Layer Instrument">
+                <select class="hud-layer-select ${isLayerActive ? "active" : ""}" id="hud-layer-select" aria-label="2nd Layer Instrument" title="Choose 2nd Layer Instrument">
                   ${layerGroups
                     .map(
                       (grp) => `
@@ -1044,25 +1047,25 @@ export class GigHudUI {
               </div>
 
               <!-- Ambient Pad Sidechain Ducking Toggle -->
-              <button class="duck-toggle-btn ${multiLayerEngine.isPadDuckingEnabled ? "active" : ""}" id="btn-toggle-duck" title="Auto Ambient Pad Sidechain Ducker (Smoothly dips background pad/strings when piano strikes)">
-                <span class="duck-led"></span>
+              <button class="duck-toggle-btn ${multiLayerEngine.isPadDuckingEnabled ? "active" : ""}" id="btn-toggle-duck" aria-label="Toggle Ambient Pad Sidechain Ducker" aria-pressed="${multiLayerEngine.isPadDuckingEnabled ? "true" : "false"}" title="Auto Ambient Pad Sidechain Ducker (Smoothly dips background pad/strings when piano strikes)">
+                <span class="duck-led" aria-hidden="true"></span>
                 DUCK
               </button>
             </div>
 
             <!-- Bay 3: Master Lossless WAV Recorder & Arpeggiator -->
             <div class="hud-drawer-bay transport-bay">
-              <button class="hud-rec-btn" id="hud-master-rec-btn" title="Record Master Bus to Lossless WAV">
-                <span class="rec-dot"></span>
+              <button class="hud-rec-btn" id="hud-master-rec-btn" aria-label="Record Master Bus to Lossless WAV" aria-pressed="false" title="Record Master Bus to Lossless WAV">
+                <span class="rec-dot" aria-hidden="true"></span>
                 <span class="rec-label" id="hud-rec-label">REC</span>
               </button>
 
               <div class="tempo-control-box">
-                <button class="arp-btn ${arpeggiator.enabled ? "active" : ""}" id="btn-toggle-arp" title="Live Groove Arpeggiator (Rhythmic Chord Rolls)">
-                  <span class="arp-led"></span>
+                <button class="arp-btn ${arpeggiator.enabled ? "active" : ""}" id="btn-toggle-arp" aria-label="Toggle Arpeggiator" aria-pressed="${arpeggiator.enabled ? "true" : "false"}" title="Live Groove Arpeggiator (Rhythmic Chord Rolls)">
+                  <span class="arp-led" aria-hidden="true"></span>
                   ARP
                 </button>
-                <button class="tempo-tap-btn" id="btn-tap-tempo" title="Tap Tempo">TAP</button>
+                <button class="tempo-tap-btn" id="btn-tap-tempo" aria-label="Tap Tempo" title="Tap Tempo">TAP</button>
                 <span class="bpm-counter" id="bpm-val">${this.bpm}</span>
                 <span class="bpm-label">BPM</span>
               </div>
@@ -1072,24 +1075,24 @@ export class GigHudUI {
             <div class="hud-drawer-bay status-bay">
               <div class="hud-status-cluster">
                 <!-- GIG Mode Pill -->
-                <button class="gig-mode-btn ${this.gigMode ? "active" : ""}" id="hud-gig-btn" title="GIG MODE: Disables background UI meters to eliminate audio jitter during live stage gigs">
+                <button class="gig-mode-btn ${this.gigMode ? "active" : ""}" id="hud-gig-btn" aria-label="Toggle Gig Mode" aria-pressed="${this.gigMode ? "true" : "false"}" title="GIG MODE: Disables background UI meters to eliminate audio jitter during live stage gigs">
                   GIG
                 </button>
 
-                <!-- Floating Anchored Latency Pill (Click for analysis popover) -->
-                <div class="latency-hud-pill interactive" id="hud-latency-pill" title="Audio output latency (browser-reported) — tap for analysis">
-                  <span class="latency-dot"></span>
+                <!-- Floating Anchored Latency Pill (Click or Enter/Space for analysis popover) -->
+                <div class="latency-hud-pill interactive" id="hud-latency-pill" role="button" tabindex="0" aria-label="Audio Output Latency and Buffer Control" aria-haspopup="dialog" title="Audio output latency (browser-reported) — tap for analysis">
+                  <span class="latency-dot" aria-hidden="true"></span>
                   <span id="hud-latency-val">--</span>
                 </div>
 
                 <!-- MIDI Status Pill -->
-                <div class="midi-status-pill" id="hud-midi-pill" title="Hardware MIDI Status">
-                  <span class="midi-indicator"></span>
+                <div class="midi-status-pill" id="hud-midi-pill" role="button" tabindex="0" aria-label="Hardware MIDI Status and Cockpit" aria-haspopup="dialog" title="Hardware MIDI Status">
+                  <span class="midi-indicator" aria-hidden="true"></span>
                   <span>MIDI</span>
                 </div>
 
                 <!-- Hardware Theme & Stage Contrast Capsule Switch -->
-                <button class="hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}" id="hud-sunlight-btn" title="Toggle Theme (Dark / Light)" aria-label="Toggle Theme">
+                <button class="hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}" id="hud-sunlight-btn" title="Toggle Theme (Dark / Light)" aria-label="Toggle Theme (Dark or Light)" aria-pressed="${isLight ? "true" : "false"}">
                   <span class="theme-icon-indicator" id="hud-theme-icon">
                     ${
                       isLight
@@ -1123,7 +1126,11 @@ export class GigHudUI {
         const res = await rustBridge.toggleNativeRecorder();
         const nowRec = !recBtn.classList.contains("recording") && !!res;
         recBtn.classList.toggle("recording", nowRec);
+        recBtn.setAttribute("aria-pressed", nowRec ? "true" : "false");
         if (recLabel) recLabel.innerText = nowRec ? "● REC" : "REC";
+        announceStatus(
+          nowRec ? "Master WAV recording started" : "Master WAV recording stopped",
+        );
         this.syncToolsIndicator();
         return;
       }
@@ -1135,10 +1142,14 @@ export class GigHudUI {
       if (!masterRecorder.isRecording) {
         masterRecorder.start();
         recBtn.classList.add("recording");
+        recBtn.setAttribute("aria-pressed", "true");
+        announceStatus("Master WAV recording started");
       } else {
         masterRecorder.stopAndExport();
         recBtn.classList.remove("recording");
+        recBtn.setAttribute("aria-pressed", "false");
         if (recLabel) recLabel.innerText = "REC";
+        announceStatus("Master WAV recording stopped");
       }
     });
 
@@ -1268,16 +1279,18 @@ export class GigHudUI {
     });
 
     registrationManager.onRecallCallback = ({ bank, slot }) => {
-      bankBtns.forEach((b) =>
-        b.classList.toggle("active", b.getAttribute("data-bank") === bank),
-      );
-      slotBtns.forEach((b) =>
-        b.classList.toggle(
-          "active",
-          parseInt(b.getAttribute("data-slot")) === slot,
-        ),
-      );
+      bankBtns.forEach((b) => {
+        const isActive = b.getAttribute("data-bank") === bank;
+        b.classList.toggle("active", isActive);
+        b.setAttribute("aria-pressed", isActive ? "true" : "false");
+      });
+      slotBtns.forEach((b) => {
+        const isActive = parseInt(b.getAttribute("data-slot")) === slot;
+        b.classList.toggle("active", isActive);
+        b.setAttribute("aria-pressed", isActive ? "true" : "false");
+      });
       this.syncSoundDisplay();
+      announceStatus(`Rig ${bank}-${slot} recalled: ${this.getActiveSoundName()}`);
       // P3.8: Send Program Change on registration recall (Bank A=0..7, B=8..15, C=16..23, D=24..31)
       const bankLetters = ["A", "B", "C", "D"];
       const bankIdx = bankLetters.indexOf(bank);
@@ -1301,6 +1314,7 @@ export class GigHudUI {
       if (layerBtn) {
         layerBtn.classList.toggle("active", !!isLayerOn);
         layerBtn.classList.toggle("is-pad", !!isLayerOn && isLayerPad);
+        layerBtn.setAttribute("aria-pressed", isLayerOn ? "true" : "false");
         layerBtn.innerText = isLayerOn
           ? isLayerPad
             ? "🌌 PAD ON"
@@ -1316,6 +1330,10 @@ export class GigHudUI {
         duckBtn.classList.toggle(
           "active",
           multiLayerEngine.isPadDuckingEnabled,
+        );
+        duckBtn.setAttribute(
+          "aria-pressed",
+          multiLayerEngine.isPadDuckingEnabled ? "true" : "false",
         );
       }
     };
@@ -1437,14 +1455,8 @@ export class GigHudUI {
     const liveIcon = this._refs.liveIcon || document.getElementById("hud-live-icon");
     const nextName = this.getActiveSoundName();
     const nextIcon = this.getSoundIcon();
-    if (liveText && this._lastState.liveText !== nextName) {
-      this._lastState.liveText = nextName;
-      liveText.textContent = nextName;
-    }
-    if (liveIcon && this._lastState.liveIcon !== nextIcon) {
-      this._lastState.liveIcon = nextIcon;
-      liveIcon.textContent = nextIcon;
-    }
+    setTextIfChanged(liveText, this._lastState, "liveText", nextName);
+    setTextIfChanged(liveIcon, this._lastState, "liveIcon", nextIcon);
 
     // 2. Sync Performance Stacks / Combi / Split select dropdown
     const perfSelect = this._refs.perfSelect || document.getElementById("hud-perf-select");
@@ -1498,21 +1510,31 @@ export class GigHudUI {
         : isLayerPad
           ? "🌌 PAD"
           : "LAYER";
-      if (this._lastState.layerActive !== isLayerActive) {
-        this._lastState.layerActive = isLayerActive;
-        layerBtn.classList.toggle("active", isLayerActive);
+      if (
+        toggleClassIfChanged(
+          layerBtn,
+          this._lastState,
+          "layerActive",
+          "active",
+          isLayerActive,
+        )
+      ) {
+        layerBtn.setAttribute("aria-pressed", isLayerActive ? "true" : "false");
       }
-      if (this._lastState.layerPad !== isLayerPad) {
-        this._lastState.layerPad = isLayerPad;
-        layerBtn.classList.toggle("is-pad", isLayerPad);
+      if (
+        toggleClassIfChanged(
+          layerBtn,
+          this._lastState,
+          "layerPad",
+          "is-pad",
+          isLayerPad,
+        )
+      ) {
         layerBtn.title = isLayerPad
           ? "Toggle Background Ambient Pad Layer"
           : "Toggle 2nd Sound Layer";
       }
-      if (this._lastState.layerLabel !== nextLabel) {
-        this._lastState.layerLabel = nextLabel;
-        layerBtn.textContent = nextLabel;
-      }
+      setTextIfChanged(layerBtn, this._lastState, "layerLabel", nextLabel);
     }
     if (layerSelect) {
       if (layerSelect.classList.contains("active") !== isLayerActive) {
@@ -1539,6 +1561,7 @@ export class GigHudUI {
       if (b.classList.contains("active") !== active) {
         b.classList.toggle("active", active);
       }
+      b.setAttribute("aria-pressed", active ? "true" : "false");
     });
     const slotBtns =
       this._refs.rigSlotBtns?.length
@@ -1556,6 +1579,7 @@ export class GigHudUI {
       if (btn.classList.contains("active") !== isSlotActive) {
         btn.classList.toggle("active", isSlotActive);
       }
+      btn.setAttribute("aria-pressed", isSlotActive ? "true" : "false");
     });
     const saveBtn = this._refs.rigSaveBtn || this.container.querySelector("#hud-rig-save-btn");
     if (saveBtn) {
@@ -1584,10 +1608,7 @@ export class GigHudUI {
       }
     } catch (e) {}
     if (usedMB === null) {
-      if (this._lastState.memText !== "MEM --") {
-        this._lastState.memText = "MEM --";
-        pill.textContent = "MEM --";
-      }
+      setTextIfChanged(pill, this._lastState, "memText", "MEM --");
       if (this._lastState.memState !== "") {
         if (this._lastState.memState) pill.classList.remove(this._lastState.memState);
         this._lastState.memState = "";
@@ -1597,10 +1618,7 @@ export class GigHudUI {
     const pct = (usedMB / budgetMB) * 100;
     const state = pct > 100 ? "error" : pct > 70 ? "warn" : "good";
     const nextText = `MEM ${usedMB}/${budgetMB}MB`;
-    if (this._lastState.memText !== nextText) {
-      this._lastState.memText = nextText;
-      pill.textContent = nextText;
-    }
+    setTextIfChanged(pill, this._lastState, "memText", nextText);
     if (this._lastState.memState !== state) {
       if (this._lastState.memState) pill.classList.remove(this._lastState.memState);
       pill.classList.add(state);
@@ -1620,12 +1638,17 @@ export class GigHudUI {
     if (!overlay) {
       overlay = document.createElement("div");
       overlay.id = "logger-panel-overlay";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      overlay.setAttribute("aria-label", "Performance Logger");
       overlay.style.cssText =
         "position:fixed;inset:0;background:rgba(0,0,0,0.78);display:none;align-items:center;justify-content:center;z-index:9998;padding:24px;";
-      const close = document.createElement("div");
+      const close = document.createElement("button");
+      close.type = "button";
       close.textContent = "\u00d7";
+      close.setAttribute("aria-label", "Close Performance Logger");
       close.style.cssText =
-        "position:absolute;top:10px;right:22px;color:#e5e7eb;font-size:30px;cursor:pointer;z-index:9999;line-height:1;";
+        "position:absolute;top:10px;right:22px;color:#e5e7eb;background:transparent;border:none;font-size:30px;min-width:48px;min-height:48px;cursor:pointer;z-index:9999;line-height:1;";
       close.addEventListener("click", () => this.toggleLoggerPanel());
       const mount = document.createElement("div");
       mount.id = "logger-mount";
@@ -1647,13 +1670,21 @@ export class GigHudUI {
   }
 
   bindPillInteractions() {
-    // 0. Memory Logger pill — opens the Performance Logger panel
-    document
-      .getElementById("hud-mem-logger")
-      ?.addEventListener("click", (e) => {
+    // 0. Memory Logger pill — opens the Performance Logger panel (click or Enter/Space)
+    const memLoggerPill = document.getElementById("hud-mem-logger");
+    if (memLoggerPill) {
+      const openLogger = (e) => {
         e.stopPropagation();
         this.toggleLoggerPanel();
+      };
+      memLoggerPill.addEventListener("click", openLogger);
+      memLoggerPill.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openLogger(e);
+        }
       });
+    }
 
     // 1. License modal
     document
@@ -1667,6 +1698,7 @@ export class GigHudUI {
     perfSelect?.addEventListener("change", (e) => {
       this.applySelectedSound(e.target.value);
       this.syncSoundDisplay();
+      announceStatus(`Preset loaded: ${this.getActiveSoundName()}`);
     });
 
     // 3. Layer Toggle & Sound Selection
@@ -1678,6 +1710,9 @@ export class GigHudUI {
       multiLayerEngine.setDualLayerEnabled(nextActive);
       this.syncSoundDisplay();
       this.syncToolsIndicator();
+      announceStatus(
+        nextActive ? "Second sound layer enabled" : "Second sound layer disabled",
+      );
     });
 
     layerSelect?.addEventListener("change", (e) => {
@@ -1689,6 +1724,7 @@ export class GigHudUI {
       }
       this.syncSoundDisplay();
       this.syncToolsIndicator();
+      announceStatus(`Second layer set to ${this.getActiveSoundName()}`);
     });
 
     // Ambient Pad Sidechain Ducking Toggle
@@ -1697,6 +1733,10 @@ export class GigHudUI {
       multiLayerEngine.togglePadDucking();
       const isActive = multiLayerEngine.isPadDuckingEnabled;
       duckBtn.classList.toggle("active", isActive);
+      duckBtn.setAttribute("aria-pressed", isActive ? "true" : "false");
+      announceStatus(
+        isActive ? "Pad sidechain ducking enabled" : "Pad sidechain ducking disabled",
+      );
       this.syncToolsIndicator();
     });
 
@@ -1706,13 +1746,18 @@ export class GigHudUI {
       arpeggiator.setEnabled();
       const isActive = arpeggiator.enabled;
       arpBtn.classList.toggle("active", isActive);
+      arpBtn.setAttribute("aria-pressed", isActive ? "true" : "false");
+      announceStatus(isActive ? "Arpeggiator enabled" : "Arpeggiator disabled");
       this.syncToolsIndicator();
     });
 
     // Sync Arpeggiator callback
     arpeggiator.onStateChangeCallback = (enabled, bpm) => {
       const b = document.getElementById("btn-toggle-arp");
-      if (b) b.classList.toggle("active", enabled);
+      if (b) {
+        b.classList.toggle("active", enabled);
+        b.setAttribute("aria-pressed", enabled ? "true" : "false");
+      }
       const bpmEl = document.getElementById("bpm-val");
       if (bpmEl && typeof bpm === "number") {
         bpmEl.innerText = bpm;
@@ -1753,6 +1798,8 @@ export class GigHudUI {
       this.gigMode = !this.gigMode;
       localStorage.setItem("midikey_gig_mode", this.gigMode ? "1" : "0");
       gigBtn.classList.toggle("active", this.gigMode);
+      gigBtn.setAttribute("aria-pressed", this.gigMode ? "true" : "false");
+      announceStatus(this.gigMode ? "Gig Mode enabled" : "Gig Mode disabled");
       if (this.gigMode) {
         this._vuRunning = false;
         if (this.vuAnimationId) cancelAnimationFrame(this.vuAnimationId);
@@ -1794,7 +1841,7 @@ export class GigHudUI {
       }
     };
 
-    latencyPill?.addEventListener("click", (e) => {
+    const openLatencyPopover = (e) => {
       e.stopPropagation();
       if (rustBridge.enabled) {
         nativeAudioCockpit.toggle(latencyPill);
@@ -1803,14 +1850,37 @@ export class GigHudUI {
       const l = audioCore.measureLatency();
       this._renderLatencyPopover(l, this._latencySmoothed);
       paintLatency(l);
+    };
+
+    latencyPill?.addEventListener("click", openLatencyPopover);
+    latencyPill?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openLatencyPopover(e);
+      }
     });
 
     const midiPill = document.getElementById("hud-midi-pill");
-    if (midiPill && rustBridge.enabled) {
-      midiPill.style.cursor = "pointer";
-      midiPill.addEventListener("click", (e) => {
+    if (midiPill) {
+      const openMidiCockpit = (e) => {
         e.stopPropagation();
-        nativeAudioCockpit.toggle(midiPill);
+        if (rustBridge.enabled) {
+          nativeAudioCockpit.toggle(midiPill);
+        } else {
+          const l = audioCore.measureLatency();
+          this._renderLatencyPopover(l, this._latencySmoothed);
+          paintLatency(l);
+        }
+      };
+      if (rustBridge.enabled) {
+        midiPill.style.cursor = "pointer";
+      }
+      midiPill.addEventListener("click", openMidiCockpit);
+      midiPill.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openMidiCockpit(e);
+        }
       });
     }
 
@@ -1828,12 +1898,54 @@ export class GigHudUI {
       });
     }
 
-    // De-dup window-level close listener the same way: anonymous per-bind
+    // De-dup window-level close & global shortcut listeners: anonymous per-bind
     // closes would otherwise stack one listener per refresh() call.
     if (!this._latencyCloseBound) {
       this._latencyCloseBound = true;
       window.addEventListener("click", () => this._closeLatencyPopover());
+      window.addEventListener("keydown", (e) => {
+        const tag = e.target?.tagName;
+        const isTyping =
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          e.target?.isContentEditable === true;
+
+        if (e.key === "Escape") {
+          const pop = document.getElementById("hud-latency-popover");
+          if (pop) {
+            e.preventDefault();
+            this._closeLatencyPopover();
+            document.getElementById("hud-latency-pill")?.focus?.();
+            return;
+          }
+          const loggerOverlay = document.getElementById("logger-panel-overlay");
+          if (loggerOverlay && loggerOverlay.style.display !== "none") {
+            e.preventDefault();
+            this.toggleLoggerPanel();
+            document.getElementById("hud-mem-logger")?.focus?.();
+            return;
+          }
+        }
+
+        if (
+          !isTyping &&
+          !e.ctrlKey &&
+          !e.altKey &&
+          !e.metaKey &&
+          (e.key === "?" || (e.code === "Slash" && e.shiftKey))
+        ) {
+          e.preventDefault();
+          this.shortcutsModal.toggle(document.activeElement);
+        }
+      });
     }
+
+    // 6. Keyboard Shortcuts Help Button
+    const shortcutsBtn = document.getElementById("btn-hud-shortcuts");
+    shortcutsBtn?.addEventListener("click", () => {
+      this.shortcutsModal.open(shortcutsBtn);
+    });
 
     // 7. Theme Toggle (Dark / Light Mode)
     const sunBtn = document.getElementById("hud-sunlight-btn");
@@ -1849,6 +1961,10 @@ export class GigHudUI {
       localStorage.setItem("soundgig_sunlight_mode", isLight ? "1" : "0");
 
       sunBtn.className = `hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}`;
+      sunBtn.setAttribute("aria-pressed", isLight ? "true" : "false");
+      announceStatus(
+        isLight ? "Sunlight Light theme enabled" : "Dark Studio theme enabled",
+      );
       const iconSpan = document.getElementById("hud-theme-icon");
       const labelSpan = document.getElementById("hud-theme-label");
 
@@ -1869,6 +1985,7 @@ export class GigHudUI {
       const val = parseInt(e.target.value);
       audioCore.ensureRunning();
       multiLayerEngine.setMasterVolumePct(val);
+      volSlider.setAttribute("aria-valuenow", String(val));
       if (volReadout) volReadout.innerText = `${val}%`;
     });
 
@@ -1899,9 +2016,14 @@ export class GigHudUI {
     }
     if (btn) {
       btn.classList.toggle("active", this.toolsExpanded);
+      btn.setAttribute("aria-expanded", this.toolsExpanded ? "true" : "false");
+      btn.setAttribute("aria-pressed", this.toolsExpanded ? "true" : "false");
       const icon = btn.querySelector(".tools-btn-icon");
       if (icon) icon.innerText = this.toolsExpanded ? "▲" : "⚙️";
     }
+    announceStatus(
+      this.toolsExpanded ? "Tools drawer expanded" : "Tools drawer collapsed",
+    );
   }
 
   syncToolsIndicator() {
@@ -1950,21 +2072,24 @@ export class GigHudUI {
       !isNaN(this._latencySmoothed)
     ) {
       const nextText = `${l.estimated ? "~" : ""}${this._latencySmoothed.toFixed(1)}ms`;
-      if (this._lastState.latText !== nextText) {
-        this._lastState.latText = nextText;
-        latencyVal.textContent = nextText;
-      }
+      setTextIfChanged(latencyVal, this._lastState, "latText", nextText);
       const warm = this._latencySmoothed > 20;
       const hot = this._latencySmoothed > 50;
       if (latencyPill) {
-        if (this._lastState.latWarm !== warm) {
-          this._lastState.latWarm = warm;
-          latencyPill.classList.toggle("latency-warm", warm);
-        }
-        if (this._lastState.latHot !== hot) {
-          this._lastState.latHot = hot;
-          latencyPill.classList.toggle("latency-hot", hot);
-        }
+        toggleClassIfChanged(
+          latencyPill,
+          this._lastState,
+          "latWarm",
+          "latency-warm",
+          warm,
+        );
+        toggleClassIfChanged(
+          latencyPill,
+          this._lastState,
+          "latHot",
+          "latency-hot",
+          hot,
+        );
       }
     }
   }
@@ -2091,6 +2216,9 @@ export class GigHudUI {
     const pop = document.createElement("div");
     pop.className = "latency-popover";
     pop.id = "hud-latency-popover";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-modal", "true");
+    pop.setAttribute("aria-label", "Audio Latency and Buffer Control");
 
     const shown =
       typeof l.measuredMs === "number"

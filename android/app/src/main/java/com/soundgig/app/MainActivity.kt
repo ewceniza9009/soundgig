@@ -33,14 +33,16 @@ import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : ComponentActivity() {
     companion object {
-        private const val TRUSTED_ORIGIN = "https://appassets.androidplatform.net"
-        private const val TRUSTED_STUDIO_PREFIX = "$TRUSTED_ORIGIN/assets/studio/"
-        private const val TRUSTED_ASSETS_PREFIX = "$TRUSTED_ORIGIN/assets/"
-        private const val MAX_PATCH_JSON_LEN = 262_144
-        private const val MAX_FX_JSON_LEN = 65_536
-        private const val MAX_INST_NAME_LEN = 128
+        internal const val TRUSTED_ASSET_HOST = "appassets.androidplatform.net"
+        internal const val TRUSTED_ORIGIN = "https://$TRUSTED_ASSET_HOST"
+        internal const val TRUSTED_STUDIO_PREFIX = "$TRUSTED_ORIGIN/assets/studio/"
+        internal const val TRUSTED_ASSETS_PREFIX = "$TRUSTED_ORIGIN/assets/"
+        internal const val MAX_PATCH_JSON_LEN = 262_144
+        internal const val MAX_BRIDGE_ARGS_LEN = MAX_PATCH_JSON_LEN + 1024
+        internal const val MAX_FX_JSON_LEN = 65_536
+        internal const val MAX_INST_NAME_LEN = 128
 
-        private val ALLOWED_COMMANDS = setOf(
+        internal val ALLOWED_COMMANDS = setOf(
             "sg_note_on",
             "sg_note_off",
             "sg_sustain",
@@ -64,6 +66,47 @@ class MainActivity : ComponentActivity() {
             "sg_set_audio_device",
             "sg_set_midi_device"
         )
+
+        internal fun isTrustedStudioOrigin(url: String?): Boolean {
+            if (url.isNullOrBlank()) return false
+            if (url.contains("..") || url.contains('\\') || url.contains('\u0000')) return false
+            return url.startsWith(TRUSTED_STUDIO_PREFIX)
+        }
+
+        internal fun isTrustedAssetUrl(url: String?): Boolean {
+            if (url.isNullOrBlank()) return false
+            if (url.contains("..") || url.contains('\\') || url.contains('\u0000')) return false
+            return url.startsWith(TRUSTED_ASSETS_PREFIX)
+        }
+
+        internal fun isAllowedCommand(cmd: String?): Boolean =
+            cmd != null && cmd in ALLOWED_COMMANDS
+
+        internal fun isArgsSizeAllowed(argsJson: String?): Boolean =
+            argsJson == null || argsJson.length <= MAX_BRIDGE_ARGS_LEN
+
+        internal fun isPatchPayloadSizeAllowed(payload: String?): Boolean =
+            payload != null && payload.length <= MAX_PATCH_JSON_LEN
+
+        internal fun isFxPayloadSizeAllowed(fxStr: String?): Boolean =
+            fxStr != null && fxStr.length <= MAX_FX_JSON_LEN
+
+        internal fun clampNote(n: Int): Int = n.coerceIn(0, 127)
+
+        internal fun clampVelocity(v: Int): Int = v.coerceIn(0, 127)
+
+        internal fun clampFinite(v: Float, lo: Float, hi: Float, fallback: Float): Float =
+            if (v.isFinite()) v.coerceIn(lo, hi) else fallback
+
+        internal fun sanitizeInstName(raw: String?): String =
+            raw?.take(MAX_INST_NAME_LEN) ?: ""
+
+        internal fun validateBridgeRequest(
+            originTrusted: Boolean,
+            bridgeActive: Boolean,
+            cmd: String?,
+            argsJson: String?
+        ): Boolean = originTrusted && bridgeActive && isAllowedCommand(cmd) && isArgsSizeAllowed(argsJson)
     }
 
     private var webView: WebView? = null
@@ -74,6 +117,8 @@ class MainActivity : ComponentActivity() {
     private val midiDeviceName = AtomicReference("No MIDI Device")
     private val midiActivityPulse = AtomicBoolean(false)
     private val trustedOriginActive = AtomicBoolean(false)
+    private val bridgeActive = AtomicBoolean(true)
+    private val jsBridge = StudioJsBridge()
 
     // Latest-wins patch coalescing: rapid taps through presets skip stale intermediate loads
     private val pendingPatchJson = AtomicReference<String?>(null)
@@ -148,6 +193,7 @@ class MainActivity : ComponentActivity() {
         ).also { it.start() }
 
         val assetLoader = WebViewAssetLoader.Builder()
+            .setDomain(TRUSTED_ASSET_HOST)
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
@@ -209,18 +255,18 @@ class MainActivity : ComponentActivity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
-                    trustedOriginActive.set(url?.startsWith(TRUSTED_STUDIO_PREFIX) == true)
+                    trustedOriginActive.set(isTrustedStudioOrigin(url))
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    trustedOriginActive.set(url?.startsWith(TRUSTED_STUDIO_PREFIX) == true)
+                    trustedOriginActive.set(isTrustedStudioOrigin(url))
                 }
 
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val url = request?.url?.toString() ?: return true
                     // Only allow navigation inside bundled Studio local assets
-                    return !url.startsWith(TRUSTED_STUDIO_PREFIX)
+                    return !isTrustedStudioOrigin(url)
                 }
 
                 override fun shouldInterceptRequest(
@@ -228,7 +274,7 @@ class MainActivity : ComponentActivity() {
                     request: WebResourceRequest
                 ): WebResourceResponse? {
                     val url = request.url.toString()
-                    if (!url.startsWith(TRUSTED_ASSETS_PREFIX)) {
+                    if (!isTrustedAssetUrl(url)) {
                         return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), null)
                     }
                     return assetLoader.shouldInterceptRequest(request.url)
@@ -236,13 +282,13 @@ class MainActivity : ComponentActivity() {
 
                 @Deprecated("Deprecated in Java")
                 override fun shouldInterceptRequest(view: WebView, url: String): WebResourceResponse? {
-                    if (!url.startsWith(TRUSTED_ASSETS_PREFIX)) {
+                    if (!isTrustedAssetUrl(url)) {
                         return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), null)
                     }
                     return assetLoader.shouldInterceptRequest(Uri.parse(url))
                 }
             }
-            addJavascriptInterface(StudioJsBridge(), "__SOUNDGIG_ANDROID__")
+            addJavascriptInterface(jsBridge, "__SOUNDGIG_ANDROID__")
         }
 
         webView = wv
@@ -291,6 +337,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        bridgeActive.set(false)
+        trustedOriginActive.set(false)
         pendingPatchJson.set(null)
         midiManager?.stop()
         webView?.destroy()
@@ -301,7 +349,25 @@ class MainActivity : ComponentActivity() {
         NativeAudio.stop()
     }
 
+    internal fun webViewForTest(): WebView? = webView
+
+    internal fun setTrustedOriginForTest(trusted: Boolean) {
+        trustedOriginActive.set(trusted)
+    }
+
+    internal fun invokeBridgeForTest(cmd: String, argsJson: String?): String =
+        jsBridge.invoke(cmd, argsJson)
+
+    internal fun callDirectBridgeNoteOnForTest(note: Int, velocity: Int) {
+        jsBridge.noteOn(note, velocity)
+    }
+
+    internal fun callDirectBridgePitchBendForTest(semitones: Float) {
+        jsBridge.pitchBend(semitones)
+    }
+
     private fun scheduleLatestPatchLoad(payload: String) {
+        if (!bridgeActive.get() || ioExec.isShutdown) return
         pendingPatchJson.set(payload)
         if (patchWorkerScheduled.compareAndSet(false, true)) {
             ioExec.execute {
@@ -341,54 +407,49 @@ class MainActivity : ComponentActivity() {
     }
 
     private inner class StudioJsBridge {
-        private fun clampNote(n: Int): Int = n.coerceIn(0, 127)
-        private fun clampVel(v: Int): Int = v.coerceIn(0, 127)
-        private fun clampFinite(v: Float, lo: Float, hi: Float, fallback: Float): Float =
-            if (v.isFinite()) v.coerceIn(lo, hi) else fallback
+        private fun isDirectCallAllowed(): Boolean =
+            bridgeActive.get() && trustedOriginActive.get()
 
         // Zero-JSON direct primitive JNI fast paths (eliminates JSON.stringify/JSONObject on keyboard swipes)
         @JavascriptInterface
         fun noteOn(note: Int, velocity: Int) {
-            if (!trustedOriginActive.get()) return
-            NativeAudio.noteOn(clampNote(note), clampVel(velocity))
+            if (!isDirectCallAllowed()) return
+            NativeAudio.noteOn(clampNote(note), clampVelocity(velocity))
         }
 
         @JavascriptInterface
         fun noteOff(note: Int) {
-            if (!trustedOriginActive.get()) return
+            if (!isDirectCallAllowed()) return
             NativeAudio.noteOff(clampNote(note))
         }
 
         @JavascriptInterface
         fun sustain(down: Boolean) {
-            if (!trustedOriginActive.get()) return
+            if (!isDirectCallAllowed()) return
             NativeAudio.sustain(down)
         }
 
         @JavascriptInterface
         fun pitchBend(semitones: Float) {
-            if (!trustedOriginActive.get()) return
+            if (!isDirectCallAllowed()) return
             NativeAudio.pitchBend(clampFinite(semitones, -24f, 24f, 0f))
         }
 
         @JavascriptInterface
         fun modWheel(amount: Float) {
-            if (!trustedOriginActive.get()) return
+            if (!isDirectCallAllowed()) return
             NativeAudio.modWheel(clampFinite(amount, 0f, 1f, 0f))
         }
 
         @JavascriptInterface
         fun filterCutoff(scale: Float) {
-            if (!trustedOriginActive.get()) return
+            if (!isDirectCallAllowed()) return
             NativeAudio.filterCutoffScale(clampFinite(scale, 0.05f, 4f, 1f))
         }
 
         @JavascriptInterface
         fun invoke(cmd: String, argsJson: String?): String {
-            if (!trustedOriginActive.get() || cmd !in ALLOWED_COMMANDS) {
-                return "null"
-            }
-            if (argsJson != null && argsJson.length > MAX_PATCH_JSON_LEN + 1024) {
+            if (!validateBridgeRequest(trustedOriginActive.get(), bridgeActive.get(), cmd, argsJson)) {
                 return "null"
             }
             val args = runCatching {
@@ -398,7 +459,7 @@ class MainActivity : ComponentActivity() {
             return when (cmd) {
                 // Ultra-low-latency direct JNI hot path (zero thread hop, <0.1ms)
                 "sg_note_on" -> {
-                    NativeAudio.noteOn(clampNote(args.optInt("note", 60)), clampVel(args.optInt("velocity", 95)))
+                    NativeAudio.noteOn(clampNote(args.optInt("note", 60)), clampVelocity(args.optInt("velocity", 95)))
                     "null"
                 }
                 "sg_note_off" -> {
@@ -453,8 +514,8 @@ class MainActivity : ComponentActivity() {
                 "sg_sync_fx" -> {
                     val fxObj = args.optJSONObject("fx")
                     val fxStr = fxObj?.toString()
-                    if (fxStr != null && fxStr.length <= MAX_FX_JSON_LEN) {
-                        NativeAudio.setFxJson(fxStr)
+                    if (isFxPayloadSizeAllowed(fxStr)) {
+                        NativeAudio.setFxJson(fxStr!!)
                     }
                     "null"
                 }
@@ -471,18 +532,19 @@ class MainActivity : ComponentActivity() {
                 // Coalesced lazy on-demand patch switching (never stalls WebView UI thread)
                 "sg_sync_patch" -> {
                     val payload = args.optJSONObject("payload")?.toString()
-                    if (payload != null && payload.length <= MAX_PATCH_JSON_LEN) {
-                        scheduleLatestPatchLoad(payload)
+                    if (isPatchPayloadSizeAllowed(payload)) {
+                        scheduleLatestPatchLoad(payload!!)
                     }
                     "null"
                 }
                 "sg_play_bank_note" -> {
-                    val inst = args.optString("inst", "").take(MAX_INST_NAME_LEN)
+                    val inst = sanitizeInstName(args.optString("inst", ""))
                     val note = clampNote(args.optInt("note", 60))
-                    val vel = clampVel(args.optInt("velocity", 110))
+                    val vel = clampVelocity(args.optInt("velocity", 110))
                     val gain = clampFinite(args.optDouble("gain", 1.0).toFloat(), 0.05f, 2.5f, 1.0f)
-                    if (inst.isNotEmpty()) {
+                    if (inst.isNotEmpty() && bridgeActive.get() && !sfxExec.isShutdown) {
                         sfxExec.execute {
+                            if (!bridgeActive.get()) return@execute
                             val bankId = NativeAudio.resolveBankForInst(inst)
                             if (bankId.isNotEmpty()) {
                                 NativeAudio.ensureBankExtracted(applicationContext, banksDir, bankId, force = false)
