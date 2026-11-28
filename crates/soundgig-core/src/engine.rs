@@ -547,6 +547,7 @@ impl Engine {
         let mut peak_r = 0.0_f32;
         let vib_inc = 5.4 / self.sample_rate.max(8000.0);
 
+        let fast_interp = audible_voices > 16;
         for frame in output_interleaved.chunks_exact_mut(2) {
             self.expression_smooth += (target_expr - self.expression_smooth) * 0.004;
             let expr_g = self.expression_smooth;
@@ -565,7 +566,7 @@ impl Engine {
 
             for v in &mut self.voices {
                 if v.active {
-                    let (vl, vr) = v.render_sample(pb_ratio, mod_vib_mul);
+                    let (vl, vr) = v.render_sample(pb_ratio, mod_vib_mul, fast_interp);
                     let sl = vl * poly_g * expr_g;
                     let sr = vr * poly_g * expr_g;
                     if v.fx_bypass {
@@ -865,7 +866,18 @@ impl Engine {
                 LayerSource::None => {}
                 LayerSource::Bank(bank) => {
                     if let Some(sample) = bank.find_sample(played_note as u8, q_vel) {
-                        let v_idx = allocate_voice(&mut self.voices);
+                        // Reuse existing active voice on the same (midi_note, layer_idx)
+                        // during rapid glissandos/retriggers to avoid burning extra voice slots
+                        let v_idx = self
+                            .voices
+                            .iter()
+                            .position(|v| {
+                                v.active
+                                    && v.midi_note == note
+                                    && v.layer_idx == idx as u8
+                                    && v.generation == self.generation
+                            })
+                            .unwrap_or_else(|| allocate_voice(&mut self.voices));
                         self.voices[v_idx].start_pcm(
                             sample,
                             note,

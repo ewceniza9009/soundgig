@@ -193,7 +193,7 @@ pub extern "C" fn soundgig_engine_create(sample_rate: f32) -> *mut SgEngine {
         master_gain: Mutex::new(0.92),
         tick: Mutex::new(1),
         ram_bytes: AtomicUsize::new(0),
-        max_ram_bytes: 1024 * 1024 * 1024, // 1 GB native Rust LRU cache (not bound by JVM heap)
+        max_ram_bytes: 512 * 1024 * 1024, // 512 MB lossless i16 cache (= 1 GB f32 equivalent, MIUI LMK safe)
     });
     Box::into_raw(boxed)
 }
@@ -845,7 +845,7 @@ fn load_or_cache_bank(
     let bytes: usize = loaded
         .samples
         .iter()
-        .map(|s| s.pcm.len() * std::mem::size_of::<f32>())
+        .map(|s| s.pcm.len() * std::mem::size_of::<i16>())
         .sum();
     let arc = Arc::new(loaded);
 
@@ -883,6 +883,41 @@ fn load_or_cache_bank(
     }
 
     Some(arc)
+}
+
+/// Trim oldest cold banks from cache down to `target_bytes` (called on Android `onTrimMemory`/`onStop`
+/// so MIUI/Android LMK never kills the system launcher).
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_trim_cache(ptr: *mut SgEngine, target_bytes: usize) {
+    if ptr.is_null() {
+        return;
+    }
+    let sg = &*ptr;
+    let mut to_drop = Vec::new();
+    if let Ok(mut map) = sg.cache.lock() {
+        loop {
+            let total: usize = map.values().map(|v| v.bytes).sum();
+            if total <= target_bytes || map.is_empty() {
+                sg.ram_bytes.store(total, Ordering::Relaxed);
+                break;
+            }
+            let victim = map
+                .iter()
+                .min_by_key(|(_, v)| v.last_used)
+                .map(|(k, _)| k.clone());
+            if let Some(k) = victim {
+                if let Some(removed) = map.remove(&k) {
+                    to_drop.push(removed.bank);
+                }
+            } else {
+                break;
+            }
+        }
+    }
+    if let Ok(mut drops) = sg.deferred_drops.lock() {
+        drops.clear();
+    }
+    drop(to_drop);
 }
 
 #[no_mangle]

@@ -6415,6 +6415,17 @@ html.sg-android-native .triton-modal,
 html.sg-android-native .custom-modal-overlay {
   will-change: auto !important;
 }
+html.sg-android-native .piano-key,
+html.sg-android-native .white-key,
+html.sg-android-native .black-key {
+  box-shadow: none !important;
+  transform: none !important;
+}
+html.sg-android-native .white-key.active,
+html.sg-android-native .black-key.active {
+  box-shadow: none !important;
+  transform: none !important;
+}
 
 
 

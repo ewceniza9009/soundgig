@@ -114,13 +114,29 @@ class MainActivity : ComponentActivity() {
         controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Release cold sample banks when backgrounded so MIUI / Android LMK never kills the launcher
+        NativeAudio.panic()
+        ioExec.execute { NativeAudio.trimCache(96) }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            ioExec.execute { NativeAudio.trimCache(128) }
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        pendingPatchJson.set(null)
         midiManager?.stop()
         webView?.destroy()
         webView = null
         ioExec.shutdownNow()
         sfxExec.shutdownNow()
+        // Safe stop: NativeAudio.stop() acquires exclusive mEngineLock before freeing Rust SgEngine
         NativeAudio.stop()
     }
 
@@ -155,6 +171,32 @@ class MainActivity : ComponentActivity() {
     }
 
     private inner class StudioJsBridge {
+        // Zero-JSON direct primitive JNI fast paths (eliminates JSON.stringify/JSONObject on keyboard swipes)
+        @JavascriptInterface
+        fun noteOn(note: Int, velocity: Int) {
+            NativeAudio.noteOn(note, velocity)
+        }
+
+        @JavascriptInterface
+        fun noteOff(note: Int) {
+            NativeAudio.noteOff(note)
+        }
+
+        @JavascriptInterface
+        fun sustain(down: Boolean) {
+            NativeAudio.sustain(down)
+        }
+
+        @JavascriptInterface
+        fun pitchBend(semitones: Float) {
+            NativeAudio.pitchBend(semitones)
+        }
+
+        @JavascriptInterface
+        fun modWheel(amount: Float) {
+            NativeAudio.modWheel(amount)
+        }
+
         @JavascriptInterface
         fun invoke(cmd: String, argsJson: String?): String {
             val args = runCatching {

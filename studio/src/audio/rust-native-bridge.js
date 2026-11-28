@@ -116,6 +116,11 @@ class RustNativeBridge {
     const n = Math.max(0, Math.min(127, Math.round(note)));
     const v = Math.max(1, Math.min(127, Math.round(velocity)));
     this._schedule(when, ctxTime, () => {
+      const android = getAndroidBridge();
+      if (android && typeof android.noteOn === "function") {
+        android.noteOn(n, v);
+        return;
+      }
       this._invoke("sg_note_on", { note: n, velocity: v });
     });
   }
@@ -124,12 +129,22 @@ class RustNativeBridge {
     if (!this.enabled) return;
     const n = Math.max(0, Math.min(127, Math.round(note)));
     this._schedule(when, ctxTime, () => {
+      const android = getAndroidBridge();
+      if (android && typeof android.noteOff === "function") {
+        android.noteOff(n);
+        return;
+      }
       this._invoke("sg_note_off", { note: n });
     });
   }
 
   sustain(down) {
     if (!this.enabled) return;
+    const android = getAndroidBridge();
+    if (android && typeof android.sustain === "function") {
+      android.sustain(!!down);
+      return;
+    }
     this._invoke("sg_sustain", { down: !!down });
   }
 
@@ -145,12 +160,24 @@ class RustNativeBridge {
 
   pitchBend(semitones) {
     if (!this.enabled) return;
-    this._invoke("sg_pitch_bend", { semitones: Number(semitones) || 0 });
+    const st = Number(semitones) || 0;
+    const android = getAndroidBridge();
+    if (android && typeof android.pitchBend === "function") {
+      android.pitchBend(st);
+      return;
+    }
+    this._invoke("sg_pitch_bend", { semitones: st });
   }
 
   modWheel(amount) {
     if (!this.enabled) return;
-    this._invoke("sg_mod_wheel", { amount: Number(amount) || 0 });
+    const amt = Number(amount) || 0;
+    const android = getAndroidBridge();
+    if (android && typeof android.modWheel === "function") {
+      android.modWheel(amt);
+      return;
+    }
+    this._invoke("sg_mod_wheel", { amount: amt });
   }
 
   expression(amount) {

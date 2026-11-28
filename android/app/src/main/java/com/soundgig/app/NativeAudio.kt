@@ -47,6 +47,7 @@ object NativeAudio {
     external fun playBankNote(inst: String, note: Int, vel: Int, gain: Float, banksDir: String): Boolean
     external fun stopBankNote(note: Int)
     external fun stopOneShots()
+    external fun trimCache(targetMb: Int)
     external fun getActiveVoices(): Int
     external fun getTelemetryJson(): String
     external fun looperRecPlay()

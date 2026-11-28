@@ -210,7 +210,7 @@ impl BankCache {
                     let bytes: usize = bank
                         .samples
                         .iter()
-                        .map(|s| s.pcm.len() * std::mem::size_of::<f32>())
+                        .map(|s| s.pcm.len() * std::mem::size_of::<i16>())
                         .sum();
                     let now = tick.fetch_add(1, Ordering::Relaxed);
                     if let Ok(mut map) = loaded.lock() {
@@ -307,14 +307,15 @@ impl BankCache {
         write_sgig_file(&sgig_path, &meta, &[payload])
             .map_err(|e| format!("Failed to write {}: {e}", sgig_path.display()))?;
 
+        let pcm_i16 = Arc::new(soundgig_core::f32_to_pcm16_vec(&pcm));
         let loaded_bank = Arc::new(LoadedBank {
             meta,
             samples: vec![DecodedSample {
                 meta: entry_meta,
-                pcm: Arc::clone(&pcm),
+                pcm: Arc::clone(&pcm_i16),
             }],
         });
-        let bytes = pcm.len() * std::mem::size_of::<f32>();
+        let bytes = pcm_i16.len() * std::mem::size_of::<i16>();
         let now = self.tick.fetch_add(1, Ordering::Relaxed);
         if let Ok(mut map) = self.loaded.lock() {
             map.insert(

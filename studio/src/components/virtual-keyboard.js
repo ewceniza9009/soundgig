@@ -456,14 +456,79 @@ export class VirtualKeyboardUI {
   bindMouseAndTouch() {
     const track = document.getElementById("piano-keys-track");
     if (!track) return;
+    const rollContainer = document.getElementById("piano-roll-container");
+
+    // Zero-reflow cached key geometry: eliminates document.elementFromPoint() &
+    // getBoundingClientRect() forced synchronous layout thrashing during touch/swipe glissandos.
+    let blackGeom = [];
+    let whiteGeom = [];
+    let bedTop = 0;
+    let bedBottom = 0;
+    let geomDirty = true;
+
+    const markGeomDirty = () => {
+      geomDirty = true;
+    };
+    this._markGeomDirty = markGeomDirty;
+
+    const ensureGeometryCache = () => {
+      if (!geomDirty && whiteGeom.length > 0) return;
+      blackGeom = [];
+      whiteGeom = [];
+      bedTop = Infinity;
+      bedBottom = -Infinity;
+      for (const [midi, el] of this.keyElements.entries()) {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        const isBlack = el.classList.contains("black-key");
+        const item = {
+          midi,
+          isBlack,
+          el,
+          rect: {
+            left: r.left,
+            right: r.right,
+            top: r.top,
+            bottom: r.bottom,
+            width: r.width,
+            height: r.height,
+          },
+        };
+        if (r.top < bedTop) bedTop = r.top;
+        if (r.bottom > bedBottom) bedBottom = r.bottom;
+        if (isBlack) blackGeom.push(item);
+        else whiteGeom.push(item);
+      }
+      geomDirty = false;
+    };
+
+    if (rollContainer) {
+      rollContainer.addEventListener("scroll", markGeomDirty, { passive: true });
+    }
+    this._onWindow(window, "resize", markGeomDirty, { passive: true });
 
     const getKeyFromPoint = (x, y) => {
-      const el = document.elementFromPoint(x, y);
-      const keyEl = el ? el.closest(".piano-key") : null;
-      if (!keyEl) return null;
-      const midi = parseInt(keyEl.getAttribute("data-midi"));
-      const rect = keyEl.getBoundingClientRect();
-      return { midi, rect, el: keyEl };
+      ensureGeometryCache();
+      if (whiteGeom.length === 0) return null;
+      if (y < bedTop - 16 || y > bedBottom + 24) return null;
+
+      // 1. Check black keys first (higher z-order)
+      for (let i = 0; i < blackGeom.length; i++) {
+        const k = blackGeom[i];
+        const r = k.rect;
+        if (x >= r.left && x <= r.right && y >= r.top - 8 && y <= r.bottom) {
+          return k;
+        }
+      }
+      // 2. Check white keys (exact horizontal span, generous vertical span so fast swipes never miss)
+      for (let i = 0; i < whiteGeom.length; i++) {
+        const k = whiteGeom[i];
+        const r = k.rect;
+        if (x >= r.left && x <= r.right) {
+          return k;
+        }
+      }
+      return null;
     };
 
     const calculateVelocity = (
@@ -691,8 +756,8 @@ export class VirtualKeyboardUI {
         if (snappedMidi === null) return;
 
         // Spatial Hysteresis: prevent buzzing/machine-gun retrigger near key borders
-        const isBlackKey = key.el && key.el.classList.contains("black-key");
-        const hMargin = isBlackKey ? 1.0 : 3.0;
+        const isBlackKey = key.isBlack ?? (key.el && key.el.classList.contains("black-key"));
+        const hMargin = isBlackKey ? 1.0 : 1.5;
         if (
           prevTouch &&
           prevTouch.rect &&
@@ -702,28 +767,13 @@ export class VirtualKeyboardUI {
           clientY >= prevTouch.rect.top - 4 &&
           clientY <= prevTouch.rect.bottom + 4
         ) {
-          const relativeY = Math.max(
-            0,
-            Math.min(
-              1.0,
-              (clientY - prevTouch.rect.top) / prevTouch.rect.height,
-            ),
-          );
-          multiLayerEngine.setNoteExpression(prevTouch.midi, relativeY);
           return;
         }
 
         if (!prevTouch || snappedMidi !== prevTouch.snappedMidi) {
           const now = performance.now();
-          if (
-            prevTouch &&
-            prevTouch.lastGlissandoTime &&
-            now - prevTouch.lastGlissandoTime < 8
-          ) {
-            return;
-          }
 
-          // Glissando / slide to new key
+          // Glissando / slide to new key (zero artificial skip debounce so fast swipes never drop notes)
           const vel = calculateVelocity(clientY, key.rect, key.el, true);
           const notes = qwertyKeyboard.generateSmartVoicing(
             snappedMidi,
@@ -814,6 +864,8 @@ export class VirtualKeyboardUI {
       (e) => {
         if (e.cancelable) e.preventDefault();
         e.stopPropagation();
+        // Refresh cached key rects lazily once per new gesture (never during touchmove!)
+        if (this.activeTouches.size === 0) markGeomDirty();
         for (let i = 0; i < e.changedTouches.length; i++) {
           const t = e.changedTouches[i];
           triggerPointerDown(t.identifier, t.clientX, t.clientY, e.timeStamp);
@@ -823,6 +875,8 @@ export class VirtualKeyboardUI {
     );
 
     const handleTouchMove = (e) => {
+      if (e._sgMoveHandled) return;
+      e._sgMoveHandled = true;
       if (this.activeTouches.size === 0) return;
       if (e.cancelable) e.preventDefault();
 

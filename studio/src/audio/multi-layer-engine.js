@@ -5461,8 +5461,10 @@ export class MultiLayerEngine {
   }
 
   noteOn(midiNote, velocity = 95, when = 0) {
-    if (!this.pcmEngine) this.init();
-    audioCore.ensureRunning();
+    if (!rustBridge.enabled) {
+      if (!this.pcmEngine) this.init();
+      audioCore.ensureRunning();
+    }
 
     try {
       midiOutManager.noteOn(midiOutManager.channel, midiNote, velocity);
@@ -6004,6 +6006,7 @@ export class MultiLayerEngine {
   }
 
   setNoteExpression(midiNote, relativeY) {
+    if (rustBridge.enabled) return;
     if (!this.pcmEngine) this.init();
 
     if (this.isSplitMode) {

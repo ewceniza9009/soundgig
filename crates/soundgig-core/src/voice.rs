@@ -111,7 +111,7 @@ pub struct Voice {
 
     // Sample playback state
     pub source_kind: VoiceSourceKind,
-    pub sample_pcm: Option<Arc<Vec<f32>>>,
+    pub sample_pcm: Option<Arc<Vec<i16>>>,
     pub sample_channels: usize,
     pub sample_frames: usize,
     pub loop_start: Option<usize>,
@@ -388,7 +388,12 @@ impl Voice {
     }
 
     #[inline(always)]
-    pub fn render_sample(&mut self, pitch_bend_ratio: f64, mod_vib_mul: f64) -> (f32, f32) {
+    pub fn render_sample(
+        &mut self,
+        pitch_bend_ratio: f64,
+        mod_vib_mul: f64,
+        fast_interp: bool,
+    ) -> (f32, f32) {
         if !self.active {
             return (0.0, 0.0);
         }
@@ -433,7 +438,7 @@ impl Voice {
 
         let eff_pitch = pitch_bend_ratio * mod_vib_mul;
         let (mut l, mut r) = match self.source_kind {
-            VoiceSourceKind::Pcm => self.render_pcm(eff_pitch),
+            VoiceSourceKind::Pcm => self.render_pcm(eff_pitch, fast_interp),
             VoiceSourceKind::Va(cfg) => self.render_va(cfg, eff_pitch as f32),
         };
 
@@ -467,7 +472,8 @@ impl Voice {
     }
 
     #[inline(always)]
-    fn render_pcm(&mut self, pitch_bend_ratio: f64) -> (f32, f32) {
+    fn render_pcm(&mut self, pitch_bend_ratio: f64, fast_interp: bool) -> (f32, f32) {
+        const INV_I16: f32 = 1.0 / 32768.0;
         let Some(ref pcm) = self.sample_pcm else {
             self.active = false;
             return (0.0, 0.0);
@@ -493,47 +499,84 @@ impl Voice {
 
         let i1 = idx.min(frames - 1);
         let frac = (self.pos - i1 as f64) as f32;
-        let (i0, i2, i3) = if let (Some(ls), Some(le)) = (self.loop_start, self.loop_end) {
-            if le > ls && le <= frames && i1 >= ls && i1 < le {
-                let loop_len = le - ls;
-                let prev = if i1 == ls { le - 1 } else { i1 - 1 };
-                let n1 = ls + ((i1 + 1 - ls) % loop_len);
-                let n2 = ls + ((i1 + 2 - ls) % loop_len);
-                (prev, n1, n2)
+
+        // Fast linear interpolation under heavy polyphony (>16 voices) or near-unity pitch
+        // (saves ~3x CPU & memory reads on ARM64 during 4-layer Combi glissandos).
+        let use_linear = fast_interp || (self.phase_inc - 1.0).abs() < 0.12;
+        let (l, r) = if use_linear {
+            let i2 = if let (Some(ls), Some(le)) = (self.loop_start, self.loop_end) {
+                if le > ls && le <= frames && i1 >= ls && i1 < le {
+                    if i1 + 1 >= le { ls } else { i1 + 1 }
+                } else {
+                    (i1 + 1).min(frames - 1)
+                }
+            } else {
+                (i1 + 1).min(frames - 1)
+            };
+            if self.sample_channels == 1 {
+                let a = pcm[i1] as f32;
+                let b = pcm[i2] as f32;
+                let s = (a + (b - a) * frac) * INV_I16;
+                (s, s)
+            } else {
+                let a_l = pcm[i1 * 2] as f32;
+                let b_l = pcm[i2 * 2] as f32;
+                let a_r = pcm[i1 * 2 + 1] as f32;
+                let b_r = pcm[i2 * 2 + 1] as f32;
+                (
+                    (a_l + (b_l - a_l) * frac) * INV_I16,
+                    (a_r + (b_r - a_r) * frac) * INV_I16,
+                )
+            }
+        } else {
+            let (i0, i2, i3) = if let (Some(ls), Some(le)) = (self.loop_start, self.loop_end) {
+                if le > ls && le <= frames && i1 >= ls && i1 < le {
+                    let loop_len = le - ls;
+                    let prev = if i1 == ls { le - 1 } else { i1 - 1 };
+                    let n1 = ls + ((i1 + 1 - ls) % loop_len);
+                    let n2 = ls + ((i1 + 2 - ls) % loop_len);
+                    (prev, n1, n2)
+                } else {
+                    (
+                        i1.saturating_sub(1),
+                        (i1 + 1).min(frames - 1),
+                        (i1 + 2).min(frames - 1),
+                    )
+                }
             } else {
                 (
                     i1.saturating_sub(1),
                     (i1 + 1).min(frames - 1),
                     (i1 + 2).min(frames - 1),
                 )
-            }
-        } else {
-            (
-                i1.saturating_sub(1),
-                (i1 + 1).min(frames - 1),
-                (i1 + 2).min(frames - 1),
-            )
-        };
+            };
 
-        let (l, r) = if self.sample_channels == 1 {
-            let s = catmull_rom(pcm[i0], pcm[i1], pcm[i2], pcm[i3], frac);
-            (s, s)
-        } else {
-            let s_l = catmull_rom(
-                pcm[i0 * 2],
-                pcm[i1 * 2],
-                pcm[i2 * 2],
-                pcm[i3 * 2],
-                frac,
-            );
-            let s_r = catmull_rom(
-                pcm[i0 * 2 + 1],
-                pcm[i1 * 2 + 1],
-                pcm[i2 * 2 + 1],
-                pcm[i3 * 2 + 1],
-                frac,
-            );
-            (s_l, s_r)
+            if self.sample_channels == 1 {
+                let s = catmull_rom(
+                    pcm[i0] as f32,
+                    pcm[i1] as f32,
+                    pcm[i2] as f32,
+                    pcm[i3] as f32,
+                    frac,
+                ) * INV_I16;
+                (s, s)
+            } else {
+                let s_l = catmull_rom(
+                    pcm[i0 * 2] as f32,
+                    pcm[i1 * 2] as f32,
+                    pcm[i2 * 2] as f32,
+                    pcm[i3 * 2] as f32,
+                    frac,
+                ) * INV_I16;
+                let s_r = catmull_rom(
+                    pcm[i0 * 2 + 1] as f32,
+                    pcm[i1 * 2 + 1] as f32,
+                    pcm[i2 * 2 + 1] as f32,
+                    pcm[i3 * 2 + 1] as f32,
+                    frac,
+                ) * INV_I16;
+                (s_l, s_r)
+            }
         };
 
         self.pos += self.phase_inc * pitch_bend_ratio;

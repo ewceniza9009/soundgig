@@ -17,8 +17,8 @@ pub use engine::{
 pub use looper::LooperState;
 pub use performance::{quantize_note_to_scale, ArpPattern, ScaleType, VelocityCurve};
 pub use sgig::{
-    encode_pcm16, load_sgig_file, write_sgig_file, BankMeta, DecodedSample, LoadedBank,
-    SampleCodec, SampleEntryMeta,
+    encode_pcm16, f32_to_pcm16_vec, load_sgig_file, write_sgig_file, BankMeta, DecodedSample,
+    LoadedBank, SampleCodec, SampleEntryMeta,
 };
 pub use voice::{VaPatchConfig, VaWaveform};
 
@@ -156,7 +156,7 @@ mod tests {
                 data_offset: 0,
                 data_len: 0,
             },
-            pcm: Arc::new(dec),
+            pcm: Arc::new(f32_to_pcm16_vec(&dec)),
         };
         let mut v = Voice::default();
         v.start_pcm(
@@ -175,7 +175,7 @@ mod tests {
         );
         // Render 400 samples (past loop_end=100 multiple times and well past frames=200)
         for step in 0..400 {
-            let (l, _r) = v.render_sample(1.0, 1.0);
+            let (l, _r) = v.render_sample(1.0, 1.0, false);
             assert!(v.active, "looping voice deactivated at step {step}");
             if step > 10 {
                 assert!(

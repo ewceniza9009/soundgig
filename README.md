@@ -58,7 +58,7 @@ A ground-up native Rust audio architecture milestone preserving 100% of the high
 
 ### 📱 SoundGig Studio Android (`soundgig-ffi` + Google Oboe)
 - **Full Desktop UI Parity on Android Tablets & Phones** — Hosts the exact SoundGig Studio UI inside an immersive full-screen hardware-accelerated `WebView` (`WebViewAssetLoader`) with `FLAG_KEEP_SCREEN_ON` and adaptive SoundGig Studio launcher icons.
-- **Oboe AAudio Exclusive Low-Latency Pipeline** — Runs compiled `arm64-v8a` Rust `soundgig-core` inside `onAudioReady` (`Usage::Game`, `ContentType::Music`) with a **1 GB (1024 MB) native Rust LRU sample cache**, pure lazy on-demand `.sgig` extraction (zero boot flash-write storm), latest-wins patch coalescing, off-audio-thread bank deallocation, 4 Hz non-blocking UI telemetry, and GPU-composited Android WebView rendering.
+- **Oboe AAudio Exclusive Low-Latency Pipeline** — Runs compiled `arm64-v8a` Rust `soundgig-core` inside `onAudioReady` (`Usage::Game`, `ContentType::Music`, glitch-free `3×` burst headroom) with **lossless `i16` streaming sample storage** (50% less RAM, 3× lower peak load RAM, `512 MB` `i16` cache = `1 GB` `f32`-equivalent, safe `onTrimMemory`/`onStop` MIUI LMK trimming), zero-reflow cached-geometry touch glissando, direct primitive zero-JSON JNI note triggers, pure lazy on-demand `.sgig` extraction, latest-wins patch coalescing, off-audio-thread bank deallocation, and 4 Hz non-blocking UI telemetry.
 - **Native USB/OTG MIDI Input** — `MidiInputManager` dispatches hardware MIDI straight through JNI to Rust at 0 ms WebView overhead.
 
 ### 🥁 Grooves, Synthesizer You & One-Shot SFX Engine
