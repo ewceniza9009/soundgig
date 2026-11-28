@@ -10,7 +10,7 @@
     "beforeBuildCommand": ""
   },
   "app": {
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "windows": [
       {
         "label": "main",
@@ -31,9 +31,9 @@
     "security": {
       "csp": {
         "default-src": ["'self'"],
-        "connect-src": ["ipc:", "http://ipc.localhost", "'self'", "blob:"],
-        "script-src": ["'self'", "blob:"],
-        "style-src": ["'self'", "'unsafe-inline'"],
+        "connect-src": ["ipc:", "http://ipc.localhost", "'self'"],
+        "script-src": ["'self'"],
+        "style-src": ["'self'"],
         "style-src-attr": ["'unsafe-inline'"],
         "font-src": ["'self'", "data:"],
         "img-src": ["'self'", "data:", "blob:"],

@@ -19,6 +19,7 @@ import {
   DRONE_SOUND_PROFILES,
 } from "../audio/tonic-drone-engine.js";
 import { channelDspModal } from "./channel-dsp-modal.js";
+import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 
 const esc = (s) =>
   String(s).replace(
@@ -70,13 +71,13 @@ const fxOptionsHTML = (selectedIx) => {
   return fxCats
     .map(
       (cat) => `
-    <optgroup label="${cat.toUpperCase()}">
+    <optgroup label="${escapeAttr(cat.toUpperCase())}">
       ${fxList
         .filter((f) => (f.category || "General FX") === cat)
         .map(
           (f) => `
-        <option value="${f.id}" ${selectedIx === f.id ? "selected" : ""}>
-          ${f.name}
+        <option value="${escapeAttr(f.id)}" ${selectedIx === f.id ? "selected" : ""}>
+          ${escapeHtml(f.name)}
         </option>
       `,
         )
@@ -349,7 +350,7 @@ export class MultiLayerUI {
               ${catOrder
                 .map(
                   (cat) => `
-                <optgroup label="${cat}">
+                <optgroup label="${escapeAttr(cat)}">
                   ${allPresets
                     .filter((cp) => cp.category === cat)
                     .filter(
@@ -655,7 +656,7 @@ export class MultiLayerUI {
                       .sort((a, b) => a - b)
                       .map(
                         (m) =>
-                          `<option value="${m}" ${m === p ? "selected" : ""}>${midiName(m)}</option>`,
+                          `<option value="${escapeAttr(m)}" ${m === p ? "selected" : ""}>${escapeHtml(midiName(m))}</option>`,
                       )
                       .join("");
                   })()}

@@ -631,10 +631,24 @@ export class DemoStationUI {
       if (totalNotes > 1) {
         const remainingStr = notes.map(formatNote).join(" + ");
         const chordBadge = chordName ? `[${chordName}] ` : "";
+        el.textContent = "";
+        const label = document.createElement("span");
+        label.style.fontWeight = "700";
+        const bold = document.createElement("b");
+        bold.textContent = remainingStr;
         if (satisfied.length > 0) {
-          el.innerHTML = `<span style="color:#00e5ff; font-weight:700;">${chordBadge}SIMULTANEOUS CHORD:</span> Strike remaining: <b>${remainingStr}</b> (${satisfied.length}/${totalNotes} held)`;
+          label.style.color = "#00e5ff";
+          label.textContent = `${chordBadge}SIMULTANEOUS CHORD:`;
+          el.append(
+            label,
+            document.createTextNode(" Strike remaining: "),
+            bold,
+            document.createTextNode(` (${satisfied.length}/${totalNotes} held)`),
+          );
         } else {
-          el.innerHTML = `<span style="color:#ffb300; font-weight:700;">${chordBadge}PRESS TOGETHER:</span> <b>${remainingStr}</b>`;
+          label.style.color = "#ffb300";
+          label.textContent = `${chordBadge}PRESS TOGETHER:`;
+          el.append(label, document.createTextNode(" "), bold);
         }
       } else {
         el.textContent = formatNote(notes[0]);

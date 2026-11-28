@@ -8,6 +8,7 @@
 
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { audioCore as _audioCore } from "../audio/audio-core.js";
+import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 
 export const CHORD_GENRES = [
   { id: "basic_chords", name: "BASIC CHORDS (LEARN)", icon: "🌱" },
@@ -227,14 +228,14 @@ export class ChordPadsUI {
       <div class="chord-station-header">
         <div class="station-title-group">
           <span class="station-badge">CHORD HARMONY PADS</span>
-          <span class="genre-tag">${CHORD_GENRES.find(g => g.id === this.activeBank)?.name || "GENRE"}</span>
+          <span class="genre-tag">${escapeHtml(CHORD_GENRES.find(g => g.id === this.activeBank)?.name || "GENRE")}</span>
         </div>
         <div class="bank-selector-scroll">
           <div class="bank-selector ${this.genresExpanded ? "expanded" : ""}">
             ${CHORD_GENRES.map(
               g => `
-              <button class="bank-btn ${this.activeBank === g.id ? "active" : ""}" data-bank="${g.id}">
-                ${g.icon} ${g.name}
+              <button class="bank-btn ${this.activeBank === g.id ? "active" : ""}" data-bank="${escapeAttr(g.id)}">
+                ${escapeHtml(g.icon)} ${escapeHtml(g.name)}
               </button>
             `
             ).join("")}
@@ -248,9 +249,9 @@ export class ChordPadsUI {
         ${chords
           .map(
             (c, i) => `
-          <div class="chord-pad" id="chord-pad-${i}" data-index="${i}" role="button" aria-pressed="false" aria-label="Trigger chord ${c.name} (key ${c.key})" title="Trigger chord ${c.name} (Key: ${c.key})">
-            <div class="pad-num">[${c.key}]</div>
-            <div class="pad-name">${c.name}</div>
+          <div class="chord-pad" id="chord-pad-${i}" data-index="${i}" role="button" aria-pressed="false" aria-label="Trigger chord ${escapeAttr(c.name)} (key ${escapeAttr(c.key)})" title="Trigger chord ${escapeAttr(c.name)} (Key: ${escapeAttr(c.key)})">
+            <div class="pad-num">[${escapeHtml(c.key)}]</div>
+            <div class="pad-name">${escapeHtml(c.name)}</div>
             <div class="pad-light"></div>
           </div>
         `

@@ -11,6 +11,7 @@ import { synthEngine } from "../audio/synth-engine.js";
 import { audioCore } from "../audio/audio-core.js";
 import { multiLayerEngine, COMBI_PRESETS } from "../audio/multi-layer-engine.js";
 import { HD_SOUNDBANKS } from "../audio/soundbanks.js";
+import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 
 export class TritonWorkstationUI {
   constructor(containerId, skipEngineBoot = false) {
@@ -294,10 +295,10 @@ export class TritonWorkstationUI {
             <div class="lcd-meta-row">
               <span class="lcd-badge">PROG</span>
               <span class="lcd-arp-indicator">● SYNC (ARP)</span>
-              <span class="lcd-bank-cat" id="triton-lcd-bank-cat">BANK: ${this.activeBankId.replace("_", " ")} ${this.activeProg.num}</span>
-              <span class="lcd-cat-label" id="triton-lcd-category">CATEGORY: ${this.activeProg.category.toUpperCase()}</span>
+              <span class="lcd-bank-cat" id="triton-lcd-bank-cat">BANK: ${escapeHtml(this.activeBankId.replace("_", " "))} ${escapeHtml(this.activeProg.num)}</span>
+              <span class="lcd-cat-label" id="triton-lcd-category">CATEGORY: ${escapeHtml(String(this.activeProg.category || "").toUpperCase())}</span>
             </div>
-            <div class="lcd-main-title" id="triton-lcd-title">${this.activeProg.name}</div>
+            <div class="lcd-main-title" id="triton-lcd-title">${escapeHtml(this.activeProg.name)}</div>
           </div>
 
           <!-- Triton Logo & Workstation Branding -->
@@ -318,7 +319,7 @@ export class TritonWorkstationUI {
           <div class="nav-cluster-right">
             <div class="triton-search-box">
               <span class="search-ico">🔍</span>
-              <input type="text" id="triton-search-input" placeholder="Search 60+ patches..." value="${this.searchQuery || ""}" />
+              <input type="text" id="triton-search-input" placeholder="Search 60+ patches..." value="${escapeAttr(this.searchQuery || "")}" />
               <button type="button" class="triton-search-clear ${this.searchQuery ? "visible" : ""}" id="triton-search-clear" title="Clear search" aria-label="Clear search">✕</button>
             </div>
           </div>
@@ -366,13 +367,13 @@ export class TritonWorkstationUI {
 
     // Default: BROWSER Mode
     const bankCardHtml = b => `
-          <button class="triton-bank-card ${this.activeBankId === b.id ? "active" : ""}" data-bank="${b.id}">
+          <button class="triton-bank-card ${this.activeBankId === b.id ? "active" : ""}" data-bank="${escapeAttr(b.id)}">
             <div class="bank-thumb-preview">
               ${BANK_ICONS[b.id] || `<div class="mini-triton-icon"></div>`}
             </div>
             <div class="bank-meta">
-              <span class="bank-card-title">${b.name}</span>
-              <span class="bank-card-desc">${b.category}</span>
+              <span class="bank-card-title">${escapeHtml(b.name)}</span>
+              <span class="bank-card-desc">${escapeHtml(b.category)}</span>
             </div>
           </button>
         `;
@@ -409,10 +410,10 @@ export class TritonWorkstationUI {
         ${programs
           .map(
             p => `
-          <div class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${p.id}">
-            <span class="prog-bank-code">${this.activeBankId.replace("_", " ")}</span>
-            <span class="prog-num">${p.num}</span>
-            <span class="prog-name-label">${p.name}</span>
+          <div class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}">
+            <span class="prog-bank-code">${escapeHtml(this.activeBankId.replace("_", " "))}</span>
+            <span class="prog-num">${escapeHtml(p.num)}</span>
+            <span class="prog-name-label">${escapeHtml(p.name)}</span>
             <span class="prog-star">★</span>
           </div>
         `
@@ -637,7 +638,7 @@ export class TritonWorkstationUI {
   renderEasyEditView() {
     return `
       <div class="easy-edit-workspace">
-        <h4 class="ifx-col-title">EASY EDIT PARAMETERS: ${this.activeProg.name.toUpperCase()}</h4>
+        <h4 class="ifx-col-title">EASY EDIT PARAMETERS: ${escapeHtml(String(this.activeProg.name || "").toUpperCase())}</h4>
         <div class="easy-sliders-grid">
           <div class="easy-slider-card">
             <label>FILTER CUTOFF</label>
@@ -747,10 +748,10 @@ export class TritonWorkstationUI {
           if (grid) {
             grid.innerHTML = this.getGridPrograms()
               .map(p => `
-              <div class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${p.id}">
-                <span class="prog-bank-code">${this.activeBankId.replace("_", " ")}</span>
-                <span class="prog-num">${p.num}</span>
-                <span class="prog-name-label">${p.name}</span>
+              <div class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}">
+                <span class="prog-bank-code">${escapeHtml(this.activeBankId.replace("_", " "))}</span>
+                <span class="prog-num">${escapeHtml(p.num)}</span>
+                <span class="prog-name-label">${escapeHtml(p.name)}</span>
                 <span class="prog-star">★</span>
               </div>`)
               .join("");
@@ -1568,10 +1569,10 @@ export class TritonWorkstationUI {
         grid.innerHTML = programs
           .map(
             p => `
-          <div class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${p.id}">
-            <span class="prog-bank-code">${this.activeBankId.replace("_", " ")}</span>
-            <span class="prog-num">${p.num}</span>
-            <span class="prog-name-label">${p.name}</span>
+          <div class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}">
+            <span class="prog-bank-code">${escapeHtml(this.activeBankId.replace("_", " "))}</span>
+            <span class="prog-num">${escapeHtml(p.num)}</span>
+            <span class="prog-name-label">${escapeHtml(p.name)}</span>
             <span class="prog-star">★</span>
           </div>
         `

@@ -1,3 +1,5 @@
+import { rustBridge } from "./rust-native-bridge.js";
+
 const STORAGE_KEY = "midikey.mediaPlayer.playlist.v1";
 
 const MIME_BY_EXT = {
@@ -604,6 +606,13 @@ export class MediaPlayerEngine {
     if (removed.url) {
       try { URL.revokeObjectURL(removed.url); } catch {}
     }
+    if (removed.pathKey) {
+      const revokedPath = this._scopedPaths.get(removed.pathKey);
+      this._scopedPaths.delete(removed.pathKey);
+      if (this.isTauri && revokedPath) {
+        this._invoke("revoke_media", { path: revokedPath }).catch(() => {});
+      }
+    }
     deleteMediaBlob(removed.id, removed.name);
     if (this.currentIndex === idx) {
       this.stop();
@@ -618,6 +627,10 @@ export class MediaPlayerEngine {
   clear() {
     for (const t of this.playlist) {
       if (t.url) URL.revokeObjectURL(t.url);
+    }
+    this._scopedPaths.clear();
+    if (this.isTauri) {
+      this._invoke("revoke_all_media").catch(() => {});
     }
     this.stop();
     this.playlist = [];
@@ -827,10 +840,10 @@ export class MediaPlayerEngine {
   }
 
   async _invoke(name, args) {
-    if (!window.__TAURI_INTERNALS__) {
+    if (typeof window === "undefined" || !window.__TAURI_INTERNALS__) {
       throw new Error("Tauri IPC unavailable");
     }
-    return window.__TAURI_INTERNALS__.invoke(name, args);
+    return rustBridge._invoke(name, args);
   }
 }
 

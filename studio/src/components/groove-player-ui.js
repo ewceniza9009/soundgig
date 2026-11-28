@@ -17,6 +17,7 @@ import {
   SYNTHESIZER_YOU_EFFECTS,
 } from "../audio/synthesizer-you-samples.js";
 import { MULTISAMPLE_BANKS } from "../audio/multisample-manifest.js";
+import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 
 export const SFX_CATEGORIES = [
   { id: "sax", icon: "🎷", label: "GENUINE SAX" },
@@ -400,8 +401,8 @@ export class GroovePlayerUI {
               <div class="drumkit-pill-row">
                 ${DRUM_KITS.map(
                   (kit) => `
-                  <button class="drumkit-pill-btn ${this.activeDrumKit === kit.id ? "active" : ""}" data-drum-kit="${kit.id}">
-                    ${kit.label}
+                  <button class="drumkit-pill-btn ${this.activeDrumKit === kit.id ? "active" : ""}" data-drum-kit="${escapeAttr(kit.id)}">
+                    ${escapeHtml(kit.label)}
                   </button>
                 `,
                 ).join("")}
@@ -446,14 +447,15 @@ export class GroovePlayerUI {
     const drumPads = GM_DRUM_PADS.map((pad) => {
       const kitSamples = MULTISAMPLE_BANKS[this.activeDrumKit]?.samples || [];
       const hasSample = kitSamples.some((s) => s.m === pad.key);
+      const sfxId = `dkit_${this.activeDrumKit}_${pad.key}`;
       return `
-    <div class="sfx-pad-card" data-sfx-id="dkit_${this.activeDrumKit}_${pad.key}">
+    <div class="sfx-pad-card" data-sfx-id="${escapeAttr(sfxId)}">
       <span class="sfx-pad-icon">🥁</span>
       <div class="sfx-pad-info">
-        <div class="sfx-pad-name">${pad.name} (${pad.key})</div>
+        <div class="sfx-pad-name">${escapeHtml(pad.name)} (${escapeHtml(pad.key)})</div>
         <div class="sfx-pad-desc">${hasSample ? "Studio sample" : "Acoustic GM drum"}</div>
       </div>
-      <button class="sfx-trigger-btn" data-sfx-id="dkit_${this.activeDrumKit}_${pad.key}">TRIGGER</button>
+      <button class="sfx-trigger-btn" data-sfx-id="${escapeAttr(sfxId)}">TRIGGER</button>
     </div>
 `;
     }).join("");
@@ -465,26 +467,27 @@ export class GroovePlayerUI {
       .map((pad) => {
         if (pad.id) {
           return `
-    <div class="sfx-pad-card" data-sfx-id="${pad.id}">
+    <div class="sfx-pad-card" data-sfx-id="${escapeAttr(pad.id)}">
       <span class="sfx-pad-icon">🥁</span>
       <div class="sfx-pad-info">
-        <div class="sfx-pad-name">${pad.name}</div>
-        <div class="sfx-pad-desc">Electronic & 808 percussion</div>
+        <div class="sfx-pad-name">${escapeHtml(pad.name)}</div>
+        <div class="sfx-pad-desc">Electronic &amp; 808 percussion</div>
       </div>
-      <button class="sfx-trigger-btn" data-sfx-id="${pad.id}">TRIGGER</button>
+      <button class="sfx-trigger-btn" data-sfx-id="${escapeAttr(pad.id)}">TRIGGER</button>
     </div>`;
         }
         const inst = pad.inst || this.activeDrumKit;
         const kitSamples = MULTISAMPLE_BANKS[inst]?.samples || [];
         const hasSample = kitSamples.some((s) => s.m === pad.key);
+        const percId = `perc_${inst}_${pad.key}`;
         return `
-    <div class="sfx-pad-card" data-sfx-id="perc_${inst}_${pad.key}">
+    <div class="sfx-pad-card" data-sfx-id="${escapeAttr(percId)}">
       <span class="sfx-pad-icon">🥁</span>
       <div class="sfx-pad-info">
-        <div class="sfx-pad-name">${pad.name}</div>
+        <div class="sfx-pad-name">${escapeHtml(pad.name)}</div>
         <div class="sfx-pad-desc">${hasSample ? "Percussion sample" : "Acoustic GM percussion"}</div>
       </div>
-      <button class="sfx-trigger-btn" data-sfx-id="perc_${inst}_${pad.key}">TRIGGER</button>
+      <button class="sfx-trigger-btn" data-sfx-id="${escapeAttr(percId)}">TRIGGER</button>
     </div>
 `;
       })
@@ -953,13 +956,13 @@ export class GroovePlayerUI {
     return pads
       .map(
         (pad) => `
-      <div class="sfx-pad-card" data-sfx-id="${pad.id}">
-        <span class="sfx-pad-icon">${pad.icon}</span>
+      <div class="sfx-pad-card" data-sfx-id="${escapeAttr(pad.id)}">
+        <span class="sfx-pad-icon">${escapeHtml(pad.icon)}</span>
         <div class="sfx-pad-info">
-          <div class="sfx-pad-name">${pad.name}</div>
-          <div class="sfx-pad-desc">${pad.desc}</div>
+          <div class="sfx-pad-name">${escapeHtml(pad.name)}</div>
+          <div class="sfx-pad-desc">${escapeHtml(pad.desc)}</div>
         </div>
-        <button class="sfx-trigger-btn" data-sfx-id="${pad.id}">
+        <button class="sfx-trigger-btn" data-sfx-id="${escapeAttr(pad.id)}">
           TRIGGER
         </button>
       </div>

@@ -1,3 +1,5 @@
+import { rustBridge } from "../audio/rust-native-bridge.js";
+
 /**
  * Multi-Platform Persistent Trial Anchor Storage.
  *
@@ -131,10 +133,10 @@ async function readAndroidVaultPath(path) {
  * migrating seamlessly from legacy vault locations if present.
  */
 export async function loadPersistentTrialVault() {
-  // 1. Desktop (Tauri)
+  // 1. Desktop (Tauri) — routed through allow-listed rustBridge._invoke (S-1)
   if (isTauriDesktop()) {
     try {
-      const res = await window.__TAURI_INTERNALS__.invoke("load_persistent_trial_vault");
+      const res = await rustBridge._invoke("load_persistent_trial_vault");
       if (res && typeof res === "string" && res.trim().length > 0) {
         return res.trim();
       }
@@ -186,10 +188,10 @@ export async function loadPersistentTrialVault() {
 export async function savePersistentTrialVault(payload) {
   if (!payload || typeof payload !== "string") return;
 
-  // 1. Desktop (Tauri)
+  // 1. Desktop (Tauri) — routed through allow-listed rustBridge._invoke (S-1)
   if (isTauriDesktop()) {
     try {
-      await window.__TAURI_INTERNALS__.invoke("save_persistent_trial_vault", {
+      await rustBridge._invoke("save_persistent_trial_vault", {
         payload,
       });
     } catch (e) {

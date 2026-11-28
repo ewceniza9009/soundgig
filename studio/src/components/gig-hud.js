@@ -840,17 +840,17 @@ export class GigHudUI {
 
             <!-- Integrated Master Sound Cockpit (Touch-friendly, zero collisions) -->
             <div class="hud-sound-cockpit" id="hud-sound-cockpit" title="Active Sound & Performance Preset Selector">
-              <span class="sound-cockpit-icon" id="hud-live-icon">${soundIcon}</span>
+              <span class="sound-cockpit-icon" id="hud-live-icon">${escapeHtml(soundIcon)}</span>
               <span class="sound-cockpit-text" id="hud-live-text">${escapeHtml(activeSoundName)}</span>
               <select class="hud-perf-select" id="hud-perf-select" title="Switch Signature Combis, Keyboard Splits & Solo Rigs">
                 ${presetGroups
                   .map(
                     (grp) => `
-                  <optgroup label="${grp.label}">
+                  <optgroup label="${escapeAttr(grp.label)}">
                     ${grp.items
                       .map(
                         (s) => `
-                      <option value="${s.id}" ${s.id === activeSoundId ? "selected" : ""}>
+                      <option value="${escapeAttr(s.id)}" ${s.id === activeSoundId ? "selected" : ""}>
                         ${escapeHtml(s.name)}
                       </option>
                     `,
@@ -964,11 +964,11 @@ export class GigHudUI {
                   ${layerGroups
                     .map(
                       (grp) => `
-                    <optgroup label="${grp.label}">
+                    <optgroup label="${escapeAttr(grp.label)}">
                       ${grp.items
                         .map(
                           (b) => `
-                        <option value="${b.id}" ${activeLayerBank === b.id ? "selected" : ""}>
+                        <option value="${escapeAttr(b.id)}" ${activeLayerBank === b.id ? "selected" : ""}>
                           + ${escapeHtml(b.name)}
                         </option>
                       `,
@@ -2024,8 +2024,8 @@ export class GigHudUI {
       .map(
         ([k, v]) => `
       <div class="latency-pop-row">
-        <span class="latency-pop-key">${k}</span>
-        <span class="latency-pop-val">${v}</span>
+        <span class="latency-pop-key">${escapeHtml(k)}</span>
+        <span class="latency-pop-val">${escapeHtml(v)}</span>
       </div>`,
       )
       .join("");
@@ -2159,7 +2159,7 @@ export class GigHudUI {
                 <div class="midi-out-row">
                   <label for="latency-midi-channel" class="midi-out-label">CHANNEL:</label>
                   <select id="latency-midi-channel" class="midi-out-select">
-                    ${Array.from({ length: 16 }, (_, i) => `<option value="${i}" ${i === 0 ? "selected" : ""}>Ch ${i + 1}</option>`).join("")}
+                    ${Array.from({ length: 16 }, (_, i) => `<option value="${escapeAttr(i)}" ${i === 0 ? "selected" : ""}>Ch ${i + 1}</option>`).join("")}
                   </select>
                 </div>
                 <div class="midi-out-row">

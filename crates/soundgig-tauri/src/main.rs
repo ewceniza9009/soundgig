@@ -13,7 +13,7 @@ use soundgig_host::settings::AppSettings;
 use soundgig_host::triton_db::{
     build_va_config, instrument_trim_gain, resolve_bank_id_checked, TritonDatabase,
 };
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock, RwLock};
@@ -880,7 +880,12 @@ fn sg_sync_patch(
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<(), String> {
     let mut b = backend.lock().map_err(|e| e.to_string())?;
+    let prev_bank = b.current_bank.clone();
     let patch = b.build_patch_from_payload(&payload);
+    if b.current_bank != prev_bank {
+        // S-4: Revoke stale disk-read media grants when active bank changes
+        revoke_all_media_files();
+    }
     b.last_patch = Some(payload);
     b.last_cache_version = b.cache.version();
     eng.handle().swap_patch(patch);
@@ -1090,6 +1095,9 @@ fn sg_set_audio_device(
     b.settings.buffer_frames = safe_buffer_frames;
     b.settings.save();
 
+    // S-4: Revoke disk-read media grants across audio output device switches
+    revoke_all_media_files();
+
     // Swap fast lock-free handle
     {
         let mut w = eng.handle.write().map_err(|e| e.to_string())?;
@@ -1189,40 +1197,113 @@ async fn sg_recorder_toggle(
 const MAX_MEDIA_READ_BYTES: u64 = 256 * 1024 * 1024; // 256 MiB per file cap
 const MAX_MEDIA_GRANT_ENTRIES: usize = 2048;
 
-fn allowed_media_files() -> &'static Mutex<HashSet<PathBuf>> {
-    static FILES: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
-    FILES.get_or_init(|| Mutex::new(HashSet::new()))
+#[derive(Default)]
+struct MediaGrantRegistry {
+    /// Canonical normalized path key -> original canonical path granted by picker
+    grants: HashMap<PathBuf, PathBuf>,
+    /// Normalized raw path -> canonical key (allows revocation even after delete/rename)
+    raw_to_key: HashMap<PathBuf, PathBuf>,
 }
 
-fn canonical_key(path: &Path) -> Option<PathBuf> {
-    std::fs::canonicalize(path)
-        .ok()
-        .map(|p| p.to_string_lossy().to_lowercase().into())
+fn allowed_media_files() -> &'static Mutex<MediaGrantRegistry> {
+    static FILES: OnceLock<Mutex<MediaGrantRegistry>> = OnceLock::new();
+    FILES.get_or_init(|| Mutex::new(MediaGrantRegistry::default()))
+}
+
+fn normalize_path_key(path: &Path) -> PathBuf {
+    let s = path.to_string_lossy();
+    let stripped = s.strip_prefix(r"\\?\").unwrap_or(&s);
+    #[cfg(windows)]
+    {
+        PathBuf::from(stripped.replace('/', "\\").to_lowercase())
+    }
+    #[cfg(not(windows))]
+    {
+        PathBuf::from(stripped)
+    }
+}
+
+fn canonical_key(path: &Path) -> Option<(PathBuf, PathBuf)> {
+    // Reject symlinks directly at the leaf so a symlink cannot masquerade as a regular picked file
+    let sym_meta = std::fs::symlink_metadata(path).ok()?;
+    if sym_meta.file_type().is_symlink() {
+        return None;
+    }
+    let canon = std::fs::canonicalize(path).ok()?;
+    let key = normalize_path_key(&canon);
+    Some((key, canon))
 }
 
 fn grant_media_file(path: &Path) -> bool {
-    let Some(key) = canonical_key(path) else {
+    let Some((key, canon)) = canonical_key(path) else {
         return false;
     };
-    if let Ok(mut files) = allowed_media_files().lock() {
-        if files.len() >= MAX_MEDIA_GRANT_ENTRIES {
-            files.clear();
+    let raw_key = normalize_path_key(path);
+    if let Ok(mut reg) = allowed_media_files().lock() {
+        if reg.grants.len() >= MAX_MEDIA_GRANT_ENTRIES {
+            reg.grants.clear();
+            reg.raw_to_key.clear();
         }
-        files.insert(key);
+        reg.grants.insert(key.clone(), canon);
+        reg.raw_to_key.insert(raw_key, key);
         true
     } else {
         false
     }
 }
 
+fn revoke_media_file(path: &Path) -> bool {
+    let raw_key = normalize_path_key(path);
+    let canon_key = std::fs::canonicalize(path)
+        .ok()
+        .map(|p| normalize_path_key(&p));
+    let Ok(mut reg) = allowed_media_files().lock() else {
+        return false;
+    };
+    let mut removed = false;
+    if let Some(mapped_key) = reg.raw_to_key.remove(&raw_key) {
+        removed |= reg.grants.remove(&mapped_key).is_some();
+    }
+    if let Some(ck) = canon_key {
+        removed |= reg.grants.remove(&ck).is_some();
+        reg.raw_to_key.retain(|_, v| v != &ck);
+    }
+    removed
+}
+
+fn revoke_all_media_files() -> usize {
+    let Ok(mut reg) = allowed_media_files().lock() else {
+        return 0;
+    };
+    let count = reg.grants.len();
+    reg.grants.clear();
+    reg.raw_to_key.clear();
+    count
+}
+
 fn is_granted_media_file(path: &Path) -> bool {
-    let Some(key) = canonical_key(path) else {
+    let Some((key, canon)) = canonical_key(path) else {
+        // File disappeared, was renamed, or became a symlink — revoke any stale grant immediately
+        revoke_media_file(path);
         return false;
     };
-    let Ok(files) = allowed_media_files().lock() else {
+    let Ok(reg) = allowed_media_files().lock() else {
         return false;
     };
-    files.contains(&key)
+    match reg.grants.get(&key) {
+        Some(granted_canon) => normalize_path_key(granted_canon) == normalize_path_key(&canon),
+        None => false,
+    }
+}
+
+#[tauri::command]
+fn revoke_media(path: String) -> bool {
+    revoke_media_file(Path::new(&path))
+}
+
+#[tauri::command]
+fn revoke_all_media() -> usize {
+    revoke_all_media_files()
 }
 
 #[tauri::command]
@@ -1269,6 +1350,9 @@ fn is_safe_media_path(path: &str) -> bool {
     if path.bytes().any(|b| b < 0x20 || b == 0x7f) {
         return false;
     }
+    if path.starts_with(r"\\?\") || path.starts_with(r"\\.\") {
+        return false;
+    }
     if path.split(['/', '\\']).any(|seg| seg == "..") {
         return false;
     }
@@ -1287,6 +1371,17 @@ fn read_granted_media_bytes(path: &str) -> Result<Vec<u8>, String> {
         return Err("read_media rejected: unsupported media path".into());
     }
     let p = Path::new(path);
+    match std::fs::symlink_metadata(p) {
+        Ok(sym) if sym.file_type().is_symlink() => {
+            revoke_media_file(p);
+            return Err("read_media rejected: symlink targets are not permitted".into());
+        }
+        Err(_) => {
+            revoke_media_file(p);
+            return Err("read_media rejected: file not found or grant revoked".into());
+        }
+        Ok(_) => {}
+    }
     if !is_granted_media_file(p) {
         return Err("read_media rejected: file not explicitly selected via picker".into());
     }
@@ -1420,6 +1515,8 @@ fn main() {
             sg_recorder_toggle,
             pick_media,
             read_media,
+            revoke_media,
+            revoke_all_media,
             load_persistent_trial_vault,
             save_persistent_trial_vault,
         ])
@@ -1476,6 +1573,79 @@ mod security_tests {
         // Unpicked sibling in the exact same directory MUST be rejected
         let err = read_granted_media_bytes(&sibling.to_string_lossy()).unwrap_err();
         assert!(err.contains("not explicitly selected"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn media_grant_revokes_on_delete_rename_device_switch_and_symlink_escape() {
+        let dir = std::env::temp_dir().join(format!(
+            "soundgig_media_revoke_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let track_a = dir.join("track_a.mp3");
+        let track_b = dir.join("track_b.mp3");
+        let renamed = dir.join("track_a_renamed.mp3");
+        std::fs::write(&track_a, b"ID3trackA").unwrap();
+        std::fs::write(&track_b, b"ID3trackB").unwrap();
+
+        // 1. Grant and read succeeds
+        assert!(grant_media_file(&track_a));
+        assert_eq!(
+            read_granted_media_bytes(&track_a.to_string_lossy()).unwrap(),
+            b"ID3trackA"
+        );
+
+        // 2. Rename revokes access for both old path and new unpicked name
+        std::fs::rename(&track_a, &renamed).unwrap();
+        assert!(read_granted_media_bytes(&track_a.to_string_lossy()).is_err());
+        assert!(read_granted_media_bytes(&renamed.to_string_lossy()).is_err());
+
+        // 3. Re-creating a file at the old path must STILL be rejected because the grant was revoked
+        std::fs::write(&track_a, b"ID3impostor").unwrap();
+        assert!(
+            read_granted_media_bytes(&track_a.to_string_lossy()).is_err(),
+            "Recreated file at previously revoked path must require fresh picker grant"
+        );
+
+        // 4. Explicit single-file revocation & device/bank-switch revoke_all_media_files()
+        assert!(grant_media_file(&track_a));
+        assert!(grant_media_file(&track_b));
+        assert!(revoke_media_file(&track_a));
+        assert!(read_granted_media_bytes(&track_a.to_string_lossy()).is_err());
+        assert_eq!(
+            read_granted_media_bytes(&track_b.to_string_lossy()).unwrap(),
+            b"ID3trackB"
+        );
+        assert!(revoke_all_media_files() >= 1);
+        assert!(read_granted_media_bytes(&track_b.to_string_lossy()).is_err());
+
+        // 5. Traversal & Windows device-namespace escape attempts must be rejected
+        assert!(!is_safe_media_path(r"\\?\C:\music\track.mp3"));
+        assert!(!is_safe_media_path(r"\\.\C:\music\track.mp3"));
+        let traversal = format!("{}/../{}", dir.display(), "track_b.mp3");
+        assert!(read_granted_media_bytes(&traversal).is_err());
+
+        // 6. Symlink target rejection (tested whenever OS allows symlink creation)
+        let link_path = dir.join("escape_link.mp3");
+        #[cfg(unix)]
+        let symlink_res = std::os::unix::fs::symlink(&track_b, &link_path);
+        #[cfg(windows)]
+        let symlink_res = std::os::windows::fs::symlink_file(&track_b, &link_path);
+        if symlink_res.is_ok() {
+            assert!(
+                !grant_media_file(&link_path),
+                "Symlink file must never be granted"
+            );
+            let sym_err = read_granted_media_bytes(&link_path.to_string_lossy()).unwrap_err();
+            assert!(
+                sym_err.contains("symlink"),
+                "Expected symlink rejection, got: {sym_err}"
+            );
+        }
 
         let _ = std::fs::remove_dir_all(&dir);
     }

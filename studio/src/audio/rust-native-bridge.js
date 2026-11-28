@@ -29,13 +29,45 @@ const DRONE_NOTE_MAP = {
   B: 47,
 };
 
+export const ALLOWED_NATIVE_COMMANDS = new Set([
+  "sg_show_window",
+  "sg_note_on",
+  "sg_note_off",
+  "sg_sustain",
+  "sg_sostenuto",
+  "sg_soft_pedal",
+  "sg_pitch_bend",
+  "sg_mod_wheel",
+  "sg_expression",
+  "sg_filter_cutoff",
+  "sg_panic",
+  "sg_play_bank_note",
+  "sg_stop_bank_note",
+  "sg_stop_one_shots",
+  "sg_sync_patch",
+  "sg_sync_fx",
+  "sg_set_master_volume",
+  "sg_set_drone",
+  "sg_set_performance",
+  "sg_telemetry",
+  "sg_list_devices",
+  "sg_set_audio_device",
+  "sg_set_midi_device",
+  "sg_recorder_toggle",
+  "pick_media",
+  "read_media",
+  "revoke_media",
+  "revoke_all_media",
+  "load_persistent_trial_vault",
+  "save_persistent_trial_vault",
+]);
+
 function getTauriInvoke() {
   if (typeof window === "undefined") return null;
-  return (
-    window.__TAURI__?.core?.invoke ||
-    window.__TAURI_INTERNALS__?.invoke ||
-    null
-  );
+  // S-1: withGlobalTauri is disabled; route exclusively via internal Tauri v2 IPC.
+  return typeof window.__TAURI_INTERNALS__?.invoke === "function"
+    ? window.__TAURI_INTERNALS__.invoke
+    : null;
 }
 
 function getAndroidBridge() {
@@ -70,6 +102,10 @@ class RustNativeBridge {
   }
 
   _invoke(cmd, args) {
+    if (typeof cmd !== "string" || !ALLOWED_NATIVE_COMMANDS.has(cmd)) {
+      console.warn(`[SoundGig Native Bridge] Blocked non-allowlisted command: ${String(cmd)}`);
+      return Promise.resolve(null);
+    }
     const tauriFn = getTauriInvoke();
     if (tauriFn) {
       return tauriFn(cmd, args).catch((err) => {
