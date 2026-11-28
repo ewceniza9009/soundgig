@@ -52,6 +52,7 @@ A major production-hardening release across the native Rust DSP core, Windows Ta
 
 ### 🖥️ Performance, Accessibility & Workstation Polish
 - **Event-Driven HUD & Keyed Updates** — Replaced full-DOM HUD re-renders and high-frequency polling with cached DOM references and keyed updates ([docs/perf-baseline.md](docs/perf-baseline.md)).
+- **Tactile MPC Drum Pad Grid** — Color-coded 4-column tablet-friendly drum pad layout (Kick, Snare/Clap, Hats, Toms, Cymbals, Percussion) across all 16 drum kits (`RX7 1987`, `ROOM 88`, `ROOM 55`, `TR-909`, `MTH` & `STUDIO`) with instant multi-touch trigger feedback and full vintage low-rate sample support.
 - **Keyboard Navigation, ARIA & Shortcuts Modal** — Full roving `tabindex` keyboard playability, `Escape` release/dismiss, screen-reader live announcements ([docs/accessibility-audit.md](docs/accessibility-audit.md)), and the new `?` Keyboard Shortcuts reference modal.
 
 ### 🔒 Security, Reproducible Builds & Engineering Docs
