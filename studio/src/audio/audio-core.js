@@ -227,6 +227,16 @@ export class AudioCore {
   // Watchdog: browsers suspend/interrupt audio on tab switch/bluetooth changes and it
   // never comes back on its own (total silence that feels like a crash)
   now() {
+    // In native Rust mode, AudioContext is suspended by design and may resume
+    // asynchronously if initialized later (e.g. FX Rack UI). Always stay on the
+    // monotonic performance.now() clock in native mode so schedulers and the
+    // Session Clip Looper never suffer a backwards clock jump.
+    if (
+      rustBridge.enabled ||
+      (typeof window !== "undefined" && window.__SOUNDGIG_NATIVE__)
+    ) {
+      return performance.now() / 1000;
+    }
     if (this.ctx && this.ctx.state === "running") {
       return this.ctx.currentTime;
     }

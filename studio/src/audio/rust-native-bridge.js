@@ -817,6 +817,9 @@ class RustNativeBridge {
             try {
               mleRef.onNoteChangeCallback?.(midiNote, isDown, isDown ? 96 : 0);
             } catch (e) {}
+            try {
+              mleRef._onHardwareMidiNote?.(midiNote, isDown, isDown ? 96 : 0);
+            } catch (e) {}
             if (mleRef._noteHooks) {
               for (const hook of mleRef._noteHooks) {
                 try {
@@ -834,11 +837,14 @@ class RustNativeBridge {
       this.wakeTelemetry();
     }
 
-    // 2. Mirror hardware Sustain pedal state back to UI sustain LED/button
+    // 2. Mirror hardware Sustain pedal state back to UI sustain LED/button & looper
     if (t.sustainEvent === 0 || t.sustainEvent === 1) {
       const down = t.sustainEvent === 1;
       if (this._engineRef) {
         this._engineRef.sustainPedalActive = down;
+        try {
+          this._engineRef._onHardwareMidiSustain?.(down);
+        } catch (e) {}
         try {
           this._engineRef.onSustainChangeCallback?.(down);
         } catch (e) {}

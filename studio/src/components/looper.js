@@ -74,7 +74,13 @@ export class ClipLooper {
       id,
       state: "empty",
       events: [],
+      resolvedEvents: [],
       activeNotes: new Set(),
+      soundingNotes: new Set(),
+      timers: new Set(),
+      playToken: 0,
+      progressTimer: null,
+      iterStart: 0,
       refill: null,
       nextIterStart: 0,
       loopLen: 0,
@@ -481,11 +487,38 @@ export class ClipLooper {
         const offset = audioCore.now() - this.recordStartTime;
         if (offset >= 0) {
           const track = this.tracks[this.recordingTrackId];
-          track.events.push({ type: "sustain", down, time: offset });
+          track.events.push({ type: "sustain", down: !!down, time: offset });
           if (track.events.length > this.MAX_EVENTS_PER_TRACK) {
             track.events = track.events.slice(-this.MAX_EVENTS_PER_TRACK);
           }
         }
+      }
+    };
+
+    // Capture hardware USB MIDI notes & sustain pedal events coming from Rust telemetry
+    multiLayerEngine._onHardwareMidiNote = (note, isDown, vel) => {
+      if (this.recordingTrackId === null) return;
+      const offset = audioCore.now() - this.recordStartTime;
+      if (offset < 0) return;
+      const track = this.tracks[this.recordingTrackId];
+      if (isDown) {
+        track.events.push({ type: "on", note, vel: vel || 96, time: offset });
+      } else {
+        track.events.push({ type: "off", note, time: offset });
+      }
+      if (track.events.length > this.MAX_EVENTS_PER_TRACK) {
+        track.events = track.events.slice(-this.MAX_EVENTS_PER_TRACK);
+      }
+    };
+
+    multiLayerEngine._onHardwareMidiSustain = (down) => {
+      if (this.recordingTrackId === null) return;
+      const offset = audioCore.now() - this.recordStartTime;
+      if (offset < 0) return;
+      const track = this.tracks[this.recordingTrackId];
+      track.events.push({ type: "sustain", down: !!down, time: offset });
+      if (track.events.length > this.MAX_EVENTS_PER_TRACK) {
+        track.events = track.events.slice(-this.MAX_EVENTS_PER_TRACK);
       }
     };
   }
@@ -684,21 +717,23 @@ export class ClipLooper {
       return;
     }
 
-    // 1) Loop length.
+    // 1) Loop length — never round DOWN below the actual played phrase.
     let loopLen = elapsed;
     if (this.snapToBeats) {
       const beat = this.beatSec();
-      const beats = Math.max(1, Math.round(elapsed / beat));
+      const beats = Math.max(1, Math.ceil(Math.max(0.01, elapsed - 0.05) / beat));
       loopLen = beats * beat;
     }
     loopLen = Math.max(loopLen, this.beatSec());
 
-    // 2) Release sustain if held at STOP.
+    const seamTime = Math.max(0.01, loopLen - this.seamGuardSec);
+
+    // 2) Release sustain if held at STOP (at seamTime so it is never trimmed out).
     const lastSus = [...track.events]
       .reverse()
       .find((e) => e.type === "sustain");
     if (lastSus && lastSus.down) {
-      track.events.push({ type: "sustain", down: false, time: loopLen });
+      track.events.push({ type: "sustain", down: false, time: seamTime });
     }
 
     // 3) Close open notes 30ms before seam.
@@ -711,7 +746,7 @@ export class ClipLooper {
       track.events.push({
         type: "off",
         note,
-        time: Math.max(0, loopLen - 0.03),
+        time: seamTime,
       });
     });
 
@@ -733,16 +768,84 @@ export class ClipLooper {
     });
     track.events = cleaned;
 
-    // 5) Trim to loop.
+    // 5) Trim to loop (inclusive of seamTime).
     track.events = track.events.filter((e) => e.time < loopLen);
 
     // 6) Sort.
     track.events.sort((a, b) => a.time - b.time);
 
     track.loopLen = Math.round(loopLen * 1000) / 1000;
+    // 7) Resolve sustain pedal into exact effective note-off timestamps so
+    //    both Native Rust and WebAudio playback preserve sustain 100% faithfully
+    //    without colliding with the live keyboard's sustain pedal.
+    track.resolvedEvents = this._resolvePlaybackEvents(
+      track.events,
+      track.loopLen,
+      track.initialSustain,
+    );
     track.state = "playing";
     this.startPlayback(trackId);
     this.updateTrackUi(trackId);
+  }
+
+  /**
+   * Convert raw recorded events (`on`, `off`, `sustain`) into a resolved
+   * playback list (`on`, `off`) where any note released while the sustain
+   * pedal is down is held until the sustain pedal releases (or loop seam).
+   */
+  _resolvePlaybackEvents(events, loopLen, initialSustain = false) {
+    const seamTime = Math.max(0.01, loopLen - this.seamGuardSec);
+    let sustainDown = !!initialSustain;
+    const heldKeys = new Set();
+    const sustainedNotes = new Set();
+    const resolved = [];
+
+    for (const e of events) {
+      const t = Math.max(0, Math.min(seamTime, e.time));
+      if (e.type === "on") {
+        // Re-striking a note that is already ringing under sustain: remove from
+        // sustained set so the new strike owns its release.
+        sustainedNotes.delete(e.note);
+        heldKeys.add(e.note);
+        resolved.push({ type: "on", note: e.note, vel: e.vel, time: t });
+      } else if (e.type === "off") {
+        heldKeys.delete(e.note);
+        if (sustainDown) {
+          sustainedNotes.add(e.note);
+        } else {
+          resolved.push({ type: "off", note: e.note, time: t });
+        }
+      } else if (e.type === "sustain") {
+        const nextDown = !!e.down;
+        if (sustainDown && !nextDown) {
+          // Pedal lifted: release every note that was held only by sustain.
+          sustainedNotes.forEach((note) => {
+            if (!heldKeys.has(note)) {
+              resolved.push({ type: "off", note, time: t });
+            }
+          });
+          sustainedNotes.clear();
+        }
+        sustainDown = nextDown;
+      }
+    }
+
+    // Flush any notes still held or sustained at the loop seam so they never
+    // hang across iterations.
+    const remaining = new Set([...heldKeys, ...sustainedNotes]);
+    remaining.forEach((note) => {
+      resolved.push({ type: "off", note, time: seamTime });
+    });
+
+    // Sort by time; at identical timestamps put `off` before `on` so a
+    // re-trigger is never immediately silenced by a simultaneous release.
+    resolved.sort((a, b) => {
+      if (a.time !== b.time) return a.time - b.time;
+      if (a.type === b.type) return 0;
+      return a.type === "off" ? -1 : 1;
+    });
+
+    return resolved;
   }
 
   // ──────────────────────────────────────────────────────────────────────
@@ -798,7 +901,14 @@ export class ClipLooper {
     }
 
     const loopLen = track.loopLen > 0 ? track.loopLen : this.barSec();
-    const events = track.events.slice();
+    if (!Array.isArray(track.resolvedEvents) || track.resolvedEvents.length === 0) {
+      track.resolvedEvents = this._resolvePlaybackEvents(
+        track.events,
+        loopLen,
+        track.initialSustain,
+      );
+    }
+    const events = track.resolvedEvents.slice();
     const preset = track.preset;
 
     // Push the frozen preset FX + gains into this track's dedicated buses.
@@ -810,63 +920,68 @@ export class ClipLooper {
       const sum = (preset.layers || [])
         .map((l, i) => `${i}:${l && l.enabled ? l.inst : "off"}@${l && typeof l.gain === "number" ? l.gain.toFixed(2) : "0"}`)
         .join(" ");
-      console.log(`[Looper] playback start: track ${trackId}, combi=${!!preset.isCombiMode}, loop=${loopLen.toFixed(2)}s — ${sum}`);
+      console.log(`[Looper] playback start: track ${trackId}, combi=${!!preset.isCombiMode}, loop=${loopLen.toFixed(2)}s, events=${events.length} — ${sum}`);
     } catch (e) {}
 
+    const token = ++track.playToken;
     const lead = Math.min(
       this.startLeadSec,
       noteScheduler.scheduleAheadSec * 0.5,
     );
-    track.nextIterStart = audioCore.now() + lead;
+    track.iterStart = audioCore.now() + lead;
+    track.nextIterStart = track.iterStart;
 
-    const scheduleIter = () => {
-      if (track.state !== "playing") return;
-
-      while (
-        track.nextIterStart <
-        audioCore.now() + noteScheduler.scheduleAheadSec
-      ) {
-        // Start every iteration from a neutral sustain state so a clip that was
-        // recorded with the pedal UP never inherits a leftover sustain flag
-        // (each looper bus keeps its own sticky sustainActive bit once set).
-        const pcmReset = multiLayerEngine.pcmEngine;
-        if (pcmReset && typeof pcmReset.setLooperTrackSustain === "function") {
-          pcmReset.setLooperTrackSustain(trackId, !!track.initialSustain);
-        }
-
-        events.forEach((e) => {
-          let eventTime = e.time;
-
-          if (e.type === "off" && eventTime > 0) {
-            const distToSeam = loopLen - eventTime;
-            if (distToSeam >= 0 && distToSeam < this.seamGuardSec) {
-              eventTime = Math.max(0, eventTime - this.seamGuardSec);
-            }
-          }
-          const at = track.nextIterStart + eventTime;
-
-          if (e.type === "on") {
-            this._playLooperEvent(trackId, preset, e.note, e.vel, at);
-            track.activeNotes.add(e.note);
-          } else if (e.type === "off") {
-            this._stopLooperEvent(trackId, preset, e.note, at);
-            track.activeNotes.delete(e.note);
-          } else if (e.type === "sustain") {
-            // Sustain handled per-bus inside the engine; hook if present.
-            const pcm = multiLayerEngine.pcmEngine;
-            if (pcm && typeof pcm.setLooperTrackSustain === "function") {
-              pcm.setLooperTrackSustain(trackId, e.down, at);
-            }
-          }
-        });
-        track.nextIterStart += loopLen;
-      }
+    const scheduleTrackTimer = (delayMs, fn) => {
+      const id = setTimeout(() => {
+        track.timers.delete(id);
+        if (track.state !== "playing" || track.playToken !== token) return;
+        fn();
+      }, Math.max(0, delayMs));
+      track.timers.add(id);
+      return id;
     };
 
-    track.refill = scheduleIter;
-    noteScheduler.addRefill(track.refill);
-    scheduleIter();
-    noteScheduler.start();
+    const scheduleOneIteration = (iterStartSec) => {
+      if (track.state !== "playing" || track.playToken !== token) return;
+      track.iterStart = iterStartSec;
+
+      const now = audioCore.now();
+      events.forEach((e) => {
+        const at = iterStartSec + e.time;
+        const delayMs = Math.max(0, (at - now) * 1000);
+        scheduleTrackTimer(delayMs, () => {
+          if (e.type === "on") {
+            track.soundingNotes.add(e.note);
+            track.activeNotes.add(e.note);
+            this._playLooperEvent(trackId, preset, e.note, e.vel, 0);
+          } else if (e.type === "off") {
+            track.soundingNotes.delete(e.note);
+            track.activeNotes.delete(e.note);
+            this._stopLooperEvent(trackId, preset, e.note, 0);
+          }
+        });
+      });
+
+      const nextStartSec = iterStartSec + loopLen;
+      track.nextIterStart = nextStartSec;
+      const nextDelayMs = Math.max(10, (nextStartSec - audioCore.now()) * 1000);
+      scheduleTrackTimer(nextDelayMs, () => {
+        scheduleOneIteration(nextStartSec);
+      });
+    };
+
+    scheduleOneIteration(track.iterStart);
+
+    // Smoothly animate the track progress bar while playing.
+    const progressEl = document.getElementById(`slot-progress-${trackId}`);
+    if (progressEl && loopLen > 0) {
+      track.progressTimer = setInterval(() => {
+        if (track.state !== "playing" || track.playToken !== token) return;
+        const pos = Math.max(0, audioCore.now() - track.iterStart);
+        const pct = Math.min(100, ((pos % loopLen) / loopLen) * 100);
+        progressEl.style.width = `${pct.toFixed(1)}%`;
+      }, 50);
+    }
   }
 
   _playLooperEvent(trackId, preset, midiNote, velocity, at) {
@@ -889,9 +1004,8 @@ export class ClipLooper {
           const effectiveGain = (typeof L.gain === "number" ? L.gain : 1.0) * layerNorm * this.looperGain;
           const va = multiLayerEngine.getVaEngineFor(prog, effectiveGain, slot);
           if (va && typeof va.noteOn === "function") {
-            const ctx = audioCore.ctx;
-            const now = ctx ? ctx.currentTime : 0;
-            const delaySec = Math.max(0, at - now);
+            const now = audioCore.now();
+            const delaySec = at > 0 ? Math.max(0, at - now) : 0;
             if (delaySec > 0.005) {
               setTimeout(() => {
                 const trk = this.tracks[trackId];
@@ -954,9 +1068,8 @@ export class ClipLooper {
         if (prog && typeof multiLayerEngine.getVaEngineFor === "function") {
           const va = multiLayerEngine.getVaEngineFor(prog, L.gain || 1.0, slot);
           if (va && typeof va.noteOff === "function") {
-            const ctx = audioCore.ctx;
-            const now = ctx ? ctx.currentTime : 0;
-            const delaySec = Math.max(0, at - now);
+            const now = audioCore.now();
+            const delaySec = at > 0 ? Math.max(0, at - now) : 0;
             if (delaySec > 0.005) {
               setTimeout(() => {
                 va.noteOff(transposed, 0);
@@ -982,6 +1095,23 @@ export class ClipLooper {
   stopPlayback(trackId) {
     const track = this.tracks[trackId];
 
+    // Invalidate any in-flight callbacks and cancel every pending timer for this track.
+    track.playToken++;
+    if (track.timers) {
+      for (const id of track.timers) {
+        clearTimeout(id);
+      }
+      track.timers.clear();
+    }
+    if (track.progressTimer) {
+      clearInterval(track.progressTimer);
+      track.progressTimer = null;
+    }
+    const progressEl = document.getElementById(`slot-progress-${trackId}`);
+    if (progressEl) {
+      progressEl.style.width = "0%";
+    }
+
     if (track.refill) {
       noteScheduler.removeRefill(track.refill);
       track.refill = null;
@@ -990,8 +1120,12 @@ export class ClipLooper {
     // Cancel any events this track had scheduled.
     noteScheduler.discard("looper-" + trackId);
 
-    // Release every note that is currently open on this track (both VA and PCM).
-    track.activeNotes.forEach((note) => {
+    // Release every note that is currently sounding on this track (both VA and PCM).
+    const toRelease = new Set([
+      ...(track.soundingNotes || []),
+      ...(track.activeNotes || []),
+    ]);
+    toRelease.forEach((note) => {
       for (let slot = 0; slot < 4; slot++) {
         const L = track.preset?.layers?.[slot];
         if (!L) continue;
@@ -1013,7 +1147,7 @@ export class ClipLooper {
           const pcm = multiLayerEngine.pcmEngine;
           if (pcm) {
             try {
-              pcm.stopLooperNote(trackId, slot, L.inst, transposed);
+              pcm.stopLooperNote(trackId, slot, L.inst, transposed, 0);
             } catch (e) {}
           }
         }
@@ -1029,6 +1163,7 @@ export class ClipLooper {
         pcm.setLooperTrackSustain(trackId, false);
       }
     }
+    if (track.soundingNotes) track.soundingNotes.clear();
     track.activeNotes.clear();
   }
 
@@ -1046,6 +1181,7 @@ export class ClipLooper {
     }
     track.pinnedInsts = null;
     track.events = [];
+    track.resolvedEvents = [];
     track.loopLen = 0;
     track.preset = null;
     track.state = "empty";

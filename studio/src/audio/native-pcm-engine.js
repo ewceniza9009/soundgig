@@ -2093,10 +2093,7 @@ export class NativePcmEngine {
     if (trackIndex < 0 || trackIndex > 3) return null;
     if (layerSlot < 0 || layerSlot > 3) return null;
     if (typeof window !== "undefined" && window.__SOUNDGIG_NATIVE__ && window.rustBridge) {
-      const ctxNow =
-        this.ctx && this.ctx.state === "running"
-          ? this.ctx.currentTime
-          : performance.now() / 1000;
+      const ctxNow = performance.now() / 1000;
       return window.rustBridge.playBankNote(
         instId,
         midiNote,
@@ -2123,10 +2120,7 @@ export class NativePcmEngine {
     if (trackIndex < 0 || trackIndex > 3) return;
     if (layerSlot < 0 || layerSlot > 3) return;
     if (typeof window !== "undefined" && window.__SOUNDGIG_NATIVE__ && window.rustBridge) {
-      const ctxNow =
-        this.ctx && this.ctx.state === "running"
-          ? this.ctx.currentTime
-          : performance.now() / 1000;
+      const ctxNow = performance.now() / 1000;
       window.rustBridge.stopBankNote(midiNote, when, ctxNow);
       return;
     }

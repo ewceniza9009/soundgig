@@ -1089,7 +1089,7 @@ impl Engine {
                     let sample_dur_s =
                         sample.meta.frames as f32 / sample.meta.sample_rate.max(8000) as f32;
                     let max_hold_s = if has_loop {
-                        2.6
+                        16.0
                     } else {
                         (sample_dur_s + 0.15).clamp(0.5, 32.0)
                     };
