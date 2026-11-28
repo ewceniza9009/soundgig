@@ -250,7 +250,8 @@ export class TritonWorkstationUI {
         <!-- Triton Top Header Bar -->
         <div class="triton-top-header">
           <div class="korg-badge">
-            <span class="korg-logo-text">MIDIKEY</span>
+            <span class="korg-logo-text">SOUNDGIG</span>
+            <span class="korg-dev-credit">by @ewceniza</span>
           </div>
 
           <!-- Realtime Controls 1-4 -->

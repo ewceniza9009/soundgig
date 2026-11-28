@@ -834,11 +834,8 @@ export class GigHudUI {
         <header class="gig-hud-bar">
           <!-- LEFT: Brand & Live Performance Readout + Stacks Selector -->
           <div class="hud-section hud-left-group">
-            <div class="brand-logo" title="SoundGig Studio — dev @ewceniza">
-            <div class="brand-logo" title="SoundGig Studio — by @ewceniza">
-              <div class="brand-logo-main"><span class="logo-accent">SOUNDGIG</span><span class="brand-sub"> PRO</span></div>
-              <span class="brand-dev-credit">dev @ewceniza</span>
-              <span class="brand-dev-credit">by @ewceniza</span>
+            <div class="brand-logo">
+              <span class="logo-accent">SOUNDGIG</span><span class="brand-sub"> PRO</span>
             </div>
 
             <!-- Integrated Master Sound Cockpit (Touch-friendly, zero collisions) -->

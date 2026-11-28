@@ -269,24 +269,11 @@ body.piano-collapsed .keyboard-controls-bar {
 
 /* Brand Logo */
 .brand-logo {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  line-height: 1.05;
   font-size: 0.85rem;
   font-weight: 900;
   letter-spacing: 0.5px;
   color: #ffffff;
   white-space: nowrap;
-}
-
-.brand-dev-credit {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.48rem;
-  font-weight: 600;
-  letter-spacing: 0.35px;
-  color: rgba(148, 163, 184, 0.78);
-  margin-top: 1px;
 }
 
 .logo-accent {
