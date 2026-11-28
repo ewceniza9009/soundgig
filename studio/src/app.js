@@ -546,15 +546,15 @@ class MidiKeyEliteApp {
       if (audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
       rustBridge.setMasterVolumePct(multiLayerEngine.settings?.masterVolumePct ?? 80);
 
-      // Forward live FX Rack knob/slider/toggle adjustments straight to Rust DSP
+      // Forward live FX Rack knob/slider/toggle adjustments straight to Rust DSP (bubble phase after handlers!)
       const fxMount = document.getElementById("fx-rack-mount");
       if (fxMount) {
         const pushFx = () => {
           if (audioCore.fxRack) rustBridge.queueFxSync(audioCore.fxRack);
         };
-        fxMount.addEventListener("input", pushFx, true);
-        fxMount.addEventListener("change", pushFx, true);
-        fxMount.addEventListener("click", pushFx, true);
+        fxMount.addEventListener("input", pushFx, false);
+        fxMount.addEventListener("change", pushFx, false);
+        fxMount.addEventListener("click", pushFx, false);
       }
     }
 

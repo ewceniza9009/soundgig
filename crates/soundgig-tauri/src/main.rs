@@ -805,13 +805,17 @@ fn sg_set_audio_device(
     eng: State<'_, EngineState>,
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<DeviceListDto, String> {
+    let safe_buffer_frames = match buffer_frames {
+        128 | 256 | 512 | 1024 => buffer_frames,
+        _ => 0,
+    };
     let mut b = backend.lock().map_err(|e| e.to_string())?;
-    let (new_handle, new_sr) = b.audio.restart(device, buffer_frames)?;
+    let (new_handle, new_sr) = b.audio.restart(device, safe_buffer_frames)?;
     let actual_name = b.audio.device_name.clone();
     b.sample_rate = new_sr;
-    b.buffer_frames = buffer_frames;
+    b.buffer_frames = safe_buffer_frames;
     b.settings.selected_output = Some(actual_name.clone());
-    b.settings.buffer_frames = buffer_frames;
+    b.settings.buffer_frames = safe_buffer_frames;
     b.settings.save();
 
     // Swap fast lock-free handle

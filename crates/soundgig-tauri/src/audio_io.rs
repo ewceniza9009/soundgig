@@ -65,9 +65,13 @@ pub fn start_audio_output(
     let render_us = Arc::new(AtomicU32::new(0));
     let render_us_rt = Arc::clone(&render_us);
 
+    let safe_frames = match buffer_frames {
+        128 | 256 | 512 | 1024 => buffer_frames,
+        _ => 0,
+    };
     let err_fn = |err| log::error!("Audio stream error: {err}");
-    // Pre-allocate generous scratch buffer so the WASAPI RT callback never allocates.
-    let prealloc_samples = (buffer_frames as usize).max(4096) * 2;
+    // Pre-allocate bounded scratch buffer so the WASAPI RT callback never allocates.
+    let prealloc_samples = (safe_frames as usize).clamp(4096, 16384) * 2;
 
     let stream = match supported.sample_format() {
         SampleFormat::F32 => {

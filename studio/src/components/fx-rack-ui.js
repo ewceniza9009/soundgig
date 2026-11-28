@@ -5,6 +5,7 @@
 
 import { audioCore } from "../audio/audio-core.js";
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
+import { rustBridge } from "../audio/rust-native-bridge.js";
 
 /**
  * Formats a knob value for its unit, shared by both the global sync path
@@ -762,6 +763,10 @@ export class FxRackUI {
         fx.masterEq.setHighGain(val);
         break;
     }
+
+    if (rustBridge.enabled) {
+      rustBridge.queueFxSync(fx);
+    }
   }
 
   bindToggles() {
@@ -805,6 +810,9 @@ export class FxRackUI {
         if (dev === "reverb") fx.reverb?.setBypass(bypassed);
         if (dev === "tape-sat") fx.tapeSat?.setBypass(bypassed);
         if (dev === "eq") fx.masterEq?.setBypass(bypassed);
+        if (rustBridge.enabled) {
+          rustBridge.queueFxSync(fx);
+        }
       };
 
       btn.addEventListener("touchstart", handleToggle, { passive: false });
@@ -838,6 +846,9 @@ export class FxRackUI {
       if (audioCore.fxRack) {
         audioCore.fxRack.rotary.toggleSpeed();
         rotaryBtn.innerText = `SPEED: ${audioCore.fxRack.rotary.speedMode.toUpperCase()}`;
+        if (rustBridge.enabled) {
+          rustBridge.queueFxSync(audioCore.fxRack);
+        }
       }
     };
     rotaryBtn?.addEventListener("touchstart", handleRotary, { passive: false });

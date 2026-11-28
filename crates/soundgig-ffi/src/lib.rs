@@ -25,7 +25,9 @@ struct CachedBank {
 }
 
 pub struct SgEngine {
-    engine: Engine,
+    /// Owned exclusively by the single Oboe audio render callback thread; wrapped in `UnsafeCell`
+    /// so `soundgig_engine_render` never creates `&mut SgEngine` aliasing concurrent JNI `&SgEngine` calls.
+    engine: std::cell::UnsafeCell<Engine>,
     handle: EngineHandle,
     cache: Mutex<HashMap<String, CachedBank>>,
     available_banks: Mutex<Vec<String>>,
@@ -183,7 +185,7 @@ fn va_from_spec(spec: &StudioVaSpec) -> VaPatchConfig {
 pub extern "C" fn soundgig_engine_create(sample_rate: f32) -> *mut SgEngine {
     let (engine, handle) = Engine::new(sample_rate.max(8000.0));
     let boxed = Box::new(SgEngine {
-        engine,
+        engine: std::cell::UnsafeCell::new(engine),
         handle,
         cache: Mutex::new(HashMap::new()),
         available_banks: Mutex::new(Vec::new()),
@@ -215,9 +217,9 @@ pub unsafe extern "C" fn soundgig_engine_render(
     if ptr.is_null() || out_interleaved.is_null() || frames == 0 {
         return;
     }
-    let sg = &mut *ptr;
+    let sg = &*ptr;
     let slice = std::slice::from_raw_parts_mut(out_interleaved, frames as usize * 2);
-    sg.engine.render(slice);
+    (*sg.engine.get()).render(slice);
 }
 
 #[no_mangle]

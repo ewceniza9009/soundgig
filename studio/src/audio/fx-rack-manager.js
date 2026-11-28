@@ -181,6 +181,34 @@ export class FxRackManager {
       };
     });
 
+    // Also wrap Master EQ setters & bypass + every FX unit parameter setter so
+    // preset loads (Triton IFX/MFX, Combi presets, Device Rack UI) always push live FX to Rust!
+    if (rustBridge.enabled) {
+      const wrapSetters = (unit) => {
+        if (!unit) return;
+        const proto = Object.getPrototypeOf(unit);
+        for (const name of Object.getOwnPropertyNames(proto)) {
+          if (name === "setBypass" || !name.startsWith("set")) continue;
+          if (typeof unit[name] !== "function") continue;
+          const origFn = unit[name].bind(unit);
+          unit[name] = (...args) => {
+            const res = origFn(...args);
+            if (!this._bootstrapping) rustBridge.queueFxSync(this);
+            return res;
+          };
+        }
+      };
+      chain.forEach(wrapSetters);
+      wrapSetters(this.masterEq);
+      if (this.masterEq?.setBypass) {
+        const origEqBypass = this.masterEq.setBypass.bind(this.masterEq);
+        this.masterEq.setBypass = (bypassed) => {
+          origEqBypass(bypassed);
+          if (!this._bootstrapping) rustBridge.queueFxSync(this);
+        };
+      }
+    }
+
     this._flushBypassBatch = () => {
       if (this._bypassBatchQueue.length > 0) {
         this._bypassBatchQueue = [];

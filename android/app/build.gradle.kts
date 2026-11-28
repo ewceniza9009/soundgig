@@ -13,8 +13,8 @@ android {
         applicationId = "com.soundgig.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21005
-        versionName = "2.1.0.5"
+        versionCode = 21006
+        versionName = "2.1.0.6"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -26,12 +26,24 @@ android {
         }
     }
 
+    signingConfigs {
+        val ksPath = System.getenv("SOUNDGIG_KEYSTORE_FILE")
+        if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+            create("release") {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("SOUNDGIG_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("SOUNDGIG_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("SOUNDGIG_KEY_PASSWORD") ?: ""
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
-            // Sign with standard Android keystore so the release APK installs directly on devices
-            signingConfig = signingConfigs.getByName("debug")
+            // Uses env-supplied release keystore when configured; falls back to debug key for local dev builds
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

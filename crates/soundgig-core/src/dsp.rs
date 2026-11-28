@@ -194,7 +194,7 @@ impl AdsrEnv {
 // ---------------------------------------------------------------------------
 
 fn default_autopan_hz() -> f32 {
-    1.8
+    1.2
 }
 
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
@@ -322,7 +322,7 @@ impl Biquad {
         let w0 = TAU * fc / sr;
         let cos_w = w0.cos();
         let sin_w = w0.sin();
-        let alpha = sin_w * 0.7071;
+        let alpha = sin_w * std::f32::consts::FRAC_1_SQRT_2;
         let two_sqrt_a_alpha = 2.0 * a.sqrt() * alpha;
         let a0 = (a + 1.0) + (a - 1.0) * cos_w + two_sqrt_a_alpha;
         let inv = 1.0 / a0;
@@ -346,7 +346,7 @@ impl Biquad {
         let w0 = TAU * fc / sr;
         let cos_w = w0.cos();
         let sin_w = w0.sin();
-        let alpha = sin_w * 0.7071;
+        let alpha = sin_w * std::f32::consts::FRAC_1_SQRT_2;
         let two_sqrt_a_alpha = 2.0 * a.sqrt() * alpha;
         let a0 = (a + 1.0) - (a - 1.0) * cos_w + two_sqrt_a_alpha;
         let inv = 1.0 / a0;
@@ -644,25 +644,25 @@ impl MasterInsertFx {
             r = r * 0.52 + wet_r * 0.48;
         }
 
-        // 7. Stereo Suitcase Auto-Pan (X:\midikey auto-pan.js parity: gentle constant-power sway)
+        // 7. Stereo Suitcase Auto-Pan (expressive Rhodes stereo sway)
         if fx.autopan_depth > 0.005 {
-            let d = fx.autopan_depth.clamp(0.0, 1.0) * 0.38;
+            let d = fx.autopan_depth.clamp(0.0, 1.0) * 0.82;
             let hz = fx.autopan_hz.clamp(0.2, 8.0);
             self.autopan_phase = (self.autopan_phase + hz / self.sample_rate) % 1.0;
             let s = (self.autopan_phase * TAU).sin();
             let gl = 1.0 - d * 0.5 * (1.0 - s);
             let gr = 1.0 - d * 0.5 * (1.0 + s);
-            l = l * 0.5 + (l * gl) * 0.5;
-            r = r * 0.5 + (r * gr) * 0.5;
+            l *= gl;
+            r *= gr;
         }
 
-        // 8. Optical Tremolo (X:\midikey tremolo.js parity: warm sine pulse, never hard-chopping)
+        // 8. Optical Tremolo (rich musical pulse up to deep Fender optical chop)
         if fx.tremolo_depth > 0.005 {
             let d = fx.tremolo_depth.clamp(0.0, 1.0);
             let lfo = (self.trem_phase * TAU).sin();
-            let pulse = (1.0 - d * 0.25) + lfo * (d * 0.25);
-            l = l * 0.45 + (l * pulse) * 0.55;
-            r = r * 0.45 + (r * pulse) * 0.55;
+            let pulse = (1.0 - d * 0.42) + lfo * (d * 0.42);
+            l *= pulse;
+            r *= pulse;
             self.trem_phase = (self.trem_phase + fx.tremolo_hz / self.sample_rate) % 1.0;
         }
 
@@ -1061,7 +1061,7 @@ impl StereoReverb {
         }
 
         let eff_mix = mix.max(shimmer_mix * 0.65).clamp(0.0, 1.0);
-        let wet_g = eff_mix * 0.72;
+        let wet_g = eff_mix * 0.92;
         let wet_l = out_l * 0.72 + out_r * 0.28;
         let wet_r = out_r * 0.72 + out_l * 0.28;
         (l + wet_l * wet_g, r + wet_r * wet_g)

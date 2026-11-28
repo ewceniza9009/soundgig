@@ -124,7 +124,11 @@ impl MidiManager {
                         0x90 if msg.len() >= 3 => {
                             let note = msg[1] & 0x7F;
                             let vel = msg[2] & 0x7F;
-                            engine.note_on(note, vel);
+                            if vel == 0 {
+                                engine.note_off(note);
+                            } else {
+                                engine.note_on(note, vel);
+                            }
                         }
                         0x80 if msg.len() >= 3 => {
                             let note = msg[1] & 0x7F;

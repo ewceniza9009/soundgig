@@ -2,8 +2,13 @@ package com.soundgig.app
 
 import android.content.Context
 import java.io.File
+import java.io.RandomAccessFile
+import java.util.concurrent.ConcurrentHashMap
 
 object NativeAudio {
+    private val bankLocks = ConcurrentHashMap<String, Any>()
+    private val SGIG_MAGIC = byteArrayOf('S'.code.toByte(), 'G'.code.toByte(), 'I'.code.toByte(), 'G'.code.toByte(), '0'.code.toByte(), '0'.code.toByte(), '0'.code.toByte(), '1'.code.toByte())
+
     init {
         System.loadLibrary("soundgig_ffi")
         System.loadLibrary("soundgig_native")
@@ -83,36 +88,47 @@ object NativeAudio {
     }
 
     /**
-     * Extracts a single `.sgig` bank from APK assets on-demand with atomic write + `SGIG0001` magic check.
+     * Extracts a single `.sgig` bank from APK assets on-demand with per-bank synchronization,
+     * unique temp file, atomic rename, and real `SGIG0001` 8-byte header validation.
      * Instant (0ms) once validly cached on disk.
      */
     fun ensureBankExtracted(context: Context, dir: File, bankId: String, force: Boolean = false): Boolean {
         if (bankId.isBlank()) return false
         val fileName = if (bankId.endsWith(".sgig")) bankId else "$bankId.sgig"
-        val outFile = File(dir, fileName)
-        if (!force && outFile.exists() && outFile.length() > 32) {
-            return true
-        }
-        return runCatching {
-            if (!dir.exists()) dir.mkdirs()
-            val tmp = File(dir, "$fileName.tmp")
-            if (tmp.exists()) tmp.delete()
-            var copied = 0L
-            context.assets.open("banks/$fileName").use { input ->
-                tmp.outputStream().buffered(65536).use { output ->
-                    copied = input.copyTo(output, 65536)
+        val lock = bankLocks.computeIfAbsent(fileName) { Any() }
+        synchronized(lock) {
+            val outFile = File(dir, fileName)
+            if (!force && outFile.exists() && outFile.length() > 32 && hasValidSgigMagic(outFile)) {
+                return true
+            }
+            return runCatching {
+                if (!dir.exists()) dir.mkdirs()
+                val tmp = File(dir, "$fileName.${Thread.currentThread().id}.tmp")
+                if (tmp.exists()) tmp.delete()
+                var copied = 0L
+                context.assets.open("banks/$fileName").use { input ->
+                    tmp.outputStream().buffered(65536).use { output ->
+                        copied = input.copyTo(output, 65536)
+                    }
                 }
-            }
-            if (copied <= 32L) {
-                tmp.delete()
-                return@runCatching false
-            }
-            if (outFile.exists()) outFile.delete()
-            if (!tmp.renameTo(outFile)) {
-                tmp.copyTo(outFile, overwrite = true)
-                tmp.delete()
-            }
-            outFile.exists() && outFile.length() == copied
-        }.getOrDefault(false)
+                if (copied <= 32L || !hasValidSgigMagic(tmp)) {
+                    tmp.delete()
+                    return@runCatching false
+                }
+                if (outFile.exists()) outFile.delete()
+                if (!tmp.renameTo(outFile)) {
+                    tmp.copyTo(outFile, overwrite = true)
+                    tmp.delete()
+                }
+                outFile.exists() && outFile.length() == copied
+            }.getOrDefault(false)
+        }
     }
+
+    private fun hasValidSgigMagic(file: File): Boolean = runCatching {
+        if (file.length() < 8) return false
+        val hdr = ByteArray(8)
+        RandomAccessFile(file, "r").use { it.readFully(hdr) }
+        hdr.contentEquals(SGIG_MAGIC)
+    }.getOrDefault(false)
 }

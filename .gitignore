@@ -42,3 +42,6 @@ Cargo.lock
 Thumbs.db
 .vscode/
 .idea/
+
+# Local review notes
+/REVIEW_AUDIT_STATUS_v2.1.0.6.md

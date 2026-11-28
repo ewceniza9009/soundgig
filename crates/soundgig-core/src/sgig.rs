@@ -142,6 +142,9 @@ pub fn load_sgig_file(path: &Path) -> Result<LoadedBank, String> {
         .read_exact(&mut len_buf)
         .map_err(|e| format!("read header len: {e}"))?;
     let header_len = u32::from_le_bytes(len_buf) as usize;
+    if header_len == 0 || header_len > 16 * 1024 * 1024 {
+        return Err(format!("Invalid header length {header_len} in {}", path.display()));
+    }
 
     let mut json_buf = vec![0u8; header_len];
     reader
@@ -156,6 +159,30 @@ pub fn load_sgig_file(path: &Path) -> Result<LoadedBank, String> {
     let mut samples = Vec::with_capacity(meta.samples.len());
 
     for entry in &meta.samples {
+        if entry.channels == 0 || entry.channels > 2 {
+            return Err(format!(
+                "Invalid channel count {} for {} in {}",
+                entry.channels,
+                entry.name,
+                path.display()
+            ));
+        }
+        if entry.sample_rate < 8000 || entry.sample_rate > 384_000 {
+            return Err(format!(
+                "Invalid sample rate {} for {} in {}",
+                entry.sample_rate,
+                entry.name,
+                path.display()
+            ));
+        }
+        if entry.data_len > 256 * 1024 * 1024 {
+            return Err(format!(
+                "Sample payload too large ({} bytes) for {} in {}",
+                entry.data_len,
+                entry.name,
+                path.display()
+            ));
+        }
         if entry.data_offset != cur_offset {
             reader
                 .seek(SeekFrom::Start(payload_base + entry.data_offset))
@@ -178,8 +205,17 @@ pub fn load_sgig_file(path: &Path) -> Result<LoadedBank, String> {
                 decode_ima_adpcm_i16(slice, entry.channels as usize, entry.frames as usize)
             }
         };
+        let actual_frames = (pcm.len() / entry.channels as usize) as u32;
+        let mut clean_meta = entry.clone();
+        clean_meta.frames = clean_meta.frames.min(actual_frames);
+        if let (Some(ls), Some(le)) = (clean_meta.loop_start, clean_meta.loop_end) {
+            if le <= ls || le > clean_meta.frames {
+                clean_meta.loop_start = None;
+                clean_meta.loop_end = None;
+            }
+        }
         samples.push(DecodedSample {
-            meta: entry.clone(),
+            meta: clean_meta,
             pcm: Arc::new(pcm),
         });
     }

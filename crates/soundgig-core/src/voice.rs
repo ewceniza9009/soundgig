@@ -239,11 +239,20 @@ impl Voice {
         self.va_sample_rate = sample_rate.max(8000.0);
 
         self.source_kind = VoiceSourceKind::Pcm;
+        self.sample_channels = (sample.meta.channels as usize).clamp(1, 2);
+        let max_frames = sample.pcm.len() / self.sample_channels;
+        self.sample_frames = (sample.meta.frames as usize).min(max_frames);
         self.sample_pcm = Some(Arc::clone(&sample.pcm));
-        self.sample_channels = sample.meta.channels.max(1) as usize;
-        self.sample_frames = sample.meta.frames as usize;
-        self.loop_start = sample.meta.loop_start.map(|v| v as usize);
-        self.loop_end = sample.meta.loop_end.map(|v| v as usize);
+        match (sample.meta.loop_start, sample.meta.loop_end) {
+            (Some(ls), Some(le)) if (le as usize) > (ls as usize) && (le as usize) <= self.sample_frames => {
+                self.loop_start = Some(ls as usize);
+                self.loop_end = Some(le as usize);
+            }
+            _ => {
+                self.loop_start = None;
+                self.loop_end = None;
+            }
+        }
         self.pos = 0.0;
 
         let semitone_diff = played_note as f64 - sample.meta.root_note as f64;

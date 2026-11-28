@@ -24,8 +24,18 @@ impl WavRecorderTap {
     #[inline(always)]
     pub fn push_stereo(&mut self, l: f32, r: f32) {
         if let Some(ref mut tx) = self.tx {
-            let _ = tx.push(l);
-            let _ = tx.push(r);
+            // Push stereo pair atomically so L/R channels can never desynchronize on ring overflow
+            if let Ok(mut chunk) = tx.write_chunk_uninit(2) {
+                let (s1, s2) = chunk.as_mut_slices();
+                if s1.len() == 2 {
+                    s1[0].write(l);
+                    s1[1].write(r);
+                } else {
+                    s1[0].write(l);
+                    s2[0].write(r);
+                }
+                unsafe { chunk.commit_all(); }
+            }
         }
     }
 

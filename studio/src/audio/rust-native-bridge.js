@@ -506,92 +506,156 @@ class RustNativeBridge {
       typeof v === "number" && Number.isFinite(v) ? v : fallback;
 
     const reverbMix = fxRack.reverb?.enabled
-      ? num(fxRack.reverb.mix ?? fxRack.reverb.wetGain?.gain?.value, 0.28)
+      ? num(fxRack.reverb.mix, 0.28)
       : fxRack.springReverb?.enabled
-        ? num(fxRack.springReverb.mix, 0.30)
+        ? num(fxRack.springReverb.mix, 0.32)
         : fxRack.gatedReverb?.enabled
-          ? num(fxRack.gatedReverb.mix, 0.32)
+          ? num(fxRack.gatedReverb.mix, 0.35)
           : 0.0;
 
     const reverbDecaySec = fxRack.reverb?.enabled
       ? num(fxRack.reverb.decay, 2.2)
       : fxRack.springReverb?.enabled
-        ? 1.4
-        : 1.6;
-    const reverbDecayNorm = Math.max(0.15, Math.min(0.95, 0.38 + (reverbDecaySec / 6.5) * 0.55));
+        ? num(fxRack.springReverb.decay, 1.8)
+        : fxRack.gatedReverb?.enabled
+          ? Math.max(0.4, num(fxRack.gatedReverb.gateHoldMs, 350) / 300)
+          : 1.6;
+    const reverbDecayNorm = Math.max(
+      0.15,
+      Math.min(0.95, 0.38 + (reverbDecaySec / 6.5) * 0.55),
+    );
 
     const delayEnabled =
       fxRack.delay?.enabled || fxRack.slapback?.enabled || fxRack.dubEcho?.enabled;
     const delayMix = fxRack.delay?.enabled
-      ? num(fxRack.delay.mix ?? fxRack.delay.wetGain?.gain?.value, 0.25)
+      ? num(fxRack.delay.mix, 0.28)
       : fxRack.dubEcho?.enabled
-        ? num(fxRack.dubEcho.mix, 0.35)
+        ? num(fxRack.dubEcho.mix, 0.38)
         : fxRack.slapback?.enabled
-          ? num(fxRack.slapback.mix, 0.28)
+          ? num(fxRack.slapback.mix, 0.30)
           : 0.0;
+
+    // PingPongDelay stores bpm + division (beats of a whole note: 0.375 = dotted 8th)
+    const pingPongMs = (() => {
+      const bpm = Math.max(40, Math.min(240, num(fxRack.delay?.bpm, 120)));
+      const div = Math.max(0.0625, Math.min(1.5, num(fxRack.delay?.division, 0.375)));
+      return (60000 / bpm) * div * 2.0;
+    })();
     const delayMs = fxRack.delay?.enabled
-      ? num(fxRack.delay.timeSec ?? fxRack.delay.delayTime, 0.34) * 1000
+      ? pingPongMs
       : fxRack.slapback?.enabled
-        ? 115
+        ? num(fxRack.slapback.delayTime, 0.115) * 1000
         : fxRack.dubEcho?.enabled
-          ? 375
+          ? num(fxRack.dubEcho.time, 0.375) * 1000
           : 340;
     const delayFeedback = fxRack.delay?.enabled
-      ? num(fxRack.delay.feedback, 0.35)
+      ? num(fxRack.delay.feedback, 0.40)
       : fxRack.dubEcho?.enabled
         ? num(fxRack.dubEcho.feedback, 0.55)
-        : 0.25;
+        : 0.22;
+
+    const tubeMix = num(fxRack.tube?.mix, 1.0);
+    const tremDepth = num(fxRack.tremolo?.depth, 0.65) * num(fxRack.tremolo?.mix, 1.0);
+    const chorusAmt = fxRack.chorus?.enabled
+      ? num(fxRack.chorus.mix, 0.40) * (0.55 + 0.45 * num(fxRack.chorus.depth, 0.6))
+      : fxRack.flanger?.enabled
+        ? num(fxRack.flanger.mix, 0.45) * (0.55 + 0.45 * num(fxRack.flanger.depth, 0.7))
+        : 0.0;
+    const shimmerAmt = fxRack.shimmerReverb?.enabled
+      ? num(fxRack.shimmerReverb.mix, 0.45) *
+        (0.5 + 0.5 * num(fxRack.shimmerReverb.shimmerAmount, 0.8))
+      : 0.0;
+    const widthVal = fxRack.stereoWidener?.enabled
+      ? 1.0 +
+        Math.max(0, num(fxRack.stereoWidener.width, 1.5) - 0.5) *
+          0.6 *
+          num(fxRack.stereoWidener.mix, 1.0)
+      : 1.0;
+
+    // Master EQ uses lowShelf / midPeak / highShelf BiquadFilterNodes
+    const eqOn = fxRack.masterEq?.enabled !== false;
+    const eqLow = eqOn ? num(fxRack.masterEq?.lowShelf?.gain?.value, 0.0) : 0.0;
+    const eqMid = eqOn ? num(fxRack.masterEq?.midPeak?.gain?.value, 0.0) : 0.0;
+    const eqHigh = eqOn ? num(fxRack.masterEq?.highShelf?.gain?.value, 0.0) : 0.0;
+
+    // Leslie Rotary uses speedMode ("fast" | "slow" | "chorale") + mix
+    const rotaryVal = fxRack.rotary?.enabled
+      ? (() => {
+          const fast =
+            String(fxRack.rotary.speedMode || "").toLowerCase() === "fast";
+          const mix = Math.max(0.15, num(fxRack.rotary.mix, 0.75));
+          return fast ? Math.max(0.65, mix) : Math.min(0.45, 0.18 + mix * 0.25);
+        })()
+      : 0.0;
+
+    const autoPanDepth = fxRack.autopan?.enabled
+      ? num(fxRack.autopan.depth, 0.75) * num(fxRack.autopan.mix, 0.85)
+      : 0.0;
+
+    const tapeSatVal = fxRack.tapeSat?.enabled
+      ? Math.max(0.08, num(fxRack.tapeSat.drive, 0.45) * num(fxRack.tapeSat.mix, 0.85))
+      : 0.0;
+
+    const lofiVal = fxRack.vinylLoFi?.enabled
+      ? Math.max(
+          0.12,
+          num(fxRack.vinylLoFi.mix, 0.65) *
+            (0.5 + 0.5 * num(fxRack.vinylLoFi.wowDepth, 0.6)),
+        )
+      : fxRack.bitcrusher?.enabled
+        ? Math.max(
+            0.15,
+            num(fxRack.bitcrusher.mix, 0.65) *
+              (0.4 + 0.6 * (1.0 - Math.min(1, num(fxRack.bitcrusher.bits, 8) / 16))),
+          )
+        : 0.0;
+
+    const compVal = fxRack.compressor?.enabled
+      ? Math.max(
+          0.15,
+          num(fxRack.compressor.mix, 0.85) *
+            Math.min(1.0, (num(fxRack.compressor.ratio, 4) - 1) / 8 + 0.25),
+        )
+      : 0.0;
+
+    const formantVal = fxRack.talkbox?.enabled
+      ? Math.max(0.15, num(fxRack.talkbox.mix, 0.75))
+      : fxRack.autoWah?.enabled
+        ? Math.max(0.15, num(fxRack.autoWah.mix, 0.65) * 0.8)
+        : 0.0;
 
     const fxPayload = {
       drive_amount: fxRack.tube?.enabled
-        ? Math.max(0.1, Math.min(1.0, num(fxRack.tube.drive, 0.35)))
-        : 0.0,
+        ? Math.max(0.05, Math.min(1.0, num(fxRack.tube.drive, 0.45) * tubeMix))
+        : fxRack.bitcrusher?.enabled
+          ? Math.max(0.0, Math.min(0.85, num(fxRack.bitcrusher.drive, 0.25) * num(fxRack.bitcrusher.mix, 0.7)))
+          : 0.0,
       tremolo_depth: fxRack.tremolo?.enabled
-        ? Math.max(0.1, Math.min(1.0, num(fxRack.tremolo.depth, 0.45)))
+        ? Math.max(0.05, Math.min(1.0, tremDepth))
         : 0.0,
       tremolo_hz: Math.max(0.5, Math.min(14.0, num(fxRack.tremolo?.rate, 4.5))),
-      chorus_mix: fxRack.chorus?.enabled
-        ? Math.max(0.1, Math.min(1.0, num(fxRack.chorus.mix ?? fxRack.chorus.depth, 0.35)))
-        : fxRack.flanger?.enabled
-          ? 0.38
-          : 0.0,
-      delay_mix: delayEnabled ? Math.max(0, Math.min(0.85, delayMix)) : 0.0,
+      chorus_mix: Math.max(0.0, Math.min(1.0, chorusAmt)),
+      delay_mix: delayEnabled ? Math.max(0, Math.min(0.90, delayMix)) : 0.0,
       delay_ms: Math.max(40, Math.min(1500, delayMs)),
-      delay_feedback: Math.max(0, Math.min(0.82, delayFeedback)),
-      reverb_mix: Math.max(0, Math.min(0.9, reverbMix)),
+      delay_feedback: Math.max(0, Math.min(0.85, delayFeedback)),
+      reverb_mix: Math.max(0, Math.min(0.95, reverbMix)),
       reverb_decay: reverbDecayNorm,
-      shimmer_mix: fxRack.shimmerReverb?.enabled
-        ? Math.max(0.1, Math.min(0.9, num(fxRack.shimmerReverb.mix ?? fxRack.shimmerReverb.shimmer, 0.42)))
-        : 0.0,
-      stereo_width: fxRack.stereoWidener?.enabled
-        ? Math.max(1.0, Math.min(1.8, 1.0 + num(fxRack.stereoWidener.width, 0.45)))
-        : 1.0,
+      shimmer_mix: Math.max(0, Math.min(0.95, shimmerAmt)),
+      stereo_width: Math.max(1.0, Math.min(2.0, widthVal)),
       master_gain: 0.92,
-      eq_low_db: num(fxRack.masterEq?.lowFilter?.gain?.value, 0.0),
-      eq_mid_db: num(fxRack.masterEq?.midFilter?.gain?.value, 0.0),
-      eq_high_db: num(fxRack.masterEq?.highFilter?.gain?.value, 0.0),
+      eq_low_db: Math.max(-12, Math.min(12, eqLow)),
+      eq_mid_db: Math.max(-12, Math.min(12, eqMid)),
+      eq_high_db: Math.max(-12, Math.min(12, eqHigh)),
       phaser_mix: fxRack.phaser?.enabled
-        ? Math.max(0.1, Math.min(1.0, num(fxRack.phaser.mix ?? fxRack.phaser.depth, 0.45)))
+        ? Math.max(0.05, Math.min(1.0, num(fxRack.phaser.mix, 0.55)))
         : 0.0,
-      rotary_speed: fxRack.rotary?.enabled
-        ? fxRack.rotary.isFast
-          ? 0.85
-          : Math.max(0.15, Math.min(1.0, num(fxRack.rotary.speed, 0.22)))
-        : 0.0,
-      autopan_depth: fxRack.autopan?.enabled
-        ? Math.max(0.1, Math.min(1.0, num(fxRack.autopan.depth, 0.38)))
-        : 0.0,
-      autopan_hz: Math.max(0.2, Math.min(8.0, num(fxRack.autopan?.rate, 1.4))),
-      tape_sat: fxRack.tapeSat?.enabled
-        ? Math.max(0.1, Math.min(1.0, num(fxRack.tapeSat.drive ?? fxRack.tapeSat.amount, 0.35)))
-        : 0.0,
-      lofi_amount: fxRack.vinylLoFi?.enabled
-        ? Math.max(0.1, Math.min(1.0, num(fxRack.vinylLoFi.wow ?? fxRack.vinylLoFi.amount, 0.45)))
-        : fxRack.bitcrusher?.enabled
-          ? 0.4
-          : 0.0,
-      comp_amount: fxRack.compressor?.enabled ? 0.45 : 0.0,
-      formant_mix: fxRack.talkbox?.enabled ? 0.65 : 0.0,
+      rotary_speed: Math.max(0.0, Math.min(1.0, rotaryVal)),
+      autopan_depth: Math.max(0.0, Math.min(1.0, autoPanDepth)),
+      autopan_hz: Math.max(0.2, Math.min(8.0, num(fxRack.autopan?.rate, 2.1))),
+      tape_sat: Math.max(0.0, Math.min(1.0, tapeSatVal)),
+      lofi_amount: Math.max(0.0, Math.min(1.0, lofiVal)),
+      comp_amount: Math.max(0.0, Math.min(1.0, compVal)),
+      formant_mix: Math.max(0.0, Math.min(1.0, formantVal)),
     };
 
     this._invoke("sg_sync_fx", { fx: fxPayload });

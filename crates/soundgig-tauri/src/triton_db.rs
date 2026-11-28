@@ -1097,12 +1097,25 @@ pub fn instrument_trim_gain(bank_id: &str) -> f32 {
     0.88
 }
 
-/// Map a Triton/Combi instrument name or category to an available `.sgig` bank id if one matches.
+/// Strict resolver (returns `None` on unknown IDs; used by unit tests to catch unmapped instruments).
+pub fn resolve_bank_id_strict<'a>(
+    inst: &str,
+    available_ids: impl Iterator<Item = &'a str>,
+) -> Option<String> {
+    let all: Vec<&str> = available_ids.collect();
+    resolve_bank_id_inner(inst, &all, false)
+}
+
+/// Map a Triton/Combi instrument name or category to an available `.sgig` bank id (with non-silent fallback).
 pub fn resolve_bank_id<'a>(
     inst: &str,
     available_ids: impl Iterator<Item = &'a str>,
 ) -> Option<String> {
     let all: Vec<&str> = available_ids.collect();
+    resolve_bank_id_inner(inst, &all, true)
+}
+
+fn resolve_bank_id_inner(inst: &str, all: &[&str], allow_fallback: bool) -> Option<String> {
     let lower = inst.to_lowercase();
     let candidates = [
         lower.clone(),
@@ -1334,13 +1347,18 @@ pub fn resolve_bank_id<'a>(
         "sf_fx_boom_r"
     } else if lower.contains("lead") || lower.contains("saw") || lower.contains("synth") {
         "sf_x5d_layersynth"
-    } else {
+    } else if allow_fallback {
         "sf_acoustic_grand_piano"
+    } else {
+        ""
     };
     if !alias.is_empty() {
         if let Some(&hit) = all.iter().find(|&&id| id == alias) {
             return Some(hit.to_string());
         }
+    }
+    if !allow_fallback {
+        return None;
     }
     all.iter()
         .find(|&&id| id == "sf_acoustic_grand_piano")
@@ -1380,7 +1398,7 @@ mod tests {
                         .as_deref()
                         .or(p.m1_type.as_deref())
                         .unwrap_or(p.category.as_str());
-                    if resolve_bank_id(hint, available.iter().map(|s| s.as_str())).is_none() {
+                    if resolve_bank_id_strict(hint, available.iter().map(|s| s.as_str())).is_none() {
                         missing_progs.push(format!("{} ({}) -> {}", p.name, p.id, hint));
                     }
                 }
@@ -1390,7 +1408,7 @@ mod tests {
         let mut missing_combis = Vec::new();
         for c in &db.combis {
             for l in &c.layers {
-                if resolve_bank_id(&l.inst, available.iter().map(|s| s.as_str())).is_none() {
+                if resolve_bank_id_strict(&l.inst, available.iter().map(|s| s.as_str())).is_none() {
                     missing_combis.push(format!("{} -> {}", c.name, l.inst));
                 }
             }
