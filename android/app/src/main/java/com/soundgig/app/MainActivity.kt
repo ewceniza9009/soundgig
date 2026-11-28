@@ -5,8 +5,12 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import android.view.View
 import android.view.WindowManager
+import android.widget.Toast
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -110,8 +114,31 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         hideSystemBars()
 
-        // Boot native Rust + Oboe AAudio Low-Latency engine first, then register bank IDs lazily
-        NativeAudio.start()
+        // Boot native Rust + Oboe AAudio Low-Latency engine first, with visible fallback + bounded retry
+        if (!NativeAudio.start()) {
+            Log.e("SoundGig", "Initial NativeAudio.start() failed — scheduling bounded retries")
+            Toast.makeText(this, "SoundGig Audio starting… retrying audio device", Toast.LENGTH_SHORT).show()
+            val retryHandler = Handler(Looper.getMainLooper())
+            val retryDelaysMs = longArrayOf(300L, 900L, 2000L)
+            fun attemptStart(idx: Int) {
+                retryHandler.postDelayed({
+                    if (isFinishing || isDestroyed) return@postDelayed
+                    if (NativeAudio.start()) {
+                        Log.i("SoundGig", "NativeAudio.start() succeeded on retry ${idx + 1}")
+                    } else if (idx + 1 < retryDelaysMs.size) {
+                        attemptStart(idx + 1)
+                    } else {
+                        Log.e("SoundGig", "NativeAudio.start() failed after ${retryDelaysMs.size} retries")
+                        Toast.makeText(
+                            this,
+                            "Audio engine could not open output stream — check audio device",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }, retryDelaysMs[idx])
+            }
+            attemptStart(0)
+        }
         banksDir = NativeAudio.initBanksLazy(this)
 
         midiManager = MidiInputManager(

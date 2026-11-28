@@ -161,7 +161,7 @@ mod tests {
             pcm: Arc::new(f32_to_pcm16_vec(&dec)),
         };
         let mut v = Voice::default();
-        v.start_pcm(
+        let _ = v.start_pcm(
             &sample,
             60,
             60,
@@ -383,5 +383,94 @@ mod tests {
             handle.telemetry.snapshot().dropped_commands > 0,
             "Expected dropped_commands > 0 on ring overflow"
         );
+        assert_eq!(
+            handle.telemetry.snapshot().rt_gc_drops,
+            0,
+            "Normal GC traffic must never trigger audio-thread drop fallback"
+        );
+    }
+
+    #[test]
+    fn voice_steal_and_panic_defer_pcm_drops_off_thread() {
+        use std::sync::Arc;
+        let (mut engine, handle) = Engine::new(48000.0);
+        let pcm = Arc::new(vec![12000_i16; 512]);
+        let weak_pcm = Arc::downgrade(&pcm);
+        let bank = Arc::new(LoadedBank {
+            meta: BankMeta {
+                id: "steal_test".into(),
+                name: "Steal Test".into(),
+                category: "Test".into(),
+                samples: vec![SampleEntryMeta {
+                    name: "c4".into(),
+                    root_note: 60,
+                    key_low: 0,
+                    key_high: 127,
+                    vel_low: 1,
+                    vel_high: 127,
+                    sample_rate: 48000,
+                    channels: 1,
+                    frames: 512,
+                    loop_start: Some(32),
+                    loop_end: Some(480),
+                    codec: SampleCodec::Pcm16,
+                    data_offset: 0,
+                    data_len: 0,
+                }],
+            },
+            samples: vec![DecodedSample {
+                meta: SampleEntryMeta {
+                    name: "c4".into(),
+                    root_note: 60,
+                    key_low: 0,
+                    key_high: 127,
+                    vel_low: 1,
+                    vel_high: 127,
+                    sample_rate: 48000,
+                    channels: 1,
+                    frames: 512,
+                    loop_start: Some(32),
+                    loop_end: Some(480),
+                    codec: SampleCodec::Pcm16,
+                    data_offset: 0,
+                    data_len: 0,
+                },
+                pcm,
+            }],
+        });
+        let patch = PatchState {
+            name: "PCM Patch".into(),
+            layers: vec![LayerConfig {
+                name: "PCM".into(),
+                enabled: true,
+                source: LayerSource::Bank(bank),
+                ..Default::default()
+            }],
+            fx: FxConfig::default(),
+        };
+        handle.swap_patch(patch);
+        handle.note_on(60, 110);
+        let mut buf = vec![0.0_f32; 128 * 2];
+        engine.render(&mut buf);
+
+        // Swap to VA patch, drain old patch off-thread, then trigger Panic on audio thread:
+        // active voice's PCM Arc must be deferred to GC ring, NOT dropped inside render().
+        handle.swap_patch(PatchState::default());
+        engine.render(&mut buf);
+        handle.drain_garbage();
+        assert!(weak_pcm.upgrade().is_some(), "Active voice should still hold PCM Arc");
+
+        handle.panic();
+        engine.render(&mut buf);
+        assert!(
+            weak_pcm.upgrade().is_some(),
+            "Panic must defer voice PCM Arc to GC ring rather than dropping on audio thread"
+        );
+        handle.drain_garbage();
+        assert!(
+            weak_pcm.upgrade().is_none(),
+            "drain_garbage() must reclaim deferred voice PCM Arc off-thread"
+        );
+        assert_eq!(handle.telemetry.snapshot().rt_gc_drops, 0);
     }
 }

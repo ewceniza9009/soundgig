@@ -576,45 +576,20 @@ fn sg_play_bank_note(
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<(), String> {
     let handle = eng.handle();
-    let (resolved_opt, cached_opt, bank_path_opt, bank_id_str) = {
-        let b = backend.lock().map_err(|e| e.to_string())?;
-        let available: Vec<&str> = b.cache.entries.iter().map(|e| e.id.as_str()).collect();
-        let resolved = resolve_bank_id(&inst, available.iter().copied());
-        if let Some(ref bid) = resolved {
-            let cached = b.cache.get_cached(bid);
-            let path = b
-                .cache
-                .entries
-                .iter()
-                .find(|e| e.id == *bid)
-                .map(|e| e.path.clone());
-            if cached.is_none() {
-                b.cache.request_load(bid);
-            }
-            (Some(bid.clone()), cached, path, bid.clone())
-        } else {
-            (None, None, None, String::new())
-        }
-    };
-
-    if resolved_opt.is_none() {
+    let b = backend.lock().map_err(|e| e.to_string())?;
+    let available: Vec<&str> = b.cache.entries.iter().map(|e| e.id.as_str()).collect();
+    let Some(bid) = resolve_bank_id(&inst, available.iter().copied()) else {
         return Ok(());
-    }
-
-    let eff_gain = (gain * instrument_trim_gain(&bank_id_str)).clamp(0.05, 2.2);
-    if let Some(bank) = cached_opt {
-        handle.trigger_one_shot(bank, note.min(127), velocity.clamp(1, 127), eff_gain);
-    } else if let Some(path) = bank_path_opt {
-        // First tap on an uncached SFX/drum bank: load off the UI thread (~5-15ms) and fire immediately
-        std::thread::spawn(move || {
-            if let Ok(loaded) = soundgig_core::load_sgig_file(&path) {
-                handle.trigger_one_shot(
-                    Arc::new(loaded),
-                    note.min(127),
-                    velocity.clamp(1, 127),
-                    eff_gain,
-                );
-            }
+    };
+    let eff_gain = (gain * instrument_trim_gain(&bid)).clamp(0.05, 2.2);
+    let safe_note = note.min(127);
+    let safe_vel = velocity.clamp(1, 127);
+    if let Some(bank) = b.cache.get_cached(&bid) {
+        handle.trigger_one_shot(bank, safe_note, safe_vel, eff_gain);
+    } else {
+        // Route uncached first-tap SFX/drum bank through BankCache's bounded 4-worker pool
+        b.cache.request_load_with_callback(&bid, move |bank| {
+            handle.trigger_one_shot(bank, safe_note, safe_vel, eff_gain);
         });
     }
     Ok(())

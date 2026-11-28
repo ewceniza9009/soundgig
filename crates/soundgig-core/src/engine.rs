@@ -163,6 +163,7 @@ pub struct TelemetryAtomic {
     pub held_notes_lo: AtomicU64,
     pub held_notes_hi: AtomicU64,
     pub dropped_commands: AtomicU64,
+    pub rt_gc_drops: AtomicU64,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -179,6 +180,7 @@ pub struct TelemetrySnapshot {
     pub held_notes_lo: u64,
     pub held_notes_hi: u64,
     pub dropped_commands: u64,
+    pub rt_gc_drops: u64,
 }
 
 impl TelemetrySnapshot {
@@ -207,6 +209,7 @@ impl TelemetryAtomic {
             held_notes_lo: self.held_notes_lo.load(Ordering::Relaxed),
             held_notes_hi: self.held_notes_hi.load(Ordering::Relaxed),
             dropped_commands: self.dropped_commands.load(Ordering::Relaxed),
+            rt_gc_drops: self.rt_gc_drops.load(Ordering::Relaxed),
         }
     }
 }
@@ -554,7 +557,8 @@ impl Engine {
             if self.overflow_gc.len() < self.overflow_gc.capacity() {
                 self.overflow_gc.push(back);
             } else {
-                // Only reachable if >2,304 retired items accumulate with zero host drains.
+                // Last-resort bounded-memory safety valve (>2,304 retired items with zero host drains).
+                self.telemetry.rt_gc_drops.fetch_add(1, Ordering::Relaxed);
                 drop(back);
             }
         }
@@ -701,6 +705,9 @@ impl Engine {
                 {
                     if self.overflow_gc.len() < self.overflow_gc.capacity() {
                         self.overflow_gc.push(back);
+                    } else {
+                        self.telemetry.rt_gc_drops.fetch_add(1, Ordering::Relaxed);
+                        drop(back);
                     }
                 }
             }
@@ -876,7 +883,7 @@ impl Engine {
                     let rel_s = if has_loop { 0.55 } else { 0.30 };
                     let max_hold_s = if has_loop { 2.6 } else { 5.0 };
                     let v_idx = allocate_voice(&mut self.voices);
-                    self.voices[v_idx].start_pcm(
+                    let displaced = self.voices[v_idx].start_pcm(
                         sample,
                         note,
                         note as i32,
@@ -893,6 +900,9 @@ impl Engine {
                     self.voices[v_idx].fx_bypass = true;
                     self.voices[v_idx].auto_release_samples =
                         (max_hold_s * self.sample_rate.max(8000.0)) as u64;
+                    if let Some(old_pcm) = displaced {
+                        self.defer_drop(DeferredDrop::SamplePcm(old_pcm));
+                    }
                 }
                 self.defer_drop(DeferredDrop::Bank(bank));
             }
@@ -905,11 +915,21 @@ impl Engine {
                 }
             }
             EngineCommand::StopAllOneShots => {
+                let mut displaced: [Option<Arc<Vec<i16>>>; MAX_VOICES] = [const { None }; MAX_VOICES];
+                let mut n_displaced = 0usize;
                 for v in &mut self.voices {
                     if v.active && v.layer_idx == 250 {
                         v.active = false;
                         v.held = false;
-                        v.sample_pcm = None;
+                        if let Some(pcm) = v.sample_pcm.take() {
+                            displaced[n_displaced] = Some(pcm);
+                            n_displaced += 1;
+                        }
+                    }
+                }
+                for slot in displaced.iter_mut().take(n_displaced) {
+                    if let Some(pcm) = slot.take() {
+                        self.defer_drop(DeferredDrop::SamplePcm(pcm));
                     }
                 }
             }
@@ -920,13 +940,23 @@ impl Engine {
                 self.sustain_down = false;
                 self.sostenuto_down = false;
                 self.soft_pedal_down = false;
+                let mut displaced: [Option<Arc<Vec<i16>>>; MAX_VOICES] = [const { None }; MAX_VOICES];
+                let mut n_displaced = 0usize;
                 for v in &mut self.voices {
                     v.active = false;
                     v.held = false;
                     v.pedal_held = false;
                     v.sostenuto_held = false;
                     v.pedal_hold_samples = 0;
-                    v.sample_pcm = None;
+                    if let Some(pcm) = v.sample_pcm.take() {
+                        displaced[n_displaced] = Some(pcm);
+                        n_displaced += 1;
+                    }
+                }
+                for slot in displaced.iter_mut().take(n_displaced) {
+                    if let Some(pcm) = slot.take() {
+                        self.defer_drop(DeferredDrop::SamplePcm(pcm));
+                    }
                 }
             }
         }
@@ -936,6 +966,9 @@ impl Engine {
         let q_note = quantize_note_to_scale(note, self.scale_root, self.scale);
         let q_vel = self.vel_curve.apply(velocity);
         let any_solo = self.patch.layers.iter().any(|l| l.enabled && l.solo);
+
+        let mut displaced: [Option<Arc<Vec<i16>>>; MAX_LAYERS] = [const { None }; MAX_LAYERS];
+        let mut n_displaced = 0usize;
 
         for idx in 0..self.patch.layers.len().min(MAX_LAYERS) {
             let layer = &self.patch.layers[idx];
@@ -972,7 +1005,7 @@ impl Engine {
                                     && v.generation == self.generation
                             })
                             .unwrap_or_else(|| allocate_voice(&mut self.voices));
-                        self.voices[v_idx].start_pcm(
+                        if let Some(old_pcm) = self.voices[v_idx].start_pcm(
                             sample,
                             note,
                             played_note,
@@ -985,7 +1018,10 @@ impl Engine {
                             layer.release_s,
                             self.sample_rate,
                             self.generation,
-                        );
+                        ) {
+                            displaced[n_displaced] = Some(old_pcm);
+                            n_displaced += 1;
+                        }
                         self.voices[v_idx].fx_bypass = layer.fx_bypass;
                     }
                 }
@@ -998,7 +1034,7 @@ impl Engine {
                     let target_freq = 440.0 * 2.0_f32.powf((played_note as f32 - 69.0) / 12.0);
                     self.last_va_freq = Some(target_freq);
                     let v_idx = allocate_voice(&mut self.voices);
-                    self.voices[v_idx].start_va(
+                    if let Some(old_pcm) = self.voices[v_idx].start_va(
                         resolved,
                         note,
                         played_note,
@@ -1009,9 +1045,17 @@ impl Engine {
                         prev_freq,
                         self.sample_rate,
                         self.generation,
-                    );
+                    ) {
+                        displaced[n_displaced] = Some(old_pcm);
+                        n_displaced += 1;
+                    }
                     self.voices[v_idx].fx_bypass = layer.fx_bypass;
                 }
+            }
+        }
+        for slot in displaced.iter_mut().take(n_displaced) {
+            if let Some(old_pcm) = slot.take() {
+                self.defer_drop(DeferredDrop::SamplePcm(old_pcm));
             }
         }
     }

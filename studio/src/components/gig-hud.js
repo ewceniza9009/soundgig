@@ -17,7 +17,10 @@ import { licenseManager } from "../security/license-manager.js";
 import { masterRecorder } from "../audio/master-recorder.js";
 import { arpeggiator } from "../audio/arpeggiator.js";
 import { registrationManager } from "./registration-manager.js";
-import { getTritonProgramById, resolveTritonProgram } from "../triton/combi-timbres.js";
+import {
+  getTritonProgramById,
+  resolveTritonProgram,
+} from "../triton/combi-timbres.js";
 import { midiManager } from "../midi/midi-manager.js";
 import { midiOutManager } from "../midi/midi-out.js";
 import {
@@ -619,8 +622,14 @@ export class GigHudUI {
     ) {
       return `va:${multiLayerEngine.activeTritonVaProg.id}`;
     }
-    if (multiLayerEngine.isDualLayerActive && multiLayerEngine.layers[1]?.enabled) {
-      const id0 = multiLayerEngine.activeSingleInst || multiLayerEngine.layers[0]?.inst || "acoustic_grand_piano";
+    if (
+      multiLayerEngine.isDualLayerActive &&
+      multiLayerEngine.layers[1]?.enabled
+    ) {
+      const id0 =
+        multiLayerEngine.activeSingleInst ||
+        multiLayerEngine.layers[0]?.inst ||
+        "acoustic_grand_piano";
       const id1 = multiLayerEngine.layers[1]?.inst || "string_ensemble_1";
       return `dual:${id0}+${id1}`;
     }
@@ -646,11 +655,19 @@ export class GigHudUI {
     ) {
       return multiLayerEngine.activeTritonVaProg.name;
     }
-    if (multiLayerEngine.isDualLayerActive && multiLayerEngine.layers[1]?.enabled) {
-      const id0 = multiLayerEngine.activeSingleInst || multiLayerEngine.layers[0]?.inst || "acoustic_grand_piano";
+    if (
+      multiLayerEngine.isDualLayerActive &&
+      multiLayerEngine.layers[1]?.enabled
+    ) {
+      const id0 =
+        multiLayerEngine.activeSingleInst ||
+        multiLayerEngine.layers[0]?.inst ||
+        "acoustic_grand_piano";
       const id1 = multiLayerEngine.layers[1]?.inst || "string_ensemble_1";
-      const name0 = HD_SOUNDBANKS[id0]?.name || multiLayerEngine.layers[0]?.name || id0;
-      const name1 = HD_SOUNDBANKS[id1]?.name || multiLayerEngine.layers[1]?.name || id1;
+      const name0 =
+        HD_SOUNDBANKS[id0]?.name || multiLayerEngine.layers[0]?.name || id0;
+      const name1 =
+        HD_SOUNDBANKS[id1]?.name || multiLayerEngine.layers[1]?.name || id1;
       return `${name0} + ${name1}`;
     }
     if (multiLayerEngine.isCombiMode && multiLayerEngine.activeCombi) {
@@ -665,7 +682,10 @@ export class GigHudUI {
 
   getSoundIcon() {
     if (multiLayerEngine.isSplitMode) return "✂️";
-    if (multiLayerEngine.isDualLayerActive && multiLayerEngine.layers[1]?.enabled) {
+    if (
+      multiLayerEngine.isDualLayerActive &&
+      multiLayerEngine.layers[1]?.enabled
+    ) {
       return "🎹+🎻";
     }
     if (
@@ -795,8 +815,12 @@ export class GigHudUI {
       multiLayerEngine.layers[1]?.inst || "string_ensemble_1";
     const isLayerPad = this.isPadSound(activeLayerBank);
     const layerBtnLabel = isLayerActive
-      ? (isLayerPad ? "🌌 PAD ON" : "LAYER ON")
-      : (isLayerPad ? "🌌 PAD" : "LAYER");
+      ? isLayerPad
+        ? "🌌 PAD ON"
+        : "LAYER ON"
+      : isLayerPad
+        ? "🌌 PAD"
+        : "LAYER";
 
     const curBank = registrationManager.currentBank || "A";
     const curSlot = registrationManager.currentSlot || 1;
@@ -810,8 +834,11 @@ export class GigHudUI {
         <header class="gig-hud-bar">
           <!-- LEFT: Brand & Live Performance Readout + Stacks Selector -->
           <div class="hud-section hud-left-group">
-            <div class="brand-logo">
-              <span class="logo-accent">SOUNDGIG</span><span class="brand-sub"> PRO</span>
+            <div class="brand-logo" title="SoundGig Studio — dev @ewceniza">
+            <div class="brand-logo" title="SoundGig Studio — by @ewceniza">
+              <div class="brand-logo-main"><span class="logo-accent">SOUNDGIG</span><span class="brand-sub"> PRO</span></div>
+              <span class="brand-dev-credit">dev @ewceniza</span>
+              <span class="brand-dev-credit">by @ewceniza</span>
             </div>
 
             <!-- Integrated Master Sound Cockpit (Touch-friendly, zero collisions) -->
@@ -911,7 +938,10 @@ export class GigHudUI {
                       const slotData = currentBankSlots[num - 1];
                       const slotTitle =
                         slotData?.name || `Rig ${curBank}-${num}`;
-                      const isSlotActive = (registrationManager.activeBank || curBank) === curBank && (registrationManager.activeSlot || curSlot) === num;
+                      const isSlotActive =
+                        (registrationManager.activeBank || curBank) ===
+                          curBank &&
+                        (registrationManager.activeSlot || curSlot) === num;
                       return `
                           <button class="rig-slot-pill ${isSlotActive ? "active" : ""}" data-slot="${num}" title="Rig ${curBank}-${num}: ${escapeHtml(slotTitle)} (Press F${num}, Shift+F${num} to Store)">${num}</button>
                         `;
@@ -1168,16 +1198,14 @@ export class GigHudUI {
       selected.forEach((id, i) => midiManager.selectMidiOutput(id, i > 0));
     });
 
-    document
-      .getElementById("btn-midi-clock")
-      ?.addEventListener("click", () => {
-        if (midiOutManager.clockRunning) {
-          midiOutManager.stopClock();
-        } else {
-          midiOutManager.startClock(this.bpm);
-        }
-        this.syncToolsIndicator();
-      });
+    document.getElementById("btn-midi-clock")?.addEventListener("click", () => {
+      if (midiOutManager.clockRunning) {
+        midiOutManager.stopClock();
+      } else {
+        midiOutManager.startClock(this.bpm);
+      }
+      this.syncToolsIndicator();
+    });
 
     registrationManager.onRecallCallback = ({ bank, slot }) => {
       bankBtns.forEach((b) =>
@@ -1195,7 +1223,9 @@ export class GigHudUI {
       const bankIdx = bankLetters.indexOf(bank);
       if (bankIdx >= 0) {
         const program = bankIdx * 8 + (slot - 1);
-        try { midiOutManager.programChange(0, program); } catch (e) {}
+        try {
+          midiOutManager.programChange(0, program);
+        } catch (e) {}
       }
 
       const layerBtn = document.getElementById("btn-toggle-layer");
@@ -1212,14 +1242,21 @@ export class GigHudUI {
         layerBtn.classList.toggle("active", !!isLayerOn);
         layerBtn.classList.toggle("is-pad", !!isLayerOn && isLayerPad);
         layerBtn.innerText = isLayerOn
-          ? (isLayerPad ? "🌌 PAD ON" : "LAYER ON")
-          : (isLayerPad ? "🌌 PAD" : "LAYER");
+          ? isLayerPad
+            ? "🌌 PAD ON"
+            : "LAYER ON"
+          : isLayerPad
+            ? "🌌 PAD"
+            : "LAYER";
       }
       if (layerSelect) {
         layerSelect.classList.toggle("active", !!isLayerOn);
       }
       if (duckBtn) {
-        duckBtn.classList.toggle("active", multiLayerEngine.isPadDuckingEnabled);
+        duckBtn.classList.toggle(
+          "active",
+          multiLayerEngine.isPadDuckingEnabled,
+        );
       }
     };
   }
@@ -1387,8 +1424,12 @@ export class GigHudUI {
       layerBtn.classList.toggle("active", isLayerActive);
       layerBtn.classList.toggle("is-pad", isLayerPad);
       layerBtn.innerText = isLayerActive
-        ? (isLayerPad ? "🌌 PAD ON" : "LAYER ON")
-        : (isLayerPad ? "🌌 PAD" : "LAYER");
+        ? isLayerPad
+          ? "🌌 PAD ON"
+          : "LAYER ON"
+        : isLayerPad
+          ? "🌌 PAD"
+          : "LAYER";
       layerBtn.title = isLayerPad
         ? "Toggle Background Ambient Pad Layer"
         : "Toggle 2nd Sound Layer";
@@ -1415,7 +1456,9 @@ export class GigHudUI {
       const slotData = bankSlots[slotNum - 1];
       const slotTitle = slotData?.name || `Rig ${curBank}-${slotNum}`;
       btn.title = `Rig ${curBank}-${slotNum}: ${slotTitle} (Press F${slotNum}, Shift+F${slotNum} to Store)`;
-      const isSlotActive = (registrationManager.activeBank === curBank) && (registrationManager.activeSlot === slotNum);
+      const isSlotActive =
+        registrationManager.activeBank === curBank &&
+        registrationManager.activeSlot === slotNum;
       btn.classList.toggle("active", isSlotActive);
     });
     const saveBtn = this.container.querySelector("#hud-rig-save-btn");
@@ -1432,7 +1475,12 @@ export class GigHudUI {
     let budgetMB = null;
     try {
       const s = multiLayerEngine.pcmEngine?.getDecodedBufferStats?.();
-      if (s && Number.isFinite(s.bytes) && Number.isFinite(s.budget) && s.budget > 0) {
+      if (
+        s &&
+        Number.isFinite(s.bytes) &&
+        Number.isFinite(s.budget) &&
+        s.budget > 0
+      ) {
         usedMB = Math.round(s.bytes / 1024 / 1024);
         budgetMB = Math.round(s.budget / 1024 / 1024);
       }
@@ -1472,8 +1520,7 @@ export class GigHudUI {
       close.addEventListener("click", () => this.toggleLoggerPanel());
       const mount = document.createElement("div");
       mount.id = "logger-mount";
-      mount.style.cssText =
-        "width:min(1500px,98vw);height:min(950px,96vh);";
+      mount.style.cssText = "width:min(1500px,98vw);height:min(950px,96vh);";
       overlay.appendChild(close);
       overlay.appendChild(mount);
       overlay.addEventListener("click", (e) => {
@@ -1614,10 +1661,19 @@ export class GigHudUI {
         this._latencySmoothed === null
           ? shown
           : this._latencySmoothed * 0.6 + shown * 0.4;
-      if (typeof this._latencySmoothed === "number" && !isNaN(this._latencySmoothed)) {
+      if (
+        typeof this._latencySmoothed === "number" &&
+        !isNaN(this._latencySmoothed)
+      ) {
         latencyVal.innerText = `${l.estimated ? "~" : ""}${this._latencySmoothed.toFixed(1)}ms`;
-        latencyPill?.classList.toggle("latency-warm", this._latencySmoothed > 20);
-        latencyPill?.classList.toggle("latency-hot", this._latencySmoothed > 50);
+        latencyPill?.classList.toggle(
+          "latency-warm",
+          this._latencySmoothed > 20,
+        );
+        latencyPill?.classList.toggle(
+          "latency-hot",
+          this._latencySmoothed > 50,
+        );
       }
       if (latencyPill && this._latencyPillTitleEst !== l.estimated) {
         this._latencyPillTitleEst = l.estimated;
@@ -1671,7 +1727,8 @@ export class GigHudUI {
     // 7. Theme Toggle (Dark / Light Mode)
     const sunBtn = document.getElementById("hud-sunlight-btn");
     sunBtn?.addEventListener("click", () => {
-      const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
+      const curTheme =
+        document.documentElement.getAttribute("data-theme") || "dark";
       const nextTheme = curTheme === "light" ? "dark" : "light";
       const isLight = nextTheme === "light";
 
@@ -1790,7 +1847,11 @@ export class GigHudUI {
             this._latencySmoothed === null
               ? shown
               : this._latencySmoothed * 0.6 + shown * 0.4;
-          if (latencyVal && typeof this._latencySmoothed === "number" && !isNaN(this._latencySmoothed)) {
+          if (
+            latencyVal &&
+            typeof this._latencySmoothed === "number" &&
+            !isNaN(this._latencySmoothed)
+          ) {
             latencyVal.innerText = `${l.estimated ? "~" : ""}${this._latencySmoothed.toFixed(1)}ms`;
             latencyPill?.classList.toggle(
               "latency-warm",
@@ -1828,15 +1889,24 @@ export class GigHudUI {
     pop.className = "latency-popover";
     pop.id = "hud-latency-popover";
 
-    const shown = typeof l.measuredMs === "number" ? l.measuredMs : (typeof l.reportedMs === "number" ? l.reportedMs : null);
+    const shown =
+      typeof l.measuredMs === "number"
+        ? l.measuredMs
+        : typeof l.reportedMs === "number"
+          ? l.reportedMs
+          : null;
     const primary =
       typeof smoothed === "number" && !isNaN(smoothed)
         ? `${smoothed.toFixed(1)}ms`
         : typeof shown === "number" && !isNaN(shown)
           ? `${shown.toFixed(1)}ms`
           : "—";
-    const bufferMs = typeof l.baseMs === "number" && !isNaN(l.baseMs) ? l.baseMs : 0;
-    const sampleRate = typeof l.sampleRate === "number" && l.sampleRate > 0 ? l.sampleRate : 48000;
+    const bufferMs =
+      typeof l.baseMs === "number" && !isNaN(l.baseMs) ? l.baseMs : 0;
+    const sampleRate =
+      typeof l.sampleRate === "number" && l.sampleRate > 0
+        ? l.sampleRate
+        : 48000;
     const bufferSamples = bufferMs
       ? Math.round((bufferMs / 1000) * sampleRate)
       : 0;
@@ -1852,8 +1922,12 @@ export class GigHudUI {
     if (bridge && bSum && bSum.active && l.nativeBridge) {
       const bs = bSum.stats || {};
       const validNum = (v) => typeof v === "number" && !isNaN(v);
-      const nativeLatStr = validNum(l.nativeLatencyMs) ? `${l.nativeLatencyMs.toFixed(1)} ms` : "0.0 ms";
-      const nativeFillStr = validNum(l.nativeFillMs) ? `${l.nativeFillMs.toFixed(1)} ms` : "0.0 ms";
+      const nativeLatStr = validNum(l.nativeLatencyMs)
+        ? `${l.nativeLatencyMs.toFixed(1)} ms`
+        : "0.0 ms";
+      const nativeFillStr = validNum(l.nativeFillMs)
+        ? `${l.nativeFillMs.toFixed(1)} ms`
+        : "0.0 ms";
       nativeSection = `
           <div class="latency-device-section" id="latency-native-section">
             <div class="latency-profile-title">⚡ NATIVE OUTPUT (OBOE) — ACTIVE · POC v6</div>
@@ -1900,16 +1974,24 @@ export class GigHudUI {
     }
 
     // Measured key-to-sound: input delivery + JS dispatch + output path.
-    const outputTotalMs = typeof (l.measuredMs ?? l.reportedMs) === "number" && !isNaN(l.measuredMs ?? l.reportedMs)
-      ? (l.measuredMs ?? l.reportedMs)
-      : 0;
+    const outputTotalMs =
+      typeof (l.measuredMs ?? l.reportedMs) === "number" &&
+      !isNaN(l.measuredMs ?? l.reportedMs)
+        ? (l.measuredMs ?? l.reportedMs)
+        : 0;
     const keyRow = (label, source) => {
       const st = latencyMeter.getStats(source);
       if (!st) {
         return `<div class="latency-pop-row"><span class="latency-pop-key">${label}</span><span class="latency-pop-val">— play a note first</span></div>`;
       }
-      const delivery = typeof st.deliveryMs === "number" && !isNaN(st.deliveryMs) ? st.deliveryMs : null;
-      const dispatch = typeof st.dispatchMs === "number" && !isNaN(st.dispatchMs) ? st.dispatchMs : 0;
+      const delivery =
+        typeof st.deliveryMs === "number" && !isNaN(st.deliveryMs)
+          ? st.deliveryMs
+          : null;
+      const dispatch =
+        typeof st.dispatchMs === "number" && !isNaN(st.dispatchMs)
+          ? st.dispatchMs
+          : 0;
       if (delivery === null) {
         return `<div class="latency-pop-row"><span class="latency-pop-key">${label}</span><span class="latency-pop-val">input not timestamped on this platform</span></div>`;
       }
@@ -1936,7 +2018,9 @@ export class GigHudUI {
       ],
       [
         "Audio clock lock (drift)",
-        typeof l.lockMs === "number" && !isNaN(l.lockMs) ? `${l.lockMs.toFixed(1)} ms` : "—",
+        typeof l.lockMs === "number" && !isNaN(l.lockMs)
+          ? `${l.lockMs.toFixed(1)} ms`
+          : "—",
       ],
       ["Engine state", l.state || "running"],
     ]
@@ -2063,9 +2147,11 @@ export class GigHudUI {
                 <select id="latency-midi-out-select" class="midi-out-select" title="Select MIDI Output Port(s)" multiple>
                   ${
                     midiManager.getMidiOutputList().length > 0
-                      ? midiManager.getMidiOutputList()
+                      ? midiManager
+                          .getMidiOutputList()
                           .map(
-                            (o) => `<option value="${escapeAttr(o.id)}" ${midiManager.getSelectedMidiOutputs().some(s => s.id === o.id) ? "selected" : ""}>${escapeHtml(o.name)}</option>`
+                            (o) =>
+                              `<option value="${escapeAttr(o.id)}" ${midiManager.getSelectedMidiOutputs().some((s) => s.id === o.id) ? "selected" : ""}>${escapeHtml(o.name)}</option>`,
                           )
                           .join("")
                       : `<option value="" disabled>(No MIDI outputs detected)</option>`
@@ -2076,7 +2162,7 @@ export class GigHudUI {
                 <div class="midi-out-row">
                   <label for="latency-midi-channel" class="midi-out-label">CHANNEL:</label>
                   <select id="latency-midi-channel" class="midi-out-select">
-                    ${Array.from({length: 16}, (_, i) => `<option value="${i}" ${i === 0 ? "selected" : ""}>Ch ${i+1}</option>`).join("")}
+                    ${Array.from({ length: 16 }, (_, i) => `<option value="${i}" ${i === 0 ? "selected" : ""}>Ch ${i + 1}</option>`).join("")}
                   </select>
                 </div>
                 <div class="midi-out-row">
@@ -2091,9 +2177,14 @@ export class GigHudUI {
                 </div>
               </div>
               <div class="midi-out-status ${midiManager.getSelectedMidiOutputs().length > 0 ? "has-output" : ""}" id="latency-midi-status">
-                ${midiManager.getSelectedMidiOutputs().length > 0
-                  ? midiManager.getSelectedMidiOutputs().map(o => escapeHtml(o.name)).join(", ")
-                  : "No output selected"}
+                ${
+                  midiManager.getSelectedMidiOutputs().length > 0
+                    ? midiManager
+                        .getSelectedMidiOutputs()
+                        .map((o) => escapeHtml(o.name))
+                        .join(", ")
+                    : "No output selected"
+                }
               </div>
             </div>
           </div>
@@ -2197,7 +2288,8 @@ export class GigHudUI {
     loopBtn?.addEventListener("click", async (e) => {
       e.stopPropagation();
       const statusRow = pop.querySelector("#latency-loopback-status");
-      if (statusRow) statusRow.innerText = "Starting… speaker ON, headphones unplugged.";
+      if (statusRow)
+        statusRow.innerText = "Starting… speaker ON, headphones unplugged.";
       loopBtn.disabled = true;
       const result = await runLoopbackBench({
         ctx: audioCore.ctx,
@@ -2215,29 +2307,33 @@ export class GigHudUI {
 
     // Native Oboe bridge toggle. Lives here because APK launches carry no
     // query string - ?bridge=1 only works for dev/browser launches.
-    pop.querySelector("#latency-btn-native-enable")?.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      const btn = e.currentTarget;
-      btn.disabled = true;
-      await audioCore.outputBridge.retryEnable();
-      if (!pop.isConnected) return;
-      const newL = audioCore.measureLatency();
-      this._renderLatencyPopover(newL, this._latencySmoothed);
-    });
-    pop.querySelector("#latency-btn-native-disable")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      audioCore.outputBridge.disable();
-      const newL = audioCore.measureLatency();
-      this._renderLatencyPopover(newL, this._latencySmoothed);
-    });
+    pop
+      .querySelector("#latency-btn-native-enable")
+      ?.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        await audioCore.outputBridge.retryEnable();
+        if (!pop.isConnected) return;
+        const newL = audioCore.measureLatency();
+        this._renderLatencyPopover(newL, this._latencySmoothed);
+      });
+    pop
+      .querySelector("#latency-btn-native-disable")
+      ?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        audioCore.outputBridge.disable();
+        const newL = audioCore.measureLatency();
+        this._renderLatencyPopover(newL, this._latencySmoothed);
+      });
 
     // Sample cache maintenance: live usage readout + full IndexedDB wipe.
     const usageRow = pop.querySelector("#cache-usage-row");
     if (usageRow) {
       sampleCache.getStorageUsage().then((u) => {
         if (!usageRow.isConnected) return;
-        const mb = (((u?.usageBytes || 0)) / (1024 * 1024)).toFixed(1);
-        const quotaMb = (((u?.quotaBytes || 0)) / (1024 * 1024)).toFixed(0);
+        const mb = ((u?.usageBytes || 0) / (1024 * 1024)).toFixed(1);
+        const quotaMb = ((u?.quotaBytes || 0) / (1024 * 1024)).toFixed(0);
         usageRow.textContent = `Cache: ${mb} MB used of ${quotaMb} MB quota`;
       });
     }
@@ -2250,12 +2346,18 @@ export class GigHudUI {
         if (usageRow) usageRow.textContent = "Clearing cache…";
         try {
           await sampleCache.clearCache();
-          if (typeof multiLayerEngine?.pcmEngine?.resetDecodedBuffers === "function") {
+          if (
+            typeof multiLayerEngine?.pcmEngine?.resetDecodedBuffers ===
+            "function"
+          ) {
             multiLayerEngine.pcmEngine.resetDecodedBuffers();
           }
-          if (usageRow) usageRow.textContent = "✔ Cache cleared — sounds reload fresh on next preset select.";
+          if (usageRow)
+            usageRow.textContent =
+              "✔ Cache cleared — sounds reload fresh on next preset select.";
         } catch (err) {
-          if (usageRow) usageRow.textContent = "⚠ Cache clear failed — try again.";
+          if (usageRow)
+            usageRow.textContent = "⚠ Cache clear failed — try again.";
         } finally {
           btn.disabled = false;
         }
@@ -2305,14 +2407,19 @@ export class GigHudUI {
     const midiOutSelectPop = pop.querySelector("#latency-midi-out-select");
     midiOutSelectPop?.addEventListener("change", (e) => {
       e.stopPropagation();
-      const selected = Array.from(e.target.selectedOptions).map((o) => o.value).filter(Boolean);
+      const selected = Array.from(e.target.selectedOptions)
+        .map((o) => o.value)
+        .filter(Boolean);
       midiManager.clearMidiOutputs();
       selected.forEach((id, i) => midiManager.selectMidiOutput(id, i > 0));
       const statusEl = pop.querySelector("#latency-midi-status");
       if (statusEl) {
         const hasOut = midiManager.getSelectedMidiOutputs().length > 0;
         statusEl.textContent = hasOut
-          ? midiManager.getSelectedMidiOutputs().map(o => escapeHtml(o.name)).join(", ")
+          ? midiManager
+              .getSelectedMidiOutputs()
+              .map((o) => escapeHtml(o.name))
+              .join(", ")
           : "No output selected";
         statusEl.classList.toggle("has-output", hasOut);
       }

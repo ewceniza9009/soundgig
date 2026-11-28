@@ -27,11 +27,38 @@ fn finite_clamp(v: f32, lo: f32, hi: f32, fallback: f32) -> f32 {
     }
 }
 
+#[inline]
+fn sanitize_fx(cfg: &mut FxConfig) {
+    cfg.drive_amount = finite_clamp(cfg.drive_amount, 0.0, 1.0, 0.0);
+    cfg.tremolo_depth = finite_clamp(cfg.tremolo_depth, 0.0, 1.0, 0.0);
+    cfg.tremolo_hz = finite_clamp(cfg.tremolo_hz, 0.2, 20.0, 4.5);
+    cfg.chorus_mix = finite_clamp(cfg.chorus_mix, 0.0, 1.0, 0.0);
+    cfg.delay_mix = finite_clamp(cfg.delay_mix, 0.0, 1.0, 0.0);
+    cfg.delay_ms = finite_clamp(cfg.delay_ms, 20.0, 1800.0, 340.0);
+    cfg.delay_feedback = finite_clamp(cfg.delay_feedback, 0.0, 0.92, 0.30);
+    cfg.reverb_mix = finite_clamp(cfg.reverb_mix, 0.0, 1.0, 0.12);
+    cfg.reverb_decay = finite_clamp(cfg.reverb_decay, 0.1, 0.96, 0.72);
+    cfg.shimmer_mix = finite_clamp(cfg.shimmer_mix, 0.0, 1.0, 0.0);
+    cfg.stereo_width = finite_clamp(cfg.stereo_width, 0.0, 2.0, 1.0);
+    cfg.master_gain = finite_clamp(cfg.master_gain, 0.0, 1.8, 0.92);
+    cfg.eq_low_db = finite_clamp(cfg.eq_low_db, -15.0, 15.0, 0.0);
+    cfg.eq_mid_db = finite_clamp(cfg.eq_mid_db, -15.0, 15.0, 0.0);
+    cfg.eq_high_db = finite_clamp(cfg.eq_high_db, -15.0, 15.0, 0.0);
+    cfg.phaser_mix = finite_clamp(cfg.phaser_mix, 0.0, 1.0, 0.0);
+    cfg.rotary_speed = finite_clamp(cfg.rotary_speed, 0.0, 1.0, 0.0);
+    cfg.autopan_depth = finite_clamp(cfg.autopan_depth, 0.0, 1.0, 0.0);
+    cfg.autopan_hz = finite_clamp(cfg.autopan_hz, 0.2, 8.0, 1.2);
+    cfg.tape_sat = finite_clamp(cfg.tape_sat, 0.0, 1.0, 0.0);
+    cfg.lofi_amount = finite_clamp(cfg.lofi_amount, 0.0, 1.0, 0.0);
+    cfg.comp_amount = finite_clamp(cfg.comp_amount, 0.0, 1.0, 0.0);
+    cfg.formant_mix = finite_clamp(cfg.formant_mix, 0.0, 1.0, 0.0);
+}
+
 struct RenderGuard<'a>(&'a AtomicBool);
 impl Drop for RenderGuard<'_> {
     #[inline]
     fn drop(&mut self) {
-        self.0.store(false, Ordering::Release);
+        self.0.store(false, Ordering::SeqCst);
     }
 }
 
@@ -221,15 +248,20 @@ pub extern "C" fn soundgig_engine_create(sample_rate: f32) -> *mut SgEngine {
     Box::into_raw(boxed)
 }
 
+#[inline]
+fn quiesce_engine_for_destroy(sg: &SgEngine) {
+    // Full SeqCst Dekker handshake: guarantees StoreLoad ordering against soundgig_engine_render
+    // so destroy never frees SgEngine while an in-flight render callback is executing.
+    sg.destroying.store(true, Ordering::SeqCst);
+    while sg.in_render.load(Ordering::SeqCst) {
+        std::hint::spin_loop();
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_engine_destroy(ptr: *mut SgEngine) {
     if !ptr.is_null() {
-        let sg = &*ptr;
-        // Signal shutdown and wait until any in-flight audio render callback exits before freeing.
-        sg.destroying.store(true, Ordering::Release);
-        while sg.in_render.load(Ordering::Acquire) {
-            std::hint::spin_loop();
-        }
+        quiesce_engine_for_destroy(&*ptr);
         drop(Box::from_raw(ptr));
     }
 }
@@ -241,19 +273,28 @@ pub unsafe extern "C" fn soundgig_engine_render(
     out_interleaved: *mut f32,
     frames: u32,
 ) {
-    if ptr.is_null() || out_interleaved.is_null() || frames == 0 || frames > 16384 {
+    if out_interleaved.is_null() || frames == 0 {
         return;
     }
-    let sg = &*ptr;
+    if frames > 16384 {
+        let clamped = std::slice::from_raw_parts_mut(out_interleaved, 16384 * 2);
+        clamped.fill(0.0);
+        return;
+    }
     let slice = std::slice::from_raw_parts_mut(out_interleaved, frames as usize * 2);
-    if sg.destroying.load(Ordering::Acquire) {
+    if ptr.is_null() {
         slice.fill(0.0);
         return;
     }
-    sg.in_render.store(true, Ordering::Release);
+    let sg = &*ptr;
+    if sg.destroying.load(Ordering::SeqCst) {
+        slice.fill(0.0);
+        return;
+    }
+    sg.in_render.store(true, Ordering::SeqCst);
     let _guard = RenderGuard(&sg.in_render);
-    // Double-check after publishing in_render=true (Dekker-style fence against destroy).
-    if sg.destroying.load(Ordering::Acquire) {
+    // Second SeqCst load completes Dekker's mutual exclusion against soundgig_engine_destroy.
+    if sg.destroying.load(Ordering::SeqCst) {
         slice.fill(0.0);
         return;
     }
@@ -368,7 +409,7 @@ pub unsafe extern "C" fn soundgig_set_fx(
     if ptr.is_null() {
         return;
     }
-    let cfg = FxConfig {
+    let mut cfg = FxConfig {
         drive_amount,
         tremolo_depth,
         tremolo_hz,
@@ -383,6 +424,7 @@ pub unsafe extern "C" fn soundgig_set_fx(
         master_gain,
         ..FxConfig::default()
     };
+    sanitize_fx(&mut cfg);
     if let Ok(mut fx) = (*ptr).fx.lock() {
         *fx = cfg;
     }
@@ -407,6 +449,7 @@ pub unsafe extern "C" fn soundgig_set_fx_json(
     if let Ok(mg) = sg.master_gain.lock() {
         cfg.master_gain = *mg;
     }
+    sanitize_fx(&mut cfg);
     if let Ok(mut fx) = sg.fx.lock() {
         *fx = cfg;
     }
@@ -423,9 +466,12 @@ pub unsafe extern "C" fn soundgig_set_drone(
     brightness_hz: f32,
 ) {
     if !ptr.is_null() {
-        (*ptr)
-            .handle
-            .set_drone(enabled, root_note, volume, brightness_hz);
+        (*ptr).handle.set_drone(
+            enabled,
+            root_note.min(127),
+            finite_clamp(volume, 0.0, 1.5, 0.45),
+            finite_clamp(brightness_hz, 120.0, 18000.0, 950.0),
+        );
     }
 }
 
@@ -477,9 +523,9 @@ pub unsafe extern "C" fn soundgig_set_arp(
         latch,
         pattern,
         division,
-        bpm,
-        octaves,
-        gate,
+        bpm: finite_clamp(bpm, 30.0, 300.0, 120.0),
+        octaves: octaves.clamp(1, 4),
+        gate: finite_clamp(gate, 0.1, 1.0, 0.75),
     });
 }
 
@@ -1059,7 +1105,9 @@ pub unsafe extern "C" fn soundgig_looper_clear(ptr: *mut SgEngine) {
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_looper_volume(ptr: *mut SgEngine, volume: f32) {
     if !ptr.is_null() {
-        (*ptr).handle.looper_volume(volume);
+        (*ptr)
+            .handle
+            .looper_volume(finite_clamp(volume, 0.0, 1.5, 1.0));
     }
 }
 
@@ -1249,6 +1297,90 @@ mod tests {
         }
         if let Some(dir) = cleanup_dir {
             let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+
+    #[test]
+    fn ffi_concurrent_render_and_destroy_stress_and_input_sanitization() {
+        // 1. Verify oversized frame count zero-fills clamped buffer and NaN FX params stay finite.
+        unsafe {
+            let eng = soundgig_engine_create(48000.0);
+            soundgig_set_fx(
+                eng,
+                f32::NAN,
+                f32::INFINITY,
+                f32::NEG_INFINITY,
+                f32::NAN,
+                f32::NAN,
+                f32::NAN,
+                f32::INFINITY,
+                f32::NAN,
+                f32::NAN,
+                f32::NAN,
+                f32::NAN,
+            );
+            soundgig_note_on(eng, 60, 100);
+            let mut buf = vec![0.5_f32; 256 * 2];
+            soundgig_engine_render(eng, buf.as_mut_ptr(), 256);
+            assert!(buf.iter().all(|s| s.is_finite()), "NaN/Inf leaked past sanitize_fx");
+
+            let mut big = vec![0.75_f32; 16385 * 2];
+            soundgig_engine_render(eng, big.as_mut_ptr(), 16385);
+            assert!(
+                big[..16384 * 2].iter().all(|&s| s == 0.0),
+                "Oversized frame request must zero-fill output buffer before returning"
+            );
+            soundgig_engine_destroy(eng);
+        }
+
+        // 2. Multi-threaded stress test of SeqCst Dekker render/destroy handshake.
+        // Render thread continuously calls soundgig_engine_render while main thread races
+        // quiesce_engine_for_destroy(); an external stop_render flag + thread.join() strictly
+        // guarantees no render can start after Box::from_raw frees memory (100% TSAN/ASAN safe).
+        for round in 0..64 {
+            let eng = soundgig_engine_create(48000.0);
+            unsafe {
+                soundgig_note_on(eng, 60 + (round % 12) as u8, 100);
+            }
+            let addr = eng as usize;
+            let stop_render = Arc::new(AtomicBool::new(false));
+            let rendered_any = Arc::new(AtomicBool::new(false));
+            let stop_r = Arc::clone(&stop_render);
+            let any_r = Arc::clone(&rendered_any);
+
+            let render_thread = std::thread::spawn(move || {
+                let mut out = vec![0.0_f32; 128 * 2];
+                let ptr = addr as *mut SgEngine;
+                while !stop_r.load(Ordering::Acquire) {
+                    unsafe {
+                        soundgig_engine_render(ptr, out.as_mut_ptr(), 128);
+                    }
+                    any_r.store(true, Ordering::Release);
+                    assert!(out.iter().all(|s| s.is_finite()));
+                }
+            });
+
+            // Wait until render thread is actively running, then trigger SeqCst quiesce concurrently
+            while !rendered_any.load(Ordering::Acquire) {
+                std::hint::spin_loop();
+            }
+            if round % 3 == 0 {
+                std::thread::yield_now();
+            }
+            unsafe {
+                quiesce_engine_for_destroy(&*eng);
+                // After quiesce returns, render must strictly zero-fill without touching Engine
+                let mut post = vec![1.0_f32; 64 * 2];
+                soundgig_engine_render(eng, post.as_mut_ptr(), 64);
+                assert!(post.iter().all(|&s| s == 0.0));
+            }
+
+            // Guarantee render thread has completely exited BEFORE freeing SgEngine
+            stop_render.store(true, Ordering::Release);
+            render_thread.join().expect("render thread panicked");
+            unsafe {
+                soundgig_engine_destroy(eng);
+            }
         }
     }
 }

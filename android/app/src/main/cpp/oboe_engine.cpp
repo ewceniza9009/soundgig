@@ -10,6 +10,7 @@
 #include <mutex>
 #include <shared_mutex>
 #include <string>
+#include <thread>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "SOUNDGIG_OBOE", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "SOUNDGIG_OBOE", __VA_ARGS__)
@@ -68,12 +69,22 @@ class SoundGigOboe : public oboe::AudioStreamDataCallback, public oboe::AudioStr
 public:
     bool start() {
         std::lock_guard<std::mutex> lock(mMutex);
-        return startLocked();
+        mShuttingDown.store(false, std::memory_order_release);
+        return startLocked(/*preserveEngine=*/true);
     }
 
 private:
-    bool startLocked() {
-        stopLocked();
+    void closeStreamLocked() {
+        if (mStream) {
+            mStream->stop();
+            mStream->close();
+            mStream.reset();
+        }
+    }
+
+    bool startLocked(bool preserveEngine) {
+        // Stop & close any prior stream FIRST so no onAudioReady callback is in flight.
+        closeStreamLocked();
 
         oboe::AudioStreamBuilder builder;
         builder.setDirection(oboe::Direction::Output)
@@ -100,32 +111,84 @@ private:
             mStream->setBufferSizeInFrames(targetBuf);
         }
 
-        mSampleRate = mStream->getSampleRate();
+        int32_t newSampleRate = mStream->getSampleRate();
         mBufferFrames = mStream->getBufferSizeInFrames();
         mIsAAudio = (mStream->getAudioApi() == oboe::AudioApi::AAudio);
+
         {
+            // Hold unique_lock while stream is stopped/closed so JNI setters cannot interleave.
             std::unique_lock<std::shared_mutex> elock(mEngineLock);
-            mEngine = soundgig_engine_create(static_cast<float>(mSampleRate));
-            if (mEngine && !mAvailableBanksCsv.empty()) {
-                soundgig_register_available_banks(mEngine, mAvailableBanksCsv.c_str());
+            bool canReuse = preserveEngine && mEngine != nullptr && newSampleRate == mSampleRate;
+            if (!canReuse) {
+                if (mEngine) {
+                    soundgig_engine_destroy(mEngine);
+                    mEngine = nullptr;
+                }
+                mSampleRate = newSampleRate;
+                mEngine = soundgig_engine_create(static_cast<float>(mSampleRate));
+                if (mEngine) {
+                    if (!mAvailableBanksCsv.empty()) {
+                        soundgig_register_available_banks(mEngine, mAvailableBanksCsv.c_str());
+                    }
+                    if (!mLastPatchJson.empty() && !mLastBanksDir.empty()) {
+                        soundgig_sync_studio_patch(mEngine, mLastPatchJson.c_str(), mLastBanksDir.c_str());
+                    }
+                    if (!mLastFxJson.empty()) {
+                        soundgig_set_fx_json(mEngine, mLastFxJson.c_str());
+                    }
+                }
             }
         }
 
         r = mStream->requestStart();
         if (r != oboe::Result::OK) {
             LOGE("Failed to start Oboe stream: %s", oboe::convertToText(r));
-            stopLocked();
+            closeStreamLocked();
             return false;
         }
 
+        mRetryAttempts.store(0, std::memory_order_relaxed);
         LOGI("Oboe started: %d Hz, burst=%d, buf=%d, api=%s",
              mSampleRate, burst, mBufferFrames, mIsAAudio ? "AAudio" : "OpenSLES");
         return true;
     }
 
+    void scheduleOffCallbackRestart() {
+        if (mShuttingDown.load(std::memory_order_acquire)) {
+            return;
+        }
+        if (mRestartScheduled.exchange(true, std::memory_order_acq_rel)) {
+            return;
+        }
+        std::thread([this]() {
+            static constexpr int kBackoffMs[] = {100, 250, 500, 1000, 2000};
+            static constexpr int kMaxAttempts = 5;
+            for (int i = 0; i < kMaxAttempts; ++i) {
+                if (mShuttingDown.load(std::memory_order_acquire)) {
+                    break;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(kBackoffMs[i]));
+                if (mShuttingDown.load(std::memory_order_acquire)) {
+                    break;
+                }
+                int attempt = mRetryAttempts.fetch_add(1, std::memory_order_relaxed) + 1;
+                LOGI("Oboe off-callback restart attempt %d/%d", attempt, kMaxAttempts);
+                std::lock_guard<std::mutex> lock(mMutex);
+                if (mShuttingDown.load(std::memory_order_acquire)) {
+                    break;
+                }
+                if (startLocked(/*preserveEngine=*/true)) {
+                    break;
+                }
+            }
+            mRestartScheduled.store(false, std::memory_order_release);
+        }).detach();
+    }
+
 public:
 
     void stop() {
+        mShuttingDown.store(true, std::memory_order_release);
         std::lock_guard<std::mutex> lock(mMutex);
         stopLocked();
     }
@@ -139,17 +202,20 @@ public:
 
     void resume() {
         std::lock_guard<std::mutex> lock(mMutex);
+        if (mShuttingDown.load(std::memory_order_acquire)) {
+            return;
+        }
         if (mStream) {
             auto st = mStream->getState();
             if (st == oboe::StreamState::Paused || st == oboe::StreamState::Pausing ||
                 st == oboe::StreamState::Open || st == oboe::StreamState::Stopped) {
                 if (mStream->requestStart() != oboe::Result::OK) {
-                    // Stream was invalidated while backgrounded; recreate cleanly
-                    startLocked();
+                    // Stream was invalidated while backgrounded; recreate cleanly preserving state
+                    startLocked(/*preserveEngine=*/true);
                 }
             }
         } else {
-            startLocked();
+            startLocked(/*preserveEngine=*/true);
         }
     }
 
@@ -177,8 +243,8 @@ public:
     }
 
     void onErrorAfterClose(oboe::AudioStream* /*stream*/, oboe::Result error) override {
-        LOGE("Oboe stream error after close: %s — restarting", oboe::convertToText(error));
-        start();
+        LOGE("Oboe stream error after close: %s — scheduling off-callback restart", oboe::convertToText(error));
+        scheduleOffCallbackRestart();
     }
 
     float latencyMs() const {
@@ -204,13 +270,24 @@ public:
         }
     }
 
+    bool syncStudioPatchAndCache(const char* payloadJson, const char* banksDir) {
+        std::unique_lock<std::shared_mutex> elock(mEngineLock);
+        if (payloadJson) mLastPatchJson = payloadJson;
+        if (banksDir) mLastBanksDir = banksDir;
+        if (!mEngine) return false;
+        return soundgig_sync_studio_patch(mEngine, payloadJson, banksDir);
+    }
+
+    bool setFxJsonAndCache(const char* fxJson) {
+        std::unique_lock<std::shared_mutex> elock(mEngineLock);
+        if (fxJson) mLastFxJson = fxJson;
+        if (!mEngine) return false;
+        return soundgig_set_fx_json(mEngine, fxJson);
+    }
+
 private:
     void stopLocked() {
-        if (mStream) {
-            mStream->stop();
-            mStream->close();
-            mStream.reset();
-        }
+        closeStreamLocked();
         std::unique_lock<std::shared_mutex> elock(mEngineLock);
         if (mEngine) {
             soundgig_engine_destroy(mEngine);
@@ -223,10 +300,16 @@ private:
     std::shared_ptr<oboe::AudioStream> mStream;
     SgEngine* mEngine = nullptr;
     std::string mAvailableBanksCsv;
+    std::string mLastPatchJson;
+    std::string mLastBanksDir;
+    std::string mLastFxJson;
     int32_t mSampleRate = 48000;
     int32_t mBufferFrames = 192;
     bool mIsAAudio = true;
     std::atomic<uint32_t> mRenderUs{0};
+    std::atomic<bool> mShuttingDown{false};
+    std::atomic<bool> mRestartScheduled{false};
+    std::atomic<int> mRetryAttempts{0};
 };
 
 static SoundGigOboe gOboe;
@@ -474,12 +557,9 @@ JNIEXPORT jboolean JNICALL
 Java_com_soundgig_app_NativeAudio_syncStudioPatch(
     JNIEnv* env, jobject, jstring payloadJson, jstring banksDir
 ) {
-    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
-    auto* eng = gOboe.engine();
-    if (!eng) return JNI_FALSE;
     const char* json = env->GetStringUTFChars(payloadJson, nullptr);
     const char* dir = env->GetStringUTFChars(banksDir, nullptr);
-    bool ok = soundgig_sync_studio_patch(eng, json, dir);
+    bool ok = gOboe.syncStudioPatchAndCache(json, dir);
     env->ReleaseStringUTFChars(payloadJson, json);
     env->ReleaseStringUTFChars(banksDir, dir);
     return ok ? JNI_TRUE : JNI_FALSE;
@@ -530,11 +610,8 @@ Java_com_soundgig_app_NativeAudio_stopOneShots(JNIEnv*, jobject) {
 
 JNIEXPORT jboolean JNICALL
 Java_com_soundgig_app_NativeAudio_setFxJson(JNIEnv* env, jobject, jstring fxJson) {
-    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
-    auto* eng = gOboe.engine();
-    if (!eng) return JNI_FALSE;
     const char* json = env->GetStringUTFChars(fxJson, nullptr);
-    bool ok = soundgig_set_fx_json(eng, json);
+    bool ok = gOboe.setFxJsonAndCache(json);
     env->ReleaseStringUTFChars(fxJson, json);
     return ok ? JNI_TRUE : JNI_FALSE;
 }

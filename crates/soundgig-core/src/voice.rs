@@ -225,7 +225,7 @@ impl Voice {
         release_s: f32,
         sample_rate: f32,
         generation: u64,
-    ) {
+    ) -> Option<Arc<Vec<i16>>> {
         self.prepare_steal_fade(sample_rate);
         self.active = true;
         self.held = true;
@@ -243,7 +243,7 @@ impl Voice {
         self.sample_channels = (sample.meta.channels as usize).clamp(1, 2);
         let max_frames = sample.pcm.len() / self.sample_channels;
         self.sample_frames = (sample.meta.frames as usize).min(max_frames);
-        self.sample_pcm = Some(Arc::clone(&sample.pcm));
+        let displaced_pcm = self.sample_pcm.replace(Arc::clone(&sample.pcm));
         match (sample.meta.loop_start, sample.meta.loop_end) {
             (Some(ls), Some(le)) if (le as usize) > (ls as usize) && (le as usize) <= self.sample_frames => {
                 self.loop_start = Some(ls as usize);
@@ -281,6 +281,7 @@ impl Voice {
             self.filter_r.set_params(vel_cutoff, 0.707, sample_rate);
         }
         self.env.trigger(attack_s, 0.01, 1.0, release_s, sample_rate);
+        displaced_pcm
     }
 
     #[inline]
@@ -297,7 +298,7 @@ impl Voice {
         prev_note_freq: Option<f32>,
         sample_rate: f32,
         generation: u64,
-    ) {
+    ) -> Option<Arc<Vec<i16>>> {
         self.prepare_steal_fade(sample_rate);
         self.active = true;
         self.held = true;
@@ -312,7 +313,7 @@ impl Voice {
         self.va_sample_rate = sample_rate.max(8000.0);
 
         self.source_kind = VoiceSourceKind::Va(cfg);
-        self.sample_pcm = None;
+        let displaced_pcm = self.sample_pcm.take();
         let target_freq = 440.0 * 2.0_f32.powf((played_note as f32 - 69.0) / 12.0);
         self.va_phase1 = 0.0;
         self.va_phase2 = if cfg.sync_slave { 0.0 } else { 0.37 };
@@ -377,6 +378,7 @@ impl Voice {
         };
         self.env
             .trigger(att, dec, sus, cfg.release_s.max(0.02), sample_rate);
+        displaced_pcm
     }
 
     fn prepare_steal_fade(&mut self, sample_rate: f32) {

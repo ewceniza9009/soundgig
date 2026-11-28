@@ -50,6 +50,13 @@ struct CachedItem {
     last_used: u64,
 }
 
+type LoadCallback = Box<dyn FnOnce(Arc<LoadedBank>) + Send>;
+
+struct LoadJob {
+    entry: BankEntry,
+    on_loaded: Option<LoadCallback>,
+}
+
 pub struct BankCache {
     pub banks_dir: PathBuf,
     pub entries: Vec<BankEntry>,
@@ -61,7 +68,7 @@ pub struct BankCache {
     total_bytes: Arc<AtomicUsize>,
     version: Arc<AtomicU64>,
     last_error: Arc<Mutex<Option<String>>>,
-    work_tx: mpsc::Sender<BankEntry>,
+    work_tx: mpsc::Sender<LoadJob>,
 }
 
 impl BankCache {
@@ -131,7 +138,7 @@ impl BankCache {
         let last_error = Arc::new(Mutex::new(initial_error));
         let max_bytes: usize = 1024 * 1024 * 1024; // 1 GB Desktop LRU cap
 
-        let (work_tx, work_rx) = mpsc::channel::<BankEntry>();
+        let (work_tx, work_rx) = mpsc::channel::<LoadJob>();
         let shared_rx = Arc::new(Mutex::new(work_rx));
 
         for worker_idx in 0..LOADER_WORKERS {
@@ -147,15 +154,31 @@ impl BankCache {
             let _ = std::thread::Builder::new()
                 .name(format!("sg-bank-loader-{worker_idx}"))
                 .spawn(move || loop {
-                    let entry = {
+                    let job = {
                         let Ok(guard) = rx.lock() else {
                             break;
                         };
                         match guard.recv() {
-                            Ok(e) => e,
+                            Ok(j) => j,
                             Err(_) => break,
                         }
                     };
+                    let entry = job.entry;
+                    let mut callback = job.on_loaded;
+                    // Fast path: another worker may have cached this bank while queued.
+                    let existing = loaded_w
+                        .lock()
+                        .ok()
+                        .and_then(|m| m.get(&entry.id).map(|it| Arc::clone(&it.bank)));
+                    if let Some(bank_arc) = existing {
+                        if let Some(cb) = callback.take() {
+                            cb(bank_arc);
+                        }
+                        if let Ok(mut set) = loading_w.lock() {
+                            set.remove(&entry.id);
+                        }
+                        continue;
+                    }
                     match load_sgig_file(&entry.path) {
                         Ok(bank) => {
                             let bytes: usize = bank
@@ -163,12 +186,13 @@ impl BankCache {
                                 .iter()
                                 .map(|s| s.pcm.len() * std::mem::size_of::<i16>())
                                 .sum();
+                            let bank_arc = Arc::new(bank);
                             let now = tick_w.fetch_add(1, Ordering::Relaxed);
                             if let Ok(mut map) = loaded_w.lock() {
                                 map.insert(
                                     entry.id.clone(),
                                     CachedItem {
-                                        bank: Arc::new(bank),
+                                        bank: Arc::clone(&bank_arc),
                                         bytes,
                                         last_used: now,
                                     },
@@ -193,6 +217,9 @@ impl BankCache {
                                         break;
                                     }
                                 }
+                            }
+                            if let Some(cb) = callback.take() {
+                                cb(bank_arc);
                             }
                         }
                         Err(e) => {
@@ -305,7 +332,45 @@ impl BankCache {
                 return;
             }
         }
-        if self.work_tx.send(entry.clone()).is_err() {
+        if self
+            .work_tx
+            .send(LoadJob {
+                entry: entry.clone(),
+                on_loaded: None,
+            })
+            .is_err()
+        {
+            if let Ok(mut set) = self.loading.lock() {
+                set.remove(&entry.id);
+            }
+        }
+    }
+
+    /// Queue a bank on the bounded 4-worker pool and invoke `on_loaded` once decoded.
+    pub fn request_load_with_callback(
+        &self,
+        id: &str,
+        on_loaded: impl FnOnce(Arc<LoadedBank>) + Send + 'static,
+    ) {
+        if let Some(b) = self.get_cached(id) {
+            on_loaded(b);
+            return;
+        }
+        let Some(&idx) = self.entry_index.get(id) else {
+            return;
+        };
+        let entry = self.entries[idx].clone();
+        if let Ok(mut set) = self.loading.lock() {
+            set.insert(entry.id.clone());
+        }
+        if self
+            .work_tx
+            .send(LoadJob {
+                entry: entry.clone(),
+                on_loaded: Some(Box::new(on_loaded)),
+            })
+            .is_err()
+        {
             if let Ok(mut set) = self.loading.lock() {
                 set.remove(&entry.id);
             }

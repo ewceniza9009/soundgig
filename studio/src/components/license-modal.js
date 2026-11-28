@@ -53,7 +53,7 @@ export class LicenseModalUI {
                 </svg>
               </div>
               <div class="dialog-title-meta">
-                <h3>WILSONIX PRO ACTIVATION</h3>
+                <h3>SOUNDGIG PRO ACTIVATION</h3>
                 <span class="dialog-subtitle">Hardware License & Pro Feature Access</span>
               </div>
             </div>
@@ -218,7 +218,7 @@ export class LicenseModalUI {
       if (res.success) {
         if (msgEl) {
           msgEl.className = "activation-msg success";
-          msgEl.innerText = "✓ Activation Successful! Welcome to WILSONIX MIDIKEY Pro.";
+          msgEl.innerText = "✓ Activation Successful! Welcome to SoundGig Studio Pro.";
         }
         setTimeout(() => {
           this.promptReason = null;
