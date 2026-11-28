@@ -3,11 +3,11 @@
 > **Native Rust Ultra-Low-Latency Live Performance Workstation, Lossless `.sgig` Rompler & Hybrid Synthesizer**
 > _Engineered for high-pressure live stage gigs, touring keyboardists, worship teams, bands, and session players. Powered by a single zero-allocation Rust DSP core across **Windows (WASAPI + Tauri v2)** and **Android Tablets/Phones (Google Oboe AAudio)** with zero JavaScript audio overhead._
 
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.3)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.3)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.2.3](https://img.shields.io/badge/Version-v2.2.3-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.3)
+[![Version: v2.3.0](https://img.shields.io/badge/Version-v2.3.0-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0)
 
 ---
 
@@ -28,43 +28,35 @@ Traditional live keyboard rigs are heavy, fragile, and expensive—either a 45-l
 
 ---
 
-## 🚀 Official Production Downloads (`v2.2.3`)
+## 🚀 Official Production Downloads (`v2.3.0`)
 
 | Package / Distribution | Target Platform | Architecture | Notes | Download |
 | :--- | :--- | :---: | :--- | :---: |
-| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + all 342 lossless `.sgig` banks (extract & double-click) | [⬇️ v2.2.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.3) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.2.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.3) |
-| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later) | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI + Oboe AAudio + all 342 lossless `.sgig` banks | [⬇️ v2.2.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.3) |
+| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + all 342 lossless `.sgig` banks (extract & double-click) | [⬇️ v2.3.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.3.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0) |
+| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later) | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI + Oboe AAudio + all 342 lossless `.sgig` banks | [⬇️ v2.3.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 342 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
 ---
 
-## 🆕 What's New in `v2.2.3`
+## 🆕 What's New in `v2.3.0`
 
-A ground-up native Rust audio architecture milestone preserving 100% of the high-craft workstation UI while completely replacing browser audio with zero-allocation native DSP on both Windows and Android:
+A major production-hardening release across the native Rust DSP core, Windows Tauri host, Android Oboe runtime, and Studio UI:
 
-### ⚡ 100% Native Rust DSP & Zero-JS-Audio Engine (`soundgig-core`)
-- **Lock-Free Real-Time Audio Core** — 64-voice polyphonic Rompler + 5-oscillator SuperSaw Virtual Analog (VA) synthesizer running on lock-free `rtrb` ring buffers with zero audio-thread heap allocations.
-- **65× Idle DSP Optimization (Denormal Flush)** — Eliminated x86 subnormal float slowdowns in `StereoReverb`, `StereoChorus`, and `PingPongDelay` and precomputed pre-filter coefficients at init, cutting idle DSP render time from ~7.9 ms down to microseconds.
-- **4-Point Catmull-Rom Cubic Hermite Resampling** — Pristine pitch-shifted `.sgig` playback with click-free 2 ms microfade voice stealing and natural acoustic damper-pedal decay.
-- **Full Hardware MIDI CC Support** — CC1 Mod Wheel (vibrato + chorus sheen), CC7/CC11 Volume/Expression, CC64 Damper Sustain, CC66 Sostenuto, CC67 Soft Pedal, CC74 Filter Cutoff, Pitch Bend, and CC120/CC123 All-Sound-Off.
+### ⚡ Real-Time Audio, MIDI & Engine Reliability
+- **Proven Zero-Allocation Audio & MIDI Path** — Verified zero heap allocations or drops on the real-time audio and MIDI hotplug threads ([docs/rt-audit.md](docs/rt-audit.md)), with a shared bounded frame ceiling (`MAX_SUPPORTED_FRAMES`) and audited C-ABI FFI boundary ([docs/ffi-invariants.md](docs/ffi-invariants.md)).
+- **Complete Hardware MIDI State Machine** — Proper Running Status handling across interleaved real-time messages, Program Change, Polyphonic Aftertouch, and Channel Pressure routing without fallback port misrouting.
+- **Deterministic WAV Recorder & Device Switching** — Switching WASAPI output devices while recording preserves patch, FX, and active recording state deterministically via a lock-free reattach handshake.
+- **Strict Bank Resolution & Unified Sample-Rate Policy** — Consistent 44.1 / 48 kHz import & playback policy and strict `.sgig` bank resolution across all 342 lossless soundbanks and 823 Triton programs / 64 combis.
 
-### 🖥️ SoundGig Studio Windows (`soundgig-tauri`)
-- **Dedicated WASAPI Host Thread** — Keeps `cpal::Stream` strictly thread-local with selectable WASAPI output devices and buffer periods (`Auto`, `128`, `256`, `512` frames).
-- **Native Audio & MIDI Cockpit Popover** — Click the HUD latency or MIDI pill to switch WASAPI devices, buffer periods, or USB MIDI controllers while monitoring live latency (`ms`), DSP render (`µs`), active voices (`X/64`), and `.sgig` RAM usage.
-- **Zero White-Flash Maximized Startup** — Native window stays hidden on dark `#12141a` backing until the workstation UI paints its first composited frame, then reveals maximized.
-- **Lossless Native Master WAV Recorder** — Lock-free ring-buffer tap capturing 16-bit stereo PCM straight from the Rust master bus.
+### 🖥️ Performance, Accessibility & Workstation Polish
+- **Event-Driven HUD & Keyed Updates** — Replaced full-DOM HUD re-renders and high-frequency polling with cached DOM references and keyed updates ([docs/perf-baseline.md](docs/perf-baseline.md)).
+- **Keyboard Navigation, ARIA & Shortcuts Modal** — Full roving `tabindex` keyboard playability, `Escape` release/dismiss, screen-reader live announcements ([docs/accessibility-audit.md](docs/accessibility-audit.md)), and the new `?` Keyboard Shortcuts reference modal.
 
-### 📱 SoundGig Studio Android (`soundgig-ffi` + Google Oboe)
-- **Full Desktop UI Parity on Android Tablets & Phones** — Hosts the exact SoundGig Studio UI inside an immersive full-screen hardware-accelerated `WebView` (`WebViewAssetLoader`) with `FLAG_KEEP_SCREEN_ON` and adaptive SoundGig Studio launcher icons.
-- **Oboe AAudio Exclusive Low-Latency Pipeline** — Runs compiled `arm64-v8a` Rust `soundgig-core` inside `onAudioReady` (`Usage::Game`, `ContentType::Music`, glitch-free `3×` burst headroom) with **lossless `i16` streaming sample storage** (50% less RAM, 3× lower peak load RAM, `512 MB` `i16` cache = `1 GB` `f32`-equivalent, safe `onTrimMemory`/`onStop` MIUI LMK trimming), zero-reflow cached-geometry touch glissando, direct primitive zero-JSON JNI note triggers, pure lazy on-demand `.sgig` extraction, latest-wins patch coalescing, off-audio-thread bank deallocation, and 4 Hz non-blocking UI telemetry.
-- **Native USB/OTG MIDI Input** — `MidiInputManager` dispatches hardware MIDI straight through JNI to Rust at 0 ms WebView overhead.
-
-### 🥁 Grooves, Synthesizer You & One-Shot SFX Engine
-- **Native One-Shot `.sgig` Soundboard (`TriggerOneShot`)** — All right-panel pads (Genuine Sax phrases, Concert Crowd, Human Vox, Nature Sounds, Latin/World/Orchestra Percussions, 16 Drum Kits, DJ & Cinematic, Weird Sci-Fi) play natively through Rust with `fx_bypass = true` so active keyboard FX never color soundboard hits.
-- **Smart Auto-Release & Tap-Toggle** — Looped SoundFont SFX automatically release smoothly (2.6 s hold + 0.55 s fade) instead of hanging eternally, tapping active toggle pads stops them immediately, and `CANCEL FX` silences all active one-shots.
-- **Lossless Synthesizer You Stems** — All 23 lossless FLAC clips bundled for the authentic 4-bar *Synthesizer You (80s Surf & Synth-Pop)* groove and all 19 *Synth You FX* pads.
+### 🔒 Security, Reproducible Builds & Engineering Docs
+- **Hardened WebView Sandbox** — Strict CSP, `withGlobalTauri: false`, explicit native command allow-lists on Windows and Android, per-file media grant revocation, and static XSS guards.
+- **Reproducible `--locked` Builds & Full Test Coverage** — Tracked `Cargo.lock`, exact local/CI gate parity (`cargo fmt`, `clippy -D warnings`, Rust + Vitest + Android Gradle lint/unit suites, golden audio and seeded property/fuzz tests), and architecture/runbook docs ([docs/architecture.md](docs/architecture.md), [docs/runbook.md](docs/runbook.md)).
 
 ---
 

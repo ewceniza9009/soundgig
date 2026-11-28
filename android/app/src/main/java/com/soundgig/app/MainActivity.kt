@@ -111,6 +111,27 @@ class MainActivity : ComponentActivity() {
             cmd: String?,
             argsJson: String?
         ): Boolean = originTrusted && bridgeActive && isAllowedCommand(cmd) && isArgsSizeAllowed(argsJson)
+
+        internal fun extractEntitlementFeatures(entitlementJson: String?): Set<String> {
+            if (entitlementJson.isNullOrBlank()) return emptySet()
+            val match = Regex(""""features"\s*:\s*\[([^\]]*)]""").find(entitlementJson) ?: return emptySet()
+            return Regex(""""([A-Za-z0-9_]+)"""").findAll(match.groupValues[1])
+                .map { it.groupValues[1] }
+                .toSet()
+        }
+
+        internal fun isPatchAllowedByEntitlement(
+            layerCount: Int,
+            hasSplitBounds: Boolean,
+            hasCustomInst: Boolean,
+            entitlementJson: String?
+        ): Boolean {
+            val features = extractEntitlementFeatures(entitlementJson)
+            if (layerCount > 1 && "Combi4Timbre" !in features) return false
+            if (hasSplitBounds && "SplitZones" !in features) return false
+            if (hasCustomInst && "CustomBankImport" !in features) return false
+            return true
+        }
     }
 
     private var webView: WebView? = null
@@ -535,9 +556,33 @@ class MainActivity : ComponentActivity() {
 
                 // Coalesced lazy on-demand patch switching (never stalls WebView UI thread)
                 "sg_sync_patch" -> {
-                    val payload = args.optJSONObject("payload")?.toString()
-                    if (isPatchPayloadSizeAllowed(payload)) {
-                        scheduleLatestPatchLoad(payload!!)
+                    val payloadObj = args.optJSONObject("payload")
+                    val payload = payloadObj?.toString()
+                    if (payloadObj != null && isPatchPayloadSizeAllowed(payload)) {
+                        val layers = payloadObj.optJSONArray("layers")
+                        val layerCount = layers?.length() ?: 0
+                        var hasSplitBounds = false
+                        var hasCustomInst = false
+                        if (layers != null) {
+                            for (i in 0 until layers.length()) {
+                                val layer = layers.optJSONObject(i) ?: continue
+                                val keyLow = layer.optInt("key_low", layer.optInt("keyLow", 0))
+                                val keyHigh = layer.optInt("key_high", layer.optInt("keyHigh", 127))
+                                val velLow = layer.optInt("vel_low", layer.optInt("velLow", 0))
+                                val velHigh = layer.optInt("vel_high", layer.optInt("velHigh", 127))
+                                if (keyLow > 0 || keyHigh < 127 || velLow > 0 || velHigh < 127) {
+                                    hasSplitBounds = true
+                                }
+                                val inst = layer.optString("inst", "").lowercase()
+                                if (inst.contains("custom") || inst.startsWith("user_")) {
+                                    hasCustomInst = true
+                                }
+                            }
+                        }
+                        val entJson = LicenseVault.entitlementJson(applicationContext)
+                        if (isPatchAllowedByEntitlement(layerCount, hasSplitBounds, hasCustomInst, entJson)) {
+                            scheduleLatestPatchLoad(payload!!)
+                        }
                     }
                     "null"
                 }

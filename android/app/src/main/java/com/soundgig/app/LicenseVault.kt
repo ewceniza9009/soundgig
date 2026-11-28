@@ -94,18 +94,20 @@ object LicenseVault {
         val result = NativeAudio.licenseEntitlementJson(vaultJson, machineCode, now)
         if (result.isEmpty()) return ""
 
-        // Persist the native clock anchor so uninstall/reinstall cannot mint a fresh trial.
+        // Persist the native clock anchor only when state changes or time advances >= 60s.
         runCatching {
             val snapshot = JSONObject(result)
             val vault = JSONObject(vaultJson)
-            vault.put("version", 1)
-            vault.put("lastSeenUnix", snapshot.optLong("lastSeenUnix", now))
-            vault.put(
-                "trialStartedUnix",
-                if (snapshot.isNull("trialStartedUnix")) JSONObject.NULL
-                else snapshot.getLong("trialStartedUnix")
-            )
-            writeJson(context, vault.toString())
+            val prevLastSeen = vault.optLong("lastSeenUnix", 0L)
+            val nextLastSeen = snapshot.optLong("lastSeenUnix", now)
+            val prevTrial = if (vault.isNull("trialStartedUnix")) null else vault.optLong("trialStartedUnix")
+            val nextTrial = if (snapshot.isNull("trialStartedUnix")) null else snapshot.getLong("trialStartedUnix")
+            if (prevTrial != nextTrial || (nextLastSeen - prevLastSeen) >= 60L) {
+                vault.put("version", 1)
+                vault.put("lastSeenUnix", nextLastSeen)
+                vault.put("trialStartedUnix", nextTrial ?: JSONObject.NULL)
+                writeJson(context, vault.toString())
+            }
         }
         return result
     }
@@ -123,8 +125,8 @@ object LicenseVault {
         val vault = JSONObject(readJson(context))
         vault.put("version", 1)
         vault.put("licenseJson", JSONObject.NULL)
-        vault.put("tampered", false)
-        vault.put("lastSeenUnix", System.currentTimeMillis() / 1000L)
+        // Preserve existing tampered flag so clearing a license can never mint a fresh trial.
+        vault.put("lastSeenUnix", maxOf(vault.optLong("lastSeenUnix", 0L), System.currentTimeMillis() / 1000L))
         writeJson(context, vault.toString())
     }
 

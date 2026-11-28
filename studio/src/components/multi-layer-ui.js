@@ -20,6 +20,7 @@ import {
 } from "../audio/tonic-drone-engine.js";
 import { channelDspModal } from "./channel-dsp-modal.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
+import { licenseManager } from "../security/license-manager.js";
 
 const esc = (s) =>
   String(s).replace(
@@ -1298,6 +1299,14 @@ export class MultiLayerUI {
     this.container.querySelectorAll(".layer-power-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const idx = parseInt(btn.getAttribute("data-layer"));
+        if (
+          idx > 0 &&
+          !multiLayerEngine.layers[idx]?.enabled &&
+          !licenseManager.hasProAccess("Combi4Timbre")
+        ) {
+          licenseManager.requirePro("4-Timbre Layered Combi Presets", "Combi4Timbre");
+          return;
+        }
         multiLayerEngine.toggleLayer(idx);
         this.syncActiveScene();
         this.render();
@@ -1365,6 +1374,10 @@ export class MultiLayerUI {
     // ---- Split Keyboard Console ----
     const splitPowerBtn = this.container.querySelector("#split-power-btn");
     splitPowerBtn?.addEventListener("click", () => {
+      if (!multiLayerEngine.isSplitMode && !licenseManager.hasProAccess("SplitZones")) {
+        licenseManager.requirePro("Split Keyboard Zones", "SplitZones");
+        return;
+      }
       multiLayerEngine.toggleSplitMode(!multiLayerEngine.isSplitMode);
       this.render();
       this.bindEvents();
@@ -1637,6 +1650,14 @@ export class MultiLayerUI {
     this.container.querySelectorAll("[data-stage-mute]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const idx = parseInt(btn.getAttribute("data-stage-mute"));
+        if (
+          idx > 0 &&
+          !multiLayerEngine.layers[idx]?.enabled &&
+          !licenseManager.hasProAccess("Combi4Timbre")
+        ) {
+          licenseManager.requirePro("4-Timbre Layered Combi Presets", "Combi4Timbre");
+          return;
+        }
         multiLayerEngine.toggleLayer(idx);
         this.syncActiveScene();
         this.render();

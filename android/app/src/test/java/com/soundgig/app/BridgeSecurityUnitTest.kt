@@ -203,4 +203,21 @@ class BridgeSecurityUnitTest {
         assertEquals(json, LicenseVault.normalizeLicenseJson(encoded))
         assertEquals("", LicenseVault.normalizeLicenseJson("%%%not-a-license%%%"))
     }
+
+    @Test
+    fun patchEntitlementGate_enforcesCombiSplitAndCustomBankFeatures() {
+        val freeEnt = """{"isLicensed":false,"features":[]}"""
+        val stageLiteEnt = """{"isLicensed":true,"features":["Combi4Timbre","SplitZones","RigPersistence"]}"""
+        val proAllEnt = """{"isLicensed":true,"features":["Combi4Timbre","SplitZones","RigPersistence","WavRecorder","MediaPlayer","CustomBankImport"]}"""
+
+        assertTrue(MainActivity.isPatchAllowedByEntitlement(1, false, false, freeEnt))
+        assertFalse(MainActivity.isPatchAllowedByEntitlement(2, false, false, freeEnt))
+        assertFalse(MainActivity.isPatchAllowedByEntitlement(1, true, false, freeEnt))
+        assertFalse(MainActivity.isPatchAllowedByEntitlement(1, false, true, freeEnt))
+
+        assertTrue(MainActivity.isPatchAllowedByEntitlement(4, true, false, stageLiteEnt))
+        assertFalse(MainActivity.isPatchAllowedByEntitlement(1, false, true, stageLiteEnt))
+
+        assertTrue(MainActivity.isPatchAllowedByEntitlement(4, true, true, proAllEnt))
+    }
 }

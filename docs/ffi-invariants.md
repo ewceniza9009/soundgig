@@ -55,5 +55,5 @@ Every floating-point input entering `soundgig-ffi` (directly or deserialized fro
 | 34 | `soundgig_looper_clear` | `ptr == null` = no-op | N/A | N/A | Control thread |
 | 35 | `soundgig_looper_volume` | `ptr == null` = no-op | N/A | `finite_clamp(0.0..=1.5, 1.0)` | Control thread |
 | 36 | `soundgig_looper_state` | Null `ptr` -> `0` (`Empty`) | Returns `u8` (`0..=4`) | N/A | Lock-free atomic load |
-| 37 | `soundgig_android_machine_code` | Null `android_id` / `out_buf` -> `0` | `android_id <= 64` bytes; `out_cap` leaves room for NUL or no write | Stable domain-separated native hash; raw platform id never returned | Control / UI thread |
+| 37 | `soundgig_android_machine_code` | Null `android_id` / `out_buf` -> `0` | `android_id <= 64` bytes; `out_cap` leaves room for NUL or no write | Opaque native machine code; raw platform id never returned | Control / UI thread |
 | 38 | `soundgig_license_entitlement_json` | Null `vault_json` / `machine_code` / `out_buf` -> `0` | Vault JSON `<= 128 KiB`, Machine Code `<= 64` bytes, output `<= 16 KiB` | Strict schema + signature verification in shared native code; malformed vault degrades to Free | Control / UI thread; no network |

@@ -16,6 +16,7 @@ pub struct DesktopLicensing {
     machine_hash: String,
     vault_path: PathBuf,
     vault: Mutex<sg::VaultData>,
+    use_os_anchor: bool,
 }
 
 impl DesktopLicensing {
@@ -23,11 +24,13 @@ impl DesktopLicensing {
         let machine_hash = sg::native_machine_hash()?;
         let vault_path = vault_path()?;
         let now = sg::unix_now();
-        let vault = load_vault(&vault_path, now);
+        let anchor_exists = sg::read_os_vault_anchor();
+        let vault = load_vault(&vault_path, now, anchor_exists);
         let state = Self {
             machine_hash,
             vault_path,
             vault: Mutex::new(vault),
+            use_os_anchor: true,
         };
         state.persist(&*state.vault.lock().map_err(|e| e.to_string())?)?;
         Ok(state)
@@ -38,6 +41,7 @@ impl DesktopLicensing {
     }
 
     fn persist(&self, vault: &sg::VaultData) -> Result<(), String> {
+        use std::io::Write;
         let json = serde_json::to_vec(vault).map_err(|e| e.to_string())?;
         let protected = sg::protect_vault_bytes(&json)?;
         let mut payload = Vec::with_capacity(VAULT_MAGIC.len() + protected.len());
@@ -47,20 +51,36 @@ impl DesktopLicensing {
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let tmp = self.vault_path.with_extension("tmp");
-        fs::write(&tmp, &payload).map_err(|e| e.to_string())?;
+        let mut file = fs::File::create(&tmp).map_err(|e| e.to_string())?;
+        file.write_all(&payload).map_err(|e| e.to_string())?;
+        file.sync_all().map_err(|e| e.to_string())?;
+        drop(file);
         fs::rename(&tmp, &self.vault_path).map_err(|e| e.to_string())?;
+        if self.use_os_anchor {
+            sg::write_os_vault_anchor();
+        }
         Ok(())
     }
 
     pub fn snapshot(&self) -> Result<sg::EntitlementSnapshot, String> {
         let now = sg::unix_now();
-        let next = {
-            let vault = self.vault.lock().map_err(|e| e.to_string())?;
-            sg::compute_entitlement(&vault, &self.machine_hash, now).1
+        let (snapshot, next, should_persist) = {
+            let mut vault = self.vault.lock().map_err(|e| e.to_string())?;
+            let (snapshot, next) = sg::compute_entitlement(&vault, &self.machine_hash, now);
+            let changed = next.license_json != vault.license_json
+                || next.trial_started_unix != vault.trial_started_unix
+                || next.tampered != vault.tampered
+                || next.last_seen_unix.saturating_sub(vault.last_seen_unix)
+                    >= sg::CLOCK_ROLLBACK_SKEW_SECS;
+            if changed {
+                *vault = next.clone();
+            }
+            (snapshot, next, changed)
         };
-        self.persist(&next)?;
-        *self.vault.lock().map_err(|e| e.to_string())? = next.clone();
-        Ok(sg::compute_entitlement(&next, &self.machine_hash, now).0)
+        if should_persist {
+            self.persist(&next)?;
+        }
+        Ok(snapshot)
     }
 
     pub fn require_feature(&self, feature: &str) -> Result<(), String> {
@@ -98,9 +118,13 @@ fn vault_path() -> Result<PathBuf, String> {
     Ok(Path::new(&base).join("SoundGig").join(VAULT_FILE))
 }
 
-fn load_vault(path: &Path, now: i64) -> sg::VaultData {
+fn load_vault(path: &Path, now: i64, os_anchor_exists: bool) -> sg::VaultData {
     let Ok(bytes) = fs::read(path) else {
-        return sg::VaultData::new(now);
+        return if os_anchor_exists {
+            sg::VaultData::tampered(now)
+        } else {
+            sg::VaultData::new(now)
+        };
     };
     if bytes.len() <= VAULT_MAGIC.len() || !bytes.starts_with(VAULT_MAGIC) {
         return sg::VaultData::tampered(now);
@@ -231,6 +255,7 @@ mod tests {
             machine_hash: sg::derive_machine_hash("desktop-licensing-test"),
             vault_path: path.to_path_buf(),
             vault: Mutex::new(vault),
+            use_os_anchor: false,
         }
     }
 
@@ -252,13 +277,28 @@ mod tests {
         };
         let state = test_state(&path, vault.clone());
         state.persist(&vault).unwrap();
-        let loaded = load_vault(&path, now);
+        let loaded = load_vault(&path, now, false);
 
         assert_eq!(loaded.version, vault.version);
         assert_eq!(loaded.license_json, vault.license_json);
         assert_eq!(loaded.trial_started_unix, vault.trial_started_unix);
         assert_eq!(loaded.last_seen_unix, vault.last_seen_unix);
         assert!(!loaded.tampered);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn missing_vault_with_os_anchor_is_tampered_and_never_resets_trial() {
+        let path = temp_vault_path("deleted-with-anchor");
+        cleanup(&path);
+        let now = sg::unix_now();
+        let loaded = load_vault(&path, now, true);
+        assert!(loaded.tampered);
+        let state = test_state(&path, loaded);
+        let status = state.snapshot().unwrap();
+        assert!(!status.is_trial);
+        assert!(!status.can_play_full);
+        assert!(status.is_expired);
         cleanup(&path);
     }
 

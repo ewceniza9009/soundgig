@@ -81,7 +81,10 @@ describe("Track B licensing: native authority only", () => {
     expect(manager.isLicensed()).toBe(true);
     expect(manager.getLicenseInfo().features).toEqual(["Combi4Timbre", "WavRecorder"]);
     expect(manager.hasFeature("WavRecorder")).toBe(true);
-    expect(manager.hasFeature("NotAFeature")).toBe(true); // Pro covers unaliased legacy labels.
+    expect(manager.hasFeature("MediaPlayer")).toBe(false);
+    expect(manager.hasFeature("NotAFeature")).toBe(false);
+    expect(manager.hasProAccess("NotAFeature")).toBe(false);
+    expect(manager.hasProAccess()).toBe(true);
     expect(manager.getLicenseInfo().machineCode).toBe("SG-AABBCCDD-11223344-55667788-99AABBCC");
     expect(native.invoke.mock.calls.some(([command]) => command === "import_license_code")).toBe(
       false,

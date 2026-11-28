@@ -120,9 +120,10 @@ export class EntitlementService {
   }
 
   has(feature) {
+    if (feature == null || feature === "") return this.status.canPlayFull;
     const id = resolveFeatureId(feature);
-    if (id) return this.status.features.includes(id);
-    return this.status.canPlayFull;
+    if (!id) return false;
+    return this.status.features.includes(id);
   }
 
   async getMachineCode() {

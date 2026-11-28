@@ -592,6 +592,33 @@ pub fn compute_entitlement(
     (snapshot, next)
 }
 
+#[cfg(windows)]
+pub fn read_os_vault_anchor() -> bool {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey("Software\\SoundGig")
+        .and_then(|key| key.get_value::<u32, _>("VaultAnchor"))
+        .is_ok_and(|v| v != 0)
+}
+
+#[cfg(not(windows))]
+pub fn read_os_vault_anchor() -> bool {
+    false
+}
+
+#[cfg(windows)]
+pub fn write_os_vault_anchor() {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+    if let Ok((key, _)) = RegKey::predef(HKEY_CURRENT_USER).create_subkey("Software\\SoundGig") {
+        let _ = key.set_value("VaultAnchor", &1u32);
+    }
+}
+
+#[cfg(not(windows))]
+pub fn write_os_vault_anchor() {}
+
 /// DPAPI protection on Windows; a pass-through on non-Windows hosts and test targets.
 #[cfg(windows)]
 pub fn protect_vault_bytes(plain: &[u8]) -> Result<Vec<u8>, String> {

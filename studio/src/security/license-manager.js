@@ -112,9 +112,8 @@ export class LicenseManager {
   }
 
   hasProAccess(feature = null) {
-    const id = resolveFeatureId(feature);
-    if (id) return entitlementService.has(id);
-    return entitlementService.getStatus().canPlayFull;
+    if (feature == null || feature === "") return entitlementService.getStatus().canPlayFull;
+    return entitlementService.has(feature);
   }
 
   requirePro(featureName = "This Pro Feature", featureId = null) {

@@ -5520,7 +5520,7 @@ dependencies = [
 
 [[package]]
 name = "soundgig-core"
-version = "2.2.3"
+version = "2.3.0"
 dependencies = [
  "log",
  "rtrb",
@@ -5531,7 +5531,7 @@ dependencies = [
 
 [[package]]
 name = "soundgig-desktop"
-version = "2.2.3"
+version = "2.3.0"
 dependencies = [
  "eframe",
  "egui",
@@ -5546,7 +5546,7 @@ dependencies = [
 
 [[package]]
 name = "soundgig-ffi"
-version = "2.2.3"
+version = "2.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5556,7 +5556,7 @@ dependencies = [
 
 [[package]]
 name = "soundgig-host"
-version = "2.2.3"
+version = "2.3.0"
 dependencies = [
  "base64 0.23.1",
  "cpal",
@@ -5576,7 +5576,7 @@ dependencies = [
 
 [[package]]
 name = "soundgig-packer"
-version = "2.2.3"
+version = "2.3.0"
 dependencies = [
  "rayon",
  "serde",
@@ -5587,7 +5587,7 @@ dependencies = [
 
 [[package]]
 name = "soundgig-tauri"
-version = "2.2.3"
+version = "2.3.0"
 dependencies = [
  "env_logger",
  "log",
