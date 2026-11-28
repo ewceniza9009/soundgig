@@ -101,58 +101,20 @@ export class LoggerUI {
   render() {
     if (!this.container) return;
     this.container.innerHTML = `
-      <style>
-        .logger-console{background:#0b0e14;color:#e5e7eb;padding:12px;border-radius:12px;font-family:system-ui;height:100%;display:flex;flex-direction:column;gap:10px}
-        .logger-header{display:flex;justify-content:space-between;align-items:center}
-        .logger-badge{background:#ff764d;color:#000;padding:4px 8px;border-radius:6px;font-weight:800;font-size:12px}
-        .logger-meta span{margin-right:10px;font-size:12px;color:#94a3b8}
-        .logger-btn{background:#1f2937;border:1px solid #374151;color:#e5e7eb;padding:4px 8px;border-radius:6px;margin-left:6px}
-        .logger-log{border:1px solid #1f2937;border-radius:8px;background:#0f172a;display:flex;flex-direction:column;min-height:0;flex:1}
-        .logger-log-head{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#111827;font-size:12px;color:#94a3b8}
-        .logger-search{flex:1;max-width:220px;background:#0b0e14;border:1px solid #374151;color:#e5e7eb;padding:6px 10px;border-radius:6px;font-size:12px;outline:none;transition:border-color .15s}
-        .logger-search::placeholder{color:#64748b}
-        .logger-search:focus{border-color:#ff764d;box-shadow:0 0 0 2px rgba(255,118,77,.15)}
-        .logger-log-body{overflow:auto;flex:1}
-        .logger-row{display:flex;flex-direction:column;gap:4px;padding:6px 10px;font-size:12px;border-bottom:1px solid #1a2333;cursor:pointer}
-        .logger-row:hover{background:#111827}
-        .logger-row-details{font-size:10px;color:#94a3b8;white-space:pre-wrap;max-height:0;overflow:hidden;transition:max-height .2s ease}
-        .logger-row-details.open{max-height:200px;margin-top:4px}
-        .logger-ts{color:#64748b;min-width:70px}
-        .logger-info{color:#22d3ee}
-        .logger-warn{color:#f59e0b}
-        .logger-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
-        .stat-card{background:#111827;border:1px solid #1f2937;padding:6px;border-radius:6px;text-align:center}
-        .stat-label{font-size:9px;color:#94a3b8;text-transform:uppercase}
-        .stat-value{font-size:16px;font-weight:800;color:#fff;margin:2px 0}
-        .stat-sub{font-size:9px;color:#64748b}
-        .logger-chart{height:100px;overflow:hidden;margin-top:4px}
-        .logger-chart canvas{width:100%;height:100px}
-        .logger-modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:9999}
-        .logger-modal.open{display:flex}
-        .logger-modal-content{background:#0b0e14;border:1px solid #374151;color:#e5e7eb;padding:16px;border-radius:8px;max-width:90vw;max-height:80vh;overflow:auto;position:relative}
-        .logger-modal-close{position:absolute;top:8px;right:12px;cursor:pointer;font-size:20px}
-      </style>
       <div class="logger-console">
         <div class="logger-header">
-          <span class="logger-badge">PERFORMANCE LOGGER</span>
+          <div class="logger-title-group">
+            <span class="logger-badge">PERFORMANCE LOGGER</span>
+            ${this._hadPrevCrash ? `<span class="logger-badge logger-badge-crash" title="Errors from the previous session — click CLEAR after review">⚠ PREV CRASH</span>` : ""}
+            <span class="logger-chip" id="logger-device">${this.deviceConfig.isAndroid ? "ANDROID" : this.deviceConfig.isMobile ? "MOBILE" : "DESKTOP"}</span>
+            <span class="logger-chip" id="logger-tier">${this.deviceConfig.tier.toUpperCase()}</span>
+          </div>
           <div class="logger-meta">
-            ${this._hadPrevCrash ? `<span class="logger-badge" style="background:#f87171;color:#000;" title="Errors from the previous session — click CLEAR after review">⚠ PREV CRASH</span>` : ""}
-            <span id="logger-device">${this.deviceConfig.isAndroid ? "ANDROID" : this.deviceConfig.isMobile ? "MOBILE" : "DESKTOP"}</span>
-            <span id="logger-tier">${this.deviceConfig.tier.toUpperCase()}</span>
             <button id="logger-copy" class="logger-btn">COPY</button>
             <button id="logger-clear" class="logger-btn">CLEAR</button>
             <button id="logger-export" class="logger-btn">EXPORT</button>
-            <button id="logger-pause" class="logger-btn">PAUSE</button>
+            <button id="logger-pause" class="logger-btn logger-btn-accent">PAUSE</button>
           </div>
-        </div>
-
-        <div class="logger-log">
-          <div class="logger-log-head">
-            <span>EVENTS</span>
-            <input id="logger-search" class="logger-search" placeholder="Search..." />
-            <span id="logger-count">0</span>
-          </div>
-          <div class="logger-log-body" id="logger-body"></div>
         </div>
 
         <div class="logger-stats">
@@ -183,9 +145,9 @@ export class LoggerUI {
             <div class="stat-sub">real-time</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">SPikes</div>
+            <div class="stat-label">SPIKES</div>
             <div class="stat-value" id="stat-spikes">0</div>
-            <div class="stat-sub">>50ms frames</div>
+            <div class="stat-sub">&gt;50ms frames</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">MAX TOUCH</div>
@@ -194,13 +156,26 @@ export class LoggerUI {
           </div>
         </div>
 
+        <div class="logger-log">
+          <div class="logger-log-head">
+            <span class="logger-log-title">EVENTS</span>
+            <input id="logger-search" class="logger-search" placeholder="Search events, spikes, errors..." />
+            <span class="logger-count-pill" id="logger-count">0</span>
+          </div>
+          <div class="logger-log-body" id="logger-body"></div>
+        </div>
+
         <div class="logger-chart">
-          <canvas id="logger-canvas" width="1200" height="100"></canvas>
+          <div class="logger-chart-legend">
+            <span class="legend-dot legend-heap"></span><span>Heap (MB)</span>
+            <span class="legend-dot legend-lat"></span><span>Latency (ms)</span>
+          </div>
+          <canvas id="logger-canvas" width="1200" height="90"></canvas>
         </div>
 
         <div id="logger-modal" class="logger-modal">
           <div class="logger-modal-content">
-            <span class="logger-modal-close">&times;</span>
+            <button type="button" class="logger-modal-close" aria-label="Close">&times;</button>
             <pre id="logger-modal-body"></pre>
           </div>
         </div>
@@ -264,7 +239,7 @@ export class LoggerUI {
       this._rowNodes.clear();
       this._samples = [];
       try { localStorage.removeItem("soundgig_crash_log"); } catch (e) {}
-      const badge = this.container.querySelector(".logger-badge[style*='f87171']");
+      const badge = this.container.querySelector(".logger-badge-crash");
       if (badge) badge.remove();
       this._renderLog();
     });
