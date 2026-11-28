@@ -1,8 +1,6 @@
 //! C-ABI FFI bridge for `soundgig-core` (used by Android Oboe/AAudio & JNI).
 //! Shares full `triton_db` program/combi/VA/bank resolution with Windows SoundGig Studio.
-
-#[allow(dead_code)]
-mod triton_db;
+#![allow(clippy::missing_safety_doc)]
 
 use serde::Deserialize;
 use soundgig_core::{
@@ -10,13 +8,15 @@ use soundgig_core::{
     LayerConfig, LayerSource, LoadedBank, PatchState, ScaleType, VaPatchConfig, VaWaveform,
     VelocityCurve,
 };
+use soundgig_host::triton_db::{
+    build_va_config, instrument_trim_gain, resolve_bank_id, TritonDatabase,
+};
 use std::collections::{HashMap, HashSet};
 use std::ffi::CStr;
 use std::os::raw::c_char;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use triton_db::{build_va_config, instrument_trim_gain, resolve_bank_id, TritonDatabase};
 
 struct CachedBank {
     bank: Arc<LoadedBank>,
@@ -731,7 +731,7 @@ pub unsafe extern "C" fn soundgig_play_bank_note(
     };
     let eff_gain = (gain * instrument_trim_gain(&bank_id)).clamp(0.05, 2.2);
     sg.handle
-        .trigger_one_shot(bank, note.min(127), velocity.max(1).min(127), eff_gain);
+        .trigger_one_shot(bank, note.min(127), velocity.clamp(1, 127), eff_gain);
     true
 }
 

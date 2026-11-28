@@ -1,0 +1,18 @@
+[package]
+name = "soundgig-host"
+version.workspace = true
+edition.workspace = true
+description = "Shared SoundGig Studio host modules (Triton DB, audio/MIDI I/O, bounded bank cache, settings)"
+
+[features]
+default = []
+desktop-io = ["dep:cpal", "dep:midir", "dep:symphonia"]
+
+[dependencies]
+soundgig-core = { path = "../soundgig-core" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+log = "0.4"
+cpal = { version = "0.15", optional = true }
+midir = { version = "0.10", optional = true }
+symphonia = { version = "0.5", features = ["mp3", "flac", "pcm", "wav", "ogg", "vorbis"], optional = true }

@@ -155,9 +155,21 @@ export class AudioCore {
 
     // Single choke point for ALL final audio: everything that reaches the
     // speakers passes through outputStage (SpatialEngine's destination node).
-    // Unity-gain passthrough when the native bridge is off - zero behavior
-    // change. The Oboe bridge swaps exactly this one connection when enabled.
+    // In 100% Native Rust mode (Windows WASAPI / Android Oboe), keep the WebView
+    // AudioContext suspended & disconnected from hardware DAC so WebView never opens
+    // a competing audio output stream alongside Rust while FX state objects remain intact.
     this.outputStage = this.ctx.createGain();
+    if (rustBridge.enabled) {
+      this.isUnlocked = true;
+      try {
+        if (this.ctx.state === "running") {
+          this.ctx.suspend().catch(() => {});
+        }
+      } catch (e) {}
+      this.updateLatencyMetrics();
+      return this.ctx;
+    }
+
     this.outputStage.connect(this.ctx.destination);
     this._connectSpatial();
 
@@ -186,7 +198,7 @@ export class AudioCore {
       document.addEventListener("visibilitychange", resumeAudio);
       window.addEventListener("focus", resumeAudio);
       window.addEventListener("pageshow", resumeAudio);
-      // Xiaomi gesture overlay fires a brief blur; catch the恢复
+      // Xiaomi gesture overlay fires a brief blur; catch the resume
       document.addEventListener("touchend", () => {
         setTimeout(resumeAudio, 50);
       }, { passive: true });
@@ -197,6 +209,10 @@ export class AudioCore {
 
   unlock() {
     this.init();
+    if (rustBridge.enabled) {
+      this.isUnlocked = true;
+      return;
+    }
     if (this.ctx && this.ctx.state === "suspended") {
       this.ctx.resume().then(() => {
         this.isUnlocked = true;
@@ -211,6 +227,7 @@ export class AudioCore {
   // Watchdog: browsers suspend/interrupt audio on tab switch/bluetooth changes and it
   // never comes back on its own (total silence that feels like a crash)
   ensureRunning() {
+    if (rustBridge.enabled) return;
     try {
       if (!this.ctx) {
         this.init();
@@ -223,6 +240,7 @@ export class AudioCore {
   }
 
   recoverAudioGraph() {
+    if (rustBridge.enabled) return;
     try {
       if (!this.ctx) {
         this.init();

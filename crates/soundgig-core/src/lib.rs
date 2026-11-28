@@ -58,8 +58,10 @@ mod tests {
         assert_eq!(handle.telemetry.snapshot().active_voices, 1);
 
         // Swap patch while note 60 is held (Patch Remain)
-        let mut next_patch = PatchState::default();
-        next_patch.name = "Second Patch".into();
+        let next_patch = PatchState {
+            name: "Second Patch".into(),
+            ..Default::default()
+        };
         handle.swap_patch(next_patch);
         handle.note_on(64, 100);
         engine.render(&mut buf);
@@ -240,11 +242,13 @@ mod tests {
     #[test]
     fn layer_fx_bypass_isolates_dry_layer_from_insert_fx() {
         let (mut engine, handle) = Engine::new(48000.0);
-        let mut heavy_fx = FxConfig::default();
-        heavy_fx.drive_amount = 0.95;
-        heavy_fx.formant_mix = 0.9;
-        heavy_fx.reverb_mix = 0.0;
-        heavy_fx.chorus_mix = 0.0;
+        let heavy_fx = FxConfig {
+            drive_amount: 0.95,
+            formant_mix: 0.9,
+            reverb_mix: 0.0,
+            chorus_mix: 0.0,
+            ..Default::default()
+        };
 
         // Render layer with fx_bypass = false (through heavy drive + talkbox)
         let mut p_wet = PatchState {
@@ -327,5 +331,57 @@ mod tests {
         assert!(buf.iter().all(|s| s.is_finite()), "NaN/Inf detected in FX output!");
         let rms = (buf.iter().map(|s| s * s).sum::<f32>() / buf.len() as f32).sqrt();
         assert!(rms > 0.01 && rms < 1.0, "Unexpected studio FX RMS: {rms}");
+    }
+
+    #[test]
+    fn deferred_drop_reclaims_off_thread_and_tracks_command_overflow() {
+        use std::sync::Arc;
+        let (mut engine, handle) = Engine::new(48000.0);
+        let bank = Arc::new(LoadedBank {
+            meta: BankMeta {
+                id: "gc_test".into(),
+                name: "GC Test".into(),
+                category: "Test".into(),
+                samples: Vec::new(),
+            },
+            samples: Vec::new(),
+        });
+        let weak = Arc::downgrade(&bank);
+        let patch = PatchState {
+            name: "GC Patch".into(),
+            layers: vec![LayerConfig {
+                name: "Layer".into(),
+                enabled: true,
+                source: LayerSource::Bank(bank),
+                ..Default::default()
+            }],
+            fx: FxConfig::default(),
+        };
+        handle.swap_patch(patch);
+        let mut buf = vec![0.0_f32; 128 * 2];
+        engine.render(&mut buf);
+        assert!(weak.upgrade().is_some());
+
+        // Swap out the patch on the audio thread: bank MUST stay alive in GC queue until drained off-thread!
+        handle.swap_patch(PatchState::default());
+        engine.render(&mut buf);
+        assert!(
+            weak.upgrade().is_some(),
+            "Old patch Arc should be deferred to off-thread GC queue, not dropped in render()"
+        );
+        handle.drain_garbage();
+        assert!(
+            weak.upgrade().is_none(),
+            "drain_garbage() must reclaim deferred Arc off the audio thread"
+        );
+
+        // Overflow command ring without rendering and verify dropped_commands telemetry increments
+        for _ in 0..2200 {
+            handle.note_off(60);
+        }
+        assert!(
+            handle.telemetry.snapshot().dropped_commands > 0,
+            "Expected dropped_commands > 0 on ring overflow"
+        );
     }
 }

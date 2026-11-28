@@ -10,6 +10,7 @@ pub struct ChordPadDef {
 
 #[derive(Debug, Clone, Copy)]
 pub struct ChordGenreBank {
+    #[allow(dead_code)]
     pub id: &'static str,
     pub name: &'static str,
     pub chords: &'static [ChordPadDef],

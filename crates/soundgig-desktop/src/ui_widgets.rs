@@ -300,6 +300,7 @@ pub fn compact_knob(
 }
 
 /// Hardware-style Triton Bank Selector Card matching X:\midikey `.triton-bank-card`.
+#[allow(clippy::too_many_arguments)]
 pub fn triton_bank_card(
     ui: &mut Ui,
     width: f32,

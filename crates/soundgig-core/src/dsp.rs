@@ -157,6 +157,7 @@ impl AdsrEnv {
     }
 
     #[inline(always)]
+    #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> f32 {
         match self.stage {
             EnvStage::Idle => 0.0,

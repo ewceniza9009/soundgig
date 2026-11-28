@@ -139,8 +139,7 @@ impl AppSettings {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        let json = serde_json::to_string_pretty(self)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+        let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
         std::fs::write(path, json)
     }
 }
@@ -154,10 +153,12 @@ mod tests {
         let tmp = std::env::temp_dir().join("soundgig_test_settings.json");
         let _ = std::fs::remove_file(&tmp);
 
-        let mut cfg = AppSettings::default();
-        cfg.selected_output = Some("Headphones (K12)".into());
-        cfg.buffer_frames = 256;
-        cfg.sunlight_mode = true;
+        let mut cfg = AppSettings {
+            selected_output: Some("Headphones (K12)".into()),
+            buffer_frames: 256,
+            sunlight_mode: true,
+            ..Default::default()
+        };
         cfg.favorites.insert("A020".into());
         cfg.favorites.insert("combi_worship_piano".into());
         cfg.midi_mappings.insert(21, MidiLearnTarget::ReverbMix);

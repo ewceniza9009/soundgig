@@ -205,7 +205,7 @@ impl TritonDatabase {
                         c
                     })
                     .collect();
-                combis.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+                combis.sort_by_key(|a| a.name.to_lowercase());
                 Self {
                     banks: parsed.banks,
                     combis,
@@ -1360,7 +1360,6 @@ fn resolve_bank_id_inner(inst: &str, all: &[&str], allow_fallback: bool) -> Opti
     if !allow_fallback {
         return None;
     }
-    // Guaranteed non-silent fallback when any bank exists
     all.iter()
         .find(|&&id| id == "sf_acoustic_grand_piano")
         .or_else(|| all.first())

@@ -240,15 +240,15 @@ const IMA_STEP_TABLE: [i32; 89] = [
 ];
 
 pub fn encode_ima_adpcm(pcm_f32: &[f32], channels: usize) -> Vec<u8> {
-    let ch = channels.max(1).min(2);
+    let ch = channels.clamp(1, 2);
     let frames = pcm_f32.len() / ch;
     let mut out = Vec::with_capacity(frames * ch / 2 + 8);
     let mut predictor = [0i32; 2];
     let mut step_index = [0i32; 2];
 
-    for c in 0..ch {
+    for (c, pred) in predictor.iter_mut().enumerate().take(ch) {
         let first = (pcm_f32.get(c).copied().unwrap_or(0.0).clamp(-1.0, 1.0) * 32767.0) as i32;
-        predictor[c] = first;
+        *pred = first;
         out.extend_from_slice(&(first as i16).to_le_bytes());
         out.push(0); // initial step index
         out.push(0); // reserved
@@ -308,7 +308,7 @@ pub fn encode_ima_adpcm(pcm_f32: &[f32], channels: usize) -> Vec<u8> {
 }
 
 pub fn decode_ima_adpcm(data: &[u8], channels: usize, frames: usize) -> Vec<f32> {
-    let ch = channels.max(1).min(2);
+    let ch = channels.clamp(1, 2);
     if frames == 0 || data.len() < ch * 4 {
         return Vec::new();
     }
@@ -376,16 +376,18 @@ pub fn encode_pcm16(pcm_f32: &[f32]) -> Vec<u8> {
 }
 
 pub fn decode_pcm16(data: &[u8]) -> Vec<f32> {
-    data.chunks_exact(2)
-        .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0)
+    data.as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| i16::from_le_bytes(*b) as f32 / 32768.0)
         .collect()
 }
 
 pub fn decode_pcm16_i16(data: &[u8]) -> Vec<i16> {
     let count = data.len() / 2;
     let mut out = Vec::with_capacity(count);
-    for b in data.chunks_exact(2) {
-        out.push(i16::from_le_bytes([b[0], b[1]]));
+    for b in data.as_chunks::<2>().0 {
+        out.push(i16::from_le_bytes(*b));
     }
     out
 }

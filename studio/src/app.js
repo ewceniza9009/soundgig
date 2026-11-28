@@ -105,22 +105,14 @@ class MidiKeyEliteApp {
       });
     } catch (e) {};
 
-    // P3.5: Register Service Worker for PWA offline support (Skip in Native Rust Desktop)
-    if (!rustBridge.enabled && typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-      if (import.meta.env.DEV) {
-        navigator.serviceWorker.getRegistrations().then(regs => {
+    // Clean up any stale service workers from legacy web builds (no /sw.js is shipped)
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => {
           for (const reg of regs) reg.unregister();
-        }).catch(() => {});
-        if (typeof caches !== "undefined") {
-          caches.keys().then(keys => {
-            for (const k of keys) caches.delete(k);
-          }).catch(() => {});
-        }
-      } else {
-        try {
-          navigator.serviceWorker.register("/sw.js").catch(() => {});
-        } catch (e) {}
-      }
+        })
+        .catch(() => {});
     }
 
     // Lazy-render flags

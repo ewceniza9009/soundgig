@@ -87,13 +87,13 @@ impl TonicDrone {
         let mut l = 0.0_f32;
         let mut r = 0.0_f32;
         let weights = [0.40_f32, 0.30, 0.18, 0.12];
-        for i in 0..4 {
+        for (i, &w) in weights.iter().enumerate() {
             let p = self.phases[i];
             self.phases[i] = (p + self.incs[i]) % 1.0;
             // Warm blend of saw + sine for smooth pad body
             let saw = 2.0 * p - 1.0;
             let sine = (p * TAU).sin();
-            let s = (saw * 0.45 + sine * 0.55) * weights[i];
+            let s = (saw * 0.45 + sine * 0.55) * w;
             if i % 2 == 0 {
                 l += s * 0.65;
                 r += s * 0.35;

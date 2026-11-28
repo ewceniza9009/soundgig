@@ -129,7 +129,7 @@ fn decode_bytes(bytes: Vec<u8>, ext: &str) -> Result<DecodedAudio, String> {
             ch1_sum += all_samples[i * 2 + 1].abs();
         }
         if ch0_sum > 0.001 && ch1_sum < 0.00005 {
-            for frame in all_samples.chunks_exact_mut(2) {
+            for frame in all_samples.as_chunks_mut::<2>().0 {
                 frame[1] = frame[0];
             }
         }

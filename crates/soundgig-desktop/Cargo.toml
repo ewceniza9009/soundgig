@@ -5,8 +5,7 @@ edition.workspace = true
 
 [dependencies]
 soundgig-core = { path = "../soundgig-core" }
-cpal = "0.15"
-midir = "0.10"
+soundgig-host = { path = "../soundgig-host", features = ["desktop-io"] }
 eframe = "0.29"
 egui = "0.29"
 serde = { version = "1.0", features = ["derive"] }
@@ -14,4 +13,3 @@ serde_json = "1.0"
 env_logger = "0.11"
 log = "0.4"
 rfd = "0.15"
-symphonia = { version = "0.5", features = ["mp3", "flac", "pcm", "wav", "ogg", "vorbis"] }

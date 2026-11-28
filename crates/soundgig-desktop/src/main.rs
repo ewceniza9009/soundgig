@@ -1,24 +1,20 @@
 //! SoundGig Desktop — Native MainStage-style Live Performance Workstation (Zero WebView).
 
-mod audio_io;
-mod bank_cache;
 mod chord_banks;
 mod demo_db;
-mod media_decode;
-mod midi_io;
-mod settings;
-mod triton_db;
 mod ui_widgets;
 
-use audio_io::{list_output_devices, start_audio_output, AudioOutput};
-use bank_cache::BankCache;
 use eframe::egui::{self, Color32, Key, RichText, Stroke, Vec2};
-use midi_io::MidiManager;
-use settings::{AppSettings, MidiLearnTarget};
 use soundgig_core::{
     recorder::WavRecordingSession, ArpConfig, ArpDivision, ArpPattern, EngineHandle, FxConfig,
     LayerConfig, LayerSource, PatchState, ScaleType, VaPatchConfig, VaWaveform, VelocityCurve,
 };
+use soundgig_host::audio_io::{list_output_devices, start_audio_output, AudioOutput};
+use soundgig_host::bank_cache::{self, BankCache};
+use soundgig_host::media_decode;
+use soundgig_host::midi_io::MidiManager;
+use soundgig_host::settings::{AppSettings, MidiLearnTarget};
+use soundgig_host::triton_db;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
@@ -251,7 +247,7 @@ fn install_native_fonts(ctx: &egui::Context) {
     if let Ok(segoe) = std::fs::read(r"C:\Windows\Fonts\segoeui.ttf") {
         fonts
             .font_data
-            .insert("segoe_ui".into(), egui::FontData::from_owned(segoe).into());
+            .insert("segoe_ui".into(), egui::FontData::from_owned(segoe));
         if let Some(fam) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
             fam.insert(0, "segoe_ui".into());
         }
@@ -259,7 +255,7 @@ fn install_native_fonts(ctx: &egui::Context) {
     if let Ok(consola) = std::fs::read(r"C:\Windows\Fonts\consola.ttf") {
         fonts
             .font_data
-            .insert("consolas".into(), egui::FontData::from_owned(consola).into());
+            .insert("consolas".into(), egui::FontData::from_owned(consola));
         if let Some(fam) = fonts.families.get_mut(&egui::FontFamily::Monospace) {
             fam.insert(0, "consolas".into());
         }
@@ -4395,7 +4391,8 @@ impl SoundGigApp {
             self.active_prog_id = p.id.clone();
 
             // Multi-layer Korg M1 presets from X:\midikey applyM1Program
-            let m1_stack: Option<&[(&str, f32, f32, i8, u8, f32, f32)]> = match p.m1_type.as_deref() {
+            type M1LayerTuple<'a> = (&'a str, f32, f32, i8, u8, f32, f32);
+            let m1_stack: Option<&[M1LayerTuple<'_>]> = match p.m1_type.as_deref() {
                 Some("universe") => Some(&[
                     ("choir_aahs", 0.75, -0.05, 0, 1, 0.18, 1.4),
                     ("string_ensemble_1", 0.65, 0.05, 0, 1, 0.22, 1.5),
@@ -4457,7 +4454,7 @@ impl SoundGigApp {
                         .resolved_inst
                         .as_deref()
                         .or(p.m1_type.as_deref())
-                        .unwrap_or_else(|| p.category.as_str());
+                        .unwrap_or(p.category.as_str());
                     if let Some(bid) = triton_db::resolve_bank_id(
                         hint,
                         self.banks.entries.iter().map(|e| e.id.as_str()),

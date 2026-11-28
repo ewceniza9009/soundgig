@@ -141,6 +141,14 @@ pub enum EngineCommand {
     Panic,
 }
 
+/// Heap-owning values retired on the audio thread and reclaimed off-thread via `EngineHandle`.
+pub enum DeferredDrop {
+    Patch(Box<PatchState>),
+    Bank(Arc<LoadedBank>),
+    SamplePcm(Arc<Vec<i16>>),
+    MediaPcm(Arc<Vec<f32>>),
+}
+
 #[derive(Debug, Default)]
 pub struct TelemetryAtomic {
     pub active_voices: AtomicUsize,
@@ -154,6 +162,7 @@ pub struct TelemetryAtomic {
     pub media_total_frames: AtomicU32,
     pub held_notes_lo: AtomicU64,
     pub held_notes_hi: AtomicU64,
+    pub dropped_commands: AtomicU64,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -169,6 +178,7 @@ pub struct TelemetrySnapshot {
     pub media_total_frames: u32,
     pub held_notes_lo: u64,
     pub held_notes_hi: u64,
+    pub dropped_commands: u64,
 }
 
 impl TelemetrySnapshot {
@@ -196,6 +206,7 @@ impl TelemetryAtomic {
             media_total_frames: self.media_total_frames.load(Ordering::Relaxed),
             held_notes_lo: self.held_notes_lo.load(Ordering::Relaxed),
             held_notes_hi: self.held_notes_hi.load(Ordering::Relaxed),
+            dropped_commands: self.dropped_commands.load(Ordering::Relaxed),
         }
     }
 }
@@ -203,13 +214,26 @@ impl TelemetryAtomic {
 #[derive(Clone)]
 pub struct EngineHandle {
     tx: Arc<std::sync::Mutex<Producer<EngineCommand>>>,
+    garbage_rx: Arc<std::sync::Mutex<Consumer<DeferredDrop>>>,
     pub telemetry: Arc<TelemetryAtomic>,
 }
 
 impl EngineHandle {
+    /// Drains heap-owning values retired on the audio thread so `free()` happens off-thread.
+    pub fn drain_garbage(&self) {
+        if let Ok(mut rx) = self.garbage_rx.try_lock() {
+            while rx.pop().is_ok() {}
+        }
+    }
+
     pub fn send(&self, cmd: EngineCommand) {
+        self.drain_garbage();
         if let Ok(mut guard) = self.tx.lock() {
-            let _ = guard.push(cmd);
+            if guard.push(cmd).is_err() {
+                self.telemetry
+                    .dropped_commands
+                    .fetch_add(1, Ordering::Relaxed);
+            }
         }
     }
 
@@ -338,7 +362,7 @@ impl EngineHandle {
         self.send(EngineCommand::TriggerOneShot {
             bank,
             note,
-            velocity: velocity.max(1).min(127),
+            velocity: velocity.clamp(1, 127),
             gain: gain.clamp(0.0, 2.5),
         });
     }
@@ -426,6 +450,7 @@ impl MediaPlayerState {
 pub struct Engine {
     sample_rate: f32,
     rx: Consumer<EngineCommand>,
+    garbage_tx: Producer<DeferredDrop>,
     telemetry: Arc<TelemetryAtomic>,
     voices: [Voice; MAX_VOICES],
     patch: PatchState,
@@ -462,10 +487,12 @@ pub struct Engine {
 impl Engine {
     pub fn new(sample_rate: f32) -> (Self, EngineHandle) {
         let (tx, rx) = RingBuffer::new(2048);
+        let (garbage_tx, garbage_rx) = RingBuffer::new(512);
         let telemetry = Arc::new(TelemetryAtomic::default());
         let engine = Self {
             sample_rate,
             rx,
+            garbage_tx,
             telemetry: Arc::clone(&telemetry),
             voices: std::array::from_fn(|_| Voice::default()),
             patch: PatchState::default(),
@@ -500,9 +527,16 @@ impl Engine {
         };
         let handle = EngineHandle {
             tx: Arc::new(std::sync::Mutex::new(tx)),
+            garbage_rx: Arc::new(std::sync::Mutex::new(garbage_rx)),
             telemetry,
         };
         (engine, handle)
+    }
+
+    #[inline]
+    fn defer_drop(&mut self, item: DeferredDrop) {
+        // Off-thread reclamation; falls back to dropping only if GC ring is completely full.
+        let _ = self.garbage_tx.push(item);
     }
 
     /// Real-time audio render callback. Zero heap allocations, zero locks.
@@ -568,7 +602,7 @@ impl Engine {
         }
 
         let fast_interp = audible_voices > 16;
-        for frame in output_interleaved.chunks_exact_mut(2) {
+        for frame in output_interleaved.as_chunks_mut::<2>().0 {
             self.expression_smooth += (target_expr - self.expression_smooth) * 0.004;
             let expr_g = self.expression_smooth;
             let mod_vib_mul = if self.mod_wheel > 0.01 {
@@ -629,7 +663,7 @@ impl Engine {
         let mut active_count = 0usize;
         let mut held_lo = 0u64;
         let mut held_hi = 0u64;
-        for v in &self.voices {
+        for v in &mut self.voices {
             if v.active {
                 active_count += 1;
                 if v.held && (v.layer_idx as usize) < MAX_LAYERS {
@@ -639,6 +673,8 @@ impl Engine {
                         held_hi |= 1u64 << (v.midi_note - 64);
                     }
                 }
+            } else if let Some(pcm) = v.take_finished_pcm() {
+                let _ = self.garbage_tx.push(DeferredDrop::SamplePcm(pcm));
             }
         }
         self.telemetry
@@ -712,7 +748,8 @@ impl Engine {
                 // Patch Remain: increment generation, old held/pedal notes keep ringing
                 // until released, while new notes immediately use the new patch.
                 self.generation = self.generation.wrapping_add(1);
-                self.patch = *new_patch;
+                let old_patch = std::mem::replace(&mut self.patch, *new_patch);
+                self.defer_drop(DeferredDrop::Patch(Box::new(old_patch)));
             }
             EngineCommand::SetFx(fx) => {
                 self.patch.fx = fx;
@@ -773,7 +810,9 @@ impl Engine {
             } => {
                 let ch = channels.max(1);
                 self.media.total_frames = pcm.len() / ch;
-                self.media.pcm = Some(pcm);
+                if let Some(old_pcm) = self.media.pcm.replace(pcm) {
+                    self.defer_drop(DeferredDrop::MediaPcm(old_pcm));
+                }
                 self.media.channels = ch;
                 self.media.sample_rate = sample_rate.max(8000);
                 self.media.pos = 0.0;
@@ -826,6 +865,7 @@ impl Engine {
                     self.voices[v_idx].auto_release_samples =
                         (max_hold_s * self.sample_rate.max(8000.0)) as u64;
                 }
+                self.defer_drop(DeferredDrop::Bank(bank));
             }
             EngineCommand::ReleaseOneShot { note } => {
                 for v in &mut self.voices {

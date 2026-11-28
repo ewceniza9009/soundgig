@@ -1,0 +1,91 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
+describe("RustNativeBridge", () => {
+  let mockAndroid;
+
+  beforeEach(() => {
+    vi.resetModules();
+    mockAndroid = {
+      noteOn: vi.fn(),
+      noteOff: vi.fn(),
+      sustain: vi.fn(),
+      pitchBend: vi.fn(),
+      modWheel: vi.fn(),
+      filterCutoff: vi.fn(),
+      invoke: vi.fn(() => "null"),
+    };
+    globalThis.window = {
+      __SOUNDGIG_ANDROID__: mockAndroid,
+    };
+    globalThis.document = {
+      documentElement: { classList: { add: vi.fn() } },
+    };
+  });
+
+  afterEach(() => {
+    delete globalThis.window;
+    delete globalThis.document;
+  });
+
+  it("uses zero-JSON primitive Android fast paths and clamps MIDI ranges", async () => {
+    const { rustBridge, isNativeRust } = await import("../src/audio/rust-native-bridge.js");
+    expect(isNativeRust).toBe(true);
+
+    rustBridge.noteOn(200, 500);
+    expect(mockAndroid.noteOn).toHaveBeenCalledWith(127, 127);
+
+    rustBridge.noteOn(-5, 0);
+    expect(mockAndroid.noteOn).toHaveBeenCalledWith(0, 1);
+
+    rustBridge.noteOff(64);
+    expect(mockAndroid.noteOff).toHaveBeenCalledWith(64);
+
+    rustBridge.sustain(true);
+    expect(mockAndroid.sustain).toHaveBeenCalledWith(true);
+
+    rustBridge.filterCutoff(0.42);
+    expect(mockAndroid.filterCutoff).toHaveBeenCalledWith(0.42);
+  });
+
+  it("maps Workstation Device Rack knobs and toggles accurately in syncFxNow", async () => {
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+
+    const fxRack = {
+      reverb: { enabled: true, mix: 0.55, decay: 3.5 },
+      delay: { enabled: true, mix: 0.4, bpm: 120, division: 0.375, feedback: 0.48 },
+      chorus: { enabled: true, mix: 0.5, depth: 0.8 },
+      tremolo: { enabled: true, depth: 0.7, mix: 1.0, rate: 5.5 },
+      autopan: { enabled: true, depth: 0.8, mix: 0.9, rate: 2.0 },
+      rotary: { enabled: true, speedMode: "fast", mix: 0.8 },
+      masterEq: {
+        enabled: true,
+        lowShelf: { gain: { value: 4.5 } },
+        midPeak: { gain: { value: -2.0 } },
+        highShelf: { gain: { value: 3.0 } },
+      },
+      tapeSat: { enabled: true, drive: 0.6, mix: 0.9 },
+      compressor: { enabled: true, mix: 0.8, ratio: 6 },
+      bitcrusher: { enabled: true, mix: 0.7, bits: 6 },
+      shimmerReverb: { enabled: true, mix: 0.5, shimmerAmount: 0.8 },
+      stereoWidener: { enabled: true, width: 1.6, mix: 1.0 },
+      tube: { enabled: true, drive: 0.5, mix: 0.8 },
+    };
+
+    rustBridge.syncFxNow(fxRack);
+    const fxCall = mockAndroid.invoke.mock.calls.find(([cmd]) => cmd === "sg_sync_fx");
+    expect(fxCall).toBeTruthy();
+
+    const parsed = JSON.parse(fxCall[1]);
+    expect(parsed.fx.eq_low_db).toBeCloseTo(4.5, 3);
+    expect(parsed.fx.eq_mid_db).toBeCloseTo(-2.0, 3);
+    expect(parsed.fx.eq_high_db).toBeCloseTo(3.0, 3);
+    expect(parsed.fx.rotary_speed).toBeGreaterThanOrEqual(0.65);
+    expect(parsed.fx.delay_ms).toBeCloseTo(375, 1);
+    expect(parsed.fx.delay_mix).toBeCloseTo(0.4, 3);
+    expect(parsed.fx.reverb_mix).toBeCloseTo(0.55, 3);
+    expect(parsed.fx.autopan_depth).toBeGreaterThan(0.5);
+    expect(parsed.fx.tape_sat).toBeGreaterThan(0.4);
+    expect(parsed.fx.comp_amount).toBeGreaterThan(0.4);
+    expect(parsed.fx.lofi_amount).toBeGreaterThan(0.3);
+  });
+});

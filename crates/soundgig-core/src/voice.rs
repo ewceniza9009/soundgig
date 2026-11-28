@@ -210,6 +210,7 @@ impl Default for Voice {
 
 impl Voice {
     #[inline]
+    #[allow(clippy::too_many_arguments)]
     pub fn start_pcm(
         &mut self,
         sample: &DecodedSample,
@@ -283,6 +284,7 @@ impl Voice {
     }
 
     #[inline]
+    #[allow(clippy::too_many_arguments)]
     pub fn start_va(
         &mut self,
         cfg: VaPatchConfig,
@@ -396,6 +398,15 @@ impl Voice {
         self.pan_r = p.sin();
     }
 
+    #[inline]
+    pub fn take_finished_pcm(&mut self) -> Option<Arc<Vec<i16>>> {
+        if !self.active && self.sample_pcm.is_some() {
+            self.sample_pcm.take()
+        } else {
+            None
+        }
+    }
+
     #[inline(always)]
     pub fn render_sample(
         &mut self,
@@ -439,7 +450,8 @@ impl Voice {
         let env_val = self.env.next();
         if self.env.stage == EnvStage::Idle {
             self.active = false;
-            self.sample_pcm = None;
+            // Leave `sample_pcm` for the Engine to hand off to the off-thread GC queue
+            // so `Arc<Vec<i16>>` is never dropped inside the real-time audio callback.
             self.last_l = 0.0;
             self.last_r = 0.0;
             return (0.0, 0.0);

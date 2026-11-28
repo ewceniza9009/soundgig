@@ -443,7 +443,11 @@ export class VirtualKeyboardUI {
       html += `
         <div class="piano-key ${isBlack ? "black-key" : "white-key"} ${isC ? "note-c" : ""}" 
              id="key-midi-${midi}" 
-             data-midi="${midi}">
+             data-midi="${midi}"
+             role="button"
+             tabindex="-1"
+             aria-label="${noteName}${octave}"
+             aria-pressed="false">
           <div class="key-strike-zone" title="Top: Soft (Pianissimo) | Bottom: Hard (Fortissimo)"></div>
           <span class="key-qwerty-label" id="key-label-${midi}"></span>
           <span class="key-note-name">${isBlack ? "" : `${noteName}${octave}`}</span>
@@ -503,7 +507,9 @@ export class VirtualKeyboardUI {
     };
 
     if (rollContainer) {
-      rollContainer.addEventListener("scroll", markGeomDirty, { passive: true });
+      rollContainer.addEventListener("scroll", markGeomDirty, {
+        passive: true,
+      });
     }
     this._onWindow(window, "resize", markGeomDirty, { passive: true });
 
@@ -713,7 +719,10 @@ export class VirtualKeyboardUI {
     const triggerPointerDown = (id, clientX, clientY, timeStamp) => {
       if (this.activeTouches.has(id)) return;
       lastTouchTime = performance.now();
-      const __latT0 = latencyMeter.inputArrived("touch", timeStamp || performance.now());
+      const __latT0 = latencyMeter.inputArrived(
+        "touch",
+        timeStamp || performance.now(),
+      );
       const key = getKeyFromPoint(clientX, clientY);
       if (key) {
         const snappedMidi = scaleLock.isLocked
@@ -756,7 +765,8 @@ export class VirtualKeyboardUI {
         if (snappedMidi === null) return;
 
         // Spatial Hysteresis: prevent buzzing/machine-gun retrigger near key borders
-        const isBlackKey = key.isBlack ?? (key.el && key.el.classList.contains("black-key"));
+        const isBlackKey =
+          key.isBlack ?? (key.el && key.el.classList.contains("black-key"));
         const hMargin = isBlackKey ? 1.0 : 1.5;
         if (
           prevTouch &&
@@ -805,8 +815,15 @@ export class VirtualKeyboardUI {
             prevChordNotes.forEach((n) => {
               if (!notes.includes(n)) {
                 let stillHeldByOther = false;
-                for (const [otherId, otherTouch] of this.activeTouches.entries()) {
-                  if (otherId !== id && otherTouch.chordNotes && otherTouch.chordNotes.includes(n)) {
+                for (const [
+                  otherId,
+                  otherTouch,
+                ] of this.activeTouches.entries()) {
+                  if (
+                    otherId !== id &&
+                    otherTouch.chordNotes &&
+                    otherTouch.chordNotes.includes(n)
+                  ) {
                     stillHeldByOther = true;
                     break;
                   }
@@ -987,7 +1004,7 @@ export class VirtualKeyboardUI {
 
     this.syncPitchBend = (semitones) => {
       const clamped = Math.max(-2, Math.min(2, semitones));
-      const norm = 0.5 - (clamped / 4);
+      const norm = 0.5 - clamped / 4;
       const pct = `${norm * 100}%`;
       if (pitchThumb) pitchThumb.style.top = pct;
       if (sidePitchRoller) sidePitchRoller.style.top = pct;
@@ -1214,7 +1231,6 @@ export class VirtualKeyboardUI {
       qwertyKeyboard.sustainLatched = false;
       this.updateHudState();
     });
-
 
     qwertyToggle?.addEventListener("change", () => {
       this.updateQwertyLabels();

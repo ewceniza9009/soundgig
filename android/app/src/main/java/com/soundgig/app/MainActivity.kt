@@ -28,6 +28,40 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        private const val TRUSTED_ORIGIN = "https://appassets.androidplatform.net"
+        private const val TRUSTED_STUDIO_PREFIX = "$TRUSTED_ORIGIN/assets/studio/"
+        private const val TRUSTED_ASSETS_PREFIX = "$TRUSTED_ORIGIN/assets/"
+        private const val MAX_PATCH_JSON_LEN = 262_144
+        private const val MAX_FX_JSON_LEN = 65_536
+        private const val MAX_INST_NAME_LEN = 128
+
+        private val ALLOWED_COMMANDS = setOf(
+            "sg_note_on",
+            "sg_note_off",
+            "sg_sustain",
+            "sg_sostenuto",
+            "sg_soft_pedal",
+            "sg_pitch_bend",
+            "sg_mod_wheel",
+            "sg_expression",
+            "sg_filter_cutoff",
+            "sg_panic",
+            "sg_set_master_volume",
+            "sg_set_drone",
+            "sg_sync_fx",
+            "sg_stop_bank_note",
+            "sg_stop_one_shots",
+            "sg_show_window",
+            "sg_sync_patch",
+            "sg_play_bank_note",
+            "sg_telemetry",
+            "sg_list_devices",
+            "sg_set_audio_device",
+            "sg_set_midi_device"
+        )
+    }
+
     private var webView: WebView? = null
     private var midiManager: MidiInputManager? = null
     private lateinit var banksDir: File
@@ -35,6 +69,7 @@ class MainActivity : ComponentActivity() {
     private val sfxExec = Executors.newSingleThreadExecutor()
     private val midiDeviceName = AtomicReference("No MIDI Device")
     private val midiActivityPulse = AtomicBoolean(false)
+    private val trustedOriginActive = AtomicBoolean(false)
 
     // Latest-wins patch coalescing: rapid taps through presets skip stale intermediate loads
     private val pendingPatchJson = AtomicReference<String?>(null)
@@ -145,15 +180,38 @@ class MainActivity : ComponentActivity() {
                 }
             }
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    trustedOriginActive.set(url?.startsWith(TRUSTED_STUDIO_PREFIX) == true)
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    trustedOriginActive.set(url?.startsWith(TRUSTED_STUDIO_PREFIX) == true)
+                }
+
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val url = request?.url?.toString() ?: return true
+                    // Only allow navigation inside bundled Studio local assets
+                    return !url.startsWith(TRUSTED_STUDIO_PREFIX)
+                }
+
                 override fun shouldInterceptRequest(
                     view: WebView,
                     request: WebResourceRequest
                 ): WebResourceResponse? {
+                    val url = request.url.toString()
+                    if (!url.startsWith(TRUSTED_ASSETS_PREFIX)) {
+                        return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), null)
+                    }
                     return assetLoader.shouldInterceptRequest(request.url)
                 }
 
                 @Deprecated("Deprecated in Java")
                 override fun shouldInterceptRequest(view: WebView, url: String): WebResourceResponse? {
+                    if (!url.startsWith(TRUSTED_ASSETS_PREFIX)) {
+                        return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), null)
+                    }
                     return assetLoader.shouldInterceptRequest(Uri.parse(url))
                 }
             }
@@ -162,7 +220,8 @@ class MainActivity : ComponentActivity() {
 
         webView = wv
         setContentView(wv)
-        wv.loadUrl("https://appassets.androidplatform.net/assets/studio/index.html")
+        trustedOriginActive.set(true)
+        wv.loadUrl("${TRUSTED_STUDIO_PREFIX}index.html")
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -243,39 +302,56 @@ class MainActivity : ComponentActivity() {
     }
 
     private inner class StudioJsBridge {
+        private fun clampNote(n: Int): Int = n.coerceIn(0, 127)
+        private fun clampVel(v: Int): Int = v.coerceIn(0, 127)
+        private fun clampFinite(v: Float, lo: Float, hi: Float, fallback: Float): Float =
+            if (v.isFinite()) v.coerceIn(lo, hi) else fallback
+
         // Zero-JSON direct primitive JNI fast paths (eliminates JSON.stringify/JSONObject on keyboard swipes)
         @JavascriptInterface
         fun noteOn(note: Int, velocity: Int) {
-            NativeAudio.noteOn(note, velocity)
+            if (!trustedOriginActive.get()) return
+            NativeAudio.noteOn(clampNote(note), clampVel(velocity))
         }
 
         @JavascriptInterface
         fun noteOff(note: Int) {
-            NativeAudio.noteOff(note)
+            if (!trustedOriginActive.get()) return
+            NativeAudio.noteOff(clampNote(note))
         }
 
         @JavascriptInterface
         fun sustain(down: Boolean) {
+            if (!trustedOriginActive.get()) return
             NativeAudio.sustain(down)
         }
 
         @JavascriptInterface
         fun pitchBend(semitones: Float) {
-            NativeAudio.pitchBend(semitones)
+            if (!trustedOriginActive.get()) return
+            NativeAudio.pitchBend(clampFinite(semitones, -24f, 24f, 0f))
         }
 
         @JavascriptInterface
         fun modWheel(amount: Float) {
-            NativeAudio.modWheel(amount)
+            if (!trustedOriginActive.get()) return
+            NativeAudio.modWheel(clampFinite(amount, 0f, 1f, 0f))
         }
 
         @JavascriptInterface
         fun filterCutoff(scale: Float) {
-            NativeAudio.filterCutoffScale(scale)
+            if (!trustedOriginActive.get()) return
+            NativeAudio.filterCutoffScale(clampFinite(scale, 0.05f, 4f, 1f))
         }
 
         @JavascriptInterface
         fun invoke(cmd: String, argsJson: String?): String {
+            if (!trustedOriginActive.get() || cmd !in ALLOWED_COMMANDS) {
+                return "null"
+            }
+            if (argsJson != null && argsJson.length > MAX_PATCH_JSON_LEN + 1024) {
+                return "null"
+            }
             val args = runCatching {
                 if (argsJson.isNullOrBlank()) JSONObject() else JSONObject(argsJson)
             }.getOrElse { JSONObject() }
@@ -283,11 +359,11 @@ class MainActivity : ComponentActivity() {
             return when (cmd) {
                 // Ultra-low-latency direct JNI hot path (zero thread hop, <0.1ms)
                 "sg_note_on" -> {
-                    NativeAudio.noteOn(args.optInt("note", 60), args.optInt("velocity", 95))
+                    NativeAudio.noteOn(clampNote(args.optInt("note", 60)), clampVel(args.optInt("velocity", 95)))
                     "null"
                 }
                 "sg_note_off" -> {
-                    NativeAudio.noteOff(args.optInt("note", 60))
+                    NativeAudio.noteOff(clampNote(args.optInt("note", 60)))
                     "null"
                 }
                 "sg_sustain" -> {
@@ -303,19 +379,19 @@ class MainActivity : ComponentActivity() {
                     "null"
                 }
                 "sg_pitch_bend" -> {
-                    NativeAudio.pitchBend(args.optDouble("semitones", 0.0).toFloat())
+                    NativeAudio.pitchBend(clampFinite(args.optDouble("semitones", 0.0).toFloat(), -24f, 24f, 0f))
                     "null"
                 }
                 "sg_mod_wheel" -> {
-                    NativeAudio.modWheel(args.optDouble("amount", 0.0).toFloat())
+                    NativeAudio.modWheel(clampFinite(args.optDouble("amount", 0.0).toFloat(), 0f, 1f, 0f))
                     "null"
                 }
                 "sg_expression" -> {
-                    NativeAudio.expression(args.optDouble("amount", 1.0).toFloat())
+                    NativeAudio.expression(clampFinite(args.optDouble("amount", 1.0).toFloat(), 0f, 1f, 1f))
                     "null"
                 }
                 "sg_filter_cutoff" -> {
-                    NativeAudio.filterCutoffScale(args.optDouble("scale", 1.0).toFloat())
+                    NativeAudio.filterCutoffScale(clampFinite(args.optDouble("scale", 1.0).toFloat(), 0.05f, 4f, 1f))
                     "null"
                 }
                 "sg_panic" -> {
@@ -323,27 +399,28 @@ class MainActivity : ComponentActivity() {
                     "null"
                 }
                 "sg_set_master_volume" -> {
-                    NativeAudio.setMasterVolume(args.optDouble("gain", 0.92).toFloat())
+                    NativeAudio.setMasterVolume(clampFinite(args.optDouble("gain", 0.92).toFloat(), 0f, 2.0f, 0.92f))
                     "null"
                 }
                 "sg_set_drone" -> {
                     NativeAudio.setDrone(
                         args.optBoolean("enabled", false),
-                        args.optInt("rootNote", 36),
-                        args.optDouble("volume", 0.45).toFloat(),
-                        args.optDouble("brightnessHz", 950.0).toFloat()
+                        clampNote(args.optInt("rootNote", 36)),
+                        clampFinite(args.optDouble("volume", 0.45).toFloat(), 0f, 1.5f, 0.45f),
+                        clampFinite(args.optDouble("brightnessHz", 950.0).toFloat(), 120f, 18000f, 950f)
                     )
                     "null"
                 }
                 "sg_sync_fx" -> {
                     val fxObj = args.optJSONObject("fx")
-                    if (fxObj != null) {
-                        NativeAudio.setFxJson(fxObj.toString())
+                    val fxStr = fxObj?.toString()
+                    if (fxStr != null && fxStr.length <= MAX_FX_JSON_LEN) {
+                        NativeAudio.setFxJson(fxStr)
                     }
                     "null"
                 }
                 "sg_stop_bank_note" -> {
-                    NativeAudio.stopBankNote(args.optInt("note", 60))
+                    NativeAudio.stopBankNote(clampNote(args.optInt("note", 60)))
                     "null"
                 }
                 "sg_stop_one_shots" -> {
@@ -355,16 +432,16 @@ class MainActivity : ComponentActivity() {
                 // Coalesced lazy on-demand patch switching (never stalls WebView UI thread)
                 "sg_sync_patch" -> {
                     val payload = args.optJSONObject("payload")?.toString()
-                    if (payload != null) {
+                    if (payload != null && payload.length <= MAX_PATCH_JSON_LEN) {
                         scheduleLatestPatchLoad(payload)
                     }
                     "null"
                 }
                 "sg_play_bank_note" -> {
-                    val inst = args.optString("inst", "")
-                    val note = args.optInt("note", 60)
-                    val vel = args.optInt("velocity", 110)
-                    val gain = args.optDouble("gain", 1.0).toFloat()
+                    val inst = args.optString("inst", "").take(MAX_INST_NAME_LEN)
+                    val note = clampNote(args.optInt("note", 60))
+                    val vel = clampVel(args.optInt("velocity", 110))
+                    val gain = clampFinite(args.optDouble("gain", 1.0).toFloat(), 0.05f, 2.5f, 1.0f)
                     if (inst.isNotEmpty()) {
                         sfxExec.execute {
                             val bankId = NativeAudio.resolveBankForInst(inst)

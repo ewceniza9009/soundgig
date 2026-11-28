@@ -62,7 +62,7 @@ pub fn decode_audio_file(path: &Path) -> Result<MediaTrack, String> {
     let mut sample_rate = codec_params.sample_rate.unwrap_or(44100);
     let mut channels = codec_params
         .channels
-        .map(|c| c.count().min(2).max(1))
+        .map(|c| c.count().clamp(1, 2))
         .unwrap_or(2);
     let mut all_samples: Vec<f32> = Vec::new();
 

@@ -1,32 +1,25 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod audio_io;
-mod bank_cache;
-#[allow(dead_code)]
-mod media_decode;
-mod midi_io;
-#[allow(dead_code)]
-mod settings;
-#[allow(dead_code)]
-mod triton_db;
-
-use audio_io::{list_output_devices, start_audio_output};
-use bank_cache::BankCache;
-use midi_io::MidiManager;
 use serde::{Deserialize, Serialize};
-use settings::AppSettings;
 use soundgig_core::recorder::WavRecordingSession;
 use soundgig_core::{
     Engine, EngineHandle, FxConfig, LayerConfig, LayerSource, PatchState, ScaleType,
     VaPatchConfig, VaWaveform, VelocityCurve,
 };
+use soundgig_host::audio_io::{self, list_output_devices, start_audio_output};
+use soundgig_host::bank_cache::BankCache;
+use soundgig_host::midi_io::MidiManager;
+use soundgig_host::settings::AppSettings;
+use soundgig_host::triton_db::{
+    build_va_config, instrument_trim_gain, resolve_bank_id, TritonDatabase,
+};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock, RwLock};
+use std::time::{Duration, Instant};
 use tauri::ipc::Response;
 use tauri::{Manager, State};
-use triton_db::{build_va_config, instrument_trim_gain, resolve_bank_id, TritonDatabase};
 
 // ---------------------------------------------------------------------------
 // Dedicated WASAPI Stream Owner Thread (keeps !Send cpal::Stream strictly local)
@@ -37,6 +30,7 @@ struct AudioHostInfo {
     sample_rate: u32,
     latency_ms: f32,
     render_us: Arc<AtomicU32>,
+    actual_frames: Arc<AtomicU32>,
     handle: EngineHandle,
 }
 
@@ -51,11 +45,22 @@ enum AudioHostCmd {
 struct AudioHostClient {
     tx: mpsc::Sender<AudioHostCmd>,
     device_name: String,
+    sample_rate: u32,
     latency_ms: f32,
     render_us: Arc<AtomicU32>,
+    actual_frames: Arc<AtomicU32>,
 }
 
 impl AudioHostClient {
+    fn measured_latency_ms(&self) -> f32 {
+        let frames = self.actual_frames.load(Ordering::Relaxed);
+        if frames > 0 && self.sample_rate > 0 {
+            (frames as f32 / self.sample_rate as f32) * 1000.0
+        } else {
+            self.latency_ms
+        }
+    }
+
     fn spawn(initial_device: Option<String>, buffer_frames: u32) -> (Self, EngineHandle, u32) {
         let (tx, rx) = mpsc::channel::<AudioHostCmd>();
         std::thread::Builder::new()
@@ -81,6 +86,7 @@ impl AudioHostClient {
                                     sample_rate: audio.sample_rate,
                                     latency_ms: audio.latency_ms,
                                     render_us: Arc::clone(&audio.render_us),
+                                    actual_frames: Arc::clone(&audio.actual_frames),
                                     handle,
                                 };
                                 active_stream = Some(audio);
@@ -104,8 +110,10 @@ impl AudioHostClient {
                 Self {
                     tx,
                     device_name: info.device_name,
+                    sample_rate: info.sample_rate,
                     latency_ms: info.latency_ms,
                     render_us: info.render_us,
+                    actual_frames: info.actual_frames,
                 },
                 info.handle,
                 info.sample_rate,
@@ -116,8 +124,10 @@ impl AudioHostClient {
                     Self {
                         tx,
                         device_name: "No Audio Device".into(),
+                        sample_rate: 48000,
                         latency_ms: 0.0,
                         render_us: Arc::new(AtomicU32::new(0)),
+                        actual_frames: Arc::new(AtomicU32::new(0)),
                     },
                     handle,
                     48000,
@@ -139,8 +149,10 @@ impl AudioHostClient {
             .recv()
             .map_err(|_| "Audio host thread dropped reply".to_string())??;
         self.device_name = info.device_name;
+        self.sample_rate = info.sample_rate;
         self.latency_ms = info.latency_ms;
         self.render_us = info.render_us;
+        self.actual_frames = info.actual_frames;
         Ok((info.handle, info.sample_rate))
     }
 }
@@ -179,6 +191,7 @@ struct AppBackend {
     recorder: Option<(WavRecordingSession, PathBuf)>,
     sample_rate: u32,
     buffer_frames: u32,
+    last_midi_scan: Instant,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -590,7 +603,7 @@ fn sg_play_bank_note(
 
     let eff_gain = (gain * instrument_trim_gain(&bank_id_str)).clamp(0.05, 2.2);
     if let Some(bank) = cached_opt {
-        handle.trigger_one_shot(bank, note.min(127), velocity.max(1).min(127), eff_gain);
+        handle.trigger_one_shot(bank, note.min(127), velocity.clamp(1, 127), eff_gain);
     } else if let Some(path) = bank_path_opt {
         // First tap on an uncached SFX/drum bank: load off the UI thread (~5-15ms) and fire immediately
         std::thread::spawn(move || {
@@ -598,7 +611,7 @@ fn sg_play_bank_note(
                 handle.trigger_one_shot(
                     Arc::new(loaded),
                     note.min(127),
-                    velocity.max(1).min(127),
+                    velocity.clamp(1, 127),
                     eff_gain,
                 );
             }
@@ -726,8 +739,18 @@ fn sg_telemetry(
         b.apply_current_patch(&handle);
     }
 
+    // Drain any off-thread deferred drops from the real-time audio engine
+    handle.drain_garbage();
+
+    // Hotplug-scan USB/hardware MIDI ports every 2 seconds without polling overhead
+    if b.last_midi_scan.elapsed() >= Duration::from_secs(2) {
+        b.last_midi_scan = Instant::now();
+        let pref = b.settings.selected_midi.clone();
+        b.midi.check_hotplug(pref.as_deref(), handle.clone());
+    }
+
     let audio_device = b.audio.device_name.clone();
-    let latency_ms = b.audio.latency_ms;
+    let latency_ms = b.audio.measured_latency_ms();
     let render_us = b.audio.render_us.load(Ordering::Relaxed);
 
     let fb = &b.midi.feedback;
@@ -798,6 +821,13 @@ fn sg_list_devices(backend: State<'_, Mutex<AppBackend>>) -> Result<DeviceListDt
     })
 }
 
+fn sanitize_buffer_frames(buffer_frames: u32) -> u32 {
+    match buffer_frames {
+        128 | 256 | 512 | 1024 => buffer_frames,
+        _ => 0,
+    }
+}
+
 #[tauri::command]
 fn sg_set_audio_device(
     device: Option<String>,
@@ -805,10 +835,7 @@ fn sg_set_audio_device(
     eng: State<'_, EngineState>,
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<DeviceListDto, String> {
-    let safe_buffer_frames = match buffer_frames {
-        128 | 256 | 512 | 1024 => buffer_frames,
-        _ => 0,
-    };
+    let safe_buffer_frames = sanitize_buffer_frames(buffer_frames);
     let mut b = backend.lock().map_err(|e| e.to_string())?;
     let (new_handle, new_sr) = b.audio.restart(device, safe_buffer_frames)?;
     let actual_name = b.audio.device_name.clone();
@@ -901,18 +928,46 @@ async fn sg_recorder_toggle(
 }
 
 // ---------------------------------------------------------------------------
-// Preserved Media Player & Vault Commands (100% X:\midikey parity)
+// Preserved Media Player & Vault Commands (Per-File Scoped Grants + Size Cap)
 // ---------------------------------------------------------------------------
 
-fn allowed_media_dirs() -> &'static Mutex<HashSet<PathBuf>> {
-    static DIRS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
-    DIRS.get_or_init(|| Mutex::new(HashSet::new()))
+const MAX_MEDIA_READ_BYTES: u64 = 256 * 1024 * 1024; // 256 MiB per file cap
+const MAX_MEDIA_GRANT_ENTRIES: usize = 2048;
+
+fn allowed_media_files() -> &'static Mutex<HashSet<PathBuf>> {
+    static FILES: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
+    FILES.get_or_init(|| Mutex::new(HashSet::new()))
 }
 
 fn canonical_key(path: &Path) -> Option<PathBuf> {
     std::fs::canonicalize(path)
         .ok()
         .map(|p| p.to_string_lossy().to_lowercase().into())
+}
+
+fn grant_media_file(path: &Path) -> bool {
+    let Some(key) = canonical_key(path) else {
+        return false;
+    };
+    if let Ok(mut files) = allowed_media_files().lock() {
+        if files.len() >= MAX_MEDIA_GRANT_ENTRIES {
+            files.clear();
+        }
+        files.insert(key);
+        true
+    } else {
+        false
+    }
+}
+
+fn is_granted_media_file(path: &Path) -> bool {
+    let Some(key) = canonical_key(path) else {
+        return false;
+    };
+    let Ok(files) = allowed_media_files().lock() else {
+        return false;
+    };
+    files.contains(&key)
 }
 
 #[tauri::command]
@@ -932,14 +987,8 @@ async fn pick_media() -> Result<Vec<String>, String> {
         match files {
             Some(f) => {
                 let paths: Vec<PathBuf> = f.into_iter().collect();
-                if let Ok(mut dirs) = allowed_media_dirs().lock() {
-                    for p in &paths {
-                        if let Some(parent) = p.parent() {
-                            if let Some(key) = canonical_key(parent) {
-                                dirs.insert(key);
-                            }
-                        }
-                    }
+                for p in &paths {
+                    grant_media_file(p);
                 }
                 Ok(paths
                     .into_iter()
@@ -978,36 +1027,30 @@ fn is_safe_media_path(path: &str) -> bool {
     }
 }
 
-fn is_within_picked_dirs(path: &Path) -> bool {
-    let Some(key) = canonical_key(path) else {
-        return false;
-    };
-    let Ok(dirs) = allowed_media_dirs().lock() else {
-        return false;
-    };
-    let mut parent = PathBuf::from(&key);
-    loop {
-        if dirs.contains(&parent) {
-            return true;
-        }
-        if !parent.pop() {
-            return false;
-        }
+fn read_granted_media_bytes(path: &str) -> Result<Vec<u8>, String> {
+    if !is_safe_media_path(path) {
+        return Err("read_media rejected: unsupported media path".into());
     }
+    let p = Path::new(path);
+    if !is_granted_media_file(p) {
+        return Err("read_media rejected: file not explicitly selected via picker".into());
+    }
+    let meta = std::fs::metadata(p).map_err(|e| format!("{e}"))?;
+    if !meta.is_file() {
+        return Err("read_media rejected: target is not a regular file".into());
+    }
+    if meta.len() > MAX_MEDIA_READ_BYTES {
+        return Err(format!(
+            "read_media rejected: file exceeds {} MiB limit",
+            MAX_MEDIA_READ_BYTES / (1024 * 1024)
+        ));
+    }
+    std::fs::read(p).map_err(|e| format!("{e}"))
 }
 
 #[tauri::command]
 fn read_media(path: String) -> Result<Response, String> {
-    if !is_safe_media_path(&path) {
-        return Err("read_media rejected: unsupported media path".into());
-    }
-    let p = Path::new(&path);
-    if !is_within_picked_dirs(p) {
-        return Err("read_media rejected: path not selected via picker".into());
-    }
-    std::fs::read(p)
-        .map(Response::new)
-        .map_err(|e| format!("{e}"))
+    read_granted_media_bytes(&path).map(Response::new)
 }
 
 #[tauri::command]
@@ -1071,6 +1114,7 @@ fn main() {
         recorder: None,
         sample_rate,
         buffer_frames,
+        last_midi_scan: Instant::now(),
     });
 
     tauri::Builder::default()
@@ -1123,4 +1167,54 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running SoundGig Studio");
+}
+
+#[cfg(test)]
+mod security_tests {
+    use super::*;
+
+    #[test]
+    fn buffer_frames_whitelist_rejects_unbounded_values() {
+        assert_eq!(sanitize_buffer_frames(0), 0);
+        assert_eq!(sanitize_buffer_frames(128), 128);
+        assert_eq!(sanitize_buffer_frames(256), 256);
+        assert_eq!(sanitize_buffer_frames(512), 512);
+        assert_eq!(sanitize_buffer_frames(1024), 1024);
+        assert_eq!(sanitize_buffer_frames(u32::MAX), 0);
+        assert_eq!(sanitize_buffer_frames(99999), 0);
+        assert_eq!(sanitize_buffer_frames(64), 0);
+    }
+
+    #[test]
+    fn media_path_validation_rejects_traversal_and_non_media() {
+        assert!(is_safe_media_path("C:/music/track.mp3"));
+        assert!(is_safe_media_path("/tmp/backing.flac"));
+        assert!(!is_safe_media_path(""));
+        assert!(!is_safe_media_path("C:/music/../secret.mp3"));
+        assert!(!is_safe_media_path("C:/music/bad\0name.mp3"));
+        assert!(!is_safe_media_path("C:/windows/system32/cmd.exe"));
+        assert!(!is_safe_media_path("C:/soundgig/.env"));
+    }
+
+    #[test]
+    fn media_grant_is_strictly_per_file_not_directory() {
+        let dir = std::env::temp_dir().join(format!("soundgig_media_test_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let picked = dir.join("picked.mp3");
+        let sibling = dir.join("sibling.mp3");
+        std::fs::write(&picked, b"ID3picked").unwrap();
+        std::fs::write(&sibling, b"ID3sibling").unwrap();
+
+        assert!(grant_media_file(&picked));
+
+        // Explicitly picked file succeeds
+        let bytes = read_granted_media_bytes(&picked.to_string_lossy()).unwrap();
+        assert_eq!(bytes, b"ID3picked");
+
+        // Unpicked sibling in the exact same directory MUST be rejected
+        let err = read_granted_media_bytes(&sibling.to_string_lossy()).unwrap_err();
+        assert!(err.contains("not explicitly selected"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -1,7 +1,7 @@
 //! Fast `.sgig` bank catalog & non-blocking LRU RAM cache (< 1ms cached patch switching).
 //!
-//! Uses lock-free atomics for RAM telemetry & load-completion notifications so the
-//! UI thread NEVER blocks on disk I/O and never incurs per-frame mutex storms.
+//! Uses a bounded background worker pool (4 threads) instead of unbounded `thread::spawn`,
+//! surfaces scan/load errors cleanly, and uses lock-free atomics for RAM telemetry.
 
 use soundgig_core::{
     encode_pcm16, load_sgig_file, write_sgig_file, BankMeta, DecodedSample, LoadedBank,
@@ -11,11 +11,12 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
+
+const LOADER_WORKERS: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BankCategory {
-    #[allow(dead_code)]
     All,
     Piano,
     Synth,
@@ -59,43 +60,59 @@ pub struct BankCache {
     tick: Arc<AtomicU64>,
     total_bytes: Arc<AtomicUsize>,
     version: Arc<AtomicU64>,
-    max_ram_bytes: usize,
+    last_error: Arc<Mutex<Option<String>>>,
+    work_tx: mpsc::Sender<BankEntry>,
 }
 
 impl BankCache {
     pub fn scan(banks_dir: &Path) -> Self {
         let mut entries = Vec::new();
-        if let Ok(rd) = fs::read_dir(banks_dir) {
-            for e in rd.flatten() {
-                let p = e.path();
-                if p.extension().and_then(|s| s.to_str()) == Some("sgig") {
-                    let id = p
-                        .file_stem()
-                        .and_then(|s| s.to_str())
-                        .unwrap_or("unknown")
-                        .to_string();
-                    let display_name = prettify_id(&id);
-                    let category = if id.starts_with("abletunes_") {
-                        BankCategory::Piano
-                    } else if id.starts_with("sample_")
-                        || id.starts_with("animal_")
-                        || id.starts_with("bloom_")
-                        || id.starts_with("edm_")
-                        || id.starts_with("omega_")
-                    {
-                        BankCategory::Synth
-                    } else if id.starts_with("sf_") {
-                        BankCategory::SoundFont
-                    } else {
-                        BankCategory::Bank
+        let mut initial_error: Option<String> = None;
+        match fs::read_dir(banks_dir) {
+            Ok(rd) => {
+                for item in rd {
+                    let e = match item {
+                        Ok(entry) => entry,
+                        Err(err) => {
+                            log::warn!("Bank dir entry error in {}: {err}", banks_dir.display());
+                            continue;
+                        }
                     };
-                    entries.push(BankEntry {
-                        id,
-                        display_name,
-                        category,
-                        path: p,
-                    });
+                    let p = e.path();
+                    if p.extension().and_then(|s| s.to_str()) == Some("sgig") {
+                        let id = p
+                            .file_stem()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or("unknown")
+                            .to_string();
+                        let display_name = prettify_id(&id);
+                        let category = if id.starts_with("abletunes_") {
+                            BankCategory::Piano
+                        } else if id.starts_with("sample_")
+                            || id.starts_with("animal_")
+                            || id.starts_with("bloom_")
+                            || id.starts_with("edm_")
+                            || id.starts_with("omega_")
+                        {
+                            BankCategory::Synth
+                        } else if id.starts_with("sf_") {
+                            BankCategory::SoundFont
+                        } else {
+                            BankCategory::Bank
+                        };
+                        entries.push(BankEntry {
+                            id,
+                            display_name,
+                            category,
+                            path: p,
+                        });
+                    }
                 }
+            }
+            Err(err) => {
+                let msg = format!("Failed to scan banks dir {}: {err}", banks_dir.display());
+                log::warn!("{msg}");
+                initial_error = Some(msg);
             }
         }
         entries.sort_by(|a, b| a.display_name.cmp(&b.display_name));
@@ -104,18 +121,112 @@ impl BankCache {
             .enumerate()
             .map(|(i, e)| (e.id.clone(), i))
             .collect();
+
+        let loaded: Arc<Mutex<HashMap<String, CachedItem>>> = Arc::new(Mutex::new(HashMap::new()));
+        let loading: Arc<Mutex<HashSet<String>>> = Arc::new(Mutex::new(HashSet::new()));
+        let pinned: Arc<Mutex<HashSet<String>>> = Arc::new(Mutex::new(HashSet::new()));
+        let tick = Arc::new(AtomicU64::new(1));
+        let total_bytes = Arc::new(AtomicUsize::new(0));
+        let version = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(Mutex::new(initial_error));
+        let max_bytes: usize = 1024 * 1024 * 1024; // 1 GB Desktop LRU cap
+
+        let (work_tx, work_rx) = mpsc::channel::<BankEntry>();
+        let shared_rx = Arc::new(Mutex::new(work_rx));
+
+        for worker_idx in 0..LOADER_WORKERS {
+            let rx = Arc::clone(&shared_rx);
+            let loaded_w = Arc::clone(&loaded);
+            let loading_w = Arc::clone(&loading);
+            let pinned_w = Arc::clone(&pinned);
+            let tick_w = Arc::clone(&tick);
+            let total_w = Arc::clone(&total_bytes);
+            let version_w = Arc::clone(&version);
+            let err_w = Arc::clone(&last_error);
+
+            let _ = std::thread::Builder::new()
+                .name(format!("sg-bank-loader-{worker_idx}"))
+                .spawn(move || loop {
+                    let entry = {
+                        let Ok(guard) = rx.lock() else {
+                            break;
+                        };
+                        match guard.recv() {
+                            Ok(e) => e,
+                            Err(_) => break,
+                        }
+                    };
+                    match load_sgig_file(&entry.path) {
+                        Ok(bank) => {
+                            let bytes: usize = bank
+                                .samples
+                                .iter()
+                                .map(|s| s.pcm.len() * std::mem::size_of::<i16>())
+                                .sum();
+                            let now = tick_w.fetch_add(1, Ordering::Relaxed);
+                            if let Ok(mut map) = loaded_w.lock() {
+                                map.insert(
+                                    entry.id.clone(),
+                                    CachedItem {
+                                        bank: Arc::new(bank),
+                                        bytes,
+                                        last_used: now,
+                                    },
+                                );
+                                let pin_set =
+                                    pinned_w.lock().map(|g| g.clone()).unwrap_or_default();
+                                loop {
+                                    let total: usize = map.values().map(|v| v.bytes).sum();
+                                    if total <= max_bytes {
+                                        total_w.store(total, Ordering::Relaxed);
+                                        break;
+                                    }
+                                    let victim = map
+                                        .iter()
+                                        .filter(|(k, _)| !pin_set.contains(*k) && *k != &entry.id)
+                                        .min_by_key(|(_, v)| v.last_used)
+                                        .map(|(k, _)| k.clone());
+                                    if let Some(k) = victim {
+                                        map.remove(&k);
+                                    } else {
+                                        total_w.store(total, Ordering::Relaxed);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            let msg = format!("Failed to load {}: {e}", entry.path.display());
+                            log::warn!("{msg}");
+                            if let Ok(mut le) = err_w.lock() {
+                                *le = Some(msg);
+                            }
+                        }
+                    }
+                    if let Ok(mut set) = loading_w.lock() {
+                        set.remove(&entry.id);
+                    }
+                    version_w.fetch_add(1, Ordering::Release);
+                });
+        }
+
         Self {
             banks_dir: banks_dir.to_path_buf(),
             entries,
             entry_index,
-            loaded: Arc::new(Mutex::new(HashMap::new())),
-            loading: Arc::new(Mutex::new(HashSet::new())),
-            pinned: Arc::new(Mutex::new(HashSet::new())),
-            tick: Arc::new(AtomicU64::new(1)),
-            total_bytes: Arc::new(AtomicUsize::new(0)),
-            version: Arc::new(AtomicU64::new(0)),
-            max_ram_bytes: 1024 * 1024 * 1024, // 1 GB Desktop LRU cap
+            loaded,
+            loading,
+            pinned,
+            tick,
+            total_bytes,
+            version,
+            last_error,
+            work_tx,
         }
+    }
+
+    pub fn last_error(&self) -> Option<String> {
+        self.last_error.lock().ok().and_then(|g| g.clone())
     }
 
     pub fn set_pinned(&self, ids: HashSet<String>) {
@@ -160,7 +271,6 @@ impl BankCache {
         None
     }
 
-    #[allow(dead_code)]
     pub fn is_loading(&self, id: &str) -> bool {
         self.loading
             .lock()
@@ -168,8 +278,8 @@ impl BankCache {
             .unwrap_or(false)
     }
 
-    /// Non-blocking cache lookup: returns RAM bank immediately if cached, or kicks off
-    /// a background load if not yet in RAM (never stalls the UI thread on disk I/O!).
+    /// Non-blocking cache lookup: returns RAM bank immediately if cached, or queues
+    /// a bounded background load if not yet in RAM.
     pub fn get_cached_or_request(&self, id: &str) -> Option<Arc<LoadedBank>> {
         if let Some(b) = self.get_cached(id) {
             return Some(b);
@@ -178,7 +288,7 @@ impl BankCache {
         None
     }
 
-    /// Preload a bank in a background thread so UI & audio never stall.
+    /// Queue a bank on the bounded background loader pool so UI & audio never stall.
     pub fn request_load(&self, id: &str) {
         if self.get_cached(id).is_some() {
             return;
@@ -195,62 +305,11 @@ impl BankCache {
                 return;
             }
         }
-
-        let loaded = Arc::clone(&self.loaded);
-        let loading = Arc::clone(&self.loading);
-        let pinned = Arc::clone(&self.pinned);
-        let tick = Arc::clone(&self.tick);
-        let total_bytes = Arc::clone(&self.total_bytes);
-        let version = Arc::clone(&self.version);
-        let max_bytes = self.max_ram_bytes;
-
-        std::thread::spawn(move || {
-            match load_sgig_file(&entry.path) {
-                Ok(bank) => {
-                    let bytes: usize = bank
-                        .samples
-                        .iter()
-                        .map(|s| s.pcm.len() * std::mem::size_of::<i16>())
-                        .sum();
-                    let now = tick.fetch_add(1, Ordering::Relaxed);
-                    if let Ok(mut map) = loaded.lock() {
-                        map.insert(
-                            entry.id.clone(),
-                            CachedItem {
-                                bank: Arc::new(bank),
-                                bytes,
-                                last_used: now,
-                            },
-                        );
-                        // Evict oldest unpinned banks if over LRU budget
-                        let pin_set = pinned.lock().map(|g| g.clone()).unwrap_or_default();
-                        loop {
-                            let total: usize = map.values().map(|v| v.bytes).sum();
-                            if total <= max_bytes {
-                                total_bytes.store(total, Ordering::Relaxed);
-                                break;
-                            }
-                            let victim = map
-                                .iter()
-                                .filter(|(k, _)| !pin_set.contains(*k) && *k != &entry.id)
-                                .min_by_key(|(_, v)| v.last_used)
-                                .map(|(k, _)| k.clone());
-                            if let Some(k) = victim {
-                                map.remove(&k);
-                            } else {
-                                total_bytes.store(total, Ordering::Relaxed);
-                                break;
-                            }
-                        }
-                    }
-                }
-                Err(e) => log::warn!("Failed to load {}: {e}", entry.path.display()),
-            }
-            if let Ok(mut set) = loading.lock() {
+        if self.work_tx.send(entry.clone()).is_err() {
+            if let Ok(mut set) = self.loading.lock() {
                 set.remove(&entry.id);
             }
-            version.fetch_add(1, Ordering::Release);
-        });
+        }
     }
 
     /// Convert a decoded user audio file (WAV/FLAC/MP3/OGG) into a lossless `.sgig` bank,
@@ -348,37 +407,6 @@ impl BankCache {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn custom_sample_import_roundtrip() {
-        let dir = std::env::temp_dir().join("soundgig_test_import_banks");
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-
-        let mut cache = BankCache::scan(&dir);
-        let frames = 256usize;
-        let pcm: Vec<f32> = (0..frames * 2)
-            .map(|i| ((i as f32) * 0.1).sin() * 0.7)
-            .collect();
-        let (id, name) = cache
-            .import_pcm_as_bank("Warm Bell", Arc::new(pcm), 2, 48000, 60)
-            .expect("import sample as sgig");
-        assert_eq!(id, "user_warm_bell");
-        assert_eq!(name, "User: Warm Bell");
-        assert!(cache.get_cached(&id).is_some());
-
-        // Reload written .sgig from disk and verify lossless PCM16 metadata
-        let reloaded = load_sgig_file(&dir.join("user_warm_bell.sgig")).expect("reload sgig");
-        assert_eq!(reloaded.samples.len(), 1);
-        assert_eq!(reloaded.samples[0].meta.root_note, 60);
-        assert_eq!(reloaded.samples[0].meta.frames, frames as u32);
-        let _ = fs::remove_dir_all(&dir);
-    }
-}
-
 pub fn prettify_id(id: &str) -> String {
     let friendly = match id {
         "sf_acoustic_grand_piano" => Some("Concert Grand Piano"),
@@ -432,4 +460,34 @@ pub fn prettify_id(id: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn custom_sample_import_roundtrip() {
+        let dir = std::env::temp_dir().join("soundgig_host_test_import_banks");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let mut cache = BankCache::scan(&dir);
+        let frames = 256usize;
+        let pcm: Vec<f32> = (0..frames * 2)
+            .map(|i| ((i as f32) * 0.1).sin() * 0.7)
+            .collect();
+        let (id, name) = cache
+            .import_pcm_as_bank("Warm Bell", Arc::new(pcm), 2, 48000, 60)
+            .expect("import sample as sgig");
+        assert_eq!(id, "user_warm_bell");
+        assert_eq!(name, "User: Warm Bell");
+        assert!(cache.get_cached(&id).is_some());
+
+        let reloaded = load_sgig_file(&dir.join("user_warm_bell.sgig")).expect("reload sgig");
+        assert_eq!(reloaded.samples.len(), 1);
+        assert_eq!(reloaded.samples[0].meta.root_note, 60);
+        assert_eq!(reloaded.samples[0].meta.frames, frames as u32);
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
