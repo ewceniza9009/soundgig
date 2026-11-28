@@ -29,6 +29,7 @@ export class LicenseModalUI {
     this.onActivationSuccess = onActivationSuccess;
     this.isOpen = false;
     this.promptReason = null;
+    this.importing = false;
     this.machineCode = "LOADING…";
     this.render();
     this.bindEvents();
@@ -38,7 +39,7 @@ export class LicenseModalUI {
       this.open(e.detail?.reason || null);
     });
     window.addEventListener("soundgig-access-changed", () => {
-      if (this.isOpen) {
+      if (this.isOpen && !this.importing) {
         this.render();
         this.bindEvents();
       }
@@ -127,7 +128,7 @@ export class LicenseModalUI {
                   <span class="copy-text">COPY CODE</span>
                 </button>
               </div>
-              <p class="hw-tip">Send this code to your provider. It is derived natively and never from browser settings.</p>
+              <p class="hw-tip">Build SG-LIC-DIAG-4 · Send this code to your provider. It is derived natively and never from browser settings.</p>
             </div>
 
             <div class="license-card license-status-card ${statusCardClass}">
@@ -203,7 +204,6 @@ export class LicenseModalUI {
     const codeBtn = document.getElementById("license-code-btn");
     const codeInput = document.getElementById("license-code-input");
     const deactivateBtn = document.getElementById("deactivate-btn");
-    const msgEl = document.getElementById("activation-msg");
 
     closeBtn?.addEventListener("click", () => this.close());
     backdrop?.addEventListener("click", (e) => {
@@ -224,10 +224,11 @@ export class LicenseModalUI {
     });
 
     const showResult = (res) => {
-      if (!msgEl) return;
+      const resultEl = document.getElementById("activation-msg");
+      if (!resultEl) return;
       if (res.success) {
-        msgEl.className = "activation-msg success";
-        msgEl.innerText = "✓ License imported. Pro access is active.";
+        resultEl.className = "activation-msg success";
+        resultEl.innerText = "✓ License imported. Pro access is active.";
         setTimeout(() => {
           this.promptReason = null;
           this.render();
@@ -235,8 +236,8 @@ export class LicenseModalUI {
           this.onActivationSuccess?.();
         }, 1200);
       } else {
-        msgEl.className = "activation-msg error";
-        msgEl.innerText = `✗ ${res.error}`;
+        resultEl.className = "activation-msg error";
+        resultEl.innerText = `✗ ${res.error}`;
       }
     };
 
@@ -249,12 +250,14 @@ export class LicenseModalUI {
       }
       fileBtn.disabled = true;
       fileBtn.innerText = "VERIFYING…";
+      this.importing = true;
       try {
         const text = await file.text();
         showResult(await licenseManager.importLicenseCode(text));
       } catch {
         showResult({ success: false, error: "Could not read that license file." });
       } finally {
+        this.importing = false;
         fileBtn.disabled = false;
         fileBtn.innerText = "IMPORT FILE";
       }
@@ -268,11 +271,13 @@ export class LicenseModalUI {
       }
       codeBtn.disabled = true;
       codeBtn.innerText = "VERIFYING…";
+      this.importing = true;
       try {
         showResult(await licenseManager.importLicenseCode(value));
       } catch {
         showResult({ success: false, error: "License verification failed unexpectedly." });
       } finally {
+        this.importing = false;
         codeBtn.disabled = false;
         codeBtn.innerText = "IMPORT CODE";
       }

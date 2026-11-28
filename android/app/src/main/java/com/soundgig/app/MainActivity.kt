@@ -475,6 +475,15 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun invoke(cmd: String, argsJson: String?): String {
             if (!validateBridgeRequest(trustedOriginActive.get(), bridgeActive.get(), cmd, argsJson)) {
+                if (cmd == "import_license_code") {
+                    return JSONObject()
+                        .put("success", false)
+                        .put(
+                            "error",
+                            "SG-LIC-DIAG-4: bridge rejected request (trusted=${trustedOriginActive.get()}, active=${bridgeActive.get()}, allowed=${isAllowedCommand(cmd)}, argsLen=${argsJson?.length ?: 0})."
+                        )
+                        .toString()
+                }
                 return "null"
             }
             val args = runCatching {
@@ -653,10 +662,18 @@ class MainActivity : ComponentActivity() {
                     val result = LicenseVault.entitlementJson(applicationContext)
                     if (result.isEmpty()) "null" else result
                 }
-                "import_license_code" -> {
+                "import_license_code" -> runCatching {
                     val licenseJson = LicenseVault.normalizeLicenseJson(args.optString("code", ""))
-                    if (licenseJson.isEmpty() || licenseJson.length > MAX_PATCH_JSON_LEN) {
-                        "null"
+                    if (licenseJson.isEmpty()) {
+                        JSONObject()
+                            .put("success", false)
+                            .put("error", "SG-LIC-DIAG-4: License code could not be read. Paste the full code from the generator.")
+                            .toString()
+                    } else if (licenseJson.length > MAX_PATCH_JSON_LEN) {
+                        JSONObject()
+                            .put("success", false)
+                            .put("error", "SG-LIC-DIAG-4: License code is too large.")
+                            .toString()
                     } else {
                         val probe = JSONObject(LicenseVault.readJson(applicationContext))
                         probe.put("licenseJson", licenseJson)
@@ -672,9 +689,19 @@ class MainActivity : ComponentActivity() {
                             LicenseVault.storeLicenseJson(applicationContext, licenseJson)
                             LicenseVault.entitlementJson(applicationContext)
                         } else {
-                            "null"
+                            val reason = snapshot?.optString("reason")?.takeIf { it.isNotBlank() }
+                                ?: "SG-LIC-DIAG-4: Native verifier returned no reason (machine=${machineCode.isEmpty()}, result=${result.take(120)})."
+                            JSONObject()
+                                .put("success", false)
+                                .put("error", reason)
+                                .toString()
                         }
                     }
+                }.getOrElse {
+                    JSONObject()
+                        .put("success", false)
+                        .put("error", "SG-LIC-DIAG-4: native import threw ${it.javaClass.simpleName}: ${it.message}")
+                        .toString()
                 }
                 "clear_license" -> {
                     LicenseVault.clearLicense(applicationContext)

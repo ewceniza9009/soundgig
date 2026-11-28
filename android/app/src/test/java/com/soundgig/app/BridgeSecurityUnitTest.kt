@@ -14,6 +14,15 @@ import java.util.Base64
 class BridgeSecurityUnitTest {
 
     @Test
+    fun licenseVault_normalizeLicenseJson_toleratesWhitespaceAndMissingPadding() {
+        val token = "eyJhIjoxfQ"
+        val withWhitespace = "${token.take(6)} \n${token.drop(6)}"
+        val normalized = LicenseVault.normalizeLicenseJson(withWhitespace)
+        assertEquals("{\"a\":1}", normalized)
+        assertEquals("", LicenseVault.normalizeLicenseJson("!!!"))
+    }
+
+    @Test
     fun originAllowList_acceptsTrustedStudioAssetOrigin() {
         assertTrue(
             MainActivity.isTrustedStudioOrigin(

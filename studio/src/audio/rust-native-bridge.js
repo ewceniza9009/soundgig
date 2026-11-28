@@ -127,25 +127,32 @@ class RustNativeBridge {
       console.warn(`[SoundGig Native Bridge] Blocked non-allowlisted command: ${String(cmd)}`);
       return Promise.resolve(null);
     }
+    const noResult = () =>
+      cmd === "import_license_code"
+        ? {
+            success: false,
+            error: "SG-LIC-DIAG-4: native bridge returned no import result.",
+          }
+        : null;
     const tauriFn = getTauriInvoke();
     if (tauriFn) {
       return tauriFn(cmd, args).catch((err) => {
         console.warn(`[SoundGig Rust IPC] ${cmd} failed:`, err);
-        return null;
+        return noResult();
       });
     }
     const android = getAndroidBridge();
     if (android) {
       try {
         const raw = android.invoke(cmd, args ? JSON.stringify(args) : "");
-        if (!raw || raw === "null") return Promise.resolve(null);
+        if (!raw || raw === "null") return Promise.resolve(noResult());
         return Promise.resolve(JSON.parse(raw));
       } catch (err) {
         console.warn(`[SoundGig Android Bridge] ${cmd} failed:`, err);
-        return Promise.resolve(null);
+        return Promise.resolve(noResult());
       }
     }
-    return Promise.resolve(null);
+    return Promise.resolve(noResult());
   }
 
   _schedule(when, ctxTime, fn) {

@@ -6,7 +6,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import org.json.JSONObject
 import java.security.KeyStore
-import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.Cipher
@@ -46,10 +45,25 @@ object LicenseVault {
     fun normalizeLicenseJson(code: String): String {
         val trimmed = code.trim()
         if (trimmed.startsWith("{")) return trimmed
+        val cleaned = trimmed.filter {
+            it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' ||
+                it == '-' || it == '_' || it == '+' || it == '/' || it == '='
+        }
+        if (cleaned.isEmpty()) return ""
+        val padded = when (cleaned.length % 4) {
+            0 -> cleaned
+            2 -> "$cleaned=="
+            3 -> "$cleaned="
+            else -> return ""
+        }
         return try {
-            String(Base64.getUrlDecoder().decode(trimmed), Charsets.UTF_8)
+            String(Base64.getUrlDecoder().decode(padded), Charsets.UTF_8)
         } catch (_: Exception) {
-            ""
+            try {
+                String(Base64.getDecoder().decode(padded), Charsets.UTF_8)
+            } catch (_: Exception) {
+                ""
+            }
         }
     }
 
@@ -73,9 +87,11 @@ object LicenseVault {
     }
 
     fun writeJson(context: Context, vaultJson: String) {
-        val iv = ByteArray(IV_BYTES).also { SecureRandom().nextBytes(it) }
+        // Let Android Keystore generate the GCM IV. Caller-provided IVs are rejected
+        // when randomized encryption is required (the default for hardware-backed keys).
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        val iv = cipher.iv
         val cipherText = cipher.doFinal(vaultJson.toByteArray(Charsets.UTF_8))
         val combined = ByteArray(iv.size + cipherText.size)
         System.arraycopy(iv, 0, combined, 0, iv.size)

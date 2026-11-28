@@ -58,6 +58,24 @@ describe("Track B licensing: native authority only", () => {
     expect(native.invoke).not.toHaveBeenCalled();
   });
 
+  it("surfaces the native rejection reason from import_license_code", async () => {
+    native.invoke.mockImplementation((command, payload) => {
+      if (command === "import_license_code") {
+        expect(payload.code).toBe("bad-code");
+        return { success: false, error: "license is for another machine" };
+      }
+      if (command === "get_entitlement") return { isLicensed: false, features: [] };
+      return {};
+    });
+    const { LicenseManager } = await import("../src/security/license-manager.js");
+    const manager = new LicenseManager();
+    native.invoke.mockClear();
+
+    const result = await manager.importLicenseCode("bad-code");
+    expect(result.success).toBe(false);
+    expect(result.error).toBe("license is for another machine");
+  });
+
   it("projects native camelCase status and filters unknown feature ids", async () => {
     native.invoke.mockImplementation((command) => {
       if (command !== "get_entitlement") return {};

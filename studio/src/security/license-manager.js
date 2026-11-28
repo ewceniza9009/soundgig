@@ -150,7 +150,13 @@ export class LicenseManager {
     }
     const result = await entitlementService.importCode(raw);
     if (!result || typeof result !== "object") {
-      return { success: false, error: "Native verification rejected this license." };
+      return { success: false, error: "SG-LIC-DIAG-4: native bridge returned no import result." };
+    }
+    if (result.success === false) {
+      return {
+        success: false,
+        error: String(result.error || "SG-LIC-DIAG-4: native verifier returned no reason."),
+      };
     }
     return { success: true, status: entitlementService.getStatus() };
   }
@@ -158,7 +164,13 @@ export class LicenseManager {
   async importLicenseFile(path) {
     const result = await entitlementService.importFile(String(path || ""));
     if (!result || typeof result !== "object") {
-      return { success: false, error: "Native verification rejected this license file." };
+      return { success: false, error: "SG-LIC-DIAG-4: native bridge returned no file result." };
+    }
+    if (result.success === false) {
+      return {
+        success: false,
+        error: String(result.error || "SG-LIC-DIAG-4: native verifier returned no file reason."),
+      };
     }
     return { success: true, status: entitlementService.getStatus() };
   }
