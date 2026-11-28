@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - Pro License & 30-Day Trial Modal
+ * SoundGig Studio - Pro License & 30-Day Trial Modal
  * Displays hardware fingerprint, trial remaining time, activation form, and license status.
  */
 
@@ -16,7 +16,7 @@ export class LicenseModalUI {
     this.render();
     this.bindEvents();
 
-    window.addEventListener("wilsonix-open-license-modal", e => {
+    window.addEventListener("soundgig-open-license-modal", e => {
       this.open(e.detail?.reason || null);
     });
   }

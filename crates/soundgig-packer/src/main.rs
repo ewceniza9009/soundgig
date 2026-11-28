@@ -1,7 +1,7 @@
-//! `soundgig-packer`: Converts `X:\midikey\public` assets into fast-loading `.sgig` banks.
+//! `soundgig-packer`: Converts source sample assets (`public/`) into fast-loading `.sgig` banks.
 //!
 //! Usage:
-//!   cargo run --release -p soundgig-packer -- X:\midikey\public d:\soundgig\assets\banks
+//!   cargo run --release --locked -p soundgig-packer -- <source_public_dir> assets/banks
 
 use rayon::prelude::*;
 use serde::Deserialize;
@@ -161,7 +161,7 @@ fn decode_bytes(bytes: Vec<u8>, ext: &str) -> Result<DecodedAudio, String> {
         }
     }
 
-    // Peak normalization (X:\midikey native-pcm-engine parity)
+    // Peak normalization (studio native-pcm-engine parity)
     let mut peak = 0.0_f32;
     for s in all_samples.iter().step_by(3) {
         let a = s.abs();
@@ -1006,7 +1006,7 @@ fn main() {
         }
     }
 
-    // Virtual & cross-folder anchor banks (exact X:\midikey parity)
+    // Virtual & cross-folder anchor banks (exact studio parity)
     let eos_dir = banks_dir.join("yamaha-eos");
     let user_dir = banks_dir.join("user-bank");
 

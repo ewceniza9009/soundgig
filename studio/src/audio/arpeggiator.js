@@ -1,5 +1,5 @@
 /**
- * WILSONIX Live Groove Arpeggiator Engine
+ * SOUNDGIG Live Groove Arpeggiator Engine
  * Features:
  * - Sub-millisecond Web Audio clock scheduling
  * - Tap Tempo & Master BPM synchronization
@@ -294,5 +294,5 @@ export const arpeggiator = new Arpeggiator();
 if (typeof multiLayerEngine?.registerPanicHook === "function") {
   multiLayerEngine.registerPanicHook(() => arpeggiator.stop());
 } else if (typeof window !== "undefined") {
-  window.addEventListener("wilsonix:panic", () => arpeggiator.stop());
+  window.addEventListener("soundgig:panic", () => arpeggiator.stop());
 }

@@ -20,8 +20,8 @@ export class TritonWorkstationUI {
     let savedBank = "USER_A";
     let savedProgId = null;
     try {
-      savedBank = localStorage.getItem("wilsonix_triton_active_bank") || "USER_A";
-      savedProgId = localStorage.getItem("wilsonix_triton_active_prog_id");
+      savedBank = localStorage.getItem("soundgig_triton_active_bank") || "USER_A";
+      savedProgId = localStorage.getItem("soundgig_triton_active_prog_id");
     } catch (e) {}
 
     // Map legacy bank IDs to consolidated 7 workstation bank IDs
@@ -92,10 +92,10 @@ export class TritonWorkstationUI {
   _persistSelection() {
     try {
       if (this.activeBankId) {
-        localStorage.setItem("wilsonix_triton_active_bank", this.activeBankId);
+        localStorage.setItem("soundgig_triton_active_bank", this.activeBankId);
       }
       if (this.activeProg && this.activeProg.id) {
-        localStorage.setItem("wilsonix_triton_active_prog_id", this.activeProg.id);
+        localStorage.setItem("soundgig_triton_active_prog_id", this.activeProg.id);
       }
     } catch (e) {}
   }
@@ -736,7 +736,7 @@ export class TritonWorkstationUI {
           // It does NOT recall or load the first preset, and plays NO sound.
           // The currently playing sound continues playing undisturbed until the user explicitly taps a program in the grid!
           try {
-            localStorage.setItem("wilsonix_triton_active_bank", this.activeBankId);
+            localStorage.setItem("soundgig_triton_active_bank", this.activeBankId);
           } catch (e) {}
           // Don't full render - just update bank cards and program grid
           this.container.querySelectorAll(".triton-bank-card").forEach(b => {

@@ -198,7 +198,7 @@ export class ChordPadsUI {
     this.container = document.getElementById(containerId);
     let savedBank = "basic_chords";
     try {
-      savedBank = localStorage.getItem("wilsonix_chord_active_bank") || "basic_chords";
+      savedBank = localStorage.getItem("soundgig_chord_active_bank") || "basic_chords";
     } catch (e) {}
     if (!CHORD_BANKS[savedBank]) savedBank = "basic_chords";
 
@@ -214,7 +214,7 @@ export class ChordPadsUI {
     if (typeof multiLayerEngine?.registerPanicHook === "function") {
       multiLayerEngine.registerPanicHook(() => this.releaseAllChords(true));
     } else if (typeof window !== "undefined") {
-      window.addEventListener("wilsonix:panic", () => this.releaseAllChords(true));
+      window.addEventListener("soundgig:panic", () => this.releaseAllChords(true));
     }
   }
 
@@ -278,7 +278,7 @@ export class ChordPadsUI {
         if (this.activeBank === newBank) return;
         this.activeBank = newBank;
         try {
-          localStorage.setItem("wilsonix_chord_active_bank", this.activeBank);
+          localStorage.setItem("soundgig_chord_active_bank", this.activeBank);
         } catch (e) {}
         this.render();
         this.bindEvents();
@@ -469,7 +469,7 @@ export class ChordPadsUI {
   emitKeyVisual(notes, pressed, velocity = 95) {
     try {
       window.dispatchEvent(
-        new CustomEvent("wilsonix-keys-visual", { detail: { notes, pressed, velocity } })
+        new CustomEvent("soundgig-keys-visual", { detail: { notes, pressed, velocity } })
       );
     } catch (e) {}
   }

@@ -592,7 +592,7 @@ impl Engine {
         }
         let target_expr = self.expression * if self.soft_pedal_down { 0.72 } else { 1.0 };
 
-        // X:\midikey pcm-processor.js polyphony headroom law: keeps 1-4 notes full and
+        // studio pcm-processor.js polyphony headroom law: keeps 1-4 notes full and
         // smoothly scales dense chords/4-layer Combis so voices never clip into soft_limit.
         let audible_voices = self
             .voices

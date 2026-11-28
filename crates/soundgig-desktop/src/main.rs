@@ -188,7 +188,7 @@ struct SoundGigApp {
     active_cat_filter: String,
     triton_subtab: TritonSubTab,
 
-    // X:\midikey Gig-HUD Stage Cockpit & Global Pad Layer
+    // studio Gig-HUD Stage Cockpit & Global Pad Layer
     show_keyboard: bool,
     is_fullscreen: bool,
     startup_maximized_sent: bool,
@@ -756,7 +756,7 @@ impl SoundGigApp {
             });
         }
 
-        // Global 1-Click Background Ambient Pad Layer (X:\midikey Gig-HUD PAD toggle)
+        // Global 1-Click Background Ambient Pad Layer (studio Gig-HUD PAD toggle)
         if self.pad_layer_enabled && core_layers.len() < 8 {
             let pad_id = &self.pad_layer_bank;
             let pad_src = if let Some(loaded) = self.banks.get_cached_or_request(pad_id) {
@@ -1008,7 +1008,7 @@ impl eframe::App for SoundGigApp {
             || self.pending_sync;
         ctx.request_repaint_after(std::time::Duration::from_millis(if is_active { 16 } else { 120 }));
 
-        // ---------------- TOP GIG-HUD (X:\midikey Compact Single-Bar Cockpit) ----------------
+        // ---------------- TOP GIG-HUD (studio Compact Single-Bar Cockpit) ----------------
         let pal = StagePalette::from_dark_mode(!self.sunlight_mode);
         let hud_frame = egui::Frame::none()
             .fill(if pal.dark { Color32::from_rgb(14, 17, 25) } else { pal.bg_panel })
@@ -1033,7 +1033,7 @@ impl eframe::App for SoundGigApp {
                             .color(pal.text_muted),
                     );
 
-                    // Integrated Master Sound Cockpit Dropdown (X:\midikey #hud-perf-select)
+                    // Integrated Master Sound Cockpit Dropdown (studio #hud-perf-select)
                     let patch_name = self
                         .setlist
                         .get(self.active_patch)
@@ -1077,7 +1077,7 @@ impl eframe::App for SoundGigApp {
                         self.apply_combi_preset(c);
                     }
 
-                    // Exact 8 X:\midikey Workspace Navigation Tabs
+                    // Exact 8 studio Workspace Navigation Tabs
                     for (m, lbl) in [
                         (WorkspaceMode::Main, "MAIN"),
                         (WorkspaceMode::Stage, "STAGE"),
@@ -1553,7 +1553,7 @@ impl eframe::App for SoundGigApp {
             ui.add_space(4.0);
         });
 
-        // ---------------- BOTTOM 88-KEY VIRTUAL KEYBOARD (X:\midikey VirtualKeyboardUI) ----------------
+        // ---------------- BOTTOM 88-KEY VIRTUAL KEYBOARD (studio VirtualKeyboardUI) ----------------
         if self.show_keyboard {
             let kb_frame = egui::Frame::none()
                 .fill(if pal.dark { Color32::from_rgb(13, 16, 23) } else { pal.bg_panel })
@@ -1852,7 +1852,7 @@ impl eframe::App for SoundGigApp {
                 });
         }
 
-        // ---------------- CENTER: FULL-WIDTH X:\MIDIKEY STAGE WORKSPACE ----------------
+        // ---------------- CENTER: FULL-WIDTH SoundGig Studio STAGE WORKSPACE ----------------
         egui::CentralPanel::default().show(ctx, |ui| {
             if self.mode == WorkspaceMode::Main {
                 self.ui_main_touchview(ui);
@@ -1883,7 +1883,7 @@ impl eframe::App for SoundGigApp {
                 return;
             }
 
-            // ---------------- STAGE: X:\midikey WILSONIX AURA 4-TIMBRE STAGE CONSOLE ----------------
+            // ---------------- STAGE: SoundGig Studio 4-TIMBRE STAGE CONSOLE ----------------
             let stage_card = egui::Frame::none()
                 .fill(pal.bg_card)
                 .stroke(Stroke::new(1.0_f32, pal.border))
@@ -1908,7 +1908,7 @@ impl eframe::App for SoundGigApp {
 
                     ui.separator();
 
-                    // Combi Preset Prev / Dropdown / Next (all 64 X:\midikey Combis!)
+                    // Combi Preset Prev / Dropdown / Next (all 64 studio Combis!)
                     let cur_combi_idx = self.triton.combis.iter().position(|c| c.id == self.active_prog_id);
                     if ui.add_sized(Vec2::new(28.0, 25.0), egui::Button::new("◀")).clicked() && !self.triton.combis.is_empty() {
                         let prev = cur_combi_idx.map(|i| if i == 0 { self.triton.combis.len() - 1 } else { i - 1 }).unwrap_or(0);
@@ -2001,7 +2001,7 @@ impl eframe::App for SoundGigApp {
 
                 ui.add_space(5.0);
 
-                // Performance Macro Strip (X:\midikey SWELL / SHIMMER / TONE / PAD + SCENES 1-8)
+                // Performance Macro Strip (studio SWELL / SHIMMER / TONE / PAD + SCENES 1-8)
                 ui.horizontal_wrapped(|ui| {
                     if let Some(patch) = self.setlist.get_mut(self.active_patch) {
                         let mut fx_dirty = false;
@@ -2304,7 +2304,7 @@ impl eframe::App for SoundGigApp {
                 ];
 
                 if self.stage_view_mode == 1 {
-                    // X:\midikey PERFORM Mode: compact horizontal 4-timbre live rows
+                    // studio PERFORM Mode: compact horizontal 4-timbre live rows
                     egui::ScrollArea::vertical().id_salt("perform_layer_rows").show(ui, |ui| {
                         for (idx, layer) in patch.layers.iter_mut().enumerate() {
                             let color = LAYER_COLORS[idx % LAYER_COLORS.len()];
@@ -3160,7 +3160,7 @@ impl SoundGigApp {
                 .inner_margin(12.0)
         };
 
-        // Exact X:\midikey 2-Column Layout: Left = 11-Genre Chord Harmony Pads | Right = Live Chord Namer + Clip Looper + XY Pad
+        // Exact studio 2-Column Layout: Left = 11-Genre Chord Harmony Pads | Right = Live Chord Namer + Clip Looper + XY Pad
         ui.columns(2, |cols| {
             // LEFT COLUMN: 11 Genre Banks & Studio Voiced Chord Pads
             cols[0].vertical(|ui| {
@@ -3205,7 +3205,7 @@ impl SoundGigApp {
                     });
 
                     ui.add_space(6.0);
-                    // All 11 X:\midikey Genre Bank Selector Pills
+                    // All 11 studio Genre Bank Selector Pills
                     ui.horizontal_wrapped(|ui| {
                         for (gi, g) in chord_banks::CHORD_GENRE_BANKS.iter().enumerate() {
                             let active = self.chord_genre_idx == gi;
@@ -3310,7 +3310,7 @@ impl SoundGigApp {
 
             // RIGHT COLUMN: Live Chord Namer + Session Clip Looper + XY Expression Pad
             cols[1].vertical(|ui| {
-                // 1. Live Chord Namer (exact X:\midikey looper.js chord-namer)
+                // 1. Live Chord Namer (exact studio looper.js chord-namer)
                 card().show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(
@@ -3518,7 +3518,7 @@ impl SoundGigApp {
             };
 
             egui::ScrollArea::vertical().show(ui, |ui| {
-                // Ableton-style Device Boxes — each with its own ON/OFF power button (X:\midikey fx-rack-ui.js)
+                // Ableton-style Device Boxes — each with its own ON/OFF power button (studio fx-rack-ui.js)
                 let device_header = |ui: &mut egui::Ui, title: &str, is_on: bool, accent: Color32| -> bool {
                     let mut toggled = false;
                     ui.horizontal(|ui| {
@@ -4087,7 +4087,7 @@ impl SoundGigApp {
             return;
         }
 
-        // 3. Hardware Bank Card Grid (8 equal columns matching X:\midikey triton-banks-row)
+        // 3. Hardware Bank Card Grid (8 equal columns matching studio triton-banks-row)
         let raw_sub = format!("{} Raw Banks", self.banks.entries.len());
         let bank_cards: [(&str, &str, &str, &str, Color32); 8] = [
             ("USER_A", "UA", "USER BANK A", "Triton Main (43)", pal.accent),
@@ -4390,7 +4390,7 @@ impl SoundGigApp {
         } else if let Some(p) = selected_prog {
             self.active_prog_id = p.id.clone();
 
-            // Multi-layer Korg M1 presets from X:\midikey applyM1Program
+            // Multi-layer Korg M1 presets from studio applyM1Program
             type M1LayerTuple<'a> = (&'a str, f32, f32, i8, u8, f32, f32);
             let m1_stack: Option<&[M1LayerTuple<'_>]> = match p.m1_type.as_deref() {
                 Some("universe") => Some(&[
@@ -4524,7 +4524,7 @@ impl SoundGigApp {
                     });
                 }
 
-                // Apply optional preset second layer from X:\midikey (_applyPresetLayer)
+                // Apply optional preset second layer from studio (_applyPresetLayer)
                 if let Some(ref extra) = p.layer {
                     if let Some(l2_bid) = triton_db::resolve_bank_id(
                         &extra.inst,
@@ -4778,15 +4778,33 @@ impl SoundGigApp {
 }
 
 fn find_banks_dir() -> PathBuf {
-    let candidates = [
-        PathBuf::from(r"d:\soundgig\assets\banks"),
-        PathBuf::from("assets/banks"),
-        PathBuf::from("../assets/banks"),
-    ];
+    let mut candidates = Vec::new();
+    if let Ok(env_dir) = std::env::var("SOUNDGIG_BANKS_DIR") {
+        let trimmed = env_dir.trim();
+        if !trimmed.is_empty() {
+            candidates.push(PathBuf::from(trimmed));
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("assets").join("banks"));
+            candidates.push(dir.join("..").join("assets").join("banks"));
+            candidates.push(dir.join("..").join("..").join("assets").join("banks"));
+        }
+    }
+    candidates.push(PathBuf::from("assets/banks"));
+    candidates.push(PathBuf::from("../assets/banks"));
+    candidates.push(PathBuf::from("../../assets/banks"));
+    if let Some(workspace_root) = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|p| p.parent())
+    {
+        candidates.push(workspace_root.join("assets").join("banks"));
+    }
     candidates
         .into_iter()
         .find(|p| p.is_dir())
-        .unwrap_or_else(|| PathBuf::from(r"d:\soundgig\assets\banks"))
+        .unwrap_or_else(|| PathBuf::from("assets/banks"))
 }
 
 fn default_scenes(n_layers: usize) -> Vec<SceneSnapshot> {

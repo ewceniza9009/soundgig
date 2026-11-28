@@ -1,39 +1,90 @@
 # 1-Click Signed Release Android APK Build for SoundGig Studio (Studio UI + Native Rust Oboe + .sgig)
 $ErrorActionPreference = "Stop"
+$root = $PSScriptRoot
+
+function Resolve-AndroidNdkHome {
+    foreach ($candidate in @($env:ANDROID_NDK_HOME, $env:ANDROID_NDK_ROOT)) {
+        if ($candidate -and (Test-Path $candidate)) {
+            return $candidate
+        }
+    }
+    $sdkRoots = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT)
+    if ($env:LOCALAPPDATA) {
+        $sdkRoots += (Join-Path $env:LOCALAPPDATA "Android\Sdk")
+    }
+    foreach ($sdk in $sdkRoots) {
+        if (-not $sdk) { continue }
+        $ndkParent = Join-Path $sdk "ndk"
+        if (Test-Path $ndkParent) {
+            $latest = Get-ChildItem -Path $ndkParent -Directory |
+                Sort-Object Name -Descending |
+                Select-Object -First 1
+            if ($latest) {
+                return $latest.FullName
+            }
+        }
+    }
+    return $null
+}
+
+$ndkHome = Resolve-AndroidNdkHome
+if (-not $ndkHome) {
+    throw "Android NDK not found. Set ANDROID_NDK_HOME (or install NDK via Android SDK Manager)."
+}
+
+$hostTag = if ($IsLinux) { "linux-x86_64" } elseif ($IsMacOS) { "darwin-x86_64" } else { "windows-x86_64" }
+$toolchainBin = Join-Path $ndkHome "toolchains\llvm\prebuilt\$hostTag\bin"
+$arBin = if ($hostTag -eq "windows-x86_64") { "llvm-ar.exe" } else { "llvm-ar" }
+$linkerBin = if ($hostTag -eq "windows-x86_64") { "aarch64-linux-android26-clang.cmd" } else { "aarch64-linux-android26-clang" }
+
+if (-not $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_AR) {
+    $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_AR = Join-Path $toolchainBin $arBin
+}
+if (-not $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER) {
+    $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = Join-Path $toolchainBin $linkerBin
+}
 
 Write-Host "1/4 Building SoundGig Studio UI bundle..." -ForegroundColor Cyan
-Push-Location "d:\soundgig\studio"
+$studioDir = Join-Path $root "studio"
+$studioDist = Join-Path $studioDir "dist"
+Push-Location $studioDir
 npm run build
 if ($LASTEXITCODE -ne 0) { throw "Vite build failed" }
 Pop-Location
 
-$studioAssets = "d:\soundgig\android\app\src\main\assets\studio"
+$androidDir = Join-Path $root "android"
+$studioAssets = Join-Path $androidDir "app\src\main\assets\studio"
 if (Test-Path $studioAssets) { Remove-Item $studioAssets -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $studioAssets | Out-Null
-robocopy "d:\soundgig\studio\dist" $studioAssets /E /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+robocopy $studioDist $studioAssets /E /NFL /NDL /NJH /NJS /NC /NS | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "robocopy studio dist failed" }
 
 Write-Host "2/4 Building libsoundgig_ffi.so (arm64-v8a release)..." -ForegroundColor Cyan
-Push-Location "d:\soundgig"
-cargo build --release -p soundgig-ffi --target aarch64-linux-android
+Push-Location $root
+cargo build --release --locked -p soundgig-ffi --target aarch64-linux-android
 if ($LASTEXITCODE -ne 0) { throw "cargo android build failed" }
 Pop-Location
 
-New-Item -ItemType Directory -Force -Path "d:\soundgig\android\app\src\main\jniLibs\arm64-v8a" | Out-Null
-Copy-Item "d:\soundgig\target\aarch64-linux-android\release\libsoundgig_ffi.so" "d:\soundgig\android\app\src\main\jniLibs\arm64-v8a\libsoundgig_ffi.so" -Force
+$jniLibsDir = Join-Path $androidDir "app\src\main\jniLibs\arm64-v8a"
+New-Item -ItemType Directory -Force -Path $jniLibsDir | Out-Null
+Copy-Item (Join-Path $root "target\aarch64-linux-android\release\libsoundgig_ffi.so") (Join-Path $jniLibsDir "libsoundgig_ffi.so") -Force
 
 Write-Host "3/4 Syncing .sgig banks..." -ForegroundColor Cyan
-New-Item -ItemType Directory -Force -Path "d:\soundgig\android\app\src\main\assets\banks" | Out-Null
-if ((Get-ChildItem "d:\soundgig\android\app\src\main\assets\banks" -Filter *.sgig -ErrorAction SilentlyContinue).Count -lt 342) {
-    Copy-Item "d:\soundgig\assets\banks\*.sgig" "d:\soundgig\android\app\src\main\assets\banks\" -Force
+$androidBanksDir = Join-Path $androidDir "app\src\main\assets\banks"
+$sourceBanksGlob = Join-Path $root "assets\banks\*.sgig"
+New-Item -ItemType Directory -Force -Path $androidBanksDir | Out-Null
+if ((Get-ChildItem $androidBanksDir -Filter *.sgig -ErrorAction SilentlyContinue).Count -lt 342) {
+    Copy-Item $sourceBanksGlob $androidBanksDir -Force
 }
 
 Write-Host "4/4 Building Signed Release APK..." -ForegroundColor Cyan
-Push-Location "d:\soundgig\android"
+Push-Location $androidDir
 .\gradlew.bat assembleRelease
 if ($LASTEXITCODE -ne 0) { throw "Gradle assembleRelease failed" }
 Pop-Location
 
-New-Item -ItemType Directory -Force -Path "d:\soundgig\dist-apk" | Out-Null
-Copy-Item "d:\soundgig\android\app\build\outputs\apk\release\app-release.apk" "d:\soundgig\dist-apk\SoundGig-Studio-release.apk" -Force
-Write-Host "Done! Release APK ready at: d:\soundgig\dist-apk\SoundGig-Studio-release.apk" -ForegroundColor Green
+$distApkDir = Join-Path $root "dist-apk"
+$outputApk = Join-Path $distApkDir "SoundGig-Studio-release.apk"
+New-Item -ItemType Directory -Force -Path $distApkDir | Out-Null
+Copy-Item (Join-Path $androidDir "app\build\outputs\apk\release\app-release.apk") $outputApk -Force
+Write-Host "Done! Release APK ready at: $outputApk" -ForegroundColor Green

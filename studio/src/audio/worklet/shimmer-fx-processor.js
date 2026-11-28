@@ -115,8 +115,8 @@ class ShimmerFxProcessor extends AudioWorkletProcessor {
   }
 }
 
-if (typeof globalThis.registerProcessor === "function" && !globalThis.__wilsonixShimmerRegistered) {
-  globalThis.__wilsonixShimmerRegistered = true;
+if (typeof globalThis.registerProcessor === "function" && !globalThis.__soundgigShimmerRegistered) {
+  globalThis.__soundgigShimmerRegistered = true;
   registerProcessor("shimmer-fx-processor", ShimmerFxProcessor);
 }
 if (typeof globalThis !== "undefined") {

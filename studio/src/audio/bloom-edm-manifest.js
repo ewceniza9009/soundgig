@@ -1,5 +1,5 @@
 /**
- * Wilsonix MIDIKey - Stickz "Bloom" Future Bass & Melodic EDM Soundbanks Manifest
+ * SoundGig Studio - Stickz "Bloom" Future Bass & Melodic EDM Soundbanks Manifest
  * Iconic Chainsmokers & Future Bass Presets from Stickz Bloom
  * LEAD - Closer, LEAD - Roses, LEAD - Inside Out, LEAD - Let You Go,
  * PAD - Paris, PLUCK - All We Know, PAD - Knowledge, etc.

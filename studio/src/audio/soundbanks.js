@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY - Master SoundBank Catalog (single source of truth).
+ * SoundGig Studio - Master SoundBank Catalog (single source of truth).
  * Every HD workstation / M1 / Triton / SFX instrument entry that the multi-layer
  * engine, picker UIs and registration manager read from lives here. Import this
  * module (or re-export via multi-layer-engine.js) instead of re-declaring the map.

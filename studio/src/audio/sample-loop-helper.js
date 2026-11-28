@@ -1,5 +1,5 @@
 /**
- * Wilsonix MIDIKey - Studio-Grade Sample Sustain Looper & Zero-Crossing Alignment
+ * SoundGig Studio - Studio-Grade Sample Sustain Looper & Zero-Crossing Alignment
  * Produces imperceptible, smooth sustain loops on one-shot synth samples (Leads, Saws,
  * Pads, Vocal Synths, Reeses, Basses) using:
  * 1. Pitch-synchronous fundamental period detection (Autocorrelation)

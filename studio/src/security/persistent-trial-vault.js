@@ -7,26 +7,38 @@
  *
  * Platforms:
  * 1. Desktop (Tauri / Windows):
- *    - %USERPROFILE%\.wilsonix_vault.dat
- *    - %LOCALAPPDATA%\Wilsonix\.sys_vault.bin
- *    - %PROGRAMDATA%\Wilsonix\.sys_vault.bin
+ *    - %USERPROFILE%\.soundgig_vault.dat
+ *    - %LOCALAPPDATA%\SoundGig\.sys_vault.bin
+ *    - %PROGRAMDATA%\SoundGig\.sys_vault.bin
  *    These survive NSIS uninstallation of the app.
  *
  * 2. Android (Capacitor):
- *    - Public Directory.Documents/.wilsonix_vault.dat
+ *    - Public Directory.Documents/.soundgig_vault.dat
  *    - Android Auto-Backup (android:allowBackup="true")
  *    Documents directory survives package uninstallation on Android.
  *
  * 3. Web / PWA / Fallback:
- *    - IndexedDB ('wilsonix_security_db')
+ *    - IndexedDB ('soundgig_security_db')
  */
 
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
+import {
+  getLegacyBrandPrefix,
+  getLegacyBrandTitle,
+} from "../utils/storage-migration.js";
 
-const VAULT_FILE_NAME = ".wilsonix_vault.dat";
-const IDB_DB_NAME = "wilsonix_security_db";
+const VAULT_FILE_NAME = ".soundgig_vault.dat";
+const IDB_DB_NAME = "soundgig_security_db";
 const IDB_STORE_NAME = "security_vault";
 const IDB_KEY = "trial_vault";
+
+function getLegacyVaultFileName() {
+  return `.${getLegacyBrandPrefix()}_vault.dat`;
+}
+
+function getLegacyIdbName() {
+  return `${getLegacyBrandPrefix()}_security_db`;
+}
 
 export const isNativeAndroid = () =>
   typeof window !== "undefined" && !!window.Capacitor?.isNativePlatform?.();
@@ -37,13 +49,13 @@ export const isTauriDesktop = () =>
 /**
  * Lightweight IndexedDB persistence fallback
  */
-function openSecurityDB() {
+function openSecurityDB(dbName = IDB_DB_NAME) {
   if (typeof window === "undefined" || !window.indexedDB) {
     return Promise.resolve(null);
   }
   return new Promise((resolve) => {
     try {
-      const req = window.indexedDB.open(IDB_DB_NAME, 1);
+      const req = window.indexedDB.open(dbName, 1);
       req.onupgradeneeded = (e) => {
         const db = e.target.result;
         if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
@@ -58,9 +70,9 @@ function openSecurityDB() {
   });
 }
 
-async function loadFromIndexedDB() {
+async function loadFromIndexedDB(dbName = IDB_DB_NAME) {
   try {
-    const db = await openSecurityDB();
+    const db = await openSecurityDB(dbName);
     if (!db) return null;
     return new Promise((resolve) => {
       try {
@@ -78,9 +90,9 @@ async function loadFromIndexedDB() {
   }
 }
 
-async function saveToIndexedDB(val) {
+async function saveToIndexedDB(val, dbName = IDB_DB_NAME) {
   try {
-    const db = await openSecurityDB();
+    const db = await openSecurityDB(dbName);
     if (!db) return;
     return new Promise((resolve) => {
       try {
@@ -98,8 +110,25 @@ async function saveToIndexedDB(val) {
   }
 }
 
+async function readAndroidVaultPath(path) {
+  try {
+    const res = await Filesystem.readFile({
+      path,
+      directory: Directory.Documents,
+      encoding: Encoding.UTF8,
+    });
+    if (res && res.data && typeof res.data === "string" && res.data.trim()) {
+      return res.data.trim();
+    }
+  } catch {
+    // Not found or inaccessible
+  }
+  return null;
+}
+
 /**
- * Loads the raw trial payload from the persistent platform anchor
+ * Loads the raw trial payload from the persistent platform anchor,
+ * migrating seamlessly from legacy vault locations if present.
  */
 export async function loadPersistentTrialVault() {
   // 1. Desktop (Tauri)
@@ -116,36 +145,36 @@ export async function loadPersistentTrialVault() {
 
   // 2. Android (Capacitor Filesystem in Documents)
   if (isNativeAndroid()) {
-    try {
-      const res = await Filesystem.readFile({
-        path: VAULT_FILE_NAME,
-        directory: Directory.Documents,
-        encoding: Encoding.UTF8,
-      });
-      if (res && res.data && typeof res.data === "string") {
-        return res.data.trim();
-      }
-    } catch (e) {
-      // Try subfolder Wilsonix/
-      try {
-        const resSub = await Filesystem.readFile({
-          path: `Wilsonix/${VAULT_FILE_NAME}`,
-          directory: Directory.Documents,
-          encoding: Encoding.UTF8,
-        });
-        if (resSub && resSub.data && typeof resSub.data === "string") {
-          return resSub.data.trim();
-        }
-      } catch {
-        // Vault file not yet written or fresh device
+    const legacyFile = getLegacyVaultFileName();
+    const legacyDir = getLegacyBrandTitle();
+    const primaryPaths = [VAULT_FILE_NAME, `SoundGig/${VAULT_FILE_NAME}`];
+    for (const p of primaryPaths) {
+      const found = await readAndroidVaultPath(p);
+      if (found) return found;
+    }
+    const legacyPaths = [legacyFile, `${legacyDir}/${legacyFile}`];
+    for (const p of legacyPaths) {
+      const found = await readAndroidVaultPath(p);
+      if (found) {
+        // Migrate into SoundGig vault path in background
+        savePersistentTrialVault(found).catch(() => {});
+        return found;
       }
     }
   }
 
-  // 3. IndexedDB fallback
-  const idbVal = await loadFromIndexedDB();
+  // 3. IndexedDB fallback (with one-time read fallback from legacy DB)
+  const idbVal = await loadFromIndexedDB(IDB_DB_NAME);
   if (idbVal && typeof idbVal === "string") {
     return idbVal.trim();
+  }
+  const legacyIdbVal = await loadFromIndexedDB(getLegacyIdbName());
+  if (legacyIdbVal && typeof legacyIdbVal === "string") {
+    const trimmed = legacyIdbVal.trim();
+    if (trimmed) {
+      await saveToIndexedDB(trimmed, IDB_DB_NAME);
+      return trimmed;
+    }
   }
 
   return null;
@@ -182,7 +211,7 @@ export async function savePersistentTrialVault(payload) {
       console.warn("[PersistentVault] Android write to Documents root failed, trying subfolder:", e);
       try {
         await Filesystem.writeFile({
-          path: `Wilsonix/${VAULT_FILE_NAME}`,
+          path: `SoundGig/${VAULT_FILE_NAME}`,
           directory: Directory.Documents,
           data: payload,
           encoding: Encoding.UTF8,
@@ -195,5 +224,5 @@ export async function savePersistentTrialVault(payload) {
   }
 
   // 3. IndexedDB fallback
-  await saveToIndexedDB(payload);
+  await saveToIndexedDB(payload, IDB_DB_NAME);
 }

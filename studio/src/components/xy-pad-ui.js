@@ -1,5 +1,5 @@
 /**
- * WILSONIX Kaoss-Style Multi-Touch X/Y Expression Pad UI
+ * SOUNDGIG Kaoss-Style Multi-Touch X/Y Expression Pad UI
  * Controls:
  * - X-Axis: Master Filter Cutoff Sweep (180 Hz to 18,000 Hz)
  * - Y-Axis: Space / Reverb / Shimmer Wet Blend (0% to 100%)

@@ -1,8 +1,9 @@
 /**
- * MidiKey Elite - Application Orchestrator
+ * SoundGig Studio - Application Orchestrator
  * Bootstraps audio engine, MIDI, QWERTY input, Ableton device rack, and UI stations.
  */
 
+import { installLegacyEventBridge } from "./utils/storage-migration.js";
 import { audioCore } from "./audio/audio-core.js";
 import { synthEngine } from "./audio/synth-engine.js";
 import { midiManager } from "./midi/midi-manager.js";
@@ -52,7 +53,7 @@ class MidiKeyEliteApp {
         };
         window.__midikeyCrashLog.push(entry);
         if (window.__midikeyCrashLog.length > 50) window.__midikeyCrashLog.shift();
-        localStorage.setItem("wilsonix_crash_log", JSON.stringify(window.__midikeyCrashLog));
+        localStorage.setItem("soundgig_crash_log", JSON.stringify(window.__midikeyCrashLog));
       } catch (e) {}
       const now = Date.now();
       if (
@@ -81,7 +82,8 @@ class MidiKeyEliteApp {
   }
 
   start() {
-    console.log("Initializing MidiKey Elite Workstation...");
+    installLegacyEventBridge(window);
+    console.log("Initializing SoundGig Studio Workstation...");
     this.installGlobalErrorReporter();
     window.appCore = {
       multiLayerEngine,
@@ -201,7 +203,7 @@ class MidiKeyEliteApp {
         syncFloatingLicense();
       });
       syncFloatingLicense();
-      window.addEventListener("wilsonix-access-changed", () => {
+      window.addEventListener("soundgig-access-changed", () => {
         syncFloatingLicense();
         if (this.gigHud) this.gigHud.refresh();
       });
@@ -209,7 +211,7 @@ class MidiKeyEliteApp {
       // Draggable license pill — restore saved position, distinguish drag vs click
       const pill = document.getElementById("floating-license-btn");
       if (pill) {
-        const STORAGE_KEY = "wilsonix_license_pill_pos";
+        const STORAGE_KEY = "soundgig_license_pill_pos";
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
           if (saved && typeof saved.top === "number" && typeof saved.right === "number") {
@@ -288,7 +290,7 @@ class MidiKeyEliteApp {
 
     // 3b. Apply restored master volume to engine + slider UI
     try {
-      const savedVolStr = localStorage.getItem("wilsonix_master_volume_pct");
+      const savedVolStr = localStorage.getItem("soundgig_master_volume_pct");
       const savedVol = savedVolStr !== null ? parseInt(savedVolStr, 10) : null;
       const pct = (savedVol !== null && !isNaN(savedVol))
         ? savedVol

@@ -200,7 +200,7 @@ export class GroovePlayerUI {
     this.setupGrooveCallbacks();
 
     if (typeof window !== "undefined") {
-      window.addEventListener("wilsonix:panic", () => {
+      window.addEventListener("soundgig:panic", () => {
         this.stopAll();
       });
     }

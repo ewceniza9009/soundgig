@@ -1,5 +1,5 @@
-//! Exact port of `X:\midikey\src\components\chord-pads.js` (11 genre banks, 144 studio chord voicings)
-//! and `X:\midikey\src\utils\chord-detection.js` (real-time chord namer).
+//! Exact port of `studio/src/components\chord-pads.js` (11 genre banks, 144 studio chord voicings)
+//! and `studio/src/utils\chord-detection.js` (real-time chord namer).
 
 #[derive(Debug, Clone, Copy)]
 pub struct ChordPadDef {

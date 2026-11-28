@@ -676,7 +676,7 @@ export class SampleGroovePlayer {
 export const sampleGroovePlayer = new SampleGroovePlayer();
 
 if (typeof window !== "undefined") {
-  window.addEventListener("wilsonix:panic", () => {
+  window.addEventListener("soundgig:panic", () => {
     sampleGroovePlayer.stop();
   });
 }

@@ -313,7 +313,7 @@ export class MediaPlayerEngine {
     }
     navigator.mediaSession.metadata = new MediaMetadata({
       title: track.name,
-      artist: "WILSONIX MIDIKEY",
+      artist: "SoundGig Studio",
       album: track.source === "disk" ? "Stage Rig" : "Session",
     });
     navigator.mediaSession.playbackState = this.isPlaying ? "playing" : "paused";
@@ -837,7 +837,7 @@ export class MediaPlayerEngine {
 export const mediaPlayer = new MediaPlayerEngine();
 
 if (typeof window !== "undefined") {
-  window.addEventListener("wilsonix:panic", () => {
+  window.addEventListener("soundgig:panic", () => {
     mediaPlayer.pause();
   });
 }

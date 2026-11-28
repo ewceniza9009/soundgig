@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY - Generalized Multisample Bank Loader.
+ * SoundGig Studio - Generalized Multisample Bank Loader.
  *
  * Loads imported multisample instruments (see multisample-manifest.js) with
  * industry-standard rompler features:

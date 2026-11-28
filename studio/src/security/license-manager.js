@@ -3,6 +3,7 @@ import {
   loadPersistentTrialVault,
   savePersistentTrialVault,
 } from "./persistent-trial-vault.js";
+import { migrateLegacyStorage } from "../utils/storage-migration.js";
 
 function hexOrBase64ToUint8Array(str) {
   const clean = str.trim();
@@ -46,8 +47,9 @@ export class LicenseManager {
    *   the production key. Never pass anything here outside of tests.
    */
   constructor(options = {}) {
-    this.storageKey = "midikey_elite_license";
-    this.trialStorageKey = "midikey_elite_trial_state";
+    migrateLegacyStorage();
+    this.storageKey = "soundgig_license";
+    this.trialStorageKey = "soundgig_trial_state";
     this.publicKeySpki = options.publicKeySpki || LICENSE_PUBLIC_KEY_SPKI;
     this.deviceFingerprint = this.generateDeviceFingerprint();
     this.cryptoPublicKeyPromise = null;
@@ -385,7 +387,7 @@ export class LicenseManager {
               await this.savePersistentAnchor(restoredTrial);
               if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
                 window.dispatchEvent(
-                  new CustomEvent("wilsonix-access-changed", {
+                  new CustomEvent("soundgig-access-changed", {
                     detail: this.getAccessStatus(),
                   })
                 );
@@ -554,7 +556,7 @@ export class LicenseManager {
     } catch (e) {}
     if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
       window.dispatchEvent(
-        new CustomEvent("wilsonix-access-changed", {
+        new CustomEvent("soundgig-access-changed", {
           detail: this.getAccessStatus(),
         })
       );
@@ -578,7 +580,7 @@ export class LicenseManager {
     // Dispatch global event so LicenseModalUI opens and highlights the reason
     if (typeof window !== "undefined") {
       window.dispatchEvent(
-        new CustomEvent("wilsonix-open-license-modal", {
+        new CustomEvent("soundgig-open-license-modal", {
           detail: {
             reason: `${featureName} is a Pro feature. Enter an authorized key to unlock.`,
           },
@@ -958,7 +960,7 @@ export class LicenseManager {
   _dispatchAccessChanged() {
     if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
       window.dispatchEvent(
-        new CustomEvent("wilsonix-access-changed", {
+        new CustomEvent("soundgig-access-changed", {
           detail: this.getAccessStatus(),
         })
       );

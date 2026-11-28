@@ -65,7 +65,7 @@ export class ClipLooper {
     if (typeof multiLayerEngine?.registerPanicHook === "function") {
       multiLayerEngine.registerPanicHook(() => this.stopAllPlayback());
     } else if (typeof window !== "undefined") {
-      window.addEventListener("wilsonix:panic", () => this.stopAllPlayback());
+      window.addEventListener("soundgig:panic", () => this.stopAllPlayback());
     }
   }
 

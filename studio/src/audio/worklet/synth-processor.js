@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - Studio Synth AudioWorkletProcessor
+ * SoundGig Studio - Studio Synth AudioWorkletProcessor
  * Runs on the dedicated high-priority Web Audio render thread.
  * Features:
  * - 16 Polyphonic Voices with lock-free voice stealing
@@ -118,7 +118,7 @@ class WorkletVoice {
   }
 }
 
-class WilsonixSynthProcessor extends AudioWorkletProcessor {
+class SoundGigSynthProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
     this.sampleRate = globalThis.sampleRate || 48000;
@@ -514,10 +514,10 @@ class WilsonixSynthProcessor extends AudioWorkletProcessor {
   }
 }
 
-if (typeof globalThis.registerProcessor === "function" && !globalThis.__wilsonixSynthRegistered) {
-  globalThis.__wilsonixSynthRegistered = true;
-  registerProcessor("wilsonix-synth-processor", WilsonixSynthProcessor);
+if (typeof globalThis.registerProcessor === "function" && !globalThis.__soundgigSynthRegistered) {
+  globalThis.__soundgigSynthRegistered = true;
+  registerProcessor("soundgig-synth-processor", SoundGigSynthProcessor);
 }
 if (typeof globalThis !== "undefined") {
-  globalThis.WilsonixSynthProcessor = WilsonixSynthProcessor;
+  globalThis.SoundGigSynthProcessor = SoundGigSynthProcessor;
 }

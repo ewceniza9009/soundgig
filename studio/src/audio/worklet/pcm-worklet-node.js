@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - PcmWorkletNode
+ * SoundGig Studio - PcmWorkletNode
  * Main-thread bridge for the AudioWorklet PCM sample playback engine.
  * Routes noteOn/noteOff from NativePcmEngine to the audio thread.
  */
@@ -38,16 +38,16 @@ export class PcmWorkletNode {
       this.sharedBuffer = MidiRingBufferWriter.createSharedBuffer();
       this.writer = new MidiRingBufferWriter(this.sharedBuffer);
 
-      if (!this.ctx.audioWorklet._wilsonixPcmRegistered) {
+      if (!this.ctx.audioWorklet._soundgigPcmRegistered) {
         const blob = new Blob([processorCode], { type: "application/javascript" });
         const moduleUrl = URL.createObjectURL(blob);
         await this.ctx.audioWorklet.addModule(moduleUrl);
         URL.revokeObjectURL(moduleUrl);
-        this.ctx.audioWorklet._wilsonixPcmRegistered = true;
+        this.ctx.audioWorklet._soundgigPcmRegistered = true;
       }
 
       try {
-        this.node = new AudioWorkletNode(this.ctx, "wilsonix-pcm-processor", {
+        this.node = new AudioWorkletNode(this.ctx, "soundgig-pcm-processor", {
           numberOfInputs: 0,
           numberOfOutputs: 5,
           outputChannelCount: [2, 2, 2, 2, 2],
@@ -56,7 +56,7 @@ export class PcmWorkletNode {
           },
         });
       } catch (_multiOutErr) {
-        this.node = new AudioWorkletNode(this.ctx, "wilsonix-pcm-processor", {
+        this.node = new AudioWorkletNode(this.ctx, "soundgig-pcm-processor", {
           numberOfInputs: 0,
           numberOfOutputs: 1,
           outputChannelCount: [2],

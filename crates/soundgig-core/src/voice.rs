@@ -429,7 +429,7 @@ impl Voice {
             self.env.release();
         }
 
-        // X:\midikey pcm-processor.js natural acoustic damper-pedal decay:
+        // studio pcm-processor.js natural acoustic damper-pedal decay:
         // held pedal notes decay gently and release musically after 8s (6s for bg layers)
         // instead of stacking infinitely and muddying chords.
         if (self.pedal_held || self.sostenuto_held) && !self.held && self.env.stage == EnvStage::Sustain {

@@ -1,5 +1,5 @@
 /**
- * WILSONIX Smart "Zero Wrong Notes" Scale Lock Engine
+ * SOUNDGIG Smart "Zero Wrong Notes" Scale Lock Engine
  * Musical scale quantizer and key highlighter for live touchscreen performance.
  */
 
@@ -137,7 +137,7 @@ export class ScaleLock {
     };
 
     if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("wilsonix-scale-lock-changed", { detail }));
+      window.dispatchEvent(new CustomEvent("soundgig-scale-lock-changed", { detail }));
     }
 
     for (const cb of this.listeners) {

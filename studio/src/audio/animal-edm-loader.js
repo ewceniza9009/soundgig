@@ -1,5 +1,5 @@
 /**
- * Wilsonix MIDIKey - Stickz "Animal" Festival EDM Sample Loader
+ * SoundGig Studio - Stickz "Animal" Festival EDM Sample Loader
  * Loads and decodes authentic 24-bit WAV synth one-shots and FX
  * with IndexedDB sample caching and low-latency RAM playback.
  */

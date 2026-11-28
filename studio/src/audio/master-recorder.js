@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - Master Bus Studio Audio Recorder
+ * SoundGig Studio - Master Bus Studio Audio Recorder
  * Records lossless 16-bit 48kHz WAV audio directly from the master DSP output.
  *
  * The master tap runs in an AudioWorkletProcessor on the audio render thread and
@@ -123,7 +123,7 @@ export class MasterRecorder {
     this._payload = new Float32Array(sab, 16, capSamples);
     this._header = new Int32Array(sab, 0, 4);
 
-    this._workletNode = new AudioWorkletNode(ctx, "wilsonix-audio-tap", {
+    this._workletNode = new AudioWorkletNode(ctx, "soundgig-audio-tap", {
       numberOfInputs: 1,
       numberOfOutputs: 1,
       outputChannelCount: [2],
@@ -230,7 +230,7 @@ export class MasterRecorder {
 
     // Trigger auto-download (native share sheet on Android)
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-    const filename = `WILSONIX_Live_Take_${timestamp}.wav`;
+    const filename = `SoundGig_Live_Take_${timestamp}.wav`;
     downloadBlob(filename, wavBlob);
 
     if (this.onStateChange) {

@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - Universal MIDI Learn & Hardware Controller Binding Engine
+ * SoundGig Studio - Universal MIDI Learn & Hardware Controller Binding Engine
  * Allows mapping physical MIDI knobs, faders, and pads to any UI control via right-click / MIDI Learn.
  */
 
@@ -9,7 +9,7 @@ import { DEFAULT_MIDI_MAPPINGS } from "./default-midi-mappings.js";
 
 export class MidiLearnManager {
   constructor() {
-    this.storageKey = "wilsonix_midikey_midi_mappings";
+    this.storageKey = "soundgig_midi_mappings";
     this.learningParam = null;
     this.mappings = this.loadMappings();
     this.onMappingChange = null;
@@ -24,7 +24,7 @@ export class MidiLearnManager {
       const stored = localStorage.getItem(this.storageKey);
       if (stored) return JSON.parse(stored);
     } catch (e) {
-      console.warn("[WILSONIX MIDI] Could not parse saved MIDI mappings:", e);
+      console.warn("[SOUNDGIG MIDI] Could not parse saved MIDI mappings:", e);
     }
 
     // Default factory mappings (see default-midi-mappings.js).
@@ -35,7 +35,7 @@ export class MidiLearnManager {
     try {
       localStorage.setItem(this.storageKey, JSON.stringify(this.mappings));
     } catch (e) {
-      console.warn("[WILSONIX MIDI] Could not persist MIDI mappings:", e);
+      console.warn("[SOUNDGIG MIDI] Could not persist MIDI mappings:", e);
     }
   }
 

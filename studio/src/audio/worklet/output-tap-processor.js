@@ -84,9 +84,9 @@ class OutputTapProcessor extends AudioWorkletProcessor {
   }
 }
 
-if (typeof globalThis.registerProcessor === "function" && !globalThis.__wilsonixOutputTapRegistered) {
-  globalThis.__wilsonixOutputTapRegistered = true;
-  registerProcessor("wilsonix-output-tap", OutputTapProcessor);
+if (typeof globalThis.registerProcessor === "function" && !globalThis.__soundgigOutputTapRegistered) {
+  globalThis.__soundgigOutputTapRegistered = true;
+  registerProcessor("soundgig-output-tap", OutputTapProcessor);
 }
 
 if (typeof globalThis !== "undefined") globalThis.OutputTapProcessor = OutputTapProcessor;

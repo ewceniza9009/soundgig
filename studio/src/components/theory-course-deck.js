@@ -1,5 +1,5 @@
 /**
- * Wilsonix MIDIKey - Music Theory & Pro Keyboardist Crash Course Deck
+ * SoundGig Studio - Music Theory & Pro Keyboardist Crash Course Deck
  * Interactive visual learning studio embedded directly inside the DEMO station tab.
  *
  * Curriculum:

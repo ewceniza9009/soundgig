@@ -262,7 +262,7 @@ export async function runLoopbackBench({
     filter.frequency.value = 2000;
     filter.Q.value = 1.2;
 
-    probe = new AudioWorkletNode(ctx, "wilsonix-latency-probe", {
+    probe = new AudioWorkletNode(ctx, "soundgig-latency-probe", {
       numberOfOutputs: 1,
       outputChannelCount: [1],
     });

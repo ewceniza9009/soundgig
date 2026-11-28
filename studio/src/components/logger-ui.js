@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - Android Performance Logger
+ * SoundGig Studio - Android Performance Logger
  * Monitors memory, CPU frame time, audio latency, and crash clues.
  * Android-first: uses performance.memory where available, provider-based decoded RAM,
  * and frame timing for CPU spikes. Desktop fallback uses same metrics.
@@ -63,13 +63,13 @@ export class LoggerUI {
   }
 
   // Loads crash details persisted SYNCHRONOUSLY by the global error reporter
-  // (localStorage "wilsonix_crash_log"). Survives WebView kills — so on the
+  // (localStorage "soundgig_crash_log"). Survives WebView kills — so on the
   // next app open the previous session's errors appear here with full
   // context (timestamp, heap MB, active sound).
   _loadCrashLog() {
     let saved = [];
     try {
-      saved = JSON.parse(localStorage.getItem("wilsonix_crash_log")) || [];
+      saved = JSON.parse(localStorage.getItem("soundgig_crash_log")) || [];
     } catch (e) {}
     if (Array.isArray(saved) && saved.length > 0) {
       for (const c of saved.slice(-50).reverse()) {
@@ -201,7 +201,7 @@ export class LoggerUI {
     this.container.querySelector("#logger-clear")?.addEventListener("click", () => {
       this.logs = [];
       this._samples = [];
-      try { localStorage.removeItem("wilsonix_crash_log"); } catch (e) {}
+      try { localStorage.removeItem("soundgig_crash_log"); } catch (e) {}
       const badge = this.container.querySelector(".logger-badge[style*='f87171']");
       if (badge) badge.remove();
       this._renderLog();

@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - SFX instrument id classification.
+ * SoundGig Studio - SFX instrument id classification.
  * Standalone (stateless) SFX catalog check so the noteOn hot path and preset
  * loaders can classify instruments WITHOUT importing the 3,274-line
  * SfxSoundGenerator class — which is lazily bootstrapped via dynamic import on

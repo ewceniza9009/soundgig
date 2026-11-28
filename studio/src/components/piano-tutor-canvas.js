@@ -1,5 +1,5 @@
 /**
- * Wilsonix MIDIKey - Studio Interactive Piano Tutor Canvas
+ * SoundGig Studio - Studio Interactive Piano Tutor Canvas
  * High-performance 2D canvas Synthesia-style falling notes visualizer and trainer.
  *
  * Features:

@@ -324,6 +324,12 @@ struct DeviceListDto {
 
 fn locate_banks_dir() -> PathBuf {
     let mut candidates = Vec::new();
+    if let Ok(env_dir) = std::env::var("SOUNDGIG_BANKS_DIR") {
+        let trimmed = env_dir.trim();
+        if !trimmed.is_empty() {
+            candidates.push(PathBuf::from(trimmed));
+        }
+    }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             candidates.push(dir.join("assets").join("banks"));
@@ -338,7 +344,12 @@ fn locate_banks_dir() -> PathBuf {
         candidates.push(cwd.join("..").join("assets").join("banks"));
         candidates.push(cwd.join("..").join("..").join("assets").join("banks"));
     }
-    candidates.push(PathBuf::from(r"d:\soundgig\assets\banks"));
+    if let Some(workspace_root) = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|p| p.parent())
+    {
+        candidates.push(workspace_root.join("assets").join("banks"));
+    }
     for c in &candidates {
         if c.is_dir() {
             return c.clone();

@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - High-Speed IndexedDB Binary Sample Cache
+ * SoundGig Studio - High-Speed IndexedDB Binary Sample Cache
  * Provides persistent local caching of soundbank multisamples and waveforms.
  * Reduces cold startup time and memory heap consumption.
  */

@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY - Tiny namespaced console logger.
+ * SoundGig Studio - Tiny namespaced console logger.
  * Guards against missing console APIs (older webviews, test runners, exotic
  * mobile webviews) so error paths never throw while trying to log.
  *
@@ -12,9 +12,9 @@ const rawConsole = typeof console !== "undefined" ? console : {};
 
 const make = (level, fallback) => {
   const fn = typeof rawConsole[level] === "function" ? rawConsole[level].bind(rawConsole) : null;
-  if (fn) return (tag, ...args) => fn(`[WILSONIX ${tag}]`, ...args);
+  if (fn) return (tag, ...args) => fn(`[SOUNDGIG ${tag}]`, ...args);
   const fb = typeof fallback === "function" ? fallback : null;
-  if (fb) return (tag, ...args) => fb(`[WILSONIX ${tag}]`, ...args);
+  if (fb) return (tag, ...args) => fb(`[SOUNDGIG ${tag}]`, ...args);
   return noop;
 };
 

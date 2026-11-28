@@ -143,7 +143,7 @@ Xiaomi tablets (MIUI / HyperOS) enable a 3-finger screenshot gesture by default 
 - **Rust Toolchain**: `1.80+` with `x86_64-pc-windows-msvc` (Windows) and `aarch64-linux-android` (Android)
 - **Node.js**: `v20+` / `v22+`
 - **Tauri CLI v2**: `cargo install tauri-cli` (for Windows NSIS installer builds)
-- **Android SDK & NDK 27** + **JDK 17** (for Android APK builds)
+- **Android SDK & NDK 27** (`ANDROID_NDK_HOME`) + **JDK 17** (for Android APK builds)
 
 ### Build Commands
 
@@ -153,7 +153,7 @@ git clone https://github.com/ewceniza9009/soundgig.git
 cd soundgig
 
 # 2. Run all Rust unit tests (soundgig-core, soundgig-ffi, soundgig-desktop, soundgig-tauri)
-cargo test --workspace
+cargo test --locked --workspace
 
 # 3. Build Studio frontend bundle
 cd studio
@@ -162,7 +162,7 @@ npm run build
 cd ..
 
 # 4. Build Windows Desktop Release Binary (or NSIS Installer)
-cargo build --release -p soundgig-tauri
+cargo build --release --locked -p soundgig-tauri
 # Or build Windows NSIS Setup Installer:
 cd crates\soundgig-tauri
 cargo tauri build --bundles nsis

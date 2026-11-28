@@ -737,7 +737,7 @@ export class AudioCore {
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
-          a.download = "wilsonix-diag.webm";
+          a.download = "soundgig-diag.webm";
           document.body.appendChild(a);
           a.click();
           setTimeout(() => {

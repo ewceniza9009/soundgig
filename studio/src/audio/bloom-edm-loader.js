@@ -1,5 +1,5 @@
 /**
- * Wilsonix MIDIKey - Stickz "Bloom" Future Bass & Melodic EDM Sample Loader
+ * SoundGig Studio - Stickz "Bloom" Future Bass & Melodic EDM Sample Loader
  * Loads and decodes authentic 24-bit WAV synth one-shots
  * with IndexedDB sample caching and low-latency RAM playback.
  */

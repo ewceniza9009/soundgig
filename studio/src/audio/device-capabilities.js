@@ -74,7 +74,7 @@ export function detectDeviceCapabilities() {
 
   if (typeof localStorage !== 'undefined') {
     try {
-      localStorage.setItem('wilsonix_device_tier', JSON.stringify({
+      localStorage.setItem('soundgig_device_tier', JSON.stringify({
         tier,
         mem,
         cores,

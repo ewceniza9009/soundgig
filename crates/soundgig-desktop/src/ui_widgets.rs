@@ -299,7 +299,7 @@ pub fn compact_knob(
     changed
 }
 
-/// Hardware-style Triton Bank Selector Card matching X:\midikey `.triton-bank-card`.
+/// Hardware-style Triton Bank Selector Card matching studio `.triton-bank-card`.
 #[allow(clippy::too_many_arguments)]
 pub fn triton_bank_card(
     ui: &mut Ui,
@@ -789,7 +789,7 @@ fn note_to_x(note: u8, white_notes: &[u8], left: f32, white_w: f32) -> f32 {
     left + idx as f32 * white_w
 }
 
-/// Hardware-style Triton TouchView single-row program cell matching X:\midikey `.triton-prog-cell`.
+/// Hardware-style Triton TouchView single-row program cell matching studio `.triton-prog-cell`.
 #[allow(clippy::too_many_arguments)]
 pub fn program_cell(
     ui: &mut Ui,

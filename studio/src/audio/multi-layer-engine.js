@@ -3806,7 +3806,7 @@ export class MultiLayerEngine {
     this.isPadDuckingEnabled = true;
     try {
       if (typeof localStorage !== "undefined") {
-        const stored = localStorage.getItem("wilsonix_pad_ducking");
+        const stored = localStorage.getItem("soundgig_pad_ducking");
         if (stored !== null) {
           this.isPadDuckingEnabled = stored === "1";
         }
@@ -3838,7 +3838,7 @@ export class MultiLayerEngine {
     };
     try {
       if (typeof localStorage !== "undefined") {
-        const raw = JSON.parse(localStorage.getItem("wilsonix_settings"));
+        const raw = JSON.parse(localStorage.getItem("soundgig_settings"));
         if (raw && typeof raw === "object") {
           const s = this.settings;
           if (typeof raw.sustainHoldSec === "number")
@@ -3875,7 +3875,7 @@ export class MultiLayerEngine {
     this._masterPct = this.settings.masterVolumePct ?? 80;
     try {
       if (typeof localStorage !== "undefined") {
-        const savedVol = localStorage.getItem("wilsonix_master_volume_pct");
+        const savedVol = localStorage.getItem("soundgig_master_volume_pct");
         if (savedVol !== null) {
           const parsed = parseInt(savedVol, 10);
           if (!isNaN(parsed) && parsed >= 0 && parsed <= 100) {
@@ -3923,7 +3923,7 @@ export class MultiLayerEngine {
     }
     try {
       if (typeof localStorage !== "undefined") {
-        localStorage.setItem("wilsonix_settings", JSON.stringify(s));
+        localStorage.setItem("soundgig_settings", JSON.stringify(s));
       }
     } catch (e) {}
     // Apply immediately where needed
@@ -3981,7 +3981,7 @@ export class MultiLayerEngine {
     try {
       if (typeof localStorage !== "undefined") {
         localStorage.setItem(
-          "wilsonix_pad_ducking",
+          "soundgig_pad_ducking",
           this.isPadDuckingEnabled ? "1" : "0",
         );
       }
@@ -4008,7 +4008,7 @@ export class MultiLayerEngine {
 
     if (typeof window !== "undefined") {
       window.dispatchEvent(
-        new CustomEvent("wilsonix-pad-ducking-changed", {
+        new CustomEvent("soundgig-pad-ducking-changed", {
           detail: { enabled: this.isPadDuckingEnabled },
         }),
       );
@@ -4129,8 +4129,8 @@ export class MultiLayerEngine {
     } catch (e) {}
     try {
       if (typeof localStorage !== "undefined") {
-        localStorage.setItem("wilsonix_master_volume_pct", String(this._masterPct));
-        localStorage.setItem("wilsonix_settings", JSON.stringify(this.settings));
+        localStorage.setItem("soundgig_master_volume_pct", String(this._masterPct));
+        localStorage.setItem("soundgig_settings", JSON.stringify(this.settings));
       }
     } catch (e) {}
     this.saveSessionSoon();
@@ -4140,15 +4140,15 @@ export class MultiLayerEngine {
   markCleanShutdown() {
     try {
       if (typeof localStorage === "undefined") return;
-      localStorage.setItem("wilsonix_clean_prev", "1");
+      localStorage.setItem("soundgig_clean_prev", "1");
     } catch (e) {}
   }
 
   checkCrashRecovery() {
     try {
       if (typeof localStorage === "undefined") return false;
-      const clean = localStorage.getItem("wilsonix_clean_prev") === "1";
-      localStorage.removeItem("wilsonix_clean_prev");
+      const clean = localStorage.getItem("soundgig_clean_prev") === "1";
+      localStorage.removeItem("soundgig_clean_prev");
       return !clean;
     } catch (e) {
       return false;
@@ -4191,7 +4191,7 @@ export class MultiLayerEngine {
 
   _notifyScenesChanged() {
     try {
-      window.dispatchEvent(new CustomEvent("wilsonix-scenes-changed"));
+      window.dispatchEvent(new CustomEvent("soundgig-scenes-changed"));
     } catch (e) {}
   }
 
@@ -4199,7 +4199,7 @@ export class MultiLayerEngine {
     try {
       if (typeof localStorage === "undefined") return;
       localStorage.setItem(
-        "wilsonix_session_v1",
+        "soundgig_session_v1",
         JSON.stringify({
           layers: this.layers,
           isCombiMode: this.isCombiMode,
@@ -4223,7 +4223,7 @@ export class MultiLayerEngine {
   restoreSession() {
     try {
       if (typeof localStorage === "undefined") return null;
-      const raw = localStorage.getItem("wilsonix_session_v1");
+      const raw = localStorage.getItem("soundgig_session_v1");
       if (!raw) return null;
       const s = JSON.parse(raw);
       if (!s || !Array.isArray(s.layers) || s.layers.length !== 4) return null;
@@ -4683,7 +4683,7 @@ export class MultiLayerEngine {
         }
         if (this.isPadSound(this.layers[1].inst || this.layers[1].name)) {
           try {
-            if (typeof localStorage === "undefined" || localStorage.getItem("wilsonix_pad_ducking") !== "0") {
+            if (typeof localStorage === "undefined" || localStorage.getItem("soundgig_pad_ducking") !== "0") {
               this.isPadDuckingEnabled = true;
             }
           } catch (e) {}
@@ -6358,7 +6358,7 @@ export class MultiLayerEngine {
     }
     if (typeof window !== "undefined") {
       try {
-        window.dispatchEvent(new CustomEvent("wilsonix:panic"));
+        window.dispatchEvent(new CustomEvent("soundgig:panic"));
       } catch (e) {}
     }
 
@@ -6428,7 +6428,7 @@ export class MultiLayerEngine {
     try {
       const raw =
         typeof localStorage !== "undefined"
-          ? localStorage.getItem("wilsonix_user_presets")
+          ? localStorage.getItem("soundgig_user_presets")
           : null;
       const arr = raw ? JSON.parse(raw) : [];
       return Array.isArray(arr) ? arr : [];
@@ -6440,7 +6440,7 @@ export class MultiLayerEngine {
   saveUserPresets(list) {
     try {
       if (typeof localStorage !== "undefined") {
-        localStorage.setItem("wilsonix_user_presets", JSON.stringify(list));
+        localStorage.setItem("soundgig_user_presets", JSON.stringify(list));
       }
     } catch (e) {}
   }
@@ -6490,7 +6490,7 @@ export class MultiLayerEngine {
     try {
       const raw =
         typeof localStorage !== "undefined"
-          ? localStorage.getItem("wilsonix_setlist")
+          ? localStorage.getItem("soundgig_setlist")
           : null;
       const arr = raw ? JSON.parse(raw) : [];
       return Array.isArray(arr) ? arr : [];
@@ -6502,7 +6502,7 @@ export class MultiLayerEngine {
   saveSetlist(list) {
     try {
       if (typeof localStorage !== "undefined") {
-        localStorage.setItem("wilsonix_setlist", JSON.stringify(list));
+        localStorage.setItem("soundgig_setlist", JSON.stringify(list));
       }
     } catch (e) {}
     this.notifyLayerChange();

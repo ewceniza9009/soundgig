@@ -50,7 +50,7 @@ export class DemoStationUI {
         this.exitPractice();
       });
     } else if (typeof window !== "undefined") {
-      window.addEventListener("wilsonix:panic", () => {
+      window.addEventListener("soundgig:panic", () => {
         this.stop(false);
         this.exitPractice();
       });
@@ -59,7 +59,7 @@ export class DemoStationUI {
 
   loadCustomSongs() {
     try {
-      const saved = localStorage.getItem("wilsonix_custom_demo_songs");
+      const saved = localStorage.getItem("soundgig_custom_demo_songs");
       return saved ? JSON.parse(saved) : [];
     } catch (e) {
       return [];
@@ -68,7 +68,7 @@ export class DemoStationUI {
 
   saveCustomSongs() {
     try {
-      localStorage.setItem("wilsonix_custom_demo_songs", JSON.stringify(this.customSongs));
+      localStorage.setItem("soundgig_custom_demo_songs", JSON.stringify(this.customSongs));
     } catch (e) {}
   }
 
@@ -853,7 +853,7 @@ export class DemoStationUI {
   emitKeyVisual(notes, pressed, velocity = 95) {
     try {
       window.dispatchEvent(
-        new CustomEvent("wilsonix-keys-visual", {
+        new CustomEvent("soundgig-keys-visual", {
           detail: { notes, pressed, velocity },
         }),
       );

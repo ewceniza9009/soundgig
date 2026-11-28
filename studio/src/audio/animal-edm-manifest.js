@@ -1,5 +1,5 @@
 /**
- * Wilsonix MIDIKey - Stickz "Animal" Festival EDM Soundbanks Manifest
+ * SoundGig Studio - Stickz "Animal" Festival EDM Soundbanks Manifest
  * Authentic Sylenth1/Festival EDM 24-bit PCM Multi-Sample One-Shots
  * Modeled after Martin Garrix / Big Room / Dutch House festival anthems.
  */

@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - Stage Registration Memory & Live Setlist Manager
+ * SoundGig Studio - Stage Registration Memory & Live Setlist Manager
  * Provides 4 Banks × 8 Slots (32 Live Rig Snapshots) for instant 1-touch sound switching during live gigs.
  * Saves/Restores: Triton VA Programs (Brian's Sync, leads), Combi 4-timbre stacks, Rompler instruments, Splits, FX, Transpose.
  */
@@ -14,9 +14,9 @@ import { getComponent } from "./component-registry.js";
 
 export class RegistrationManager {
   constructor() {
-    this.storageKey = "wilsonix_midikey_registrations";
-    this.currentBank = localStorage.getItem("wilsonix_current_reg_bank") || "A"; // A, B, C, D
-    this.currentSlot = parseInt(localStorage.getItem("wilsonix_current_reg_slot") || "1", 10); // 1-8
+    this.storageKey = "soundgig_registrations";
+    this.currentBank = localStorage.getItem("soundgig_current_reg_bank") || "A"; // A, B, C, D
+    this.currentSlot = parseInt(localStorage.getItem("soundgig_current_reg_slot") || "1", 10); // 1-8
     this.activeBank = this.currentBank;
     this.activeSlot = this.currentSlot;
     this.banks = this.loadBanks();
@@ -206,8 +206,8 @@ export class RegistrationManager {
     this.activeBank = bank;
     this.activeSlot = slotNumber;
     try {
-      localStorage.setItem("wilsonix_current_reg_bank", bank);
-      localStorage.setItem("wilsonix_current_reg_slot", String(slotNumber));
+      localStorage.setItem("soundgig_current_reg_bank", bank);
+      localStorage.setItem("soundgig_current_reg_slot", String(slotNumber));
     } catch (e) {
       console.warn("Could not persist current registration slot:", e);
     }
@@ -302,7 +302,7 @@ export class RegistrationManager {
     if (!bank || !["A", "B", "C", "D"].includes(bank)) return;
     this.currentBank = bank;
     try {
-      localStorage.setItem("wilsonix_current_reg_bank", bank);
+      localStorage.setItem("soundgig_current_reg_bank", bank);
     } catch (e) {}
 
     this.syncUi();
@@ -390,7 +390,7 @@ export class RegistrationManager {
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(this.banks, null, 2));
     const dlAnchor = document.createElement("a");
     dlAnchor.setAttribute("href", dataStr);
-    dlAnchor.setAttribute("download", `WILSONIX_Setlist_${new Date().toISOString().slice(0, 10)}.mkgig`);
+    dlAnchor.setAttribute("download", `SoundGig_Setlist_${new Date().toISOString().slice(0, 10)}.mkgig`);
     dlAnchor.click();
   }
 

@@ -1,4 +1,6 @@
+# Android ARM64 NDK toolchain (ar / linker) is configured dynamically from
+# ANDROID_NDK_HOME via CARGO_TARGET_AARCH64_LINUX_ANDROID_AR and
+# CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER (set automatically by build-android.ps1
+# and CI workflows).
 [target.aarch64-linux-android]
-ar = "C:\\Users\\EWCEN\\AppData\\Local\\Android\\Sdk\\ndk\\27.0.12077973\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\llvm-ar.exe"
-linker = "C:\\Users\\EWCEN\\AppData\\Local\\Android\\Sdk\\ndk\\27.0.12077973\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\aarch64-linux-android26-clang.cmd"
 rustflags = ["-C", "link-arg=-Wl,-soname,libsoundgig_ffi.so"]

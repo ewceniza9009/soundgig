@@ -1,5 +1,5 @@
 /**
- * Channel DSP Modal (EQ & Compressor) for Wilsonix Aura Stage Console
+ * Channel DSP Modal (EQ & Compressor) for SoundGig Stage Console
  * Provides a dedicated 4-band Parametric EQ and Studio Compressor for each layer channel strip.
  * Designed with defensive null-checks and mobile touch compatibility.
  */

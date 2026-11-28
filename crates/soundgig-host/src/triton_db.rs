@@ -1,4 +1,4 @@
-//! Imports `X:\midikey` TRITON_BANKS (325+ programs) & COMBI_PRESETS (64 multi-layer stacks),
+//! Imports `studio` TRITON_BANKS (325+ programs) & COMBI_PRESETS (64 multi-layer stacks),
 //! with complete studio FX preset routing, per-layer FX synthesis, clean ASCII title
 //! normalization (no broken emoji tofu boxes), and upgraded Virtual Analog patch synthesis.
 
@@ -228,7 +228,7 @@ pub fn parse_osc_waveform(s: Option<&str>) -> VaWaveform {
     }
 }
 
-/// Upgraded port of `X:\midikey\src\audio\triton-va-engine.js` with studio SuperSaw unison,
+/// Upgraded port of `studio/src/audio\triton-va-engine.js` with studio SuperSaw unison,
 /// punchy analog filter envelopes, and expressive LFO modulation so VA patches feel alive.
 pub fn build_va_config(p: &TritonProgramRaw) -> VaPatchConfig {
     let osc1 = parse_osc_waveform(p.osc1.as_deref());
@@ -417,7 +417,7 @@ pub fn build_va_config(p: &TritonProgramRaw) -> VaPatchConfig {
     }
 }
 
-/// Apply a named `X:\midikey` FX rack preset (from `fx-rack-manager.js`) onto an `FxConfig`.
+/// Apply a named `studio` FX rack preset (from `fx-rack-manager.js`) onto an `FxConfig`.
 pub fn apply_fx_preset_name(fx: &mut FxConfig, preset: &str) {
     match preset {
         "worship_shimmer" | "shimmer_ethereal" => {
@@ -599,7 +599,7 @@ pub fn apply_fx_preset_name(fx: &mut FxConfig, preset: &str) {
     }
 }
 
-/// Port of `DEFAULT_COMBI_FX_PRESETS` + per-layer `l.fx` routing from `X:\midikey\src\audio\multi-layer-engine.js`.
+/// Port of `DEFAULT_COMBI_FX_PRESETS` + per-layer `l.fx` routing from `studio/src/audio\multi-layer-engine.js`.
 pub fn fx_from_combi(combi: &CombiPresetRaw) -> FxConfig {
     let mut fx = FxConfig::default();
 
@@ -648,7 +648,7 @@ pub fn fx_from_combi(combi: &CombiPresetRaw) -> FxConfig {
         apply_fx_preset_name(&mut fx, p);
     }
 
-    // 2. Fold in every enabled layer's per-layer `fx` tag from X:\midikey
+    // 2. Fold in every enabled layer's per-layer `fx` tag from studio
     for l in &combi.layers {
         if !l.enabled {
             continue;
@@ -663,7 +663,7 @@ pub fn fx_from_combi(combi: &CombiPresetRaw) -> FxConfig {
     fx
 }
 
-/// Exact port of `X:\midikey\src\components\triton-workstation-ui.js`:
+/// Exact port of `studio/src/components\triton-workstation-ui.js`:
 /// dispatches `applyM1Program`, `applyYamahaEosProgram`, `applyUserBankProgram`, or `applyIfxMfx`
 /// starting from a 100% clean baseline (NEVER slapping accidental tremolo or rotary on clean EPs/pianos!).
 pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
@@ -968,7 +968,7 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
         fx.autopan_depth = 0.48;
         fx.autopan_hz = 1.2;
     }
-    // CRITICAL X:\midikey parity (triton-workstation-ui.js:1212):
+    // CRITICAL studio parity (triton-workstation-ui.js:1212):
     // NEVER enable Tremolo when "pan" is present (e.g. "Tremolo / Pan" on Studio Stage EP)!
     if has("tremolo") && !has("pan") {
         fx.tremolo_depth = 0.42;
@@ -1020,7 +1020,7 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
     fx
 }
 
-/// Instrument loudness trim matching `X:\midikey\src\audio\native-pcm-engine.js` `getInstrumentTrimGain`.
+/// Instrument loudness trim matching `studio/src/audio\native-pcm-engine.js` `getInstrumentTrimGain`.
 pub fn instrument_trim_gain(bank_id: &str) -> f32 {
     let id = bank_id.strip_prefix("sf_").unwrap_or(bank_id).to_lowercase();
     if id.starts_with("juno_") || id.starts_with("sc55_") {
@@ -1130,9 +1130,9 @@ fn resolve_bank_id_inner(inst: &str, all: &[&str], allow_fallback: bool) -> Opti
         }
     }
 
-    // Exact alias table for X:\midikey virtual/alias IDs -> distinct real packed .sgig banks
+    // Exact alias table for studio virtual/alias IDs -> distinct real packed .sgig banks
     let exact: &[(&str, &str)] = &[
-        // Electric Pianos & Rhodes (match X:\midikey INST_ALIASES: full 80-sample stereo sf_electric_piano_1)
+        // Electric Pianos & Rhodes (match studio INST_ALIASES: full 80-sample stereo sf_electric_piano_1)
         ("eos_oldroads", "sf_x5d_velo_roads"),
         ("eos_deeproads", "sf_electric_piano_1"),
         ("rhodes_stage_mp3", "sf_electric_piano_1"),

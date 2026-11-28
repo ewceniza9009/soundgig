@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - PCM Sample Playback AudioWorkletProcessor
+ * SoundGig Studio - PCM Sample Playback AudioWorkletProcessor
  * Runs on the dedicated high-priority Web Audio render thread.
  * Eliminates main-thread jank by handling all voice allocation, gain envelopes,
  * sample-accurate playback, and voice stealing on the audio thread.
@@ -258,7 +258,7 @@ class PcmWorkletVoice {
   }
 }
 
-class WilsonixPcmProcessor extends AudioWorkletProcessor {
+class SoundGigPcmProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
     this.sampleRate = globalThis.sampleRate || 48000;
@@ -1028,10 +1028,10 @@ class WilsonixPcmProcessor extends AudioWorkletProcessor {
   }
 }
 
-if (typeof globalThis.registerProcessor === "function" && !globalThis.__wilsonixPcmRegistered) {
-  globalThis.__wilsonixPcmRegistered = true;
-  registerProcessor("wilsonix-pcm-processor", WilsonixPcmProcessor);
+if (typeof globalThis.registerProcessor === "function" && !globalThis.__soundgigPcmRegistered) {
+  globalThis.__soundgigPcmRegistered = true;
+  registerProcessor("soundgig-pcm-processor", SoundGigPcmProcessor);
 }
 if (typeof globalThis !== "undefined") {
-  globalThis.WilsonixPcmProcessor = WilsonixPcmProcessor;
+  globalThis.SoundGigPcmProcessor = SoundGigPcmProcessor;
 }

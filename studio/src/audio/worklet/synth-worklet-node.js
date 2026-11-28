@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - SynthWorkletNode
+ * SoundGig Studio - SynthWorkletNode
  * Main-thread bridge for the AudioWorklet synthesis engine.
  * Connects the lock-free MidiRingBufferWriter to the AudioWorkletProcessor.
  */
@@ -33,16 +33,16 @@ export class SynthWorkletNode {
       this.writer = new MidiRingBufferWriter(this.sharedBuffer);
 
       // 2. Load the processor module using Blob URL for bulletproof bundler & dev-server portability
-      if (!this.ctx.audioWorklet._wilsonixSynthRegistered) {
+      if (!this.ctx.audioWorklet._soundgigSynthRegistered) {
         const blob = new Blob([processorCode], { type: "application/javascript" });
         const moduleUrl = URL.createObjectURL(blob);
         await this.ctx.audioWorklet.addModule(moduleUrl);
         URL.revokeObjectURL(moduleUrl);
-        this.ctx.audioWorklet._wilsonixSynthRegistered = true;
+        this.ctx.audioWorklet._soundgigSynthRegistered = true;
       }
 
       // 3. Instantiate AudioWorkletNode
-      this.node = new AudioWorkletNode(this.ctx, "wilsonix-synth-processor", {
+      this.node = new AudioWorkletNode(this.ctx, "soundgig-synth-processor", {
         numberOfInputs: 0,
         numberOfOutputs: 1,
         outputChannelCount: [2],

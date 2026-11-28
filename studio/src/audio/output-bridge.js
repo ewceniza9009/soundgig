@@ -14,7 +14,7 @@
  *    failure - configure, rework, write errors, xrun storm, stream death -
  *    restores the original wiring (outputStage -> ctx.destination), clears
  *    the persisted flag (no boot-retry loops), and fires
- *    `wilsonix-output-fallback`. Failing always lands on today's exact web
+ *    `soundgig-output-fallback`. Failing always lands on today's exact web
  *    path, never on silence.
  *  - Chromium's path stays connected through a silent tap while active (the
  *    graph keeps pulling; audible playback belongs to the native stream).
@@ -156,7 +156,7 @@ export class OutputBridge {
 
     // 1. Worklet module (blob-inlined, same pattern as pcm-worklet-node.js).
     try {
-      if (!ctx.audioWorklet._wilsonixOutputTapRegistered) {
+      if (!ctx.audioWorklet._soundgigOutputTapRegistered) {
         const blob = new Blob([tapProcessorCode], {
           type: "application/javascript",
         });
@@ -166,7 +166,7 @@ export class OutputBridge {
         } finally {
           URL.revokeObjectURL(url);
         }
-        ctx.audioWorklet._wilsonixOutputTapRegistered = true;
+        ctx.audioWorklet._soundgigOutputTapRegistered = true;
       }
     } catch (e) {
       this.fallbackReason = "worklet-load-failed";
@@ -204,7 +204,7 @@ export class OutputBridge {
     let tap = null;
     let silent = null;
     try {
-      tap = new AudioWorkletNode(ctx, "wilsonix-output-tap", {
+      tap = new AudioWorkletNode(ctx, "soundgig-output-tap", {
         numberOfInputs: 1,
         numberOfOutputs: 1,
         outputChannelCount: [2],
@@ -246,7 +246,7 @@ export class OutputBridge {
     this._startWatchdog();
     try {
       window.dispatchEvent(
-        new CustomEvent("wilsonix-output-bridge", {
+        new CustomEvent("soundgig-output-bridge", {
           detail: { state: "active", ...(cfg || {}) },
         }),
       );
@@ -432,7 +432,7 @@ export class OutputBridge {
     if (wasActive) {
       try {
         window.dispatchEvent(
-          new CustomEvent("wilsonix-output-fallback", {
+          new CustomEvent("soundgig-output-fallback", {
             detail: { reason },
           }),
         );

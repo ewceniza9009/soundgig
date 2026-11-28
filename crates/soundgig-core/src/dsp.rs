@@ -603,7 +603,7 @@ impl MasterInsertFx {
             r = r * (1.0 - mix * 0.45) + pr * (mix * 0.55);
         }
 
-        // 6. Leslie 122 Rotary Speaker (X:\midikey rotary.js parity: 800Hz crossover,
+        // 6. Leslie 122 Rotary Speaker (studio rotary.js parity: 800Hz crossover,
         // subtle 0.6ms treble-horn Doppler + gentle bass drum throb, 50/50 dry-wet blend)
         if fx.rotary_speed > 0.01 {
             let target_hz = 0.85 + fx.rotary_speed.clamp(0.0, 1.0) * 5.95; // 0.85Hz Chorale -> 6.8Hz Fast
@@ -716,7 +716,7 @@ impl MasterInsertFx {
     }
 }
 
-/// Clean Studio Stereo Chorus (X:\midikey Korg Dimension D parity:
+/// Clean Studio Stereo Chorus (studio Korg Dimension D parity:
 /// 15ms L / 17.5ms R with ultra-subtle 0.8ms sweep and 8.5kHz wet lowpass — zero warble/thinning).
 pub struct StereoChorus {
     buf_l: Vec<f32>,
@@ -834,7 +834,7 @@ impl PingPongDelay {
 }
 
 /// Lush 8-Comb + 4-Allpass Stereo Concert Hall Freeverb with Pre-Delay,
-/// 30Hz/7.2kHz Pre-Filtering (X:\midikey reverb.js parity), and +1-Octave Shimmer.
+/// 30Hz/7.2kHz Pre-Filtering (studio reverb.js parity), and +1-Octave Shimmer.
 pub struct StereoReverb {
     #[allow(dead_code)]
     sample_rate: f32,

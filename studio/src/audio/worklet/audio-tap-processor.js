@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - Master Bus Audio Tap Processor
+ * SoundGig Studio - Master Bus Audio Tap Processor
  * AudioWorkletProcessor that taps the master signal and copies it into a
  * lock-free SharedArrayBuffer ring buffer so lossless capture runs entirely on
  * the audio render thread. Replaces the ScriptProcessorNode tap, which forced
@@ -10,7 +10,7 @@
  * [2]=overflow counter, [3]=reserved.
  */
 
-class WilsonixAudioTapProcessor extends AudioWorkletProcessor {
+class SoundGigAudioTapProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
     const sab = options?.processorOptions?.sharedBuffer;
@@ -58,4 +58,4 @@ class WilsonixAudioTapProcessor extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor("wilsonix-audio-tap", WilsonixAudioTapProcessor);
+registerProcessor("soundgig-audio-tap", SoundGigAudioTapProcessor);

@@ -1,4 +1,4 @@
-//! Imports the 20 built-in 30-second demo clips from `X:\midikey`.
+//! Imports the 20 built-in 30-second demo clips from `studio`.
 
 use serde::Deserialize;
 

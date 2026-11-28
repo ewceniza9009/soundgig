@@ -12,18 +12,18 @@ export class CustomPatchBrowserUI {
     this.container = document.getElementById(containerId);
     this.appCore = appCore || { multiLayerEngine, get fxRack() { return audioCore.fxRack; } };
     this.patches = [];
-    this.activePatchId = localStorage.getItem("wilsonix_active_patch_id") || null;
-    this.keySync = localStorage.getItem("wilsonix_drone_key_sync") !== "false";
+    this.activePatchId = localStorage.getItem("soundgig_active_patch_id") || null;
+    this.keySync = localStorage.getItem("soundgig_drone_key_sync") !== "false";
 
     this._onScenesChanged = () => this._syncScenesToActivePatch();
-    window.addEventListener("wilsonix-scenes-changed", this._onScenesChanged);
+    window.addEventListener("soundgig-scenes-changed", this._onScenesChanged);
 
     this._layerChangeListener = () => {
       const mle = this.appCore?.multiLayerEngine || multiLayerEngine;
       if (this.activePatchId && (!mle.activeCombi || mle.activeCombi.id !== this.activePatchId)) {
         this.activePatchId = null;
         try {
-          localStorage.removeItem("wilsonix_active_patch_id");
+          localStorage.removeItem("soundgig_active_patch_id");
         } catch (e) {}
         this.renderPatchList();
       }
@@ -142,7 +142,7 @@ export class CustomPatchBrowserUI {
     if (syncBtn) {
       syncBtn.addEventListener("click", () => {
         this.keySync = !this.keySync;
-        localStorage.setItem("wilsonix_drone_key_sync", String(this.keySync));
+        localStorage.setItem("soundgig_drone_key_sync", String(this.keySync));
         syncBtn.classList.toggle("active", this.keySync);
         syncBtn.textContent = this.keySync ? "SYNC ON" : "SYNC OFF";
       });
@@ -454,7 +454,7 @@ export class CustomPatchBrowserUI {
       if (this.activePatchId === id) {
         this.activePatchId = null;
         try {
-          localStorage.removeItem("wilsonix_active_patch_id");
+          localStorage.removeItem("soundgig_active_patch_id");
         } catch (e) {}
       }
       await patchStorage.deletePatch(id);
@@ -468,7 +468,7 @@ export class CustomPatchBrowserUI {
     if (!patch || !patch.data) return;
     this.activePatchId = patch.id;
     try {
-      localStorage.setItem("wilsonix_active_patch_id", patch.id);
+      localStorage.setItem("soundgig_active_patch_id", patch.id);
     } catch (e) {}
     this.renderPatchList();
     
@@ -563,7 +563,7 @@ export class CustomPatchBrowserUI {
 
   destroy() {
     if (this._onScenesChanged) {
-      window.removeEventListener("wilsonix-scenes-changed", this._onScenesChanged);
+      window.removeEventListener("soundgig-scenes-changed", this._onScenesChanged);
     }
     if (this._layerChangeListener) {
       const mle = this.appCore?.multiLayerEngine || multiLayerEngine;

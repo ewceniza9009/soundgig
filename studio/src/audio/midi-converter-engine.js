@@ -2,7 +2,7 @@
  * MIDI Converter Engine
  *
  * Browser-native, zero-dependency standard MIDI file (.mid / .midi) parser & converter.
- * Converts any standard MIDI file into Wilsonix MIDIKey interactive song clips ({ time, note, vel, dur }),
+ * Converts any standard MIDI file into SoundGig Studio interactive song clips ({ time, note, vel, dur }),
  * ready for DemoStation, LookaheadScheduler, and live multi-layer engine playback.
  */
 
@@ -182,7 +182,7 @@ export class MidiConverterEngine {
   }
 
   /**
-   * Convert an ArrayBuffer or Uint8Array into a full Wilsonix playable song.
+   * Convert an ArrayBuffer or Uint8Array into a full SoundGig playable song.
    *
    * @param {ArrayBuffer|Uint8Array} buffer
    * @param {object} [options]
@@ -339,7 +339,7 @@ export class MidiConverterEngine {
   }
 
   /**
-   * Helper to read a browser File or Blob object into a Wilsonix song.
+   * Helper to read a browser File or Blob object into a SoundGig song.
    * @param {File|Blob} file
    * @param {object} [options]
    * @returns {Promise<object>}

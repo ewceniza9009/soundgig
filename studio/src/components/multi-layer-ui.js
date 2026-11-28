@@ -134,7 +134,7 @@ export class MultiLayerUI {
     let savedViewMode = "stage";
     try {
       savedViewMode =
-        localStorage.getItem("wilsonix_combi_view_mode") || "stage";
+        localStorage.getItem("soundgig_combi_view_mode") || "stage";
     } catch (e) {
       savedViewMode = "stage";
     }
@@ -170,7 +170,7 @@ export class MultiLayerUI {
     // Refresh scene buttons/macros when scenes are loaded externally (custom patch load)
     this._scenesChangedListener = () => this.refreshScenesFromEngine();
     window.addEventListener(
-      "wilsonix-scenes-changed",
+      "soundgig-scenes-changed",
       this._scenesChangedListener,
     );
 
@@ -251,7 +251,7 @@ export class MultiLayerUI {
     }
     if (this._scenesChangedListener) {
       window.removeEventListener(
-        "wilsonix-scenes-changed",
+        "soundgig-scenes-changed",
         this._scenesChangedListener,
       );
       this._scenesChangedListener = null;
@@ -1164,7 +1164,7 @@ export class MultiLayerUI {
       btn.addEventListener("click", () => {
         const mode = btn.getAttribute("data-view");
         this.viewMode = mode;
-        localStorage.setItem("wilsonix_combi_view_mode", mode);
+        localStorage.setItem("soundgig_combi_view_mode", mode);
         this.render();
         this.bindEvents();
       });

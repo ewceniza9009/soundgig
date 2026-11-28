@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - Live Gig HUD & Stage Performance Dashboard
+ * SoundGig Studio - Live Gig HUD & Stage Performance Dashboard
  * Floating lightweight latency analysis popover (anchored, non-blocking),
  * GIG mode, sound & layer selectors, Rig snapshots, WAV recorder, and workspace tabs.
  */
@@ -46,18 +46,18 @@ export class GigHudUI {
     this.gigMode = localStorage.getItem("midikey_gig_mode") === "1";
 
     if (typeof window !== "undefined") {
-      window.WILSONIX_VERSION = {
+      window.SOUNDGIG_VERSION = {
         version: APP_VERSION,
         build: BUILD_NUMBER,
         date: BUILD_DATE,
       };
       console.log(
-        `%c[WILSONIX MIDIKEY]%c ${getFullVersionString()}`,
+        `%c[SoundGig Studio]%c ${getFullVersionString()}`,
         "color: #ff764d; font-weight: bold;",
         "color: #94a3b8;",
       );
     }
-    this.sunlightMode = localStorage.getItem("wilsonix_sunlight_mode") === "1";
+    this.sunlightMode = localStorage.getItem("soundgig_sunlight_mode") === "1";
     this._vuRunning = false;
     this.vuAnimationId = null;
 
@@ -880,7 +880,7 @@ export class GigHudUI {
               </select>
               <div class="ws-tabs-buttons">
                 <button class="ws-tab-btn active" data-view="triton" title="Main Workstation Console">MAIN</button>
-                <button class="ws-tab-btn" data-view="combi" title="Wilsonix Aura Stage Console & 4-Timbre Mixer">STAGE</button>
+                <button class="ws-tab-btn" data-view="combi" title="SoundGig Stage Console & 4-Timbre Mixer">STAGE</button>
                 <button class="ws-tab-btn" data-view="split" title="Split Keyboard Console">SPLIT</button>
                 <button class="ws-tab-btn" data-view="fx" title="Master FX Rack">FX</button>
                 <button class="ws-tab-btn" data-view="chords" title="Chord Harmony Pads">CHORDS</button>
@@ -1732,7 +1732,7 @@ export class GigHudUI {
       multiLayerEngine.updateSetting("theme", nextTheme);
       this.sunlightMode = isLight;
       document.body.classList.toggle("stage-sunlight-mode", isLight);
-      localStorage.setItem("wilsonix_sunlight_mode", isLight ? "1" : "0");
+      localStorage.setItem("soundgig_sunlight_mode", isLight ? "1" : "0");
 
       sunBtn.className = `hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}`;
       const iconSpan = document.getElementById("hud-theme-icon");
@@ -1761,7 +1761,7 @@ export class GigHudUI {
     // 9. Top HUD Piano Keys Toggle Button
     const topKeysBtn = document.getElementById("btn-hud-toggle-keys");
     topKeysBtn?.addEventListener("click", () => {
-      window.dispatchEvent(new CustomEvent("wilsonix-toggle-piano-collapse"));
+      window.dispatchEvent(new CustomEvent("soundgig-toggle-piano-collapse"));
     });
 
     // 10. Tools Drawer Toggle Button

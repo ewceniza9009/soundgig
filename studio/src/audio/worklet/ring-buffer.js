@@ -1,5 +1,5 @@
 /**
- * WILSONIX MIDIKEY Elite - Lock-Free Real-Time Audio RingBuffer
+ * SoundGig Studio - Lock-Free Real-Time Audio RingBuffer
  * High-speed, zero-allocation MIDI event transport from UI thread to AudioWorkletProcessor.
  * Uses SharedArrayBuffer + Atomics when available, with automatic MessagePort fallback.
  */

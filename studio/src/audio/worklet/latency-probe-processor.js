@@ -51,4 +51,4 @@ class LatencyProbeProcessor extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor("wilsonix-latency-probe", LatencyProbeProcessor);
+registerProcessor("soundgig-latency-probe", LatencyProbeProcessor);

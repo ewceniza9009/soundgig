@@ -481,12 +481,12 @@ export class TonicDroneEngine {
     this.listeners = new Set();
     let savedProfile = "sympad";
     try {
-      savedProfile = localStorage.getItem("wilsonix_drone_profile") || "sympad";
+      savedProfile = localStorage.getItem("soundgig_drone_profile") || "sympad";
     } catch (e) {}
     this.currentProfile = DRONE_SOUND_PROFILES[savedProfile] ? savedProfile : "sympad";
 
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-      window.addEventListener("wilsonix:panic", () => {
+      window.addEventListener("soundgig:panic", () => {
         this.stopDrone({ fadeSec: 0.08 });
       });
     }
@@ -571,7 +571,7 @@ export class TonicDroneEngine {
     if (!DRONE_SOUND_PROFILES[profileId]) return;
     this.currentProfile = profileId;
     try {
-      localStorage.setItem("wilsonix_drone_profile", profileId);
+      localStorage.setItem("soundgig_drone_profile", profileId);
     } catch (e) {}
 
     // If a drone is active, smoothly crossfade into the new sound profile on that key!

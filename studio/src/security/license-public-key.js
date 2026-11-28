@@ -1,6 +1,6 @@
 /**
- * WILSONIX MIDIKEY Elite - Cryptographic Asymmetric Public Key (ECDSA P-256)
- * Mathematical guarantee: Only the private key (held by Wilsonix Admin) can issue valid signatures.
+ * SoundGig Studio - Cryptographic Asymmetric Public Key (ECDSA P-256)
+ * Mathematical guarantee: Only the private key (held by SoundGig Admin) can issue valid signatures.
  * This public key can only VERIFY signatures; it CANNOT be used to forge or generate license keys.
  */
 
