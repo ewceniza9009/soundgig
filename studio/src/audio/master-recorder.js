@@ -44,7 +44,7 @@ export class MasterRecorder {
     if (this.isRecording) return;
     // Capability gate: the record button is gated in the HUD, but this is the
     // single entry point that actually arms the master bus tap.
-    if (!licenseManager.hasProAccess()) {
+    if (!licenseManager.hasProAccess("Master WAV Audio Recording")) {
       licenseManager.requirePro("Master WAV Audio Recording");
       return;
     }

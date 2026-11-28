@@ -60,6 +60,12 @@ export const ALLOWED_NATIVE_COMMANDS = new Set([
   "revoke_all_media",
   "load_persistent_trial_vault",
   "save_persistent_trial_vault",
+  "get_machine_code",
+  "get_entitlement",
+  "has_feature",
+  "import_license_code",
+  "import_license_file",
+  "clear_license",
 ]);
 
 function getTauriInvoke() {

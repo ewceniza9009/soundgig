@@ -62,6 +62,8 @@ object NativeAudio {
     external fun looperClear()
     external fun looperVolume(volume: Float)
     external fun looperState(): Int
+    external fun androidMachineCode(androidId: String): String
+    external fun licenseEntitlementJson(vaultJson: String, machineCode: String, now: Long): String
 
     /**
      * Pure lazy on-demand bank setup:

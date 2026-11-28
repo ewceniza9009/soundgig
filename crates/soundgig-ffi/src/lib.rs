@@ -9,11 +9,11 @@ use soundgig_core::{
     VelocityCurve, MAX_LAYERS, MAX_SAMPLE_RATE, MAX_SUPPORTED_FRAMES as CORE_MAX_SUPPORTED_FRAMES,
     MIN_SAMPLE_RATE,
 };
+use soundgig_host::licensing as sg;
 use soundgig_host::triton_db::{
     build_va_config, instrument_trim_gain, resolve_bank_id, TritonDatabase,
 };
 use std::collections::{HashMap, HashSet};
-use std::ffi::CStr;
 use std::os::raw::c_char;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -215,17 +215,40 @@ fn parse_wave(s: Option<&str>) -> VaWaveform {
 pub const MAX_SUPPORTED_FRAMES: u32 = CORE_MAX_SUPPORTED_FRAMES;
 /// Hard ceiling on JSON/CSV payloads accepted across the C ABI boundary.
 const MAX_FFI_JSON_BYTES: usize = 512 * 1024;
+/// Machine Code display strings are `SG-` + 32 hex digits grouped into four blocks.
+const MAX_MACHINE_CODE_BYTES: usize = 64;
+/// Entitlement snapshots are small; this cap keeps JNI buffers bounded.
+const MAX_ENTITLEMENT_JSON_BYTES: usize = 16 * 1024;
 
 #[inline]
 fn cstr_bounded<'a>(ptr: *const c_char, max_bytes: usize) -> Option<&'a str> {
-    if ptr.is_null() {
+    if ptr.is_null() || max_bytes == 0 {
         return None;
     }
-    let bytes = unsafe { CStr::from_ptr(ptr) }.to_bytes();
-    if bytes.len() > max_bytes {
-        return None;
+    // Scan at most `max_bytes`; do not rely on an unbounded CStr::from_ptr read.
+    let mut len = 0usize;
+    while len < max_bytes {
+        let byte = unsafe { *ptr.add(len) };
+        if byte == 0 {
+            let bytes = unsafe { std::slice::from_raw_parts(ptr as *const u8, len) };
+            return std::str::from_utf8(bytes).ok();
+        }
+        len += 1;
     }
-    std::str::from_utf8(bytes).ok()
+    None
+}
+
+/// Copies `bytes` plus a NUL terminator into a caller-owned buffer. A too-small
+/// buffer yields `0` and leaves no partial string behind.
+fn write_bounded_c_string(bytes: &[u8], out_buf: *mut u8, out_cap: usize) -> usize {
+    if out_buf.is_null() || out_cap == 0 || bytes.len() + 1 > out_cap {
+        return 0;
+    }
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
+        *out_buf.add(bytes.len()) = 0;
+    }
+    bytes.len()
 }
 
 fn va_from_spec(spec: &StudioVaSpec) -> VaPatchConfig {
@@ -1172,10 +1195,160 @@ pub unsafe extern "C" fn soundgig_looper_state(ptr: *mut SgEngine) -> u8 {
     }
 }
 
+/// Native Android Machine Code. The caller supplies the stable platform id
+/// (`Settings.Secure.ANDROID_ID`); hashing stays inside shared native code.
+/// Returns the formatted `SG-XXXXXXXX-...` code, never the raw id.
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_android_machine_code(
+    android_id: *const c_char,
+    out_buf: *mut u8,
+    out_cap: usize,
+) -> usize {
+    let Some(id) = cstr_bounded(android_id, MAX_MACHINE_CODE_BYTES) else {
+        return 0;
+    };
+    if id.trim().is_empty() {
+        return 0;
+    }
+    let Ok(hash) = sg::android_machine_hash(id.trim()) else {
+        return 0;
+    };
+    let Ok(code) = sg::format_machine_code(&hash) else {
+        return 0;
+    };
+    write_bounded_c_string(code.as_bytes(), out_buf, out_cap)
+}
+
+/// Verifies the signed license inside a native vault record and returns the
+/// full camelCase `EntitlementSnapshot` JSON. This is the only Android path
+/// that turns a `.sglic` into Pro features; the WebView cannot forge it.
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_license_entitlement_json(
+    vault_json: *const c_char,
+    machine_code: *const c_char,
+    now: i64,
+    out_buf: *mut u8,
+    out_cap: usize,
+) -> usize {
+    let Some(vault_str) = cstr_bounded(vault_json, sg::MAX_LICENSE_JSON_BYTES * 2) else {
+        return 0;
+    };
+    let Some(code) = cstr_bounded(machine_code, MAX_MACHINE_CODE_BYTES) else {
+        return 0;
+    };
+    let Ok(machine_hash) = sg::normalize_machine_hash(code) else {
+        return 0;
+    };
+    let vault = sg::VaultData::from_json(vault_str, now);
+    let (snapshot, _) = sg::compute_entitlement(&vault, &machine_hash, now);
+    let Ok(json) = serde_json::to_vec(&snapshot) else {
+        return 0;
+    };
+    if json.len() > MAX_ENTITLEMENT_JSON_BYTES {
+        return 0;
+    }
+    write_bounded_c_string(&json, out_buf, out_cap)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::ffi::CString;
+
+    fn c_string(buf: &[u8], len: usize) -> String {
+        std::str::from_utf8(&buf[..len]).unwrap().to_string()
+    }
+
+    #[test]
+    fn android_license_ffi_bounds_and_invalid_inputs() {
+        unsafe {
+            let android_id = CString::new("android-id-ffi-test").unwrap();
+            let mut code_buf = vec![0u8; MAX_MACHINE_CODE_BYTES];
+            let n = soundgig_android_machine_code(
+                android_id.as_ptr(),
+                code_buf.as_mut_ptr(),
+                code_buf.len(),
+            );
+            assert!(n > 0);
+            let code = c_string(&code_buf, n);
+            assert!(code.starts_with("SG-"));
+            assert_eq!(code.len(), 38);
+
+            assert_eq!(
+                soundgig_android_machine_code(
+                    android_id.as_ptr(),
+                    std::ptr::null_mut(),
+                    code_buf.len()
+                ),
+                0
+            );
+            assert_eq!(
+                soundgig_android_machine_code(
+                    std::ptr::null(),
+                    code_buf.as_mut_ptr(),
+                    code_buf.len()
+                ),
+                0
+            );
+            let mut small = [0u8; 8];
+            assert_eq!(
+                soundgig_android_machine_code(android_id.as_ptr(), small.as_mut_ptr(), small.len()),
+                0
+            );
+
+            let vault = r#"{"version":1,"licenseJson":null,"trialStartedUnix":null,"lastSeenUnix":0,"tampered":false}"#;
+            let vault_c = CString::new(vault).unwrap();
+            let code_c = CString::new(code.as_str()).unwrap();
+            let mut out = vec![0u8; MAX_ENTITLEMENT_JSON_BYTES];
+            let n = soundgig_license_entitlement_json(
+                vault_c.as_ptr(),
+                code_c.as_ptr(),
+                1_800_000_000,
+                out.as_mut_ptr(),
+                out.len(),
+            );
+            assert!(n > 0);
+            let snapshot: serde_json::Value = serde_json::from_str(&c_string(&out, n)).unwrap();
+            assert_eq!(snapshot["isLicensed"], false);
+            assert_eq!(snapshot["isTrial"], true);
+            assert_eq!(snapshot["machineCode"], code);
+            assert_eq!(snapshot["features"].as_array().unwrap().len(), 6);
+
+            assert_eq!(
+                soundgig_license_entitlement_json(
+                    vault_c.as_ptr(),
+                    code_c.as_ptr(),
+                    1_800_000_000,
+                    out.as_mut_ptr(),
+                    8
+                ),
+                0
+            );
+            assert_eq!(
+                soundgig_license_entitlement_json(
+                    vault_c.as_ptr(),
+                    std::ptr::null(),
+                    1_800_000_000,
+                    out.as_mut_ptr(),
+                    out.len()
+                ),
+                0
+            );
+
+            let corrupt = CString::new("{corrupt").unwrap();
+            let n = soundgig_license_entitlement_json(
+                corrupt.as_ptr(),
+                code_c.as_ptr(),
+                1_800_000_000,
+                out.as_mut_ptr(),
+                out.len(),
+            );
+            assert!(n > 0);
+            let snapshot: serde_json::Value = serde_json::from_str(&c_string(&out, n)).unwrap();
+            assert_eq!(snapshot["isLicensed"], false);
+            assert_eq!(snapshot["isExpired"], true);
+        }
+    }
 
     #[test]
     fn ffi_engine_lifecycle_fx_json_and_midi_ccs() {

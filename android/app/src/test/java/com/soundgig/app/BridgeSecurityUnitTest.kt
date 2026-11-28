@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Base64
 
 /**
  * JVM unit tests for Android WebView bridge security invariants (S-3).
@@ -72,9 +73,12 @@ class BridgeSecurityUnitTest {
 
     @Test
     fun commandAllowList_acceptsDocumentedCommandsAndRejectsUnknowns() {
-        assertEquals(22, MainActivity.ALLOWED_COMMANDS.size)
+        assertEquals(26, MainActivity.ALLOWED_COMMANDS.size)
         for (cmd in MainActivity.ALLOWED_COMMANDS) {
             assertTrue("Expected command to be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
+        }
+        for (cmd in listOf("get_machine_code", "get_entitlement", "import_license_code", "clear_license")) {
+            assertTrue("Offline licensing command must be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }
 
         val rejectedCommands = listOf(
@@ -88,6 +92,8 @@ class BridgeSecurityUnitTest {
             "SG_NOTE_ON",
             "sg_note_on ",
             " sg_note_on",
+            "has_feature",
+            "import_license_file",
             "__proto__",
             "constructor"
         )
@@ -187,5 +193,14 @@ class BridgeSecurityUnitTest {
                 argsJson = "x".repeat(MainActivity.MAX_BRIDGE_ARGS_LEN + 1)
             )
         )
+    }
+
+    @Test
+    fun licenseCodeNormalization_acceptsJsonAndBase64UrlOnly() {
+        val json = """{"schema":"sglic-v1","licenseId":"test"}"""
+        assertEquals(json, LicenseVault.normalizeLicenseJson("  $json  "))
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+        assertEquals(json, LicenseVault.normalizeLicenseJson(encoded))
+        assertEquals("", LicenseVault.normalizeLicenseJson("%%%not-a-license%%%"))
     }
 }

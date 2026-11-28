@@ -8,6 +8,7 @@ use soundgig_core::{
 };
 use soundgig_host::audio_io::{self, list_output_devices, start_audio_output};
 use soundgig_host::bank_cache::BankCache;
+use soundgig_host::licensing as sg;
 use soundgig_host::midi_io::MidiManager;
 use soundgig_host::settings::AppSettings;
 use soundgig_host::triton_db::{
@@ -20,6 +21,8 @@ use std::sync::{mpsc, Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 use tauri::ipc::Response;
 use tauri::{Manager, State};
+
+mod licensing;
 
 // ---------------------------------------------------------------------------
 // Dedicated WASAPI Stream Owner Thread (keeps !Send cpal::Stream strictly local)
@@ -890,7 +893,30 @@ fn sg_sync_patch(
     payload: SyncPatchPayload,
     eng: State<'_, EngineState>,
     backend: State<'_, Mutex<AppBackend>>,
+    licensing: State<'_, licensing::DesktopLicensing>,
 ) -> Result<(), String> {
+    let entitlements = licensing.snapshot()?;
+    if payload.layers.len() > 1
+        && !sg::feature_allowed(&entitlements.features, sg::FEATURE_COMBI4_TIMBRE)
+    {
+        return Err("4-timbre combis require a Pro license".to_string());
+    }
+    if payload.layers.iter().any(|layer| {
+        layer.key_low > 0 || layer.key_high < 127 || layer.vel_low > 0 || layer.vel_high < 127
+    }) && !sg::feature_allowed(&entitlements.features, sg::FEATURE_SPLIT_ZONES)
+    {
+        return Err("Split keyboard zones require a Pro license".to_string());
+    }
+    if payload.layers.iter().any(|layer| {
+        layer
+            .inst
+            .as_deref()
+            .is_some_and(|inst| inst.to_ascii_lowercase().contains("custom"))
+    }) && !sg::feature_allowed(&entitlements.features, sg::FEATURE_CUSTOM_BANK_IMPORT)
+    {
+        return Err("Custom bank import requires a Pro license".to_string());
+    }
+
     let mut b = backend.lock().map_err(|e| e.to_string())?;
     let prev_bank = b.current_bank.clone();
     let patch = b.build_patch_from_payload(&payload);
@@ -1163,6 +1189,7 @@ fn sg_set_midi_device(
 async fn sg_recorder_toggle(
     eng: State<'_, EngineState>,
     backend: State<'_, Mutex<AppBackend>>,
+    licensing: State<'_, licensing::DesktopLicensing>,
 ) -> Result<Option<String>, String> {
     let is_recording = {
         let b = backend.lock().map_err(|e| e.to_string())?;
@@ -1180,6 +1207,8 @@ async fn sg_recorder_toggle(
         };
         return Ok(finished_path);
     }
+
+    licensing.require_feature(sg::FEATURE_WAV_RECORDER)?;
 
     let path = tauri::async_runtime::spawn_blocking(|| {
         rfd::FileDialog::new()
@@ -1319,7 +1348,10 @@ fn revoke_all_media() -> usize {
 }
 
 #[tauri::command]
-async fn pick_media() -> Result<Vec<String>, String> {
+async fn pick_media(
+    licensing: State<'_, licensing::DesktopLicensing>,
+) -> Result<Vec<String>, String> {
+    licensing.require_feature(sg::FEATURE_MEDIA_PLAYER)?;
     tauri::async_runtime::spawn_blocking(|| {
         let files = rfd::FileDialog::new()
             .set_title("Add media to playlist")
@@ -1411,18 +1443,12 @@ fn read_granted_media_bytes(path: &str) -> Result<Vec<u8>, String> {
 }
 
 #[tauri::command]
-fn read_media(path: String) -> Result<Response, String> {
+fn read_media(
+    path: String,
+    licensing: State<'_, licensing::DesktopLicensing>,
+) -> Result<Response, String> {
+    licensing.require_feature(sg::FEATURE_MEDIA_PLAYER)?;
     read_granted_media_bytes(&path).map(Response::new)
-}
-
-#[tauri::command]
-fn load_persistent_trial_vault() -> Result<Option<String>, String> {
-    Ok(None)
-}
-
-#[tauri::command]
-fn save_persistent_trial_vault(_payload: String) -> Result<(), String> {
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -1484,6 +1510,9 @@ fn main() {
         last_midi_scan: Instant::now(),
     });
 
+    let licensing_state =
+        licensing::DesktopLicensing::new().expect("initialize native licensing vault");
+
     tauri::Builder::default()
         .setup(|app| {
             // Safety fallback: ensure the main window always becomes visible even if JS fails early.
@@ -1500,6 +1529,7 @@ fn main() {
         })
         .manage(engine_state)
         .manage(backend_state)
+        .manage(licensing_state)
         .invoke_handler(tauri::generate_handler![
             sg_show_window,
             sg_note_on,
@@ -1529,8 +1559,14 @@ fn main() {
             read_media,
             revoke_media,
             revoke_all_media,
-            load_persistent_trial_vault,
-            save_persistent_trial_vault,
+            licensing::get_machine_code,
+            licensing::get_entitlement,
+            licensing::has_feature,
+            licensing::import_license_code,
+            licensing::import_license_file,
+            licensing::clear_license,
+            licensing::load_persistent_trial_vault,
+            licensing::save_persistent_trial_vault,
         ])
         .run(tauri::generate_context!())
         .expect("error while running SoundGig Studio");

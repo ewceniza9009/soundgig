@@ -64,7 +64,11 @@ class MainActivity : ComponentActivity() {
             "sg_telemetry",
             "sg_list_devices",
             "sg_set_audio_device",
-            "sg_set_midi_device"
+            "sg_set_midi_device",
+            "get_machine_code",
+            "get_entitlement",
+            "import_license_code",
+            "clear_license"
         )
 
         internal fun isTrustedStudioOrigin(url: String?): Boolean {
@@ -596,6 +600,40 @@ class MainActivity : ComponentActivity() {
                     midiManager?.stop()
                     midiManager?.start()
                     JSONObject.quote(midiDeviceName.get())
+                }
+
+                // Offline .sglic licensing: every decision is made by native Rust verification.
+                "get_machine_code" -> JSONObject.quote(LicenseVault.machineCode(applicationContext))
+                "get_entitlement" -> {
+                    val result = LicenseVault.entitlementJson(applicationContext)
+                    if (result.isEmpty()) "null" else result
+                }
+                "import_license_code" -> {
+                    val licenseJson = LicenseVault.normalizeLicenseJson(args.optString("code", ""))
+                    if (licenseJson.isEmpty() || licenseJson.length > MAX_PATCH_JSON_LEN) {
+                        "null"
+                    } else {
+                        val probe = JSONObject(LicenseVault.readJson(applicationContext))
+                        probe.put("licenseJson", licenseJson)
+                        probe.put("tampered", false)
+                        val machineCode = LicenseVault.machineCode(applicationContext)
+                        val result = NativeAudio.licenseEntitlementJson(
+                            probe.toString(),
+                            machineCode,
+                            System.currentTimeMillis() / 1000L
+                        )
+                        val snapshot = runCatching { JSONObject(result) }.getOrNull()
+                        if (machineCode.isNotEmpty() && snapshot?.optBoolean("isLicensed") == true) {
+                            LicenseVault.storeLicenseJson(applicationContext, licenseJson)
+                            LicenseVault.entitlementJson(applicationContext)
+                        } else {
+                            "null"
+                        }
+                    }
+                }
+                "clear_license" -> {
+                    LicenseVault.clearLicense(applicationContext)
+                    "null"
                 }
                 else -> "null"
             }

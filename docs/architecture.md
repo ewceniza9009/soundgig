@@ -82,7 +82,7 @@ SoundGig Studio pairs a unified live-workstation UI with a single zero-allocatio
 ## 4. Zero-Allocation & Boundary Verification
 
 - **Real-Time Allocation Audit**: Verified at **0 allocs / 0 deallocs / 0 reallocs** across render, patch remain swaps, >64 voice stealing, arpeggiator, looper, media deck, one-shots, WAV recorder reattach, and MIDI hotplug via `RtAuditAllocator` — see [rt-audit.md](./rt-audit.md).
-- **C-ABI & FFI Invariants**: All 36 exported `extern "C"` symbols, pointer/length bounds, and float sanitization rules — see [ffi-invariants.md](./ffi-invariants.md).
+- **C-ABI & FFI Invariants**: All 38 exported `extern "C"` symbols, pointer/length bounds, and float sanitization rules — see [ffi-invariants.md](./ffi-invariants.md).
 - **Architectural Decision Records**:
   - [ADR-001: Native Audio Ownership & Deterministic Reattach](./adr/001-native-audio-ownership.md)
   - [ADR-002: WebView Bridge Security](./adr/002-webview-bridge-security.md)

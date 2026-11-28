@@ -64,6 +64,10 @@ extern "C" {
     void soundgig_looper_clear(SgEngine* ptr);
     void soundgig_looper_volume(SgEngine* ptr, float volume);
     uint8_t soundgig_looper_state(SgEngine* ptr);
+    size_t soundgig_android_machine_code(const char* android_id, uint8_t* out_buf, size_t out_cap);
+    size_t soundgig_license_entitlement_json(
+        const char* vault_json, const char* machine_code, int64_t now, uint8_t* out_buf, size_t out_cap
+    );
 }
 
 class SoundGigOboe : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
@@ -712,6 +716,37 @@ Java_com_soundgig_app_NativeAudio_getTelemetryJson(JNIEnv* env, jobject) {
         ramMb, gOboe.isAAudio() ? "Android Oboe AAudio (Low-Latency)" : "Android OpenSL ES",
         lo0, lo1, hi0, hi1, loadedBanks
     );
+    return env->NewStringUTF(buf);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_soundgig_app_NativeAudio_androidMachineCode(JNIEnv* env, jobject, jstring androidId) {
+    char buf[128];
+    buf[0] = '\0';
+    if (androidId != nullptr) {
+        const char* id = env->GetStringUTFChars(androidId, nullptr);
+        soundgig_android_machine_code(id, reinterpret_cast<uint8_t*>(buf), sizeof(buf));
+        env->ReleaseStringUTFChars(androidId, id);
+    }
+    return env->NewStringUTF(buf);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_soundgig_app_NativeAudio_licenseEntitlementJson(
+    JNIEnv* env, jobject, jstring vaultJson, jstring machineCode, jlong now
+) {
+    char buf[16384 + 1];
+    buf[0] = '\0';
+    if (vaultJson == nullptr || machineCode == nullptr) {
+        return env->NewStringUTF(buf);
+    }
+    const char* vault = env->GetStringUTFChars(vaultJson, nullptr);
+    const char* code = env->GetStringUTFChars(machineCode, nullptr);
+    soundgig_license_entitlement_json(
+        vault, code, static_cast<int64_t>(now), reinterpret_cast<uint8_t*>(buf), sizeof(buf)
+    );
+    env->ReleaseStringUTFChars(vaultJson, vault);
+    env->ReleaseStringUTFChars(machineCode, code);
     return env->NewStringUTF(buf);
 }
 

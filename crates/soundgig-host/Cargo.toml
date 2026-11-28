@@ -2,7 +2,7 @@
 name = "soundgig-host"
 version.workspace = true
 edition.workspace = true
-description = "Shared SoundGig Studio host modules (Triton DB, audio/MIDI I/O, bounded bank cache, settings)"
+description = "Shared SoundGig Studio host modules (Triton DB, audio/MIDI I/O, bounded bank cache, settings, offline licensing)"
 
 [features]
 default = []
@@ -13,6 +13,15 @@ soundgig-core = { path = "../soundgig-core" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 log = "0.4"
+base64 = "0.23"
+ed25519-dalek = "2.1"
+hex = "0.4"
+hmac = "0.12"
+sha2 = "0.10"
 cpal = { version = "0.15", optional = true }
 midir = { version = "0.10", optional = true }
 symphonia = { version = "0.5", features = ["mp3", "flac", "pcm", "wav", "ogg", "vorbis"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }

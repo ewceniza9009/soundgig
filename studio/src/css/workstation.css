@@ -3504,6 +3504,39 @@ select.midi-out-select[multiple] option:disabled {
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(255, 118, 77, 0.35), 0 0 12px rgba(255, 118, 77, 0.3);
 }
 
+.key-input-row input[type="file"] {
+  font-size: 0.72rem;
+  padding: 6px 10px;
+  height: auto;
+  letter-spacing: 0;
+}
+
+.license-code-input {
+  width: 100%;
+  background: #090c12;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  color: #ffffff;
+  font-family: var(--font-family-mono);
+  font-size: 0.74rem;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.license-code-input:focus {
+  outline: none;
+  border-color: var(--accent-amber);
+}
+
+.license-reason-inline {
+  display: block;
+  margin-top: 6px;
+  color: #fca5a5;
+  font-size: 0.66rem;
+}
+
 .activate-submit-btn {
   background: linear-gradient(135deg, #ff764d 0%, #ea580c 100%);
   color: #ffffff;

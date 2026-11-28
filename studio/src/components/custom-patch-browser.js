@@ -356,7 +356,7 @@ export class CustomPatchBrowserUI {
   }
 
   async handleSavePatch() {
-    if (!licenseManager.hasProAccess()) {
+    if (!licenseManager.hasProAccess("Setlist & Custom Patches")) {
       licenseManager.requirePro("Setlist & Custom Patches");
       return;
     }

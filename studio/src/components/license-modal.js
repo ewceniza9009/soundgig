@@ -1,11 +1,27 @@
 /**
  * SoundGig Studio - Pro License & 30-Day Trial Modal
- * Displays hardware fingerprint, trial remaining time, activation form, and license status.
+ * Shows the native Machine Code and imports provider-issued signed .sglic licenses.
  */
 
 import { licenseManager } from "../security/license-manager.js";
 
-const esc = s => String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+const esc = (s) =>
+  String(s).replace(/[&<>"']/g, (m) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[m]);
+
+const PRO_FEATURES = [
+  "Combi4Timbre",
+  "SplitZones",
+  "RigPersistence",
+  "WavRecorder",
+  "MediaPlayer",
+  "CustomBankImport",
+];
 
 export class LicenseModalUI {
   constructor(containerId, onActivationSuccess) {
@@ -13,23 +29,41 @@ export class LicenseModalUI {
     this.onActivationSuccess = onActivationSuccess;
     this.isOpen = false;
     this.promptReason = null;
+    this.machineCode = "LOADING…";
     this.render();
     this.bindEvents();
+    this.refreshMachineCode();
 
-    window.addEventListener("soundgig-open-license-modal", e => {
+    window.addEventListener("soundgig-open-license-modal", (e) => {
       this.open(e.detail?.reason || null);
     });
+    window.addEventListener("soundgig-access-changed", () => {
+      if (this.isOpen) {
+        this.render();
+        this.bindEvents();
+      }
+    });
+  }
+
+  async refreshMachineCode() {
+    try {
+      this.machineCode = await licenseManager.getMachineCode();
+    } catch {
+      this.machineCode = "UNAVAILABLE";
+    }
+    if (this.isOpen) {
+      this.render();
+      this.bindEvents();
+    }
   }
 
   render() {
     if (!this.container) return;
 
     const access = licenseManager.getAccessStatus();
-    const devId = licenseManager.deviceFingerprint;
-
     let statusCardClass = "status-trial";
     let statusTitle = "30-DAY PRO TRIAL ACTIVE";
-    let statusDesc = `Full access enabled. <strong>${access.daysRemaining} days remaining</strong> (Expires: ${esc(access.expires || "in 30 days")}).`;
+    let statusDesc = `Full access enabled. <strong>${access.daysRemaining ?? 30} days remaining</strong> (Expires: ${esc(access.expires)}).`;
 
     if (access.isLicensed) {
       statusCardClass = "status-pro";
@@ -37,9 +71,17 @@ export class LicenseModalUI {
       statusDesc = `Registered to: <strong>${esc(access.licensee)}</strong> &bull; Access: <strong>${esc(access.expires)}</strong>`;
     } else if (access.isExpired) {
       statusCardClass = "status-expired";
-      statusTitle = "FREE MODE (TRIAL EXPIRED)";
-      statusDesc = "Basic piano, synths, and split keys remain 100% playable. Pro features (WAV Recording, Custom Rigs, 4-Timbre Combis) require activation.";
+      statusTitle = "FREE MODE";
+      statusDesc =
+        "MAIN, MIDI, FX and GROOVES stay free. Pro rig tools need a provider-issued .sglic license.";
     }
+    if (access.reason && !access.isLicensed) {
+      statusDesc += ` <span class="license-reason-inline">${esc(access.reason)}</span>`;
+    }
+
+    const activeFeatures = PRO_FEATURES.filter((feature) =>
+      access.features.includes(feature),
+    ).length;
 
     this.container.innerHTML = `
       <div class="license-modal-backdrop ${this.isOpen ? "open" : ""}" id="license-backdrop">
@@ -53,8 +95,8 @@ export class LicenseModalUI {
                 </svg>
               </div>
               <div class="dialog-title-meta">
-                <h3>SOUNDGIG PRO ACTIVATION</h3>
-                <span class="dialog-subtitle">Hardware License & Pro Feature Access</span>
+                <h3>SOUNDGIG PRO LICENSE</h3>
+                <span class="dialog-subtitle">Offline Ed25519 License & Machine Code</span>
               </div>
             </div>
             <button class="dialog-close-btn" id="license-close-btn" aria-label="Close dialog">✕</button>
@@ -72,88 +114,78 @@ export class LicenseModalUI {
                 : ""
             }
 
-            <!-- Hardware ID Card -->
             <div class="license-card hardware-id-card">
               <div class="card-header-row">
-                <label>MACHINE HARDWARE FINGERPRINT</label>
-                <span class="hw-badge">UNIQUE ID</span>
+                <label>NATIVE MACHINE CODE</label>
+                <span class="hw-badge">OFFLINE</span>
               </div>
               <div class="fingerprint-box">
                 <div class="fingerprint-code-wrap">
-                  <span class="fingerprint-prefix">HWID:</span>
-                  <code id="hw-fingerprint-val">${esc(devId)}</code>
+                  <code id="machine-code-val">${esc(this.machineCode)}</code>
                 </div>
-                <button class="copy-hw-btn" id="copy-hw-btn" title="Copy Hardware ID to Clipboard">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                  <span class="copy-text">COPY ID</span>
+                <button class="copy-hw-btn" id="copy-machine-btn" title="Copy Machine Code to Clipboard">
+                  <span class="copy-text">COPY CODE</span>
                 </button>
               </div>
-              <p class="hw-tip">Give this ID to your administrator to receive an authorized signed license key.</p>
+              <p class="hw-tip">Send this code to your provider. It is derived natively and never from browser settings.</p>
             </div>
 
-            <!-- Access Status Card -->
             <div class="license-card license-status-card ${statusCardClass}">
               <div class="status-indicator-dot"></div>
               <div class="status-meta">
                 <div class="status-title-row">
                   <span class="status-title">${statusTitle}</span>
-                  <span class="status-tag">${access.isLicensed ? "PRO UNLOCKED" : (access.isExpired ? "FREE MODE" : "30-DAY TRIAL")}</span>
+                  <span class="status-tag">${access.isLicensed ? "PRO UNLOCKED" : access.isTrial ? "30-DAY TRIAL" : "FREE MODE"}</span>
                 </div>
                 <div class="status-desc">${statusDesc}</div>
               </div>
             </div>
 
-            <!-- Feature Tier Comparison -->
             <div class="license-card license-tier-box">
-              <div class="tier-box-title">FEATURE ACCESS COMPARISON</div>
+              <div class="tier-box-title">FEATURE ACCESS (${activeFeatures}/6 PRO TOOLS)</div>
               <div class="tier-grid">
                 <div class="tier-col tier-standard">
-                  <div class="tier-badge standard-badge">✓ Free / Standard</div>
+                  <div class="tier-badge standard-badge">✓ Free Forever</div>
                   <ul class="tier-feature-list">
-                    <li><span class="chk-icon">✓</span> 88-Key Virtual Piano</li>
-                    <li><span class="chk-icon">✓</span> Full Synth & Soundbanks</li>
-                    <li><span class="chk-icon">✓</span> Split & Octave Controls</li>
+                    <li><span class="chk-icon">✓</span> MAIN + MIDI + on-screen keyboard</li>
+                    <li><span class="chk-icon">✓</span> DEMO + basic FX rack</li>
+                    <li><span class="chk-icon">✓</span> GROOVES + SFX soundboard</li>
                   </ul>
                 </div>
                 <div class="tier-col tier-pro">
-                  <div class="tier-badge pro-badge">★ Pro Unlocked</div>
+                  <div class="tier-badge pro-badge">★ Pro / Trial</div>
                   <ul class="tier-feature-list">
-                    <li><span class="star-icon">★</span> Lossless WAV Recording</li>
-                    <li><span class="star-icon">★</span> Custom Stage Rig Storage</li>
-                    <li><span class="star-icon">★</span> 4-Timbre Combi Mixer</li>
+                    <li><span class="star-icon">★</span> Combi4Timbre · SplitZones · RigPersistence</li>
+                    <li><span class="star-icon">★</span> WavRecorder · MediaPlayer</li>
+                    <li><span class="star-icon">★</span> CustomBankImport</li>
                   </ul>
                 </div>
               </div>
             </div>
 
-            <!-- Activation / Deactivation -->
             ${
               !access.isLicensed
                 ? `
               <div class="activation-form">
                 <div class="form-group">
-                  <label for="license-key-input">ENTER YOUR PRO LICENSE KEY</label>
+                  <label for="license-file-input">IMPORT PROVIDER-ISSUED LICENSE (.sglic)</label>
                   <div class="key-input-row">
-                    <input type="text" id="license-key-input" placeholder="MKPRO-NAME-LIFETIME-XXXXXXXX" spellcheck="false" autocomplete="off" />
-                    <button class="activate-submit-btn" id="activate-submit-btn">ACTIVATE</button>
+                    <input type="file" id="license-file-input" accept=".sglic,application/json" />
+                    <button class="activate-submit-btn" id="license-file-btn">IMPORT FILE</button>
                   </div>
-                  <div class="key-help-hint">Format: <code>MKPRO-&lt;LICENSEE&gt;-&lt;EXPIRY&gt;-&lt;SIGNATURE&gt;</code></div>
+                  <div class="key-help-hint">Select the .sglic file your provider sent you. Verification happens offline in native code.</div>
                 </div>
-
                 <div class="form-group" style="margin-top: 10px;">
-                  <label for="activation-code-input">DEVICE ACTIVATION CODE <span class="optional-hint">(only if required)</span></label>
-                  <div class="key-input-row">
-                    <input type="text" id="activation-code-input" placeholder="MKACT-DEV-XXXXXXXX-..." spellcheck="false" autocomplete="off" />
-                  </div>
-                  <div class="key-help-hint">If your administrator provided a device code, paste it here. Desktop users typically do not need this.</div>
+                  <label for="license-code-input">OR PASTE LICENSE CODE</label>
+                  <textarea id="license-code-input" class="license-code-input" rows="3" spellcheck="false" autocomplete="off" placeholder="{&quot;schema&quot;:&quot;sglic-v1&quot;,...}"></textarea>
+                  <button class="activate-submit-btn" id="license-code-btn">IMPORT CODE</button>
                 </div>
-
                 <div class="activation-msg" id="activation-msg"></div>
               </div>
             `
                 : `
               <div class="deactivation-row">
-                <button class="deactivate-btn" id="deactivate-btn">DEACTIVATE THIS MACHINE</button>
+                <button class="deactivate-btn" id="deactivate-btn">CLEAR LICENSE</button>
               </div>
             `
             }
@@ -166,81 +198,92 @@ export class LicenseModalUI {
   bindEvents() {
     const backdrop = document.getElementById("license-backdrop");
     const closeBtn = document.getElementById("license-close-btn");
-    const copyBtn = document.getElementById("copy-hw-btn");
-    const activateBtn = document.getElementById("activate-submit-btn");
-    const keyInput = document.getElementById("license-key-input");
+    const copyBtn = document.getElementById("copy-machine-btn");
+    const fileBtn = document.getElementById("license-file-btn");
+    const codeBtn = document.getElementById("license-code-btn");
+    const codeInput = document.getElementById("license-code-input");
     const deactivateBtn = document.getElementById("deactivate-btn");
     const msgEl = document.getElementById("activation-msg");
 
     closeBtn?.addEventListener("click", () => this.close());
-    backdrop?.addEventListener("click", e => {
+    backdrop?.addEventListener("click", (e) => {
       if (e.target === backdrop) this.close();
     });
 
-    copyBtn?.addEventListener("click", () => {
-      navigator.clipboard.writeText(licenseManager.deviceFingerprint);
+    copyBtn?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(this.machineCode);
+      } catch {
+        // Clipboard may be unavailable in embedded WebViews; the code stays visible.
+      }
       const textSpan = copyBtn.querySelector(".copy-text");
       if (textSpan) {
         textSpan.innerText = "COPIED!";
-        setTimeout(() => (textSpan.innerText = "COPY ID"), 2000);
-      } else {
-        copyBtn.innerText = "COPIED!";
-        setTimeout(() => (copyBtn.innerText = "COPY ID"), 2000);
+        setTimeout(() => (textSpan.innerText = "COPY CODE"), 2000);
       }
     });
 
-    activateBtn?.addEventListener("click", async () => {
-      const key = keyInput?.value?.trim();
-      if (!key) {
-        if (msgEl) {
-          msgEl.className = "activation-msg error";
-          msgEl.innerText = "Please enter a license key.";
-        }
-        return;
-      }
-
-      const actCodeInput = document.getElementById("activation-code-input");
-      const activationCode = actCodeInput?.value?.trim() || null;
-
-      activateBtn.disabled = true;
-      activateBtn.innerText = "VERIFYING...";
-
-      let res;
-      try {
-        res = await licenseManager.activate(key, activationCode);
-      } catch (e) {
-        res = { success: false, error: "License validation failed unexpectedly. Please try again." };
-      } finally {
-        activateBtn.disabled = false;
-        activateBtn.innerText = "ACTIVATE";
-      }
-
+    const showResult = (res) => {
+      if (!msgEl) return;
       if (res.success) {
-        if (msgEl) {
-          msgEl.className = "activation-msg success";
-          msgEl.innerText = "✓ Activation Successful! Welcome to SoundGig Studio Pro.";
-        }
+        msgEl.className = "activation-msg success";
+        msgEl.innerText = "✓ License imported. Pro access is active.";
         setTimeout(() => {
           this.promptReason = null;
           this.render();
           this.bindEvents();
-          if (this.onActivationSuccess) this.onActivationSuccess();
+          this.onActivationSuccess?.();
         }, 1200);
       } else {
-        if (msgEl) {
-          msgEl.className = "activation-msg error";
-          msgEl.innerText = `✗ ${res.error}`;
-        }
+        msgEl.className = "activation-msg error";
+        msgEl.innerText = `✗ ${res.error}`;
+      }
+    };
+
+    fileBtn?.addEventListener("click", async () => {
+      const input = document.getElementById("license-file-input");
+      const file = input?.files?.[0];
+      if (!file) {
+        showResult({ success: false, error: "Choose a .sglic file first." });
+        return;
+      }
+      fileBtn.disabled = true;
+      fileBtn.innerText = "VERIFYING…";
+      try {
+        const text = await file.text();
+        showResult(await licenseManager.importLicenseCode(text));
+      } catch {
+        showResult({ success: false, error: "Could not read that license file." });
+      } finally {
+        fileBtn.disabled = false;
+        fileBtn.innerText = "IMPORT FILE";
       }
     });
 
-    deactivateBtn?.addEventListener("click", () => {
-      if (confirm("Are you sure you want to deactivate this machine?")) {
-        licenseManager.deactivate();
-        this.render();
-        this.bindEvents();
-        if (this.onActivationSuccess) this.onActivationSuccess();
+    codeBtn?.addEventListener("click", async () => {
+      const value = codeInput?.value?.trim();
+      if (!value) {
+        showResult({ success: false, error: "Paste a license document or code." });
+        return;
       }
+      codeBtn.disabled = true;
+      codeBtn.innerText = "VERIFYING…";
+      try {
+        showResult(await licenseManager.importLicenseCode(value));
+      } catch {
+        showResult({ success: false, error: "License verification failed unexpectedly." });
+      } finally {
+        codeBtn.disabled = false;
+        codeBtn.innerText = "IMPORT CODE";
+      }
+    });
+
+    deactivateBtn?.addEventListener("click", async () => {
+      if (!confirm("Clear the license stored on this machine?")) return;
+      await licenseManager.deactivate();
+      this.render();
+      this.bindEvents();
+      this.onActivationSuccess?.();
     });
   }
 
@@ -249,6 +292,7 @@ export class LicenseModalUI {
     this.promptReason = reason;
     this.render();
     this.bindEvents();
+    this.refreshMachineCode();
   }
 
   close() {

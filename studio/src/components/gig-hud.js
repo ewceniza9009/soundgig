@@ -1122,6 +1122,11 @@ export class GigHudUI {
     const recLabel = document.getElementById("hud-rec-label");
 
     recBtn?.addEventListener("click", async () => {
+      const wasRecording = recBtn.classList.contains("recording");
+      if (!wasRecording && !licenseManager.hasProAccess("Master WAV Audio Recording")) {
+        licenseManager.requirePro("Master WAV Audio Recording");
+        return;
+      }
       if (rustBridge.enabled) {
         const res = await rustBridge.toggleNativeRecorder();
         const nowRec = !recBtn.classList.contains("recording") && !!res;
@@ -1134,11 +1139,6 @@ export class GigHudUI {
         this.syncToolsIndicator();
         return;
       }
-      if (!licenseManager.hasProAccess()) {
-        licenseManager.requirePro("Master WAV Audio Recording");
-        return;
-      }
-
       if (!masterRecorder.isRecording) {
         masterRecorder.start();
         recBtn.classList.add("recording");
@@ -1207,7 +1207,7 @@ export class GigHudUI {
     document
       .getElementById("hud-rig-save-btn")
       ?.addEventListener("click", () => {
-        if (!licenseManager.hasProAccess()) {
+        if (!licenseManager.hasProAccess("Storing Custom Stage Rigs")) {
           licenseManager.requirePro("Storing Custom Stage Rigs");
           return;
         }
@@ -1228,7 +1228,7 @@ export class GigHudUI {
     document
       .getElementById("hud-setlist-export")
       ?.addEventListener("click", () => {
-        if (!licenseManager.hasProAccess()) {
+        if (!licenseManager.hasProAccess("Exporting Stage Rigs & Setlist")) {
           licenseManager.requirePro("Exporting Stage Rigs & Setlist");
           return;
         }
@@ -1239,7 +1239,7 @@ export class GigHudUI {
     document
       .getElementById("hud-setlist-import-btn")
       ?.addEventListener("click", () => {
-        if (!licenseManager.hasProAccess()) {
+        if (!licenseManager.hasProAccess("Importing Stage Rigs & Setlist")) {
           licenseManager.requirePro("Importing Stage Rigs & Setlist");
           return;
         }
@@ -1343,7 +1343,7 @@ export class GigHudUI {
     if (!selectedId) return;
 
     if (selectedId.startsWith("combi:")) {
-      if (!licenseManager.hasProAccess()) {
+      if (!licenseManager.hasProAccess("4-Timbre Layered Combi Presets")) {
         licenseManager.requirePro("4-Timbre Layered Combi Presets");
         this.syncSoundDisplay();
         return;
@@ -1356,6 +1356,11 @@ export class GigHudUI {
     }
 
     if (selectedId.startsWith("split:")) {
+      if (!licenseManager.hasProAccess("Split Keyboard Zones")) {
+        licenseManager.requirePro("Split Keyboard Zones");
+        this.syncSoundDisplay();
+        return;
+      }
       const splitType = selectedId.slice(6);
       if (splitType === "dub_roots") {
         multiLayerEngine.toggleSplitMode(true);
@@ -1421,7 +1426,7 @@ export class GigHudUI {
 
     // Direct fallback (raw combi id, no "combi:" prefix)
     if (COMBI_PRESETS[selectedId]) {
-      if (!licenseManager.hasProAccess()) {
+      if (!licenseManager.hasProAccess("4-Timbre Layered Combi Presets")) {
         licenseManager.requirePro("4-Timbre Layered Combi Presets");
         this.syncSoundDisplay();
         return;
