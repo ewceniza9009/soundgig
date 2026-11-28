@@ -54,7 +54,6 @@ jobs:
         uses: rustsec/audit-check@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          audit_args: "--ignore RUSTSEC-2026-0194 --ignore RUSTSEC-2026-0195"
       - name: Verify Cargo.lock tracked and no secrets/keys committed
         run: |
           git ls-files --error-unmatch Cargo.lock
