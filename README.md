@@ -3,11 +3,11 @@
 > **Native Rust Ultra-Low-Latency Live Performance Workstation, Lossless `.sgig` Rompler & Hybrid Synthesizer**
 > _Engineered for high-pressure live stage gigs, touring keyboardists, worship teams, bands, and session players. Powered by a single zero-allocation Rust DSP core across **Windows (WASAPI + Tauri v2)** and **Android Tablets/Phones (Google Oboe AAudio)** with zero JavaScript audio overhead._
 
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.0)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.0)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.1)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.1)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.2.0](https://img.shields.io/badge/Version-v2.2.0-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.0)
+[![Version: v2.2.1](https://img.shields.io/badge/Version-v2.2.1-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.1)
 
 ---
 
@@ -28,19 +28,19 @@ Traditional live keyboard rigs are heavy, fragile, and expensive—either a 45-l
 
 ---
 
-## 🚀 Official Production Downloads (`v2.2.0`)
+## 🚀 Official Production Downloads (`v2.2.1`)
 
 | Package / Distribution | Target Platform | Architecture | Notes | Download |
 | :--- | :--- | :---: | :--- | :---: |
-| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + all 342 lossless `.sgig` banks (extract & double-click) | [⬇️ v2.2.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.0) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.2.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.0) |
-| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later) | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI + Oboe AAudio + all 342 lossless `.sgig` banks | [⬇️ v2.2.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.0) |
+| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + all 342 lossless `.sgig` banks (extract & double-click) | [⬇️ v2.2.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.1) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.2.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.1) |
+| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later) | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI + Oboe AAudio + all 342 lossless `.sgig` banks | [⬇️ v2.2.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.2.1) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 342 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
 ---
 
-## 🆕 What's New in `v2.2.0`
+## 🆕 What's New in `v2.2.1`
 
 A ground-up native Rust audio architecture milestone preserving 100% of the high-craft workstation UI while completely replacing browser audio with zero-allocation native DSP on both Windows and Android:
 

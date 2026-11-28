@@ -142,6 +142,7 @@ export class VirtualKeyboardUI {
       this.keyStates.fill(0);
       for (const el of this.keyElements.values()) {
         el.classList.remove("active");
+        el.setAttribute("aria-pressed", "false");
       }
     };
 
@@ -445,7 +446,7 @@ export class VirtualKeyboardUI {
              id="key-midi-${midi}" 
              data-midi="${midi}"
              role="button"
-             tabindex="-1"
+             tabindex="0"
              aria-label="${noteName}${octave}"
              aria-pressed="false">
           <div class="key-strike-zone" title="Top: Soft (Pianissimo) | Bottom: Hard (Fortissimo)"></div>
@@ -1211,6 +1212,7 @@ export class VirtualKeyboardUI {
       this.keyStates.fill(0);
       for (const el of this.keyElements.values()) {
         el.classList.remove("active");
+        el.setAttribute("aria-pressed", "false");
       }
 
       // Reset on-screen sustain button visual and latch state
@@ -1227,6 +1229,7 @@ export class VirtualKeyboardUI {
       this.keyStates.fill(0);
       for (const el of this.keyElements.values()) {
         el.classList.remove("active");
+        el.setAttribute("aria-pressed", "false");
       }
       qwertyKeyboard.sustainLatched = false;
       this.updateHudState();
@@ -1474,8 +1477,10 @@ export class VirtualKeyboardUI {
 
     if (isNowPressed) {
       el.classList.add("active");
+      el.setAttribute("aria-pressed", "true");
     } else {
       el.classList.remove("active");
+      el.setAttribute("aria-pressed", "false");
     }
   }
 

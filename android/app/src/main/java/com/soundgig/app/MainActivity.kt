@@ -236,10 +236,22 @@ class MainActivity : ComponentActivity() {
         controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
+    override fun onPause() {
+        super.onPause()
+        NativeAudio.panic()
+        NativeAudio.pause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        NativeAudio.resume()
+    }
+
     override fun onStop() {
         super.onStop()
         // Release cold sample banks when backgrounded so MIUI / Android LMK never kills the launcher
         NativeAudio.panic()
+        NativeAudio.pause()
         ioExec.execute { NativeAudio.trimCache(96) }
     }
 

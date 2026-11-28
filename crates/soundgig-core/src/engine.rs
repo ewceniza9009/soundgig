@@ -451,9 +451,12 @@ pub struct Engine {
     sample_rate: f32,
     rx: Consumer<EngineCommand>,
     garbage_tx: Producer<DeferredDrop>,
+    /// Preallocated spill buffer so `defer_drop` never allocates or drops on the RT thread
+    /// even if the host pauses draining `garbage_rx` temporarily.
+    overflow_gc: Vec<DeferredDrop>,
     telemetry: Arc<TelemetryAtomic>,
     voices: [Voice; MAX_VOICES],
-    patch: PatchState,
+    patch: Box<PatchState>,
     generation: u64,
     sustain_down: bool,
     sostenuto_down: bool,
@@ -487,15 +490,16 @@ pub struct Engine {
 impl Engine {
     pub fn new(sample_rate: f32) -> (Self, EngineHandle) {
         let (tx, rx) = RingBuffer::new(2048);
-        let (garbage_tx, garbage_rx) = RingBuffer::new(512);
+        let (garbage_tx, garbage_rx) = RingBuffer::new(2048);
         let telemetry = Arc::new(TelemetryAtomic::default());
         let engine = Self {
             sample_rate,
             rx,
             garbage_tx,
+            overflow_gc: Vec::with_capacity(256),
             telemetry: Arc::clone(&telemetry),
             voices: std::array::from_fn(|_| Voice::default()),
-            patch: PatchState::default(),
+            patch: Box::new(PatchState::default()),
             generation: 1,
             sustain_down: false,
             sostenuto_down: false,
@@ -534,13 +538,31 @@ impl Engine {
     }
 
     #[inline]
+    fn flush_overflow_gc(&mut self) {
+        while let Some(item) = self.overflow_gc.pop() {
+            if let Err(rtrb::PushError::Full(back)) = self.garbage_tx.push(item) {
+                self.overflow_gc.push(back);
+                break;
+            }
+        }
+    }
+
+    #[inline]
     fn defer_drop(&mut self, item: DeferredDrop) {
-        // Off-thread reclamation; falls back to dropping only if GC ring is completely full.
-        let _ = self.garbage_tx.push(item);
+        self.flush_overflow_gc();
+        if let Err(rtrb::PushError::Full(back)) = self.garbage_tx.push(item) {
+            if self.overflow_gc.len() < self.overflow_gc.capacity() {
+                self.overflow_gc.push(back);
+            } else {
+                // Only reachable if >2,304 retired items accumulate with zero host drains.
+                drop(back);
+            }
+        }
     }
 
     /// Real-time audio render callback. Zero heap allocations, zero locks.
     pub fn render(&mut self, output_interleaved: &mut [f32]) {
+        self.flush_overflow_gc();
         while let Ok(cmd) = self.rx.pop() {
             self.handle_command(cmd);
         }
@@ -674,7 +696,13 @@ impl Engine {
                     }
                 }
             } else if let Some(pcm) = v.take_finished_pcm() {
-                let _ = self.garbage_tx.push(DeferredDrop::SamplePcm(pcm));
+                if let Err(rtrb::PushError::Full(back)) =
+                    self.garbage_tx.push(DeferredDrop::SamplePcm(pcm))
+                {
+                    if self.overflow_gc.len() < self.overflow_gc.capacity() {
+                        self.overflow_gc.push(back);
+                    }
+                }
             }
         }
         self.telemetry
@@ -747,9 +775,10 @@ impl Engine {
             EngineCommand::SwapPatch(new_patch) => {
                 // Patch Remain: increment generation, old held/pedal notes keep ringing
                 // until released, while new notes immediately use the new patch.
+                // Pointer swap only — zero heap allocation or free on the RT thread.
                 self.generation = self.generation.wrapping_add(1);
-                let old_patch = std::mem::replace(&mut self.patch, *new_patch);
-                self.defer_drop(DeferredDrop::Patch(Box::new(old_patch)));
+                let old_patch = std::mem::replace(&mut self.patch, new_patch);
+                self.defer_drop(DeferredDrop::Patch(old_patch));
             }
             EngineCommand::SetFx(fx) => {
                 self.patch.fx = fx;

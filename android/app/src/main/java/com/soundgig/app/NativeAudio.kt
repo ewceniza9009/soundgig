@@ -16,6 +16,8 @@ object NativeAudio {
 
     external fun start(): Boolean
     external fun stop()
+    external fun pause()
+    external fun resume()
     external fun getLatencyMs(): Float
     external fun getSampleRate(): Int
     external fun getBufferFrames(): Int

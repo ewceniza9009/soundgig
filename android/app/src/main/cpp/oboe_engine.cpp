@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
@@ -67,6 +68,11 @@ class SoundGigOboe : public oboe::AudioStreamDataCallback, public oboe::AudioStr
 public:
     bool start() {
         std::lock_guard<std::mutex> lock(mMutex);
+        return startLocked();
+    }
+
+private:
+    bool startLocked() {
         stopLocked();
 
         oboe::AudioStreamBuilder builder;
@@ -117,22 +123,55 @@ public:
         return true;
     }
 
+public:
+
     void stop() {
         std::lock_guard<std::mutex> lock(mMutex);
         stopLocked();
+    }
+
+    void pause() {
+        std::lock_guard<std::mutex> lock(mMutex);
+        if (mStream && mStream->getState() == oboe::StreamState::Started) {
+            mStream->requestPause();
+        }
+    }
+
+    void resume() {
+        std::lock_guard<std::mutex> lock(mMutex);
+        if (mStream) {
+            auto st = mStream->getState();
+            if (st == oboe::StreamState::Paused || st == oboe::StreamState::Pausing ||
+                st == oboe::StreamState::Open || st == oboe::StreamState::Stopped) {
+                if (mStream->requestStart() != oboe::Result::OK) {
+                    // Stream was invalidated while backgrounded; recreate cleanly
+                    startLocked();
+                }
+            }
+        } else {
+            startLocked();
+        }
     }
 
     oboe::DataCallbackResult onAudioReady(
             oboe::AudioStream* /*stream*/,
             void* audioData,
             int32_t numFrames) override {
-        if (mEngine && audioData && numFrames > 0) {
+        if (!audioData || numFrames <= 0) {
+            return oboe::DataCallbackResult::Continue;
+        }
+        // Non-blocking try_to_lock: never stalls the real-time audio thread, yet guarantees
+        // mEngine cannot be destroyed concurrently while render is executing.
+        std::shared_lock<std::shared_mutex> lk(mEngineLock, std::try_to_lock);
+        if (lk.owns_lock() && mEngine) {
             auto t0 = std::chrono::steady_clock::now();
             soundgig_engine_render(mEngine, static_cast<float*>(audioData), static_cast<uint32_t>(numFrames));
             auto us = std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - t0
             ).count();
             mRenderUs.store(static_cast<uint32_t>(us), std::memory_order_relaxed);
+        } else {
+            std::memset(audioData, 0, static_cast<size_t>(numFrames) * 2 * sizeof(float));
         }
         return oboe::DataCallbackResult::Continue;
     }
@@ -204,6 +243,16 @@ Java_com_soundgig_app_NativeAudio_stop(JNIEnv*, jobject) {
     gOboe.stop();
 }
 
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_pause(JNIEnv*, jobject) {
+    gOboe.pause();
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_resume(JNIEnv*, jobject) {
+    gOboe.resume();
+}
+
 JNIEXPORT jfloat JNICALL
 Java_com_soundgig_app_NativeAudio_getLatencyMs(JNIEnv*, jobject) {
     return gOboe.latencyMs();
@@ -247,27 +296,42 @@ Java_com_soundgig_app_NativeAudio_noteOff(JNIEnv*, jobject, jint note) {
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_sustain(JNIEnv*, jobject, jboolean down) {
-    soundgig_sustain(gOboe.engine(), down == JNI_TRUE);
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_sustain(eng, down == JNI_TRUE);
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_sostenuto(JNIEnv*, jobject, jboolean down) {
-    soundgig_sostenuto(gOboe.engine(), down == JNI_TRUE);
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_sostenuto(eng, down == JNI_TRUE);
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_softPedal(JNIEnv*, jobject, jboolean down) {
-    soundgig_soft_pedal(gOboe.engine(), down == JNI_TRUE);
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_soft_pedal(eng, down == JNI_TRUE);
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_modWheel(JNIEnv*, jobject, jfloat amount) {
-    soundgig_mod_wheel(gOboe.engine(), amount);
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_mod_wheel(eng, amount);
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_expression(JNIEnv*, jobject, jfloat amount) {
-    soundgig_expression(gOboe.engine(), amount);
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_expression(eng, amount);
+    }
 }
 
 JNIEXPORT void JNICALL
@@ -280,17 +344,26 @@ Java_com_soundgig_app_NativeAudio_filterCutoffScale(JNIEnv*, jobject, jfloat sca
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_pitchBend(JNIEnv*, jobject, jfloat semitones) {
-    soundgig_pitch_bend(gOboe.engine(), semitones);
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_pitch_bend(eng, semitones);
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_panic(JNIEnv*, jobject) {
-    soundgig_panic(gOboe.engine());
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_panic(eng);
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_setMasterVolume(JNIEnv*, jobject, jfloat gain) {
-    soundgig_set_master_volume(gOboe.engine(), gain);
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_set_master_volume(eng, gain);
+    }
 }
 
 JNIEXPORT void JNICALL
@@ -300,29 +373,38 @@ Java_com_soundgig_app_NativeAudio_setFx(
     jfloat delayMix, jfloat delayMs, jfloat delayFb,
     jfloat reverbMix, jfloat reverbDecay, jfloat width, jfloat master
 ) {
-    soundgig_set_fx(
-        gOboe.engine(), drive, tremDepth, tremHz, chorus,
-        delayMix, delayMs, delayFb, reverbMix, reverbDecay, width, master
-    );
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_set_fx(
+            eng, drive, tremDepth, tremHz, chorus,
+            delayMix, delayMs, delayFb, reverbMix, reverbDecay, width, master
+        );
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_setDrone(
     JNIEnv*, jobject, jboolean enabled, jint root, jfloat vol, jfloat brightness
 ) {
-    soundgig_set_drone(gOboe.engine(), enabled == JNI_TRUE, static_cast<uint8_t>(root), vol, brightness);
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_set_drone(eng, enabled == JNI_TRUE, static_cast<uint8_t>(root), vol, brightness);
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_setPerformance(
     JNIEnv*, jobject, jint scaleIdx, jint scaleRoot, jint velCurveIdx
 ) {
-    soundgig_set_performance(
-        gOboe.engine(),
-        static_cast<uint8_t>(scaleIdx),
-        static_cast<uint8_t>(scaleRoot),
-        static_cast<uint8_t>(velCurveIdx)
-    );
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_set_performance(
+            eng,
+            static_cast<uint8_t>(scaleIdx),
+            static_cast<uint8_t>(scaleRoot),
+            static_cast<uint8_t>(velCurveIdx)
+        );
+    }
 }
 
 JNIEXPORT void JNICALL
@@ -330,20 +412,26 @@ Java_com_soundgig_app_NativeAudio_setArp(
     JNIEnv*, jobject, jboolean enabled, jboolean latch, jint patIdx,
     jint divIdx, jfloat bpm, jint octaves, jfloat gate
 ) {
-    soundgig_set_arp(
-        gOboe.engine(), enabled == JNI_TRUE, latch == JNI_TRUE,
-        static_cast<uint8_t>(patIdx), static_cast<uint8_t>(divIdx),
-        bpm, static_cast<uint8_t>(octaves), gate
-    );
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_set_arp(
+            eng, enabled == JNI_TRUE, latch == JNI_TRUE,
+            static_cast<uint8_t>(patIdx), static_cast<uint8_t>(divIdx),
+            bpm, static_cast<uint8_t>(octaves), gate
+        );
+    }
 }
 
 JNIEXPORT jboolean JNICALL
 Java_com_soundgig_app_NativeAudio_swapPatchJson(
     JNIEnv* env, jobject, jstring patchJson, jstring banksDir
 ) {
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    auto* eng = gOboe.engine();
+    if (!eng) return JNI_FALSE;
     const char* json = env->GetStringUTFChars(patchJson, nullptr);
     const char* dir = env->GetStringUTFChars(banksDir, nullptr);
-    bool ok = soundgig_swap_patch_json(gOboe.engine(), json, dir);
+    bool ok = soundgig_swap_patch_json(eng, json, dir);
     env->ReleaseStringUTFChars(patchJson, json);
     env->ReleaseStringUTFChars(banksDir, dir);
     return ok ? JNI_TRUE : JNI_FALSE;
@@ -426,52 +514,78 @@ Java_com_soundgig_app_NativeAudio_trimCache(JNIEnv*, jobject, jint targetMb) {
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_stopBankNote(JNIEnv*, jobject, jint note) {
-    soundgig_stop_bank_note(gOboe.engine(), static_cast<uint8_t>(note));
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_stop_bank_note(eng, static_cast<uint8_t>(note));
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_stopOneShots(JNIEnv*, jobject) {
-    soundgig_stop_one_shots(gOboe.engine());
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_stop_one_shots(eng);
+    }
 }
 
 JNIEXPORT jboolean JNICALL
 Java_com_soundgig_app_NativeAudio_setFxJson(JNIEnv* env, jobject, jstring fxJson) {
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    auto* eng = gOboe.engine();
+    if (!eng) return JNI_FALSE;
     const char* json = env->GetStringUTFChars(fxJson, nullptr);
-    bool ok = soundgig_set_fx_json(gOboe.engine(), json);
+    bool ok = soundgig_set_fx_json(eng, json);
     env->ReleaseStringUTFChars(fxJson, json);
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_looperRecPlay(JNIEnv*, jobject) {
-    soundgig_looper_rec_play(gOboe.engine());
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_looper_rec_play(eng);
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_looperStop(JNIEnv*, jobject) {
-    soundgig_looper_stop(gOboe.engine());
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_looper_stop(eng);
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_looperClear(JNIEnv*, jobject) {
-    soundgig_looper_clear(gOboe.engine());
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_looper_clear(eng);
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_looperVolume(JNIEnv*, jobject, jfloat volume) {
-    soundgig_looper_volume(gOboe.engine(), volume);
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_looper_volume(eng, volume);
+    }
 }
 
 JNIEXPORT jint JNICALL
 Java_com_soundgig_app_NativeAudio_looperState(JNIEnv*, jobject) {
-    return static_cast<jint>(soundgig_looper_state(gOboe.engine()));
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    auto* eng = gOboe.engine();
+    return eng ? static_cast<jint>(soundgig_looper_state(eng)) : 0;
 }
 
 JNIEXPORT jint JNICALL
 Java_com_soundgig_app_NativeAudio_getActiveVoices(JNIEnv*, jobject) {
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
     uint32_t v = 0;
     float l = 0, r = 0;
-    soundgig_get_telemetry(gOboe.engine(), &v, &l, &r);
+    if (auto* eng = gOboe.engine()) {
+        soundgig_get_telemetry(eng, &v, &l, &r);
+    }
     return static_cast<jint>(v);
 }
 

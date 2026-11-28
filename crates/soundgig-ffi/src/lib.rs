@@ -15,8 +15,25 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::CStr;
 use std::os::raw::c_char;
 use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+
+#[inline]
+fn finite_clamp(v: f32, lo: f32, hi: f32, fallback: f32) -> f32 {
+    if v.is_finite() {
+        v.clamp(lo, hi)
+    } else {
+        fallback
+    }
+}
+
+struct RenderGuard<'a>(&'a AtomicBool);
+impl Drop for RenderGuard<'_> {
+    #[inline]
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
 
 struct CachedBank {
     bank: Arc<LoadedBank>,
@@ -28,6 +45,8 @@ pub struct SgEngine {
     /// Owned exclusively by the single Oboe audio render callback thread; wrapped in `UnsafeCell`
     /// so `soundgig_engine_render` never creates `&mut SgEngine` aliasing concurrent JNI `&SgEngine` calls.
     engine: std::cell::UnsafeCell<Engine>,
+    in_render: AtomicBool,
+    destroying: AtomicBool,
     handle: EngineHandle,
     cache: Mutex<HashMap<String, CachedBank>>,
     available_banks: Mutex<Vec<String>>,
@@ -196,6 +215,8 @@ pub extern "C" fn soundgig_engine_create(sample_rate: f32) -> *mut SgEngine {
         tick: Mutex::new(1),
         ram_bytes: AtomicUsize::new(0),
         max_ram_bytes: 512 * 1024 * 1024, // 512 MB lossless i16 cache (= 1 GB f32 equivalent, MIUI LMK safe)
+        in_render: AtomicBool::new(false),
+        destroying: AtomicBool::new(false),
     });
     Box::into_raw(boxed)
 }
@@ -203,6 +224,12 @@ pub extern "C" fn soundgig_engine_create(sample_rate: f32) -> *mut SgEngine {
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_engine_destroy(ptr: *mut SgEngine) {
     if !ptr.is_null() {
+        let sg = &*ptr;
+        // Signal shutdown and wait until any in-flight audio render callback exits before freeing.
+        sg.destroying.store(true, Ordering::Release);
+        while sg.in_render.load(Ordering::Acquire) {
+            std::hint::spin_loop();
+        }
         drop(Box::from_raw(ptr));
     }
 }
@@ -214,11 +241,22 @@ pub unsafe extern "C" fn soundgig_engine_render(
     out_interleaved: *mut f32,
     frames: u32,
 ) {
-    if ptr.is_null() || out_interleaved.is_null() || frames == 0 {
+    if ptr.is_null() || out_interleaved.is_null() || frames == 0 || frames > 16384 {
         return;
     }
     let sg = &*ptr;
     let slice = std::slice::from_raw_parts_mut(out_interleaved, frames as usize * 2);
+    if sg.destroying.load(Ordering::Acquire) {
+        slice.fill(0.0);
+        return;
+    }
+    sg.in_render.store(true, Ordering::Release);
+    let _guard = RenderGuard(&sg.in_render);
+    // Double-check after publishing in_render=true (Dekker-style fence against destroy).
+    if sg.destroying.load(Ordering::Acquire) {
+        slice.fill(0.0);
+        return;
+    }
     (*sg.engine.get()).render(slice);
 }
 
@@ -260,28 +298,32 @@ pub unsafe extern "C" fn soundgig_soft_pedal(ptr: *mut SgEngine, down: bool) {
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_mod_wheel(ptr: *mut SgEngine, amount: f32) {
     if !ptr.is_null() {
-        (*ptr).handle.mod_wheel(amount);
+        (*ptr).handle.mod_wheel(finite_clamp(amount, 0.0, 1.0, 0.0));
     }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_expression(ptr: *mut SgEngine, amount: f32) {
     if !ptr.is_null() {
-        (*ptr).handle.expression(amount);
+        (*ptr).handle.expression(finite_clamp(amount, 0.0, 1.0, 1.0));
     }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_filter_cutoff_scale(ptr: *mut SgEngine, scale: f32) {
     if !ptr.is_null() {
-        (*ptr).handle.filter_cutoff_scale(scale);
+        (*ptr)
+            .handle
+            .filter_cutoff_scale(finite_clamp(scale, 0.05, 4.0, 1.0));
     }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_pitch_bend(ptr: *mut SgEngine, semitones: f32) {
     if !ptr.is_null() {
-        (*ptr).handle.pitch_bend(semitones);
+        (*ptr)
+            .handle
+            .pitch_bend(finite_clamp(semitones, -24.0, 24.0, 0.0));
     }
 }
 
@@ -298,7 +340,7 @@ pub unsafe extern "C" fn soundgig_set_master_volume(ptr: *mut SgEngine, gain: f3
         return;
     }
     let sg = &*ptr;
-    let g = gain.clamp(0.0, 1.8);
+    let g = finite_clamp(gain, 0.0, 1.8, 0.92);
     if let Ok(mut mg) = sg.master_gain.lock() {
         *mg = g;
     }
