@@ -6,7 +6,8 @@ use serde::Deserialize;
 use soundgig_core::{
     load_sgig_file, ArpConfig, ArpDivision, ArpPattern, Engine, EngineHandle, FxConfig,
     LayerConfig, LayerSource, LoadedBank, PatchState, ScaleType, VaPatchConfig, VaWaveform,
-    VelocityCurve,
+    VelocityCurve, MAX_LAYERS, MAX_SAMPLE_RATE, MAX_SUPPORTED_FRAMES as CORE_MAX_SUPPORTED_FRAMES,
+    MIN_SAMPLE_RATE,
 };
 use soundgig_host::triton_db::{
     build_va_config, instrument_trim_gain, resolve_bank_id, TritonDatabase,
@@ -196,6 +197,23 @@ fn parse_wave(s: Option<&str>) -> VaWaveform {
     }
 }
 
+/// Single shared render frame ceiling across FFI, Tauri desktop, and Android Oboe.
+pub const MAX_SUPPORTED_FRAMES: u32 = CORE_MAX_SUPPORTED_FRAMES;
+/// Hard ceiling on JSON/CSV payloads accepted across the C ABI boundary.
+const MAX_FFI_JSON_BYTES: usize = 512 * 1024;
+
+#[inline]
+fn cstr_bounded<'a>(ptr: *const c_char, max_bytes: usize) -> Option<&'a str> {
+    if ptr.is_null() {
+        return None;
+    }
+    let bytes = unsafe { CStr::from_ptr(ptr) }.to_bytes();
+    if bytes.len() > max_bytes {
+        return None;
+    }
+    std::str::from_utf8(bytes).ok()
+}
+
 fn va_from_spec(spec: &StudioVaSpec) -> VaPatchConfig {
     let osc1 = parse_wave(spec.osc1.as_deref());
     let osc2 = parse_wave(spec.osc2.as_deref().or(spec.osc1.as_deref()));
@@ -203,19 +221,19 @@ fn va_from_spec(spec: &StudioVaSpec) -> VaPatchConfig {
         osc1,
         osc2,
         osc3: None,
-        r1: spec.r1.unwrap_or(1.0),
-        r2: spec.r2.unwrap_or(1.005),
+        r1: finite_clamp(spec.r1.unwrap_or(1.0), 0.125, 16.0, 1.0),
+        r2: finite_clamp(spec.r2.unwrap_or(1.005), 0.125, 16.0, 1.005),
         r3: 0.5,
-        gain1: spec.gain1.unwrap_or(0.5),
-        gain2: spec.gain2.unwrap_or(0.35),
-        gain3: spec.gain3.unwrap_or(0.0),
-        cutoff_hz: spec.cutoff.unwrap_or(3200.0).clamp(120.0, 18000.0),
-        q: spec.q.unwrap_or(1.2).clamp(0.5, 10.0),
-        attack_s: spec.attack.unwrap_or(0.01).clamp(0.002, 4.0),
-        decay_s: spec.decay.unwrap_or(0.35).clamp(0.01, 4.0),
-        sustain: spec.sustain.unwrap_or(0.7).clamp(0.0, 1.0),
-        release_s: spec.release.unwrap_or(0.35).clamp(0.02, 5.0),
-        glide_s: spec.glide.unwrap_or(0.0).clamp(0.0, 0.5),
+        gain1: finite_clamp(spec.gain1.unwrap_or(0.5), 0.0, 2.0, 0.5),
+        gain2: finite_clamp(spec.gain2.unwrap_or(0.35), 0.0, 2.0, 0.35),
+        gain3: finite_clamp(spec.gain3.unwrap_or(0.0), 0.0, 2.0, 0.0),
+        cutoff_hz: finite_clamp(spec.cutoff.unwrap_or(3200.0), 120.0, 18000.0, 3200.0),
+        q: finite_clamp(spec.q.unwrap_or(1.2), 0.5, 10.0, 1.2),
+        attack_s: finite_clamp(spec.attack.unwrap_or(0.01), 0.002, 4.0, 0.01),
+        decay_s: finite_clamp(spec.decay.unwrap_or(0.35), 0.01, 4.0, 0.35),
+        sustain: finite_clamp(spec.sustain.unwrap_or(0.7), 0.0, 1.0, 0.7),
+        release_s: finite_clamp(spec.release.unwrap_or(0.35), 0.02, 5.0, 0.35),
+        glide_s: finite_clamp(spec.glide.unwrap_or(0.0), 0.0, 0.5, 0.0),
         is_percussive: false,
         sync_slave: false,
         unison_detune: if osc1 == VaWaveform::Saw { 0.005 } else { 0.0 },
@@ -227,9 +245,21 @@ fn va_from_spec(spec: &StudioVaSpec) -> VaPatchConfig {
     }
 }
 
+/// Returns the shared maximum stereo frame count supported by `soundgig_engine_render`.
+#[no_mangle]
+pub extern "C" fn soundgig_max_supported_frames() -> u32 {
+    MAX_SUPPORTED_FRAMES
+}
+
 #[no_mangle]
 pub extern "C" fn soundgig_engine_create(sample_rate: f32) -> *mut SgEngine {
-    let (engine, handle) = Engine::new(sample_rate.max(8000.0));
+    let safe_sr = finite_clamp(
+        sample_rate,
+        MIN_SAMPLE_RATE as f32,
+        MAX_SAMPLE_RATE as f32,
+        48_000.0,
+    );
+    let (engine, handle) = Engine::new(safe_sr);
     let boxed = Box::new(SgEngine {
         engine: std::cell::UnsafeCell::new(engine),
         handle,
@@ -266,25 +296,18 @@ pub unsafe extern "C" fn soundgig_engine_destroy(ptr: *mut SgEngine) {
     }
 }
 
-const MAX_RENDER_FRAMES: u32 = 16384;
-const MAX_ZERO_FILL_FRAMES: u32 = 262_144;
-
 /// Called directly from Oboe's real-time `onAudioReady` thread. Zero locks/allocs.
+///
+/// Rejects/ignores `frames == 0` or `frames > MAX_SUPPORTED_FRAMES` without touching caller memory
+/// so an oversized or bogus frame count can never write out-of-bounds. For any valid
+/// `1..=MAX_SUPPORTED_FRAMES`, the entire `frames * 2` output buffer is either rendered or zeroed.
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_engine_render(
     ptr: *mut SgEngine,
     out_interleaved: *mut f32,
     frames: u32,
 ) {
-    if out_interleaved.is_null() || frames == 0 {
-        return;
-    }
-    if frames > MAX_RENDER_FRAMES {
-        let safe_frames = frames.min(MAX_ZERO_FILL_FRAMES) as usize;
-        if let Some(samples) = safe_frames.checked_mul(2) {
-            let zeroed = std::slice::from_raw_parts_mut(out_interleaved, samples);
-            zeroed.fill(0.0);
-        }
+    if out_interleaved.is_null() || frames == 0 || frames > MAX_SUPPORTED_FRAMES {
         return;
     }
     let slice = std::slice::from_raw_parts_mut(out_interleaved, frames as usize * 2);
@@ -310,14 +333,14 @@ pub unsafe extern "C" fn soundgig_engine_render(
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_note_on(ptr: *mut SgEngine, note: u8, velocity: u8) {
     if !ptr.is_null() {
-        (*ptr).handle.note_on(note, velocity);
+        (*ptr).handle.note_on(note.min(127), velocity.min(127));
     }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_note_off(ptr: *mut SgEngine, note: u8) {
     if !ptr.is_null() {
-        (*ptr).handle.note_off(note);
+        (*ptr).handle.note_off(note.min(127));
     }
 }
 
@@ -431,6 +454,9 @@ pub unsafe extern "C" fn soundgig_set_fx(
         ..FxConfig::default()
     };
     sanitize_fx(&mut cfg);
+    if let Ok(mut mg) = (*ptr).master_gain.lock() {
+        *mg = cfg.master_gain;
+    }
     if let Ok(mut fx) = (*ptr).fx.lock() {
         *fx = cfg;
     }
@@ -442,10 +468,10 @@ pub unsafe extern "C" fn soundgig_set_fx_json(
     ptr: *mut SgEngine,
     fx_json: *const c_char,
 ) -> bool {
-    if ptr.is_null() || fx_json.is_null() {
+    if ptr.is_null() {
         return false;
     }
-    let Ok(json_str) = CStr::from_ptr(fx_json).to_str() else {
+    let Some(json_str) = cstr_bounded(fx_json, MAX_FFI_JSON_BYTES) else {
         return false;
     };
     let Ok(mut cfg) = serde_json::from_str::<FxConfig>(json_str) else {
@@ -499,7 +525,9 @@ pub unsafe extern "C" fn soundgig_set_performance(
         .get(vel_curve_idx as usize)
         .copied()
         .unwrap_or(VelocityCurve::Linear);
-    (*ptr).handle.set_performance(scale, scale_root, vel_curve);
+    (*ptr)
+        .handle
+        .set_performance(scale, scale_root % 12, vel_curve);
 }
 
 #[no_mangle]
@@ -562,10 +590,10 @@ pub unsafe extern "C" fn soundgig_register_available_banks(
     ptr: *mut SgEngine,
     csv: *const c_char,
 ) {
-    if ptr.is_null() || csv.is_null() {
+    if ptr.is_null() {
         return;
     }
-    let Ok(s) = CStr::from_ptr(csv).to_str() else {
+    let Some(s) = cstr_bounded(csv, MAX_FFI_JSON_BYTES) else {
         return;
     };
     let ids: Vec<String> = s
@@ -587,11 +615,11 @@ pub unsafe extern "C" fn soundgig_resolve_patch_banks(
     out_buf: *mut u8,
     out_cap: usize,
 ) -> usize {
-    if ptr.is_null() || payload_json.is_null() || out_buf.is_null() || out_cap == 0 {
+    if ptr.is_null() || out_buf.is_null() || out_cap == 0 {
         return 0;
     }
     let sg = &*ptr;
-    let Ok(json_str) = CStr::from_ptr(payload_json).to_str() else {
+    let Some(json_str) = cstr_bounded(payload_json, MAX_FFI_JSON_BYTES) else {
         return 0;
     };
     let Ok(payload) = serde_json::from_str::<StudioPatchPayload>(json_str) else {
@@ -635,11 +663,11 @@ pub unsafe extern "C" fn soundgig_resolve_bank_for_inst(
     out_buf: *mut u8,
     out_cap: usize,
 ) -> usize {
-    if ptr.is_null() || inst.is_null() || out_buf.is_null() || out_cap == 0 {
+    if ptr.is_null() || out_buf.is_null() || out_cap == 0 {
         return 0;
     }
     let sg = &*ptr;
-    let Ok(inst_str) = CStr::from_ptr(inst).to_str() else {
+    let Some(inst_str) = cstr_bounded(inst, 4096) else {
         return 0;
     };
     let available = sg
@@ -664,7 +692,7 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
     payload_json: *const c_char,
     banks_dir: *const c_char,
 ) -> bool {
-    if ptr.is_null() || payload_json.is_null() || banks_dir.is_null() {
+    if ptr.is_null() {
         return false;
     }
     let sg = &*ptr;
@@ -672,10 +700,10 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
     if let Ok(mut drops) = sg.deferred_drops.lock() {
         drops.clear();
     }
-    let Ok(json_str) = CStr::from_ptr(payload_json).to_str() else {
+    let Some(json_str) = cstr_bounded(payload_json, MAX_FFI_JSON_BYTES) else {
         return false;
     };
-    let Ok(dir_str) = CStr::from_ptr(banks_dir).to_str() else {
+    let Some(dir_str) = cstr_bounded(banks_dir, 4096) else {
         return false;
     };
     let Ok(payload) = serde_json::from_str::<StudioPatchPayload>(json_str) else {
@@ -705,13 +733,13 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
     }
 
     let mut all_banks_loaded = true;
-    let mut layers = Vec::with_capacity(payload.layers.len().min(8));
-    for (idx, lp) in payload.layers.iter().take(8).enumerate() {
+    let mut layers = Vec::with_capacity(payload.layers.len().min(MAX_LAYERS));
+    for (idx, lp) in payload.layers.iter().take(MAX_LAYERS).enumerate() {
         let mut source = LayerSource::None;
         let mut trim = 1.0_f32;
-        let mut cutoff = lp.cutoff_hz.clamp(120.0, 20000.0);
-        let mut attack = lp.attack_s.clamp(0.001, 4.0);
-        let mut release = lp.release_s.clamp(0.02, 6.0);
+        let mut cutoff = finite_clamp(lp.cutoff_hz, 120.0, 20_000.0, 18_000.0);
+        let mut attack = finite_clamp(lp.attack_s, 0.001, 4.0, 0.004);
+        let mut release = finite_clamp(lp.release_s, 0.02, 6.0, 0.32);
 
         let va_id_opt = lp
             .va_prog_id
@@ -760,19 +788,23 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
             }
         }
 
+        let key_low = lp.key_low.min(127);
+        let key_high = lp.key_high.min(127).max(key_low);
+        let vel_low = lp.vel_low.clamp(1, 127);
+        let vel_high = lp.vel_high.clamp(1, 127).max(vel_low);
         layers.push(LayerConfig {
             name: lp.name.clone(),
             enabled: lp.enabled,
             mute: lp.mute,
             solo: lp.solo,
             source,
-            key_low: lp.key_low,
-            key_high: lp.key_high,
-            vel_low: lp.vel_low,
-            vel_high: lp.vel_high,
-            transpose: lp.oct.saturating_mul(12),
-            volume: (lp.gain * trim).clamp(0.0, 2.2),
-            pan: lp.pan.clamp(-1.0, 1.0),
+            key_low,
+            key_high,
+            vel_low,
+            vel_high,
+            transpose: lp.oct.clamp(-4, 4).saturating_mul(12),
+            volume: finite_clamp(lp.gain * trim, 0.0, 2.2, 0.85),
+            pan: finite_clamp(lp.pan, -1.0, 1.0, 0.0),
             sustain_enabled: lp.sustain_enabled,
             fx_bypass: lp.fx_bypass,
             cutoff_hz: cutoff,
@@ -785,6 +817,7 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
     if let Ok(mg) = sg.master_gain.lock() {
         fx.master_gain = *mg;
     }
+    sanitize_fx(&mut fx);
     sg.handle.swap_patch(PatchState {
         name: payload.name,
         layers,
@@ -803,14 +836,14 @@ pub unsafe extern "C" fn soundgig_play_bank_note(
     gain: f32,
     banks_dir: *const c_char,
 ) -> bool {
-    if ptr.is_null() || inst.is_null() || banks_dir.is_null() {
+    if ptr.is_null() {
         return false;
     }
     let sg = &*ptr;
-    let Ok(inst_str) = CStr::from_ptr(inst).to_str() else {
+    let Some(inst_str) = cstr_bounded(inst, 4096) else {
         return false;
     };
-    let Ok(dir_str) = CStr::from_ptr(banks_dir).to_str() else {
+    let Some(dir_str) = cstr_bounded(banks_dir, 4096) else {
         return false;
     };
     let dir_path = Path::new(dir_str);
@@ -823,7 +856,7 @@ pub unsafe extern "C" fn soundgig_play_bank_note(
     let Some(bank) = load_or_cache_bank(sg, &bank_id, dir_path, &keep) else {
         return false;
     };
-    let eff_gain = (gain * instrument_trim_gain(&bank_id)).clamp(0.05, 2.2);
+    let eff_gain = finite_clamp(gain * instrument_trim_gain(&bank_id), 0.05, 2.2, 0.85);
     sg.handle
         .trigger_one_shot(bank, note.min(127), velocity.clamp(1, 127), eff_gain);
     true
@@ -850,14 +883,14 @@ pub unsafe extern "C" fn soundgig_swap_patch_json(
     patch_json: *const c_char,
     banks_dir: *const c_char,
 ) -> bool {
-    if ptr.is_null() || patch_json.is_null() || banks_dir.is_null() {
+    if ptr.is_null() {
         return false;
     }
     let sg = &*ptr;
-    let Ok(json_str) = CStr::from_ptr(patch_json).to_str() else {
+    let Some(json_str) = cstr_bounded(patch_json, MAX_FFI_JSON_BYTES) else {
         return false;
     };
-    let Ok(dir_str) = CStr::from_ptr(banks_dir).to_str() else {
+    let Some(dir_str) = cstr_bounded(banks_dir, 4096) else {
         return false;
     };
     let Ok(spec) = serde_json::from_str::<FfiPatchSpec>(json_str) else {
@@ -868,11 +901,12 @@ pub unsafe extern "C" fn soundgig_swap_patch_json(
     let active_ids: HashSet<String> = spec
         .layers
         .iter()
+        .take(MAX_LAYERS)
         .filter_map(|l| l.bank_id.clone())
         .collect();
 
-    let mut core_layers = Vec::with_capacity(spec.layers.len());
-    for l in spec.layers {
+    let mut core_layers = Vec::with_capacity(spec.layers.len().min(MAX_LAYERS));
+    for l in spec.layers.into_iter().take(MAX_LAYERS) {
         let source = if let Some(ref bank_id) = l.bank_id {
             if let Some(bank) = load_or_cache_bank(sg, bank_id, dir_path, &active_ids) {
                 LayerSource::Bank(bank)
@@ -1332,11 +1366,12 @@ mod tests {
             soundgig_engine_render(eng, buf.as_mut_ptr(), 256);
             assert!(buf.iter().all(|s| s.is_finite()), "NaN/Inf leaked past sanitize_fx");
 
-            let mut big = vec![0.75_f32; 16385 * 2];
-            soundgig_engine_render(eng, big.as_mut_ptr(), 16385);
+            // C-1: Frames strictly above MAX_SUPPORTED_FRAMES must be rejected without writing past caller bounds
+            let mut sentinel = [0.75_f32; 4];
+            soundgig_engine_render(eng, sentinel.as_mut_ptr(), MAX_SUPPORTED_FRAMES + 1);
             assert!(
-                big.iter().all(|&s| s == 0.0),
-                "Oversized frame request must zero-fill the entire output buffer including tail"
+                sentinel.iter().all(|&s| s == 0.75),
+                "Frames > MAX_SUPPORTED_FRAMES must be ignored without touching caller memory"
             );
 
             // Legacy soundgig_swap_patch_json must clamp extreme/invalid layer floats & FX
@@ -1408,6 +1443,253 @@ mod tests {
             unsafe {
                 soundgig_engine_destroy(eng);
             }
+        }
+    }
+
+    #[test]
+    fn ffi_c1_frame_boundaries_and_1000_iteration_proptest() {
+        assert_eq!(soundgig_max_supported_frames(), MAX_SUPPORTED_FRAMES);
+        assert_eq!(MAX_SUPPORTED_FRAMES, soundgig_core::MAX_SUPPORTED_FRAMES);
+
+        unsafe {
+            let eng = soundgig_engine_create(48000.0);
+            soundgig_note_on(eng, 60, 100);
+
+            // Boundary 1: MAX - 1 renders finite samples across the full buffer (no stale tail)
+            let n_minus = (MAX_SUPPORTED_FRAMES - 1) as usize;
+            let mut buf_minus = vec![f32::NAN; n_minus * 2];
+            soundgig_engine_render(eng, buf_minus.as_mut_ptr(), MAX_SUPPORTED_FRAMES - 1);
+            assert!(
+                buf_minus.iter().all(|s| s.is_finite()),
+                "MAX-1 left stale NaN tail"
+            );
+
+            // Boundary 2: MAX renders finite samples across the full buffer (no stale tail)
+            let n_max = MAX_SUPPORTED_FRAMES as usize;
+            let mut buf_max = vec![f32::NAN; n_max * 2];
+            soundgig_engine_render(eng, buf_max.as_mut_ptr(), MAX_SUPPORTED_FRAMES);
+            assert!(
+                buf_max.iter().all(|s| s.is_finite()),
+                "MAX left stale NaN tail"
+            );
+
+            // Boundary 3: MAX with null engine pointer zeroes the ENTIRE caller-declared buffer
+            let mut null_zero = vec![0.42_f32; n_max * 2];
+            soundgig_engine_render(std::ptr::null_mut(), null_zero.as_mut_ptr(), MAX_SUPPORTED_FRAMES);
+            assert!(
+                null_zero.iter().all(|&s| s == 0.0),
+                "null ptr within MAX_SUPPORTED_FRAMES must zero-fill full buffer"
+            );
+
+            // Boundary 4: MAX + 1 is rejected without writing out-of-bounds even on a tiny buffer
+            let mut tiny = [0.33_f32; 2];
+            soundgig_engine_render(eng, tiny.as_mut_ptr(), MAX_SUPPORTED_FRAMES + 1);
+            assert_eq!(tiny, [0.33_f32; 2]);
+            soundgig_engine_render(std::ptr::null_mut(), tiny.as_mut_ptr(), MAX_SUPPORTED_FRAMES + 1);
+            assert_eq!(tiny, [0.33_f32; 2]);
+
+            // Boundary 5: 0 frames & null output pointer are no-ops
+            soundgig_engine_render(eng, tiny.as_mut_ptr(), 0);
+            assert_eq!(tiny, [0.33_f32; 2]);
+            soundgig_engine_render(eng, std::ptr::null_mut(), 128);
+
+            // Seeded 1,000-iteration deterministic property test across valid & invalid frame counts
+            let mut rng: u64 = 0x50AD_616C_C1C2_0001;
+            let mut scratch = vec![0.0_f32; (MAX_SUPPORTED_FRAMES as usize) * 2];
+            for iter in 0..1000u32 {
+                rng ^= rng << 13;
+                rng ^= rng >> 7;
+                rng ^= rng << 17;
+                let frames: u32 = match iter % 5 {
+                    0 => 0,
+                    1 => (rng as u32 % 512) + 1,
+                    2 => MAX_SUPPORTED_FRAMES - (rng as u32 % 64),
+                    3 => MAX_SUPPORTED_FRAMES.saturating_add((rng as u32 % 65_536) + 1),
+                    _ => u32::MAX - (rng as u32 % 1024),
+                };
+                if frames == 0 || frames > MAX_SUPPORTED_FRAMES {
+                    let mut guard = [0.61_f32; 4];
+                    soundgig_engine_render(eng, guard.as_mut_ptr(), frames);
+                    assert_eq!(guard, [0.61_f32; 4]);
+                } else {
+                    let len = (frames as usize) * 2;
+                    scratch[..len].fill(f32::NAN);
+                    soundgig_engine_render(eng, scratch.as_mut_ptr(), frames);
+                    assert!(
+                        scratch[..len].iter().all(|s| s.is_finite()),
+                        "proptest iter {iter} (frames={frames}) left non-finite sample"
+                    );
+                }
+            }
+
+            soundgig_engine_destroy(eng);
+        }
+    }
+
+    #[test]
+    fn ffi_c2_all_exported_symbols_sanitize_null_invalid_nan_and_malformed_inputs() {
+        let null_eng: *mut SgEngine = std::ptr::null_mut();
+        let null_c: *const c_char = std::ptr::null();
+        let bad_json = CString::new("{not valid json").unwrap();
+        let huge_json = CString::new("a".repeat(MAX_FFI_JSON_BYTES + 16)).unwrap();
+        let empty_c = CString::new("").unwrap();
+        let invalid_utf8: [u8; 3] = [0xFF, 0xFE, 0x00];
+        let invalid_utf8_ptr = invalid_utf8.as_ptr() as *const c_char;
+
+        unsafe {
+            // 1. Create with NaN / ±Inf / negative / absurd sample rates must stay finite & renderable
+            for bad_sr in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -100.0, 0.0, 1e9] {
+                let e = soundgig_engine_create(bad_sr);
+                assert!(!e.is_null());
+                soundgig_note_on(e, 60, 100);
+                let mut b = vec![0.0_f32; 64 * 2];
+                soundgig_engine_render(e, b.as_mut_ptr(), 64);
+                assert!(b.iter().all(|s| s.is_finite()), "bad_sr={bad_sr} produced non-finite output");
+                soundgig_engine_destroy(e);
+            }
+
+            // 2. Null engine pointer must be a safe no-op across EVERY single exported symbol
+            soundgig_engine_destroy(null_eng);
+            soundgig_note_on(null_eng, 255, 255);
+            soundgig_note_off(null_eng, 255);
+            soundgig_sustain(null_eng, true);
+            soundgig_sostenuto(null_eng, true);
+            soundgig_soft_pedal(null_eng, true);
+            soundgig_mod_wheel(null_eng, f32::NAN);
+            soundgig_expression(null_eng, f32::NEG_INFINITY);
+            soundgig_filter_cutoff_scale(null_eng, f32::INFINITY);
+            soundgig_pitch_bend(null_eng, f32::NAN);
+            soundgig_panic(null_eng);
+            soundgig_set_master_volume(null_eng, f32::NAN);
+            soundgig_set_fx(
+                null_eng, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            );
+            assert!(!soundgig_set_fx_json(null_eng, bad_json.as_ptr()));
+            soundgig_set_drone(null_eng, true, 255, f32::NAN, f32::INFINITY);
+            soundgig_set_performance(null_eng, 255, 255, 255);
+            soundgig_set_arp(null_eng, true, true, 255, 255, f32::NAN, 255, f32::INFINITY);
+            soundgig_register_available_banks(null_eng, empty_c.as_ptr());
+            let mut out_buf = [0u8; 32];
+            assert_eq!(soundgig_resolve_patch_banks(null_eng, bad_json.as_ptr(), out_buf.as_mut_ptr(), 32), 0);
+            assert_eq!(soundgig_resolve_bank_for_inst(null_eng, empty_c.as_ptr(), out_buf.as_mut_ptr(), 32), 0);
+            assert!(!soundgig_sync_studio_patch(null_eng, bad_json.as_ptr(), empty_c.as_ptr()));
+            assert!(!soundgig_play_bank_note(null_eng, empty_c.as_ptr(), 255, 255, f32::NAN, empty_c.as_ptr()));
+            soundgig_stop_bank_note(null_eng, 255);
+            soundgig_stop_one_shots(null_eng);
+            assert!(!soundgig_swap_patch_json(null_eng, bad_json.as_ptr(), empty_c.as_ptr()));
+            soundgig_trim_cache(null_eng, 0);
+            soundgig_get_telemetry(null_eng, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
+            soundgig_get_telemetry_ex(
+                null_eng,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            );
+            soundgig_looper_rec_play(null_eng);
+            soundgig_looper_stop(null_eng);
+            soundgig_looper_clear(null_eng);
+            soundgig_looper_volume(null_eng, f32::NAN);
+            assert_eq!(soundgig_looper_state(null_eng), 0);
+
+            // 3. Valid engine with extreme/NaN/Inf/malformed/oversized arguments on every symbol
+            let eng = soundgig_engine_create(48000.0);
+            assert!(!soundgig_set_fx_json(eng, null_c));
+            assert!(!soundgig_set_fx_json(eng, bad_json.as_ptr()));
+            assert!(!soundgig_set_fx_json(eng, huge_json.as_ptr()));
+            assert!(!soundgig_set_fx_json(eng, invalid_utf8_ptr));
+
+            // Valid JSON with extreme out-of-range floats must clamp cleanly
+            let extreme_fx = CString::new(
+                r#"{"drive_amount":999.0,"tremolo_hz":-50.0,"delay_ms":999999.0,"delay_feedback":9.0,"reverb_decay":9.0,"master_gain":99.0,"eq_low_db":-999.0}"#,
+            )
+            .unwrap();
+            assert!(soundgig_set_fx_json(eng, extreme_fx.as_ptr()));
+
+            soundgig_register_available_banks(eng, null_c);
+            soundgig_register_available_banks(eng, invalid_utf8_ptr);
+            soundgig_register_available_banks(eng, huge_json.as_ptr());
+
+            assert_eq!(soundgig_resolve_patch_banks(eng, null_c, out_buf.as_mut_ptr(), 32), 0);
+            assert_eq!(soundgig_resolve_patch_banks(eng, bad_json.as_ptr(), out_buf.as_mut_ptr(), 32), 0);
+            assert_eq!(soundgig_resolve_patch_banks(eng, bad_json.as_ptr(), std::ptr::null_mut(), 32), 0);
+            assert_eq!(soundgig_resolve_patch_banks(eng, bad_json.as_ptr(), out_buf.as_mut_ptr(), 0), 0);
+
+            assert_eq!(soundgig_resolve_bank_for_inst(eng, null_c, out_buf.as_mut_ptr(), 32), 0);
+            assert_eq!(soundgig_resolve_bank_for_inst(eng, invalid_utf8_ptr, out_buf.as_mut_ptr(), 32), 0);
+            assert_eq!(soundgig_resolve_bank_for_inst(eng, empty_c.as_ptr(), std::ptr::null_mut(), 32), 0);
+            assert_eq!(soundgig_resolve_bank_for_inst(eng, empty_c.as_ptr(), out_buf.as_mut_ptr(), 0), 0);
+
+            assert!(!soundgig_sync_studio_patch(eng, null_c, empty_c.as_ptr()));
+            assert!(!soundgig_sync_studio_patch(eng, bad_json.as_ptr(), null_c));
+            assert!(!soundgig_sync_studio_patch(eng, huge_json.as_ptr(), empty_c.as_ptr()));
+            assert!(!soundgig_sync_studio_patch(eng, invalid_utf8_ptr, empty_c.as_ptr()));
+
+            // Studio patch with extreme VA spec floats & out-of-range layer params
+            let extreme_studio_patch = CString::new(
+                r#"{"name":"ExtremeVA","layers":[{"name":"L1","vaSpec":{"osc1":"sawtooth","r1":9999.0,"r2":-99.0,"gain1":999.0,"gain2":-50.0,"cutoff":-100.0,"q":999.0,"attack":-5.0,"decay":999.0,"sustain":99.0,"release":-1.0,"glide":99.0},"gain":999.0,"pan":-99.0,"oct":100,"keyLow":200,"keyHigh":255,"velLow":0,"velHigh":255,"cutoffHz":-50.0,"attackS":-1.0,"releaseS":999.0}]}"#,
+            )
+            .unwrap();
+            assert!(soundgig_sync_studio_patch(
+                eng,
+                extreme_studio_patch.as_ptr(),
+                empty_c.as_ptr()
+            ));
+
+            assert!(!soundgig_play_bank_note(eng, null_c, 60, 100, f32::NAN, empty_c.as_ptr()));
+            assert!(!soundgig_play_bank_note(eng, invalid_utf8_ptr, 255, 255, f32::INFINITY, empty_c.as_ptr()));
+            assert!(!soundgig_swap_patch_json(eng, null_c, empty_c.as_ptr()));
+            assert!(!soundgig_swap_patch_json(eng, bad_json.as_ptr(), empty_c.as_ptr()));
+            assert!(!soundgig_swap_patch_json(eng, huge_json.as_ptr(), empty_c.as_ptr()));
+
+            // Exercise expression, arp, drone, performance, looper, out-of-range MIDI notes, and telemetry with null/non-null outs
+            soundgig_set_performance(eng, 255, 255, 255);
+            soundgig_set_arp(eng, true, true, 255, 255, f32::NAN, 0, f32::NEG_INFINITY);
+            soundgig_set_drone(eng, true, 255, f32::INFINITY, f32::NAN);
+            soundgig_mod_wheel(eng, f32::NAN);
+            soundgig_expression(eng, f32::NEG_INFINITY);
+            soundgig_filter_cutoff_scale(eng, f32::INFINITY);
+            soundgig_pitch_bend(eng, f32::NAN);
+            soundgig_set_master_volume(eng, f32::INFINITY);
+            soundgig_looper_volume(eng, f32::NAN);
+            soundgig_looper_rec_play(eng);
+            soundgig_note_on(eng, 255, 255); // Must clamp to 127 without panicking Arpeggiator!
+            soundgig_note_off(eng, 255);
+            soundgig_stop_bank_note(eng, 255);
+            soundgig_stop_one_shots(eng);
+
+            let mut out = vec![0.0_f32; 256 * 2];
+            soundgig_engine_render(eng, out.as_mut_ptr(), 256);
+            assert!(
+                out.iter().all(|s| s.is_finite()),
+                "Extreme/NaN/Inf FFI inputs produced non-finite audio!"
+            );
+
+            soundgig_looper_stop(eng);
+            soundgig_looper_clear(eng);
+            let _ = soundgig_looper_state(eng);
+            soundgig_trim_cache(eng, 0);
+
+            // Partial null pointers on telemetry & telemetry_ex must not crash
+            let mut v = 0u32;
+            let mut ram = 0.0f32;
+            soundgig_get_telemetry(eng, &mut v, std::ptr::null_mut(), std::ptr::null_mut());
+            soundgig_get_telemetry_ex(
+                eng,
+                &mut v,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &mut ram,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            );
+            assert!(ram.is_finite());
+
+            soundgig_engine_destroy(eng);
         }
     }
 }

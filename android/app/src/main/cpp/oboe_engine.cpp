@@ -18,6 +18,7 @@
 struct SgEngine;
 
 extern "C" {
+    uint32_t soundgig_max_supported_frames();
     SgEngine* soundgig_engine_create(float sample_rate);
     void soundgig_engine_destroy(SgEngine* ptr);
     void soundgig_engine_render(SgEngine* ptr, float* out_interleaved, uint32_t frames);
@@ -103,11 +104,20 @@ private:
             return false;
         }
 
+        mMaxSupportedFrames = soundgig_max_supported_frames();
+        if (mMaxSupportedFrames == 0) {
+            mMaxSupportedFrames = 16384;
+        }
+
         int32_t burst = mStream->getFramesPerBurst();
         if (burst > 0) {
             // 3x burst on ultra-small <=128-frame bursts (e.g. 96->288 = 6ms) eliminates
             // MIUI power-governor audio hiccups on 4-layer Combis while staying ultra-low latency.
             int32_t targetBuf = (burst <= 128) ? (burst * 3) : (burst * 2);
+            int32_t maxAllowed = static_cast<int32_t>(mMaxSupportedFrames);
+            if (targetBuf > maxAllowed) {
+                targetBuf = maxAllowed;
+            }
             mStream->setBufferSizeInFrames(targetBuf);
         }
 
@@ -226,18 +236,24 @@ public:
         if (!audioData || numFrames <= 0) {
             return oboe::DataCallbackResult::Continue;
         }
+        uint32_t reqFrames = static_cast<uint32_t>(numFrames);
+        if (reqFrames > mMaxSupportedFrames) {
+            // Reject frame counts exceeding the shared MAX_SUPPORTED_FRAMES contract before
+            // invoking FFI, avoiding partial zero-fills or stale tails.
+            return oboe::DataCallbackResult::Continue;
+        }
         // Non-blocking try_to_lock: never stalls the real-time audio thread, yet guarantees
         // mEngine cannot be destroyed concurrently while render is executing.
         std::shared_lock<std::shared_mutex> lk(mEngineLock, std::try_to_lock);
         if (lk.owns_lock() && mEngine) {
             auto t0 = std::chrono::steady_clock::now();
-            soundgig_engine_render(mEngine, static_cast<float*>(audioData), static_cast<uint32_t>(numFrames));
+            soundgig_engine_render(mEngine, static_cast<float*>(audioData), reqFrames);
             auto us = std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - t0
             ).count();
             mRenderUs.store(static_cast<uint32_t>(us), std::memory_order_relaxed);
         } else {
-            std::memset(audioData, 0, static_cast<size_t>(numFrames) * 2 * sizeof(float));
+            std::memset(audioData, 0, static_cast<size_t>(reqFrames) * 2 * sizeof(float));
         }
         return oboe::DataCallbackResult::Continue;
     }
@@ -305,6 +321,7 @@ private:
     std::string mLastFxJson;
     int32_t mSampleRate = 48000;
     int32_t mBufferFrames = 192;
+    uint32_t mMaxSupportedFrames = 16384;
     bool mIsAAudio = true;
     std::atomic<uint32_t> mRenderUs{0};
     std::atomic<bool> mShuttingDown{false};

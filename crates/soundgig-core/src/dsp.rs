@@ -198,7 +198,7 @@ fn default_autopan_hz() -> f32 {
     1.2
 }
 
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct FxConfig {
     pub drive_amount: f32,

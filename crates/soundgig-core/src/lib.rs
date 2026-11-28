@@ -11,8 +11,8 @@ pub mod voice;
 pub use arpeggiator::{ArpConfig, ArpDivision};
 pub use dsp::FxConfig;
 pub use engine::{
-    Engine, EngineCommand, EngineHandle, LayerConfig, LayerSource, PatchState, TelemetrySnapshot,
-    MAX_LAYERS,
+    sanitize_host_buffer_frames, Engine, EngineCommand, EngineHandle, LayerConfig, LayerSource,
+    PatchState, TelemetrySnapshot, MAX_LAYERS, MAX_SUPPORTED_FRAMES, SUPPORTED_HOST_BUFFER_FRAMES,
 };
 pub use looper::LooperState;
 pub use performance::{quantize_note_to_scale, ArpPattern, ScaleType, VelocityCurve};

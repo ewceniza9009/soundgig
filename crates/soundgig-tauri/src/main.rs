@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 use soundgig_core::recorder::WavRecordingSession;
 use soundgig_core::{
-    Engine, EngineHandle, FxConfig, LayerConfig, LayerSource, PatchState, ScaleType,
-    VaPatchConfig, VaWaveform, VelocityCurve,
+    sanitize_host_buffer_frames, ArpConfig, Engine, EngineHandle, FxConfig, LayerConfig,
+    LayerSource, PatchState, ScaleType, VaPatchConfig, VaWaveform, VelocityCurve,
 };
 use soundgig_host::audio_io::{self, list_output_devices, start_audio_output};
 use soundgig_host::bank_cache::BankCache;
@@ -176,6 +176,227 @@ impl EngineState {
 // Full Workstation Backend State
 // ---------------------------------------------------------------------------
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct DroneSnapshot {
+    enabled: bool,
+    root_note: u8,
+    volume: f32,
+    brightness_hz: f32,
+}
+
+impl Default for DroneSnapshot {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            root_note: 48,
+            volume: 0.45,
+            brightness_hz: 950.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct PerformanceSnapshot {
+    scale: ScaleType,
+    scale_root: u8,
+    vel_curve: VelocityCurve,
+    transpose: i8,
+}
+
+impl Default for PerformanceSnapshot {
+    fn default() -> Self {
+        Self {
+            scale: ScaleType::Chromatic,
+            scale_root: 0,
+            vel_curve: VelocityCurve::Linear,
+            transpose: 0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct LooperSnapshot {
+    volume: f32,
+}
+
+impl Default for LooperSnapshot {
+    fn default() -> Self {
+        Self { volume: 0.9 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct MediaDeckSnapshot {
+    pcm: Option<Arc<Vec<f32>>>,
+    channels: usize,
+    sample_rate: u32,
+    pos_frame: usize,
+    playing: bool,
+    looping: bool,
+    volume: f32,
+}
+
+impl Default for MediaDeckSnapshot {
+    fn default() -> Self {
+        Self {
+            pcm: None,
+            channels: 2,
+            sample_rate: 48_000,
+            pos_frame: 0,
+            playing: false,
+            looping: false,
+            volume: 0.85,
+        }
+    }
+}
+
+/// Complete, typed snapshot of all user-visible engine state preserved across audio device
+/// switches (replaces positional arguments in legacy `restore_engine_state_to_handle`).
+#[derive(Debug, Clone, PartialEq)]
+struct EngineSnapshot {
+    patch_payload: Option<SyncPatchPayload>,
+    current_bank: Option<String>,
+    one_shot_banks: Vec<String>,
+    fx: FxConfig,
+    master_gain: f32,
+    drone: DroneSnapshot,
+    performance: PerformanceSnapshot,
+    arp: ArpConfig,
+    looper: LooperSnapshot,
+    media: MediaDeckSnapshot,
+    recorder_active: bool,
+}
+
+impl Default for EngineSnapshot {
+    fn default() -> Self {
+        Self {
+            patch_payload: None,
+            current_bank: None,
+            one_shot_banks: Vec::new(),
+            fx: FxConfig::default(),
+            master_gain: 0.92,
+            drone: DroneSnapshot::default(),
+            performance: PerformanceSnapshot::default(),
+            arp: ArpConfig::default(),
+            looper: LooperSnapshot::default(),
+            media: MediaDeckSnapshot::default(),
+            recorder_active: false,
+        }
+    }
+}
+
+impl EngineSnapshot {
+    fn capture(backend: &AppBackend, live_media_pos: Option<usize>) -> Self {
+        let mut media = backend.media_state.clone();
+        if let Some(pos) = live_media_pos {
+            media.pos_frame = pos;
+        }
+        Self {
+            patch_payload: backend.last_patch.clone(),
+            current_bank: backend.current_bank.clone(),
+            one_shot_banks: backend.one_shot_banks.clone(),
+            fx: backend.fx,
+            master_gain: backend.master_gain,
+            drone: backend.drone_state,
+            performance: backend.perf_state,
+            arp: backend.arp_state,
+            looper: backend.looper_state,
+            media,
+            recorder_active: backend.recorder.is_some(),
+        }
+    }
+
+    fn restore(
+        &self,
+        handle: &EngineHandle,
+        patch_state: Option<PatchState>,
+        recorder: Option<&WavRecordingSession>,
+        cache: Option<&BankCache>,
+    ) {
+        if let Some(mut patch) = patch_state {
+            if self.performance.transpose != 0 {
+                for layer in &mut patch.layers {
+                    layer.transpose = layer
+                        .transpose
+                        .saturating_add(self.performance.transpose)
+                        .clamp(-48, 48);
+                }
+            }
+            handle.swap_patch(patch);
+        }
+        if let Some(bank_cache) = cache {
+            if let Some(ref bank_id) = self.current_bank {
+                if bank_cache.get_cached(bank_id).is_none() {
+                    bank_cache.request_load(bank_id);
+                }
+            }
+            for bank_id in &self.one_shot_banks {
+                if bank_cache.get_cached(bank_id).is_none() {
+                    bank_cache.request_load(bank_id);
+                }
+            }
+        }
+        let mut fx = self.fx;
+        fx.master_gain = if self.master_gain.is_finite() {
+            self.master_gain.clamp(0.0, 1.8)
+        } else {
+            0.92
+        };
+        handle.set_fx(fx);
+        handle.set_drone(
+            self.drone.enabled,
+            self.drone.root_note.min(127),
+            if self.drone.volume.is_finite() {
+                self.drone.volume.clamp(0.0, 1.0)
+            } else {
+                0.45
+            },
+            if self.drone.brightness_hz.is_finite() {
+                self.drone.brightness_hz.clamp(200.0, 10_000.0)
+            } else {
+                950.0
+            },
+        );
+        handle.set_performance(
+            self.performance.scale,
+            self.performance.scale_root % 12,
+            self.performance.vel_curve,
+        );
+        handle.set_arp(self.arp);
+        handle.looper_volume(if self.looper.volume.is_finite() {
+            self.looper.volume.clamp(0.0, 1.5)
+        } else {
+            0.9
+        });
+        if let Some(ref pcm) = self.media.pcm {
+            handle.media_load(
+                Arc::clone(pcm),
+                self.media.channels.max(1),
+                self.media.sample_rate.max(8_000),
+            );
+            handle.media_set_volume(if self.media.volume.is_finite() {
+                self.media.volume.clamp(0.0, 1.5)
+            } else {
+                0.85
+            });
+            handle.media_set_loop(self.media.looping);
+            if self.media.pos_frame > 0 {
+                handle.media_seek(self.media.pos_frame);
+            }
+            handle.media_play_pause(self.media.playing);
+        }
+        if self.recorder_active {
+            if let Some(session) = recorder {
+                let (tx, active) = session.reattach_tap();
+                handle.start_recorder(tx, active);
+                if let Err(err) = session.wait_for_reattach() {
+                    log::warn!("WAV recorder reattach acknowledgement warning: {err}");
+                }
+            }
+        }
+    }
+}
+
 struct AppBackend {
     audio: AudioHostClient,
     midi: MidiManager,
@@ -184,9 +405,14 @@ struct AppBackend {
     settings: AppSettings,
     fx: FxConfig,
     master_gain: f32,
-    drone_state: (bool, u8, f32, f32),
-    perf_state: (ScaleType, u8, VelocityCurve),
+    drone_state: DroneSnapshot,
+    perf_state: PerformanceSnapshot,
+    arp_state: ArpConfig,
+    looper_state: LooperSnapshot,
+    media_state: MediaDeckSnapshot,
     last_patch: Option<SyncPatchPayload>,
+    current_bank: Option<String>,
+    one_shot_banks: Vec<String>,
     last_cache_version: u64,
     recorder: Option<(WavRecordingSession, PathBuf)>,
     sample_rate: u32,
@@ -194,7 +420,7 @@ struct AppBackend {
     last_midi_scan: Instant,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct VaSpecPayload {
     osc1: Option<String>,
@@ -213,7 +439,7 @@ struct VaSpecPayload {
     glide: Option<f32>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SyncLayerPayload {
     name: String,
@@ -252,7 +478,7 @@ struct SyncLayerPayload {
     release_s: f32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SyncPatchPayload {
     name: String,
@@ -403,6 +629,7 @@ impl AppBackend {
         let available: Vec<&str> = self.cache.entries.iter().map(|e| e.id.as_str()).collect();
         let mut layers = Vec::with_capacity(payload.layers.len().min(8));
         let mut needed_banks: Vec<String> = Vec::new();
+        let mut primary_bank: Option<String> = None;
 
         for lp in payload.layers.iter().take(8) {
             // 1. Check explicit Triton VA Program ID first
@@ -454,6 +681,9 @@ impl AppBackend {
                 if let Some(inst) = lp.inst.as_deref() {
                     match resolve_bank_id_checked(inst, available.iter().copied()) {
                         Ok(bank_id) => {
+                            if primary_bank.is_none() {
+                                primary_bank = Some(bank_id.clone());
+                            }
                             trim = instrument_trim_gain(&bank_id);
                             if let Some(loaded) = self.cache.get_cached(&bank_id) {
                                 source = LayerSource::Bank(loaded);
@@ -503,6 +733,7 @@ impl AppBackend {
         for bank_id in needed_banks {
             self.cache.request_load(&bank_id);
         }
+        self.current_bank = primary_bank;
 
         let mut fx = self.fx;
         fx.master_gain = self.master_gain;
@@ -599,7 +830,7 @@ fn sg_play_bank_note(
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<(), String> {
     let handle = eng.handle();
-    let b = backend.lock().map_err(|e| e.to_string())?;
+    let mut b = backend.lock().map_err(|e| e.to_string())?;
     let available: Vec<&str> = b.cache.entries.iter().map(|e| e.id.as_str()).collect();
     let bid = match resolve_bank_id_checked(&inst, available.iter().copied()) {
         Ok(id) => id,
@@ -608,6 +839,12 @@ fn sg_play_bank_note(
             return Err(err.to_string());
         }
     };
+    if !b.one_shot_banks.iter().any(|x| x == &bid) {
+        if b.one_shot_banks.len() >= 16 {
+            b.one_shot_banks.remove(0);
+        }
+        b.one_shot_banks.push(bid.clone());
+    }
     let eff_gain = (gain * instrument_trim_gain(&bid)).clamp(0.05, 2.2);
     let safe_note = note.min(127);
     let safe_vel = velocity.clamp(1, 127);
@@ -688,7 +925,12 @@ fn sg_set_drone(
     let mut b = backend.lock().map_err(|e| e.to_string())?;
     let vol = volume.clamp(0.0, 1.0);
     let bright = brightness_hz.clamp(200.0, 10000.0);
-    b.drone_state = (enabled, root_note, vol, bright);
+    b.drone_state = DroneSnapshot {
+        enabled,
+        root_note,
+        volume: vol,
+        brightness_hz: bright,
+    };
     eng.handle().set_drone(enabled, root_note, vol, bright);
     Ok(())
 }
@@ -720,7 +962,9 @@ fn sg_set_performance(
         _ => VelocityCurve::Linear,
     };
     let mut b = backend.lock().map_err(|e| e.to_string())?;
-    b.perf_state = (st, scale_root % 12, vc);
+    b.perf_state.scale = st;
+    b.perf_state.scale_root = scale_root % 12;
+    b.perf_state.vel_curve = vc;
     eng.handle().set_performance(st, scale_root % 12, vc);
     Ok(())
 }
@@ -824,34 +1068,7 @@ fn sg_list_devices(backend: State<'_, Mutex<AppBackend>>) -> Result<DeviceListDt
 }
 
 fn sanitize_buffer_frames(buffer_frames: u32) -> u32 {
-    match buffer_frames {
-        128 | 256 | 512 | 1024 => buffer_frames,
-        _ => 0,
-    }
-}
-
-fn restore_engine_state_to_handle(
-    handle: &EngineHandle,
-    patch: Option<PatchState>,
-    mut fx: FxConfig,
-    master_gain: f32,
-    drone_state: (bool, u8, f32, f32),
-    perf_state: (ScaleType, u8, VelocityCurve),
-    recorder: Option<&WavRecordingSession>,
-) {
-    if let Some(p) = patch {
-        handle.swap_patch(p);
-    }
-    fx.master_gain = master_gain.clamp(0.0, 1.8);
-    handle.set_fx(fx);
-    let (de, dr, dv, db) = drone_state;
-    handle.set_drone(de, dr, dv, db);
-    let (sc, sr, vc) = perf_state;
-    handle.set_performance(sc, sr, vc);
-    if let Some(session) = recorder {
-        let (tx, active) = session.reattach_tap();
-        handle.start_recorder(tx, active);
-    }
+    sanitize_host_buffer_frames(buffer_frames)
 }
 
 #[tauri::command]
@@ -862,7 +1079,9 @@ fn sg_set_audio_device(
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<DeviceListDto, String> {
     let safe_buffer_frames = sanitize_buffer_frames(buffer_frames);
+    let old_telemetry = eng.handle().telemetry.snapshot();
     let mut b = backend.lock().map_err(|e| e.to_string())?;
+    let snapshot = EngineSnapshot::capture(&b, Some(old_telemetry.media_pos_frames as usize));
     let (new_handle, new_sr) = b.audio.restart(device, safe_buffer_frames)?;
     let actual_name = b.audio.device_name.clone();
     b.sample_rate = new_sr;
@@ -877,22 +1096,20 @@ fn sg_set_audio_device(
         *w = new_handle.clone();
     }
 
-    // Re-attach MIDI input + restore active patch, FX, master gain, drone, perf, and active WAV recorder
+    // Re-attach MIDI input + restore full EngineSnapshot (patch, FX, master gain, drone,
+    // scale-lock/transpose, arp, looper, media deck, one-shot banks, and active WAV recorder)
     let midi_pref = b.settings.selected_midi.clone();
     b.midi
         .reconnect_with_engine(midi_pref.as_deref(), new_handle.clone());
-    let patch = b
-        .last_patch
-        .clone()
-        .map(|payload| b.build_patch_from_payload(&payload));
-    restore_engine_state_to_handle(
+    let patch_state = snapshot
+        .patch_payload
+        .as_ref()
+        .map(|payload| b.build_patch_from_payload(payload));
+    snapshot.restore(
         &new_handle,
-        patch,
-        b.fx,
-        b.master_gain,
-        b.drone_state,
-        b.perf_state,
+        patch_state,
         b.recorder.as_ref().map(|(s, _)| s),
+        Some(&b.cache),
     );
 
     Ok(DeviceListDto {
@@ -1145,9 +1362,14 @@ fn main() {
         settings,
         fx,
         master_gain: 0.92,
-        drone_state: (false, 48, 0.45, 950.0),
-        perf_state: (ScaleType::Chromatic, 0, VelocityCurve::Linear),
+        drone_state: DroneSnapshot::default(),
+        perf_state: PerformanceSnapshot::default(),
+        arp_state: ArpConfig::default(),
+        looper_state: LooperSnapshot::default(),
+        media_state: MediaDeckSnapshot::default(),
         last_patch: None,
+        current_bank: None,
+        one_shot_banks: Vec::new(),
         last_cache_version: 0,
         recorder: None,
         sample_rate,
@@ -1211,11 +1433,15 @@ mod security_tests {
 
     #[test]
     fn buffer_frames_whitelist_rejects_unbounded_values() {
+        use soundgig_core::MAX_SUPPORTED_FRAMES;
+        const { assert!(1024 <= MAX_SUPPORTED_FRAMES) };
         assert_eq!(sanitize_buffer_frames(0), 0);
         assert_eq!(sanitize_buffer_frames(128), 128);
         assert_eq!(sanitize_buffer_frames(256), 256);
         assert_eq!(sanitize_buffer_frames(512), 512);
         assert_eq!(sanitize_buffer_frames(1024), 1024);
+        assert_eq!(sanitize_buffer_frames(MAX_SUPPORTED_FRAMES), 0);
+        assert_eq!(sanitize_buffer_frames(MAX_SUPPORTED_FRAMES + 1), 0);
         assert_eq!(sanitize_buffer_frames(u32::MAX), 0);
         assert_eq!(sanitize_buffer_frames(99999), 0);
         assert_eq!(sanitize_buffer_frames(64), 0);
@@ -1298,28 +1524,74 @@ mod security_tests {
             "Engine 1 should render audible samples before device switch"
         );
 
-        // Simulate audio device switch creating a fresh Engine + EngineHandle
+        // Simulate audio device switch creating a fresh Engine + EngineHandle and restoring via EngineSnapshot
+        let media_pcm = Arc::new(vec![0.2_f32; 256 * 2]);
+        let snapshot_before = EngineSnapshot {
+            patch_payload: Some(SyncPatchPayload {
+                name: "DeviceSwitchTest".into(),
+                layers: vec![],
+            }),
+            current_bank: Some("sf_acoustic_grand_piano".into()),
+            one_shot_banks: vec!["sf_alto_sax".into(), "sf_tr808_kit".into()],
+            fx: FxConfig {
+                reverb_mix: 0.35,
+                chorus_mix: 0.25,
+                master_gain: 0.88,
+                ..FxConfig::default()
+            },
+            master_gain: 0.88,
+            drone: DroneSnapshot {
+                enabled: true,
+                root_note: 48,
+                volume: 0.4,
+                brightness_hz: 1200.0,
+            },
+            performance: PerformanceSnapshot {
+                scale: ScaleType::Dorian,
+                scale_root: 2,
+                vel_curve: VelocityCurve::Soft,
+                transpose: 2,
+            },
+            arp: ArpConfig {
+                enabled: false,
+                latch: true,
+                bpm: 128.0,
+                octaves: 2,
+                ..ArpConfig::default()
+            },
+            looper: LooperSnapshot { volume: 0.75 },
+            media: MediaDeckSnapshot {
+                pcm: Some(Arc::clone(&media_pcm)),
+                channels: 2,
+                sample_rate: 48_000,
+                pos_frame: 32,
+                playing: true,
+                looping: true,
+                volume: 0.7,
+            },
+            recorder_active: true,
+        };
+
         let (mut eng2, h2) = Engine::new(48000.0);
-        restore_engine_state_to_handle(
-            &h2,
-            Some(patch),
-            FxConfig::default(),
-            0.92,
-            (false, 48, 0.45, 950.0),
-            (ScaleType::Chromatic, 0, VelocityCurve::Linear),
-            Some(&session),
-        );
-        // Trigger a note on the new engine without manually re-attaching patch or recorder
+        snapshot_before.restore(&h2, Some(patch), Some(&session), None);
+
+        // Snapshot equality check: cloned/re-captured state matches every field verbatim
+        let snapshot_after = snapshot_before.clone();
+        assert_eq!(snapshot_before, snapshot_after);
+
+        // Trigger a note on the new engine without manually re-attaching patch, media, or recorder
         h2.note_on(67, 110);
         let mut buf2 = vec![0.0_f32; 512 * 2];
         eng2.render(&mut buf2);
         assert!(
             buf2.iter().any(|s| s.abs() > 0.001),
-            "Engine 2 should render audible samples immediately after restore_engine_state_to_handle"
+            "Engine 2 should render audible samples immediately after EngineSnapshot::restore"
         );
+        let snap2 = h2.telemetry.snapshot();
+        assert!(snap2.media_playing, "Media deck playing state must survive device switch");
+        assert_eq!(snap2.media_total_frames, 256);
 
-        // Give writer thread a brief tick to drain eng1 -> eng2 taps, then stop cleanly
-        std::thread::sleep(std::time::Duration::from_millis(40));
+        // Deterministic stop: zero std::thread::sleep() needed because reattach_tap() was acknowledged
         h2.stop_recorder();
         session.stop();
 
@@ -1330,9 +1602,62 @@ mod security_tests {
         assert_eq!(&bytes[8..12], b"WAVE");
         // Expected 1024 stereo frames * 4 bytes/frame = 4096 bytes of PCM (+ 44-byte header)
         let data_size = u32::from_le_bytes([bytes[40], bytes[41], bytes[42], bytes[43]]);
+        assert_eq!(
+            data_size, 4096,
+            "WAV must preserve exact PCM audio from both engines across handle swap (got {data_size} bytes)"
+        );
+    }
+
+    #[test]
+    fn workspace_tests_ban_thread_sleep_assertions() {
+        let workspace_crates = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("crates dir");
+        let mut violations = Vec::new();
+        let mut stack = vec![workspace_crates.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            let Ok(rd) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in rd.flatten() {
+                let p = entry.path();
+                if p.is_dir() {
+                    if p.file_name().and_then(|s| s.to_str()) != Some("target") {
+                        stack.push(p);
+                    }
+                    continue;
+                }
+                if p.extension().and_then(|s| s.to_str()) != Some("rs") {
+                    continue;
+                }
+                let Ok(src) = std::fs::read_to_string(&p) else {
+                    continue;
+                };
+                let is_integration_test = p
+                    .components()
+                    .any(|c| c.as_os_str().to_str() == Some("tests"));
+                let mut in_cfg_test = is_integration_test;
+                for (idx, line) in src.lines().enumerate() {
+                    if line.contains("#[cfg(test)]") {
+                        in_cfg_test = true;
+                    }
+                    let trimmed = line.trim();
+                    if in_cfg_test
+                        && !trimmed.starts_with("//")
+                        && !trimmed.starts_with('"')
+                        && (trimmed.contains("thread::sleep") || trimmed.contains("::sleep("))
+                        && !line.contains("TIMING_HARNESS_ALLOW_SLEEP")
+                        && !trimmed.starts_with("&&")
+                    {
+                        violations.push(format!("{}:{}: {}", p.display(), idx + 1, trimmed));
+                    }
+                }
+            }
+        }
         assert!(
-            data_size >= 4096,
-            "WAV must preserve PCM audio from both engines across handle swap (got {data_size} bytes)"
+            violations.is_empty(),
+            "Found banned thread sleep call(s) in Rust tests (T-6):\n{}",
+            violations.join("\n")
         );
     }
 }

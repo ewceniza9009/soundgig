@@ -62,10 +62,7 @@ pub fn start_audio_output(
 
     let sample_rate = supported.sample_rate().0;
     let channels = supported.channels().max(2);
-    let safe_frames = match buffer_frames {
-        128 | 256 | 512 | 1024 => buffer_frames,
-        _ => 0,
-    };
+    let safe_frames = soundgig_core::sanitize_host_buffer_frames(buffer_frames);
     let mut config: StreamConfig = supported.config();
     config.channels = channels;
     // Use WASAPI native Default period when safe_frames == 0 to avoid chopping/underruns

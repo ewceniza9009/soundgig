@@ -14,6 +14,26 @@ use std::sync::Arc;
 
 pub const MAX_LAYERS: usize = 8;
 
+/// Single source of truth for maximum stereo frames allowed in a single audio render call
+/// across FFI (`soundgig-ffi`), Tauri desktop (`sanitize_buffer_frames`), and Android Oboe.
+pub const MAX_SUPPORTED_FRAMES: u32 = 16_384;
+
+/// Allowed fixed desktop host buffer sizes (0 means WASAPI/OS native default period).
+pub const SUPPORTED_HOST_BUFFER_FRAMES: [u32; 4] = [128, 256, 512, 1024];
+
+/// Validates a requested host buffer frame count against the shared whitelist and `MAX_SUPPORTED_FRAMES`.
+/// Returns `0` (native auto/default) for any unsupported or out-of-range value.
+#[inline]
+pub const fn sanitize_host_buffer_frames(buffer_frames: u32) -> u32 {
+    if buffer_frames > MAX_SUPPORTED_FRAMES {
+        return 0;
+    }
+    match buffer_frames {
+        128 | 256 | 512 | 1024 => buffer_frames,
+        _ => 0,
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum LayerSource {
     None,
@@ -150,6 +170,10 @@ pub enum DeferredDrop {
     Bank(Arc<LoadedBank>),
     SamplePcm(Arc<Vec<i16>>),
     MediaPcm(Arc<Vec<f32>>),
+    RecorderTap {
+        tx: Option<Producer<f32>>,
+        active: Option<Arc<AtomicBool>>,
+    },
 }
 
 #[derive(Debug)]
@@ -310,6 +334,8 @@ impl EngineHandle {
     }
 
     pub fn note_on(&self, note: u8, velocity: u8) {
+        let note = note.min(127);
+        let velocity = velocity.min(127);
         if velocity == 0 {
             self.note_off(note);
         } else {
@@ -318,7 +344,7 @@ impl EngineHandle {
     }
 
     pub fn note_off(&self, note: u8) {
-        self.send(EngineCommand::NoteOff { note });
+        self.send(EngineCommand::NoteOff { note: note.min(127) });
     }
 
     pub fn sustain(&self, down: bool) {
@@ -583,6 +609,14 @@ pub struct Engine {
 
 impl Engine {
     pub fn new(sample_rate: f32) -> (Self, EngineHandle) {
+        let sample_rate = if sample_rate.is_finite() {
+            sample_rate.clamp(
+                crate::sgig::MIN_SAMPLE_RATE as f32,
+                crate::sgig::MAX_SAMPLE_RATE as f32,
+            )
+        } else {
+            48_000.0
+        };
         let (tx, rx) = RingBuffer::new(2048);
         let (midi_tx, midi_rx) = RingBuffer::new(1024);
         let (garbage_tx, garbage_rx) = RingBuffer::new(2048);
@@ -949,10 +983,19 @@ impl Engine {
                 self.looper.volume = v.clamp(0.0, 1.5);
             }
             EngineCommand::StartRecorder { tx, active } => {
-                self.recorder.set_tap(tx, active);
+                let (old_tx, old_active) = self.recorder.set_tap(tx, active);
+                self.defer_drop(DeferredDrop::RecorderTap {
+                    tx: old_tx,
+                    active: Some(old_active),
+                });
             }
             EngineCommand::StopRecorder => {
-                self.recorder.stop();
+                if let Some(old_tx) = self.recorder.stop() {
+                    self.defer_drop(DeferredDrop::RecorderTap {
+                        tx: Some(old_tx),
+                        active: None,
+                    });
+                }
             }
             EngineCommand::MediaLoad {
                 pcm,

@@ -37,7 +37,7 @@ impl ArpDivision {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ArpConfig {
     pub enabled: bool,
     pub latch: bool,
@@ -84,7 +84,7 @@ impl Arpeggiator {
         Self {
             sample_rate,
             cfg: ArpConfig::default(),
-            held_notes: Vec::with_capacity(32),
+            held_notes: Vec::with_capacity(128),
             physically_held: [false; 128],
             step_index: 0,
             up_dir: true,
@@ -107,6 +107,8 @@ impl Arpeggiator {
     }
 
     pub fn note_on(&mut self, note: u8, velocity: u8) {
+        let note = note.min(127);
+        let velocity = velocity.min(127);
         if self.cfg.latch && self.physically_held.iter().all(|&h| !h) {
             // New chord in latch mode replaces previous latched chord
             self.held_notes.clear();
@@ -115,13 +117,15 @@ impl Arpeggiator {
         self.physically_held[note as usize] = true;
         if let Some(entry) = self.held_notes.iter_mut().find(|(n, _)| *n == note) {
             entry.1 = velocity;
-        } else {
+        } else if self.held_notes.len() < self.held_notes.capacity() {
             self.held_notes.push((note, velocity));
-            self.held_notes.sort_by_key(|(n, _)| *n);
+            // sort_unstable_by_key is strictly in-place (zero heap allocation on RT thread)
+            self.held_notes.sort_unstable_by_key(|(n, _)| *n);
         }
     }
 
     pub fn note_off(&mut self, note: u8) -> Option<u8> {
+        let note = note.min(127);
         self.physically_held[note as usize] = false;
         if !self.cfg.latch {
             self.held_notes.retain(|(n, _)| *n != note);
