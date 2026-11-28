@@ -25,7 +25,7 @@
 /dist-windows/
 /dist-apk/
 /dist-release/
-/dist-release-*/
+/untracked/
 *.apk
 *.exe
 *.7z
@@ -43,5 +43,3 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Local review notes
-/REVIEW_AUDIT_STATUS_v2.1.0.6.md
