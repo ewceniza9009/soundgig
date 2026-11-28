@@ -608,6 +608,7 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
         resolved_ids.push(None);
     }
 
+    let mut all_banks_loaded = true;
     let mut layers = Vec::with_capacity(payload.layers.len().min(8));
     for (idx, lp) in payload.layers.iter().take(8).enumerate() {
         let mut source = LayerSource::None;
@@ -657,6 +658,8 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
                 trim = instrument_trim_gain(bank_id);
                 if let Some(loaded) = load_or_cache_bank(sg, bank_id, dir_path, &active_ids) {
                     source = LayerSource::Bank(loaded);
+                } else {
+                    all_banks_loaded = false;
                 }
             }
         }
@@ -691,7 +694,7 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
         layers,
         fx,
     });
-    true
+    all_banks_loaded
 }
 
 /// Trigger one-shot SFX / Sax / Drum / Percussion `.sgig` bank note (with auto-release safety).
@@ -841,7 +844,14 @@ fn load_or_cache_bank(
     }
 
     let file_path = dir_path.join(format!("{bank_id}.sgig"));
-    let loaded = load_sgig_file(&file_path).ok()?;
+    let loaded = match load_sgig_file(&file_path) {
+        Ok(b) => b,
+        Err(_) => {
+            // Auto-heal: remove any truncated/corrupt .sgig file on disk so Kotlin re-extracts a clean copy
+            let _ = std::fs::remove_file(&file_path);
+            return None;
+        }
+    };
     let bytes: usize = loaded
         .samples
         .iter()
@@ -1056,6 +1066,85 @@ mod tests {
             soundgig_engine_render(eng, out.as_mut_ptr(), 256);
             soundgig_get_telemetry(eng, &mut voices, &mut pl, &mut pr);
             assert_eq!(voices, 0);
+
+            soundgig_engine_destroy(eng);
+        }
+    }
+
+    #[test]
+    fn android_resolve_and_render_audible_guitar_sax_and_combi_patches() {
+        let banks_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../android/app/src/main/assets/banks");
+        let csv: String = std::fs::read_dir(&banks_dir)
+            .expect("read android banks")
+            .flatten()
+            .filter_map(|e| {
+                let p = e.path();
+                if p.extension().and_then(|s| s.to_str()) == Some("sgig") {
+                    p.file_stem().and_then(|s| s.to_str()).map(|s| s.to_string())
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        assert!(csv.split(',').count() >= 340);
+
+        let dir_c = CString::new(banks_dir.to_string_lossy().as_ref()).unwrap();
+        let csv_c = CString::new(csv).unwrap();
+
+        let single_insts = [
+            "electric_guitar_clean",
+            "acoustic_guitar_nylon",
+            "acoustic_guitar_steel",
+            "distortion_guitar",
+            "overdriven_guitar",
+            "eos_jazz_guitar",
+            "juno_jazz_guitar",
+            "alto_sax",
+            "tenor_sax",
+            "soprano_sax",
+            "sax_genuine_solo",
+            "sax_sensual",
+            "sax_blues_growl",
+            "sax_funk_stab",
+            "sax_fall",
+            "sax_scoop",
+            "m1_fretless",
+            "m1_kalimba",
+            "m1_ooh_ahh",
+            "m1_pan_flute",
+            "m1_symphonic",
+            "crystal_chimes",
+            "dub_horn",
+            "nature_birds",
+            "sy_surf_pluck_c4",
+        ];
+
+        unsafe {
+            let eng = soundgig_engine_create(48000.0);
+            soundgig_register_available_banks(eng, csv_c.as_ptr());
+
+            let mut out = vec![0.0_f32; 1024 * 2];
+            for inst in single_insts {
+                let payload = format!(
+                    r#"{{"name":"{inst}","layers":[{{"name":"{inst}","inst":"{inst}","vaProgId":null,"vaSpec":null,"enabled":true,"mute":false,"solo":false,"gain":0.95,"pan":0,"oct":0,"keyLow":0,"keyHigh":127,"velLow":1,"velHigh":127,"sustainEnabled":true,"fxBypass":false,"cutoffHz":18000,"attackS":0.004,"releaseS":0.34}}]}}"#
+                );
+                let p_c = CString::new(payload).unwrap();
+                let mut buf = [0u8; 512];
+                let n = soundgig_resolve_patch_banks(eng, p_c.as_ptr(), buf.as_mut_ptr(), buf.len());
+                assert!(n > 0, "Expected resolved bank for {inst}");
+
+                assert!(
+                    soundgig_sync_studio_patch(eng, p_c.as_ptr(), dir_c.as_ptr()),
+                    "sync_studio_patch failed for {inst}"
+                );
+                soundgig_panic(eng);
+                soundgig_note_on(eng, 60, 105);
+                soundgig_engine_render(eng, out.as_mut_ptr(), 1024);
+                let rms = (out.iter().map(|x| x * x).sum::<f32>() / out.len() as f32).sqrt();
+                assert!(rms > 0.0005, "Patch {inst} rendered SILENT (rms={rms})!");
+            }
 
             soundgig_engine_destroy(eng);
         }

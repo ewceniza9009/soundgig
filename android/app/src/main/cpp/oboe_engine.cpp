@@ -8,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
+#include <string>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "SOUNDGIG_OBOE", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "SOUNDGIG_OBOE", __VA_ARGS__)
@@ -99,6 +100,9 @@ public:
         {
             std::unique_lock<std::shared_mutex> elock(mEngineLock);
             mEngine = soundgig_engine_create(static_cast<float>(mSampleRate));
+            if (mEngine && !mAvailableBanksCsv.empty()) {
+                soundgig_register_available_banks(mEngine, mAvailableBanksCsv.c_str());
+            }
         }
 
         r = mStream->requestStart();
@@ -153,6 +157,13 @@ public:
     uint32_t renderUs() const { return mRenderUs.load(std::memory_order_relaxed); }
     SgEngine* engine() const { return mEngine; }
     std::shared_mutex& engineLock() { return mEngineLock; }
+    void setAvailableBanksCsv(const char* csv) {
+        std::unique_lock<std::shared_mutex> elock(mEngineLock);
+        mAvailableBanksCsv = csv ? csv : "";
+        if (mEngine && !mAvailableBanksCsv.empty()) {
+            soundgig_register_available_banks(mEngine, mAvailableBanksCsv.c_str());
+        }
+    }
 
 private:
     void stopLocked() {
@@ -172,6 +183,7 @@ private:
     std::shared_mutex mEngineLock;
     std::shared_ptr<oboe::AudioStream> mStream;
     SgEngine* mEngine = nullptr;
+    std::string mAvailableBanksCsv;
     int32_t mSampleRate = 48000;
     int32_t mBufferFrames = 192;
     bool mIsAAudio = true;
@@ -336,11 +348,8 @@ Java_com_soundgig_app_NativeAudio_swapPatchJson(
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_registerAvailableBanks(JNIEnv* env, jobject, jstring csv) {
-    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
-    auto* eng = gOboe.engine();
-    if (!eng) return;
     const char* s = env->GetStringUTFChars(csv, nullptr);
-    soundgig_register_available_banks(eng, s);
+    gOboe.setAvailableBanksCsv(s);
     env->ReleaseStringUTFChars(csv, s);
 }
 

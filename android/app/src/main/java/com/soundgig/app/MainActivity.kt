@@ -149,15 +149,24 @@ class MainActivity : ComponentActivity() {
                         val next = pendingPatchJson.getAndSet(null) ?: break
                         // Lazy on-demand extract ONLY the 1-4 .sgig files needed by this patch (0ms once on disk)
                         val neededCsv = NativeAudio.resolveBanksForPatch(next)
-                        if (neededCsv.isNotEmpty()) {
-                            for (bankId in neededCsv.split(',')) {
-                                // Abort early if user already tapped another patch
-                                if (pendingPatchJson.get() != null) break
-                                NativeAudio.ensureBankExtracted(applicationContext, banksDir, bankId)
-                            }
+                        val neededList = if (neededCsv.isNotEmpty()) neededCsv.split(',').filter { it.isNotBlank() } else emptyList()
+                        for (bankId in neededList) {
+                            // Abort early if user already tapped another patch
+                            if (pendingPatchJson.get() != null) break
+                            NativeAudio.ensureBankExtracted(applicationContext, banksDir, bankId, force = false)
                         }
                         if (pendingPatchJson.get() == null) {
-                            NativeAudio.syncStudioPatch(next, banksDir.absolutePath)
+                            val ok = NativeAudio.syncStudioPatch(next, banksDir.absolutePath)
+                            // Self-heal: if any bank was corrupt/missing on disk, force re-extract and retry once
+                            if (!ok && pendingPatchJson.get() == null && neededList.isNotEmpty()) {
+                                for (bankId in neededList) {
+                                    if (pendingPatchJson.get() != null) break
+                                    NativeAudio.ensureBankExtracted(applicationContext, banksDir, bankId, force = true)
+                                }
+                                if (pendingPatchJson.get() == null) {
+                                    NativeAudio.syncStudioPatch(next, banksDir.absolutePath)
+                                }
+                            }
                         }
                     }
                 } finally {
@@ -292,9 +301,13 @@ class MainActivity : ComponentActivity() {
                         sfxExec.execute {
                             val bankId = NativeAudio.resolveBankForInst(inst)
                             if (bankId.isNotEmpty()) {
-                                NativeAudio.ensureBankExtracted(applicationContext, banksDir, bankId)
+                                NativeAudio.ensureBankExtracted(applicationContext, banksDir, bankId, force = false)
                             }
-                            NativeAudio.playBankNote(inst, note, vel, gain, banksDir.absolutePath)
+                            val ok = NativeAudio.playBankNote(inst, note, vel, gain, banksDir.absolutePath)
+                            if (!ok && bankId.isNotEmpty()) {
+                                NativeAudio.ensureBankExtracted(applicationContext, banksDir, bankId, force = true)
+                                NativeAudio.playBankNote(inst, note, vel, gain, banksDir.absolutePath)
+                            }
                         }
                     }
                     "null"

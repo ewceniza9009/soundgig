@@ -57,12 +57,20 @@ object NativeAudio {
     external fun looperState(): Int
 
     /**
-     * Pure lazy on-demand bank setup: registers all 342 bank IDs in Rust once (zero `read_dir` on switch)
-     * and extracts ONLY the 4 flagship banks on first launch—NEVER floods flash storage with 2.36 GB of writes!
+     * Pure lazy on-demand bank setup:
+     * - Uses a fresh clean versioned directory (`filesDir/banks_v3`) so truncated/corrupt files left
+     *   behind by older crashed APKs can NEVER mute patches, and deletes legacy `filesDir/banks` in background.
+     * - Registers all 344 bank IDs into C++/Rust (persisted across Oboe stream restarts).
      */
     fun initBanksLazy(context: Context): File {
-        val dir = File(context.filesDir, "banks")
+        val dir = File(context.filesDir, "banks_v3")
         if (!dir.exists()) dir.mkdirs()
+
+        // Clean up legacy `filesDir/banks` directory asynchronously to reclaim storage & remove corrupt files
+        val legacyDir = File(context.filesDir, "banks")
+        if (legacyDir.exists()) {
+            Thread { runCatching { legacyDir.deleteRecursively() } }.start()
+        }
 
         val assetList = context.assets.list("banks") ?: emptyArray()
         val csv = assetList
@@ -75,22 +83,36 @@ object NativeAudio {
     }
 
     /**
-     * Extracts a single `.sgig` bank from APK assets on-demand if not yet present in `filesDir/banks`.
-     * Instant (0ms) once cached on disk.
+     * Extracts a single `.sgig` bank from APK assets on-demand with atomic write + `SGIG0001` magic check.
+     * Instant (0ms) once validly cached on disk.
      */
-    fun ensureBankExtracted(context: Context, dir: File, bankId: String) {
-        if (bankId.isBlank()) return
+    fun ensureBankExtracted(context: Context, dir: File, bankId: String, force: Boolean = false): Boolean {
+        if (bankId.isBlank()) return false
         val fileName = if (bankId.endsWith(".sgig")) bankId else "$bankId.sgig"
         val outFile = File(dir, fileName)
-        if (outFile.exists() && outFile.length() > 0) return
-        runCatching {
+        if (!force && outFile.exists() && outFile.length() > 32) {
+            return true
+        }
+        return runCatching {
+            if (!dir.exists()) dir.mkdirs()
             val tmp = File(dir, "$fileName.tmp")
+            if (tmp.exists()) tmp.delete()
+            var copied = 0L
             context.assets.open("banks/$fileName").use { input ->
                 tmp.outputStream().buffered(65536).use { output ->
-                    input.copyTo(output, 65536)
+                    copied = input.copyTo(output, 65536)
                 }
             }
-            tmp.renameTo(outFile)
-        }
+            if (copied <= 32L) {
+                tmp.delete()
+                return@runCatching false
+            }
+            if (outFile.exists()) outFile.delete()
+            if (!tmp.renameTo(outFile)) {
+                tmp.copyTo(outFile, overwrite = true)
+                tmp.delete()
+            }
+            outFile.exists() && outFile.length() == copied
+        }.getOrDefault(false)
     }
 }

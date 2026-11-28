@@ -1247,7 +1247,36 @@ pub fn resolve_bank_id<'a>(
         ("fx_cinema_braam", "sf_fx_boom_r"),
         ("fx_downlifter", "sf_fx_ghost_r"),
         ("fx_sub_drop", "sf_fx_boom_r"),
-        ("noise_riser", "sf_fx_mystic_r"),
+        ("noise_riser", "sf_fx_ghost_r"),
+        // Complete HD_SOUNDBANKS / M1 / Nature / FX / Synthesizer You coverage (zero silent IDs)
+        ("crystal_chimes", "sf_x5d_ice_bells"),
+        ("dub_horn", "sf_brass_section"),
+        ("dub_siren", "sf_x5d_megatron"),
+        ("fx_alien", "sf_fx_ghost_r"),
+        ("fx_bionic", "sf_fx_static_r"),
+        ("fx_laser", "sf_fx_ghost_r"),
+        ("laser_zap", "sf_fx_ghost_r"),
+        ("fx_scratch", "sf_fx_static_r"),
+        ("fx_sub_resonator", "sf_fx_boom_r"),
+        ("fx_subboom", "sf_fx_boom_r"),
+        ("sub_boom", "sf_fx_boom_r"),
+        ("m1_fretless", "sf_acoustic_bass"),
+        ("m1_kalimba", "juno_kalimba_lofi"),
+        ("m1_ooh_ahh", "sf_choir_aahs"),
+        ("m1_pan_flute", "sf_flute"),
+        ("m1_symphonic", "sf_string_ensemble_1"),
+        ("nature_birds", "sf_bird_tweet"),
+        ("nature_ocean", "sf_seashore"),
+        ("nature_rain", "sf_seashore"),
+        ("nature_wind", "sf_seashore"),
+        ("nature_thunder", "sf_thunder_clap"),
+        ("spring_splash", "sf_acoustic_guitar_steel"),
+        ("sy_surf_spring", "sf_acoustic_guitar_steel"),
+        ("sy_surf_pluck_c4", "sf_electric_guitar_clean"),
+        ("sy_chorus_swell", "sf_roland_sc55_warm_pad"),
+        ("sy_gated_snare_1", "bank_mth_std1"),
+        ("sy_kick_punch", "bank_mth_std1"),
+        ("sy_tape_drop", "sf_fx_static_r"),
     ];
 
     for &(from, to) in exact {
@@ -1291,21 +1320,32 @@ pub fn resolve_bank_id<'a>(
         "sf_electric_guitar_clean"
     } else if lower.contains("bass") {
         "sf_acoustic_bass"
-    } else if lower.contains("bell") || lower.contains("vibe") {
+    } else if lower.contains("bell") || lower.contains("vibe") || lower.contains("chime") || lower.contains("kalimba") {
         "sf_vibraphone"
-    } else if lower.contains("choir") || lower.contains("vox") {
+    } else if lower.contains("flute") || lower.contains("whistle") || lower.contains("ocarina") {
+        "sf_flute"
+    } else if lower.contains("choir") || lower.contains("vox") || lower.contains("ooh") {
         "sf_choir_aahs"
+    } else if lower.contains("drum") || lower.contains("kick") || lower.contains("snare") || lower.contains("perc") || lower.contains("taiko") {
+        "bank_mth_std1"
+    } else if lower.contains("horn") || lower.contains("trumpet") || lower.contains("trombone") {
+        "sf_brass_section"
+    } else if lower.contains("fx") || lower.contains("siren") || lower.contains("laser") || lower.contains("boom") {
+        "sf_fx_boom_r"
     } else if lower.contains("lead") || lower.contains("saw") || lower.contains("synth") {
         "sf_x5d_layersynth"
     } else {
-        ""
+        "sf_acoustic_grand_piano"
     };
     if !alias.is_empty() {
         if let Some(&hit) = all.iter().find(|&&id| id == alias) {
             return Some(hit.to_string());
         }
     }
-    None
+    all.iter()
+        .find(|&&id| id == "sf_acoustic_grand_piano")
+        .or_else(|| all.first())
+        .map(|&s| s.to_string())
 }
 
 #[cfg(test)]
