@@ -373,8 +373,22 @@ export class ChannelDspModal {
     const grVal = overlay.querySelector("#comp-val-gr");
     const outVal = overlay.querySelector("#comp-val-out");
 
-    const updateMeters = () => {
+    let lastMeterAt = 0;
+    let lastInH = "";
+    let lastGrH = "";
+    let lastOutH = "";
+    let lastInT = "";
+    let lastGrT = "";
+    let lastOutT = "";
+
+    const updateMeters = (now) => {
       if (!this._activeModal || !document.body.contains(overlay)) return;
+      if (document.hidden || now - lastMeterAt < 50) {
+        this._rafId = requestAnimationFrame(updateMeters);
+        return;
+      }
+      lastMeterAt = now;
+
       if (layer && layer.activityLevel > 0) {
         const elapsedMs = Date.now() - (layer._activityTime || 0);
         if (elapsedMs > 80) {
@@ -390,13 +404,19 @@ export class ChannelDspModal {
       const grDb = Math.max(liveGr, calcGr);
       const outPct = Math.min(100, Math.max(0, inPct - grDb * 3.5));
 
-      if (inBar) inBar.style.height = `${inPct}%`;
-      if (grBar) grBar.style.height = `${Math.min(100, grDb * 8)}%`;
-      if (outBar) outBar.style.height = `${outPct}%`;
+      const inH = `${inPct.toFixed(1)}%`;
+      const grH = `${Math.min(100, grDb * 8).toFixed(1)}%`;
+      const outH = `${outPct.toFixed(1)}%`;
+      if (inBar && lastInH !== inH) { lastInH = inH; inBar.style.height = inH; }
+      if (grBar && lastGrH !== grH) { lastGrH = grH; grBar.style.height = grH; }
+      if (outBar && lastOutH !== outH) { lastOutH = outH; outBar.style.height = outH; }
 
-      if (inVal) inVal.innerText = inPct > 2 ? `${(-36 + (inPct * 0.36)).toFixed(1)}` : "-inf";
-      if (grVal) grVal.innerText = grDb > 0.1 ? `-${grDb.toFixed(1)}` : "0.0";
-      if (outVal) outVal.innerText = outPct > 2 ? `${(-36 + (outPct * 0.36)).toFixed(1)}` : "-inf";
+      const inT = inPct > 2 ? `${(-36 + (inPct * 0.36)).toFixed(1)}` : "-inf";
+      const grT = grDb > 0.1 ? `-${grDb.toFixed(1)}` : "0.0";
+      const outT = outPct > 2 ? `${(-36 + (outPct * 0.36)).toFixed(1)}` : "-inf";
+      if (inVal && lastInT !== inT) { lastInT = inT; inVal.textContent = inT; }
+      if (grVal && lastGrT !== grT) { lastGrT = grT; grVal.textContent = grT; }
+      if (outVal && lastOutT !== outT) { lastOutT = outT; outVal.textContent = outT; }
 
       this._rafId = requestAnimationFrame(updateMeters);
     };

@@ -186,7 +186,8 @@ fn decode_bytes(bytes: Vec<u8>, ext: &str) -> Result<DecodedAudio, String> {
             let remain_frames = all_samples.len() / ch;
             let fade_len = 16usize.min(remain_frames);
             for i in 0..fade_len {
-                let factor = 0.5 * (1.0 - (i as f32 / fade_len as f32 * std::f32::consts::PI).cos());
+                let factor =
+                    0.5 * (1.0 - (i as f32 / fade_len as f32 * std::f32::consts::PI).cos());
                 for c in 0..ch {
                     all_samples[i * ch + c] *= factor;
                 }
@@ -408,7 +409,9 @@ fn configure_sustain_loop(
         }
     }
 
-    let target_end = frames.saturating_sub((sr * 5) / 100).min((frames * 85) / 100);
+    let target_end = frames
+        .saturating_sub((sr * 5) / 100)
+        .min((frames * 85) / 100);
     if target_end <= start_frame + best_period * 2 {
         return (None, None);
     }
@@ -492,7 +495,10 @@ fn note_name_to_midi(stem: &str) -> Option<u8> {
         }
     }
     // 2. "N<midi>" pattern (e.g. "N0.flac" in rx7_drums)
-    if let Some(rest) = trimmed.strip_prefix('N').or_else(|| trimmed.strip_prefix('n')) {
+    if let Some(rest) = trimmed
+        .strip_prefix('N')
+        .or_else(|| trimmed.strip_prefix('n'))
+    {
         if let Ok(m) = rest.parse::<u8>() {
             if m <= 127 {
                 return Some(m);
@@ -601,8 +607,12 @@ fn pack_soundfont_bin(json_path: &Path, out_dir: &Path) -> Result<(), String> {
         }
         let slice = pack_bytes[s.o..s.o + s.l].to_vec();
         if let Ok(mut dec) = decode_bytes(slice, "mp3") {
-            let (loop_start, loop_end) =
-                configure_sustain_loop(&mut dec.pcm, dec.channels as usize, dec.sample_rate, &sf.id);
+            let (loop_start, loop_end) = configure_sustain_loop(
+                &mut dec.pcm,
+                dec.channels as usize,
+                dec.sample_rate,
+                &sf.id,
+            );
             let encoded = encode_pcm16(&dec.pcm);
             entries.push(SampleEntryMeta {
                 name: s.n.clone(),
@@ -652,7 +662,10 @@ fn pack_folder_bank(
         .filter_map(|e| e.ok().map(|x| x.path()))
         .filter(|p| {
             matches!(
-                p.extension().and_then(|e| e.to_str()).map(|s| s.to_lowercase()).as_deref(),
+                p.extension()
+                    .and_then(|e| e.to_str())
+                    .map(|s| s.to_lowercase())
+                    .as_deref(),
                 Some("flac" | "mp3" | "wav")
             )
         })
@@ -671,7 +684,10 @@ fn pack_folder_bank(
             .and_then(|e| e.to_str())
             .unwrap_or("flac")
             .to_lowercase();
-        let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or("sample");
+        let stem = file
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("sample");
         let bytes = match fs::read(file) {
             Ok(b) => b,
             Err(_) => continue,
@@ -831,57 +847,297 @@ fn pack_anchor_map_bank(
 }
 
 const ANIMAL_EDM_MANIFEST: &[(&str, &str, &str, u8)] = &[
-    ("animal_drop_pluck_1", "Stadium Drop Pluck 1", "animal_shot_001.flac", 72),
-    ("animal_festival_lead_1", "Stadium Festival Lead 1", "animal_shot_002.flac", 72),
-    ("animal_dutch_pluck", "Stadium Dutch Drop Pluck", "animal_shot_003.flac", 72),
-    ("animal_anthem_drone", "Stadium Anthem Drone Lead", "animal_shot_005.flac", 48),
-    ("animal_punch_bass_1", "Stadium Punchy Synth Bass 1", "animal_shot_004.flac", 48),
-    ("animal_bounce_lead", "Stadium Bounce Drop Lead", "animal_shot_007.flac", 72),
-    ("animal_sub_drop_bass_1", "Stadium Sub Drop Bass 1", "animal_shot_008.flac", 36),
-    ("animal_club_bass_pluck", "Stadium Club Bass Pluck", "animal_shot_009.flac", 48),
-    ("animal_punch_bass_2", "Stadium Punchy Synth Bass 2", "animal_shot_010.flac", 48),
-    ("animal_deep_club_bass", "Stadium Deep Club Bass", "animal_shot_011.flac", 48),
-    ("animal_festival_lead_2", "Stadium Festival Lead 2", "animal_shot_012.flac", 72),
-    ("animal_mid_anthem_stab", "Stadium Mid Anthem Stab", "animal_shot_013.flac", 60),
-    ("animal_power_saw", "Stadium Power Saw Lead", "animal_shot_014.flac", 60),
-    ("animal_sub_drop_bass_2", "Stadium Sub Drop Bass 2", "animal_shot_015.flac", 36),
-    ("animal_garrix_pluck", "Stadium Modern Drop Pluck", "animal_shot_016.flac", 72),
-    ("animal_heavy_sub_bass", "Stadium Heavy Sub Bass", "animal_shot_017.flac", 36),
-    ("animal_anthem_lead_c4", "Stadium Anthem Lead C4", "animal_shot_018.flac", 60),
-    ("animal_stadium_saw", "Stadium Mainstage Saw", "animal_shot_019.flac", 60),
-    ("animal_attack_bass", "Stadium Attack Bass Pluck", "animal_shot_020.flac", 48),
-    ("animal_sub_boom_bass", "Stadium Sub Boom Bass", "animal_shot_021.flac", 36),
-    ("animal_sharp_pluck", "Stadium Sharp Drop Pluck", "animal_shot_022.flac", 72),
-    ("animal_saw_bass", "Stadium Saw Bass Drop", "animal_shot_023.flac", 48),
-    ("animal_screamer_lead", "Stadium Screamer Lead", "animal_shot_024.flac", 72),
-    ("animal_electro_bass", "Stadium Electro Bass", "animal_shot_025.flac", 48),
-    ("animal_dirty_dutch_bass", "Stadium Dirty Dutch Bass", "animal_shot_026.flac", 48),
-    ("animal_low_sub_pulse", "Stadium Low Sub Pulse", "animal_shot_027.flac", 36),
-    ("animal_staccato_pluck", "Stadium Staccato Pluck", "animal_shot_028.flac", 72),
-    ("animal_rave_stab", "Stadium Rave Drop Stab", "animal_shot_029.flac", 72),
-    ("animal_club_sub_boom", "Stadium Club Sub Boom", "animal_shot_030.flac", 36),
-    ("animal_monster_sub", "Stadium Monster Sub Drop", "animal_shot_032.flac", 36),
-    ("animal_high_whistle_lead", "Stadium High Whistle Lead", "animal_shot_033.flac", 84),
-    ("animal_groove_bass", "Stadium Groove Bass Pluck", "animal_shot_034.flac", 48),
-    ("animal_sub_impact_bass", "Stadium Sub Impact Bass", "animal_shot_035.flac", 36),
-    ("animal_fx_riser_1", "Stadium 128BPM Noise Riser", "animal_fx_riser_1.flac", 60),
-    ("animal_fx_downlifter_1", "Stadium Drop Downlifter", "animal_fx_downlifter_1.flac", 60),
-    ("animal_fx_impact_1", "Stadium Big Room Impact", "animal_fx_impact_1.flac", 60),
+    (
+        "animal_drop_pluck_1",
+        "Stadium Drop Pluck 1",
+        "animal_shot_001.flac",
+        72,
+    ),
+    (
+        "animal_festival_lead_1",
+        "Stadium Festival Lead 1",
+        "animal_shot_002.flac",
+        72,
+    ),
+    (
+        "animal_dutch_pluck",
+        "Stadium Dutch Drop Pluck",
+        "animal_shot_003.flac",
+        72,
+    ),
+    (
+        "animal_anthem_drone",
+        "Stadium Anthem Drone Lead",
+        "animal_shot_005.flac",
+        48,
+    ),
+    (
+        "animal_punch_bass_1",
+        "Stadium Punchy Synth Bass 1",
+        "animal_shot_004.flac",
+        48,
+    ),
+    (
+        "animal_bounce_lead",
+        "Stadium Bounce Drop Lead",
+        "animal_shot_007.flac",
+        72,
+    ),
+    (
+        "animal_sub_drop_bass_1",
+        "Stadium Sub Drop Bass 1",
+        "animal_shot_008.flac",
+        36,
+    ),
+    (
+        "animal_club_bass_pluck",
+        "Stadium Club Bass Pluck",
+        "animal_shot_009.flac",
+        48,
+    ),
+    (
+        "animal_punch_bass_2",
+        "Stadium Punchy Synth Bass 2",
+        "animal_shot_010.flac",
+        48,
+    ),
+    (
+        "animal_deep_club_bass",
+        "Stadium Deep Club Bass",
+        "animal_shot_011.flac",
+        48,
+    ),
+    (
+        "animal_festival_lead_2",
+        "Stadium Festival Lead 2",
+        "animal_shot_012.flac",
+        72,
+    ),
+    (
+        "animal_mid_anthem_stab",
+        "Stadium Mid Anthem Stab",
+        "animal_shot_013.flac",
+        60,
+    ),
+    (
+        "animal_power_saw",
+        "Stadium Power Saw Lead",
+        "animal_shot_014.flac",
+        60,
+    ),
+    (
+        "animal_sub_drop_bass_2",
+        "Stadium Sub Drop Bass 2",
+        "animal_shot_015.flac",
+        36,
+    ),
+    (
+        "animal_garrix_pluck",
+        "Stadium Modern Drop Pluck",
+        "animal_shot_016.flac",
+        72,
+    ),
+    (
+        "animal_heavy_sub_bass",
+        "Stadium Heavy Sub Bass",
+        "animal_shot_017.flac",
+        36,
+    ),
+    (
+        "animal_anthem_lead_c4",
+        "Stadium Anthem Lead C4",
+        "animal_shot_018.flac",
+        60,
+    ),
+    (
+        "animal_stadium_saw",
+        "Stadium Mainstage Saw",
+        "animal_shot_019.flac",
+        60,
+    ),
+    (
+        "animal_attack_bass",
+        "Stadium Attack Bass Pluck",
+        "animal_shot_020.flac",
+        48,
+    ),
+    (
+        "animal_sub_boom_bass",
+        "Stadium Sub Boom Bass",
+        "animal_shot_021.flac",
+        36,
+    ),
+    (
+        "animal_sharp_pluck",
+        "Stadium Sharp Drop Pluck",
+        "animal_shot_022.flac",
+        72,
+    ),
+    (
+        "animal_saw_bass",
+        "Stadium Saw Bass Drop",
+        "animal_shot_023.flac",
+        48,
+    ),
+    (
+        "animal_screamer_lead",
+        "Stadium Screamer Lead",
+        "animal_shot_024.flac",
+        72,
+    ),
+    (
+        "animal_electro_bass",
+        "Stadium Electro Bass",
+        "animal_shot_025.flac",
+        48,
+    ),
+    (
+        "animal_dirty_dutch_bass",
+        "Stadium Dirty Dutch Bass",
+        "animal_shot_026.flac",
+        48,
+    ),
+    (
+        "animal_low_sub_pulse",
+        "Stadium Low Sub Pulse",
+        "animal_shot_027.flac",
+        36,
+    ),
+    (
+        "animal_staccato_pluck",
+        "Stadium Staccato Pluck",
+        "animal_shot_028.flac",
+        72,
+    ),
+    (
+        "animal_rave_stab",
+        "Stadium Rave Drop Stab",
+        "animal_shot_029.flac",
+        72,
+    ),
+    (
+        "animal_club_sub_boom",
+        "Stadium Club Sub Boom",
+        "animal_shot_030.flac",
+        36,
+    ),
+    (
+        "animal_monster_sub",
+        "Stadium Monster Sub Drop",
+        "animal_shot_032.flac",
+        36,
+    ),
+    (
+        "animal_high_whistle_lead",
+        "Stadium High Whistle Lead",
+        "animal_shot_033.flac",
+        84,
+    ),
+    (
+        "animal_groove_bass",
+        "Stadium Groove Bass Pluck",
+        "animal_shot_034.flac",
+        48,
+    ),
+    (
+        "animal_sub_impact_bass",
+        "Stadium Sub Impact Bass",
+        "animal_shot_035.flac",
+        36,
+    ),
+    (
+        "animal_fx_riser_1",
+        "Stadium 128BPM Noise Riser",
+        "animal_fx_riser_1.flac",
+        60,
+    ),
+    (
+        "animal_fx_downlifter_1",
+        "Stadium Drop Downlifter",
+        "animal_fx_downlifter_1.flac",
+        60,
+    ),
+    (
+        "animal_fx_impact_1",
+        "Stadium Big Room Impact",
+        "animal_fx_impact_1.flac",
+        60,
+    ),
 ];
 
 const BLOOM_EDM_MANIFEST: &[(&str, &str, &str, u8)] = &[
-    ("bloom_closer_lead", "Modern Pop Lead - Closer", "bloom_shot_026_hyper_saw.flac", 60),
-    ("bloom_roses_lead", "Modern Pop Lead - Roses", "bloom_shot_025_pop_saw.flac", 60),
-    ("bloom_inside_out_lead", "Modern Pop Lead - Inside Out", "bloom_shot_032_vocal_lead.flac", 60),
-    ("bloom_let_you_go_lead", "Modern Soaring Lead - Let You Go", "bloom_shot_002_soaring_lead.flac", 72),
-    ("bloom_wise_lead", "Modern Drop Saw - Wise", "bloom_shot_024_drop_saw.flac", 60),
-    ("bloom_paris_pad", "Future Chord Swell - Paris", "bloom_shot_022_flume_chord.flac", 60),
-    ("bloom_knowledge_pad", "Future Chord Swell - Knowledge", "bloom_shot_023_chord_swell.flac", 60),
-    ("bloom_outside_in_pad", "Modern Vocal Stab - Outside In", "bloom_shot_016_vocal_stab.flac", 72),
-    ("bloom_all_we_know_pluck", "Modern Glassy Pluck - All We Know", "bloom_shot_012_glassy_pluck.flac", 72),
-    ("bloom_breakdown_bass", "Modern Gritty Reese - Breakdown", "bloom_shot_033_gritty_reese.flac", 48),
-    ("bloom_crushed_sub", "Modern Punch Bass - Crushed Sub", "bloom_shot_015_punch_bass.flac", 48),
-    ("bloom_so_far_pad", "Modern FM Pluck Bass - So Far", "bloom_shot_017_fm_pluck_bass.flac", 48),
+    (
+        "bloom_closer_lead",
+        "Modern Pop Lead - Closer",
+        "bloom_shot_026_hyper_saw.flac",
+        60,
+    ),
+    (
+        "bloom_roses_lead",
+        "Modern Pop Lead - Roses",
+        "bloom_shot_025_pop_saw.flac",
+        60,
+    ),
+    (
+        "bloom_inside_out_lead",
+        "Modern Pop Lead - Inside Out",
+        "bloom_shot_032_vocal_lead.flac",
+        60,
+    ),
+    (
+        "bloom_let_you_go_lead",
+        "Modern Soaring Lead - Let You Go",
+        "bloom_shot_002_soaring_lead.flac",
+        72,
+    ),
+    (
+        "bloom_wise_lead",
+        "Modern Drop Saw - Wise",
+        "bloom_shot_024_drop_saw.flac",
+        60,
+    ),
+    (
+        "bloom_paris_pad",
+        "Future Chord Swell - Paris",
+        "bloom_shot_022_flume_chord.flac",
+        60,
+    ),
+    (
+        "bloom_knowledge_pad",
+        "Future Chord Swell - Knowledge",
+        "bloom_shot_023_chord_swell.flac",
+        60,
+    ),
+    (
+        "bloom_outside_in_pad",
+        "Modern Vocal Stab - Outside In",
+        "bloom_shot_016_vocal_stab.flac",
+        72,
+    ),
+    (
+        "bloom_all_we_know_pluck",
+        "Modern Glassy Pluck - All We Know",
+        "bloom_shot_012_glassy_pluck.flac",
+        72,
+    ),
+    (
+        "bloom_breakdown_bass",
+        "Modern Gritty Reese - Breakdown",
+        "bloom_shot_033_gritty_reese.flac",
+        48,
+    ),
+    (
+        "bloom_crushed_sub",
+        "Modern Punch Bass - Crushed Sub",
+        "bloom_shot_015_punch_bass.flac",
+        48,
+    ),
+    (
+        "bloom_so_far_pad",
+        "Modern FM Pluck Bass - So Far",
+        "bloom_shot_017_fm_pluck_bass.flac",
+        48,
+    ),
 ];
 
 fn main() {
@@ -998,7 +1254,10 @@ fn main() {
                                     };
                                     if matches!(
                                         id.as_str(),
-                                        "edm_bigroom_saw" | "jns_bowed_glass" | "eos_extacy" | "eos_synbass101"
+                                        "edm_bigroom_saw"
+                                            | "jns_bowed_glass"
+                                            | "eos_extacy"
+                                            | "eos_synbass101"
                                     ) {
                                         continue;
                                     }
@@ -1128,7 +1387,10 @@ fn main() {
         .collect();
     extacy_anchors.push((96, eos_dir.join("eos_saw900").join("96.mp3")));
     extacy_anchors.push((108, eos_dir.join("eos_saw900").join("108.mp3")));
-    let extacy_anchors: Vec<(u8, PathBuf)> = extacy_anchors.into_iter().filter(|(_, p)| p.is_file()).collect();
+    let extacy_anchors: Vec<(u8, PathBuf)> = extacy_anchors
+        .into_iter()
+        .filter(|(_, p)| p.is_file())
+        .collect();
     if !extacy_anchors.is_empty() {
         jobs.push(Job::AnchorMap {
             anchors: extacy_anchors,
@@ -1156,15 +1418,51 @@ fn main() {
 
     // Distinct single-instrument percussion sub-banks so PRC03..PRC08 are not identical
     for (id, name, subpath) in [
-        ("percussion_conga", "Afro-Cuban Congas", "mth_ethnic/D#4.flac"),
-        ("percussion_bongo", "Bongo High/Low Slap", "mth_ethnic/C4.flac"),
-        ("percussion_timbales", "Latin Timbales Rim", "mth_ethnic/F4.flac"),
-        ("percussion_shaker", "Latin Shakers & Maracas", "mth_ethnic/A#5.flac"),
-        ("percussion_cowbell", "Brass Section Cowbell", "mth_ethnic/G#3.flac"),
-        ("percussion_clap", "Multi Handclap Stack", "mth_tr909/D#2.flac"),
-        ("percussion_tambourine", "Studio Tambourine", "mth_std1/F#3.flac"),
-        ("percussion_triangle", "Orchestral Triangle", "mth_std1/A5.flac"),
-        ("percussion_whistle", "Carnival Samba Whistle", "mth_ethnic/B4.flac"),
+        (
+            "percussion_conga",
+            "Afro-Cuban Congas",
+            "mth_ethnic/D#4.flac",
+        ),
+        (
+            "percussion_bongo",
+            "Bongo High/Low Slap",
+            "mth_ethnic/C4.flac",
+        ),
+        (
+            "percussion_timbales",
+            "Latin Timbales Rim",
+            "mth_ethnic/F4.flac",
+        ),
+        (
+            "percussion_shaker",
+            "Latin Shakers & Maracas",
+            "mth_ethnic/A#5.flac",
+        ),
+        (
+            "percussion_cowbell",
+            "Brass Section Cowbell",
+            "mth_ethnic/G#3.flac",
+        ),
+        (
+            "percussion_clap",
+            "Multi Handclap Stack",
+            "mth_tr909/D#2.flac",
+        ),
+        (
+            "percussion_tambourine",
+            "Studio Tambourine",
+            "mth_std1/F#3.flac",
+        ),
+        (
+            "percussion_triangle",
+            "Orchestral Triangle",
+            "mth_std1/A5.flac",
+        ),
+        (
+            "percussion_whistle",
+            "Carnival Samba Whistle",
+            "mth_ethnic/B4.flac",
+        ),
     ] {
         let fp = banks_dir.join(subpath);
         if fp.is_file() {
@@ -1178,7 +1476,11 @@ fn main() {
         }
     }
 
-    println!("Packing {} banks into {} ...", jobs.len(), out_dir.display());
+    println!(
+        "Packing {} banks into {} ...",
+        jobs.len(),
+        out_dir.display()
+    );
     let ok_count = std::sync::atomic::AtomicUsize::new(0);
     let err_count = std::sync::atomic::AtomicUsize::new(0);
 

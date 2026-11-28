@@ -27,20 +27,20 @@ impl StagePalette {
         if dark {
             Self {
                 dark: true,
-                bg_app: Color32::from_rgb(11, 13, 19),        // #0b0d13
-                bg_panel: Color32::from_rgb(20, 23, 34),      // #141722
-                bg_card: Color32::from_rgb(32, 38, 54),       // #202636
-                bg_control: Color32::from_rgb(41, 48, 68),    // #293044
-                bg_well: Color32::from_rgb(7, 9, 14),         // #07090e (OLED)
+                bg_app: Color32::from_rgb(11, 13, 19), // #0b0d13
+                bg_panel: Color32::from_rgb(20, 23, 34), // #141722
+                bg_card: Color32::from_rgb(32, 38, 54), // #202636
+                bg_control: Color32::from_rgb(41, 48, 68), // #293044
+                bg_well: Color32::from_rgb(7, 9, 14),  // #07090e (OLED)
                 border: Color32::from_rgb(56, 65, 88),
                 text_primary: Color32::from_rgb(248, 250, 252), // #f8fafc
                 text_muted: Color32::from_rgb(148, 163, 184),   // #94a3b8
                 accent: Color32::from_rgb(255, 118, 77),        // #ff764d
                 text_on_accent: Color32::from_rgb(11, 13, 19),
-                green: Color32::from_rgb(0, 245, 155),          // #00f59b
-                red: Color32::from_rgb(255, 51, 75),            // #ff334b
-                blue: Color32::from_rgb(56, 189, 248),          // #38bdf8
-                purple: Color32::from_rgb(157, 78, 221),        // #9d4edd
+                green: Color32::from_rgb(0, 245, 155), // #00f59b
+                red: Color32::from_rgb(255, 51, 75),   // #ff334b
+                blue: Color32::from_rgb(56, 189, 248), // #38bdf8
+                purple: Color32::from_rgb(157, 78, 221), // #9d4edd
             }
         } else {
             Self {
@@ -225,7 +225,8 @@ pub fn compact_knob(
                     .strong()
                     .color(accent),
             );
-            let (rect, response) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::click_and_drag());
+            let (rect, response) =
+                ui.allocate_exact_size(Vec2::splat(30.0), Sense::click_and_drag());
             if response.double_clicked() {
                 *value = default_val;
                 changed = true;
@@ -484,7 +485,10 @@ pub fn vertical_fader(
         let ty = track.top() + t * track.height();
         let tick_w = if i == 1 || i == 6 { 7.0 } else { 4.0 };
         painter.line_segment(
-            [Pos2::new(track.left() - 4.0 - tick_w, ty), Pos2::new(track.left() - 4.0, ty)],
+            [
+                Pos2::new(track.left() - 4.0 - tick_w, ty),
+                Pos2::new(track.left() - 4.0, ty),
+            ],
             Stroke::new(1.0_f32, pal.text_muted),
         );
     }
@@ -933,7 +937,8 @@ pub fn pitch_mod_wheel(
                     .strong()
                     .color(pal.text_muted),
             );
-            let (rect, resp) = ui.allocate_exact_size(Vec2::new(28.0, 74.0), Sense::click_and_drag());
+            let (rect, resp) =
+                ui.allocate_exact_size(Vec2::new(28.0, 74.0), Sense::click_and_drag());
             if resp.dragged() {
                 let delta = -resp.drag_delta().y / rect.height().max(1.0);
                 *value = (*value + delta * (max - min)).clamp(min, max);
@@ -956,7 +961,8 @@ pub fn pitch_mod_wheel(
                 );
             }
             let y = rect.bottom() - 10.0 - norm * (rect.height() - 20.0);
-            let thumb = Rect::from_center_size(Pos2::new(rect.center().x, y), Vec2::new(22.0, 16.0));
+            let thumb =
+                Rect::from_center_size(Pos2::new(rect.center().x, y), Vec2::new(22.0, 16.0));
             painter.rect(thumb, 2.0, pal.bg_card, Stroke::new(1.0_f32, accent));
             // Ribbed roller grip lines
             for dy in [-4.0_f32, 0.0, 4.0] {
@@ -1123,7 +1129,10 @@ pub fn waveform_scrubber(
     }
 
     painter.line_segment(
-        [Pos2::new(prog_x, rect.top()), Pos2::new(prog_x, rect.bottom())],
+        [
+            Pos2::new(prog_x, rect.top()),
+            Pos2::new(prog_x, rect.bottom()),
+        ],
         Stroke::new(2.0_f32, pal.green),
     );
 

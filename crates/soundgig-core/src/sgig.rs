@@ -254,11 +254,13 @@ pub fn expected_payload_bytes(
             })?,
         SampleCodec::ImaAdpcm => {
             let header = ch * 4;
-            let nibbles = (f - 1).checked_mul(ch).ok_or_else(|| SgigError::PayloadTooLarge {
-                path: path.to_path_buf(),
-                sample: sample.to_string(),
-                bytes: u64::MAX,
-            })?;
+            let nibbles = (f - 1)
+                .checked_mul(ch)
+                .ok_or_else(|| SgigError::PayloadTooLarge {
+                    path: path.to_path_buf(),
+                    sample: sample.to_string(),
+                    bytes: u64::MAX,
+                })?;
             header + nibbles.div_ceil(2)
         }
     };
@@ -281,7 +283,9 @@ pub fn resample_linear_interleaved(
     dst_rate: u32,
 ) -> Result<Vec<f32>, String> {
     if channels == 0 || channels > 2 {
-        return Err(format!("Unsupported channel count {channels} (expected 1 or 2)"));
+        return Err(format!(
+            "Unsupported channel count {channels} (expected 1 or 2)"
+        ));
     }
     if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&src_rate) {
         return Err(format!(
@@ -425,7 +429,6 @@ pub fn write_sgig_file(
     let mut offset: u64 = 0;
     // Lengths are validated equal above; zip cannot silently truncate.
     for (entry, payload) in final_meta.samples.iter_mut().zip(payloads.iter()) {
-
         validate_sample_rate(entry.sample_rate, path, &entry.name)?;
         let expected =
             expected_payload_bytes(entry.codec, entry.channels, entry.frames, path, &entry.name)?;
@@ -452,11 +455,13 @@ pub fn write_sgig_file(
 
         entry.data_offset = offset;
         entry.data_len = actual;
-        offset = offset.checked_add(actual).ok_or_else(|| SgigError::PayloadTooLarge {
-            path: path.to_path_buf(),
-            sample: entry.name.clone(),
-            bytes: u64::MAX,
-        })?;
+        offset = offset
+            .checked_add(actual)
+            .ok_or_else(|| SgigError::PayloadTooLarge {
+                path: path.to_path_buf(),
+                sample: entry.name.clone(),
+                bytes: u64::MAX,
+            })?;
     }
 
     let json_bytes = serde_json::to_vec(&final_meta).map_err(|e| SgigError::HeaderJson {
@@ -657,9 +662,7 @@ pub fn load_sgig_file(path: &Path) -> Result<LoadedBank, String> {
 // IMA-ADPCM Codec (4 bits/sample, ~4x smaller than PCM16, microsecond decode)
 // ---------------------------------------------------------------------------
 
-const IMA_INDEX_TABLE: [i32; 16] = [
-    -1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8,
-];
+const IMA_INDEX_TABLE: [i32; 16] = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
 
 const IMA_STEP_TABLE: [i32; 89] = [
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66,
@@ -689,8 +692,7 @@ pub fn encode_ima_adpcm(pcm_f32: &[f32], channels: usize) -> Vec<u8> {
 
     for f in 1..frames {
         for c in 0..ch {
-            let sample =
-                (pcm_f32[f * ch + c].clamp(-1.0, 1.0) * 32767.0) as i32;
+            let sample = (pcm_f32[f * ch + c].clamp(-1.0, 1.0) * 32767.0) as i32;
             let step = IMA_STEP_TABLE[step_index[c] as usize];
             let mut diff = sample - predictor[c];
             let mut nibble = 0i32;
@@ -718,8 +720,7 @@ pub fn encode_ima_adpcm(pcm_f32: &[f32], channels: usize) -> Vec<u8> {
             } else {
                 predictor[c] = (predictor[c] + delta).clamp(-32768, 32767);
             }
-            step_index[c] =
-                (step_index[c] + IMA_INDEX_TABLE[nibble as usize]).clamp(0, 88);
+            step_index[c] = (step_index[c] + IMA_INDEX_TABLE[nibble as usize]).clamp(0, 88);
 
             if !has_low {
                 nibble_buf = (nibble as u8) & 0x0F;
@@ -788,8 +789,7 @@ pub fn decode_ima_adpcm(data: &[u8], channels: usize, frames: usize) -> Vec<f32>
             } else {
                 predictor[c] = (predictor[c] + delta).clamp(-32768, 32767);
             }
-            step_index[c] =
-                (step_index[c] + IMA_INDEX_TABLE[nibble as usize]).clamp(0, 88);
+            step_index[c] = (step_index[c] + IMA_INDEX_TABLE[nibble as usize]).clamp(0, 88);
             out.push(predictor[c] as f32 / 32768.0);
         }
     }
@@ -799,7 +799,9 @@ pub fn decode_ima_adpcm(data: &[u8], channels: usize, frames: usize) -> Vec<f32>
 pub fn encode_pcm16(pcm_f32: &[f32]) -> Vec<u8> {
     let mut out = Vec::with_capacity(pcm_f32.len() * 2);
     for &s in pcm_f32 {
-        let q = (s.clamp(-1.0, 1.0) * 32767.0).round().clamp(-32768.0, 32767.0) as i16;
+        let q = (s.clamp(-1.0, 1.0) * 32767.0)
+            .round()
+            .clamp(-32768.0, 32767.0) as i16;
         out.extend_from_slice(&q.to_le_bytes());
     }
     out
@@ -833,6 +835,10 @@ pub fn decode_ima_adpcm_i16(data: &[u8], channels: usize, frames: usize) -> Vec<
 pub fn f32_to_pcm16_vec(pcm_f32: &[f32]) -> Vec<i16> {
     pcm_f32
         .iter()
-        .map(|&s| (s.clamp(-1.0, 1.0) * 32767.0).round().clamp(-32768.0, 32767.0) as i16)
+        .map(|&s| {
+            (s.clamp(-1.0, 1.0) * 32767.0)
+                .round()
+                .clamp(-32768.0, 32767.0) as i16
+        })
         .collect()
 }

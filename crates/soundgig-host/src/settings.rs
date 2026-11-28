@@ -171,8 +171,14 @@ mod tests {
         assert!(loaded.sunlight_mode);
         assert!(loaded.favorites.contains("A020"));
         assert!(loaded.favorites.contains("combi_worship_piano"));
-        assert_eq!(loaded.midi_mappings.get(&21), Some(&MidiLearnTarget::ReverbMix));
-        assert_eq!(loaded.midi_mappings.get(&22), Some(&MidiLearnTarget::RotarySpeed));
+        assert_eq!(
+            loaded.midi_mappings.get(&21),
+            Some(&MidiLearnTarget::ReverbMix)
+        );
+        assert_eq!(
+            loaded.midi_mappings.get(&22),
+            Some(&MidiLearnTarget::RotarySpeed)
+        );
         let _ = std::fs::remove_file(&tmp);
     }
 }

@@ -10,25 +10,35 @@ import { audioCore } from "../audio/audio-core.js";
 import { getDeviceConfig } from "../audio/device-capabilities.js";
 import { synthEngine } from "../audio/synth-engine.js";
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
-import { escapeHtml } from "../utils/escape-html.js";
 
 const LOG_MAX_ROWS = 500;
 const SAMPLE_INTERVAL_MS = 1000;
+const FRAME_STATS_INTERVAL_MS = 250;
 const PRUNE_INTERVAL_MS = 20 * 60 * 1000; // auto-clean non-critical logs every 20 min
 
 export class LoggerUI {
   constructor(containerId) {
     this.container = document.getElementById(containerId);
     this.logs = [];
+    this._nextLogId = 1;
+    this._logById = new Map();
+    this._rowNodes = new Map();
+    this._els = {};
+    this._lastStatText = {};
+    this._lastFramePaintAt = 0;
+    this._visible = true;
     this._rafId = null;
     this._lastFrame = performance.now();
     this._frameTimes = [];
     this._samples = [];
     this._isRunning = false;
+    this._userPaused = false;
     this._interval = null;
     this.deviceConfig = getDeviceConfig();
     this._loadCrashLog();
     this.render();
+    this._cacheDomRefs();
+    this._renderLog();
     this.bind();
     this.start();
     this._setupTouchDiagnostics();
@@ -48,8 +58,7 @@ export class LoggerUI {
       const count = e.touches?.length ?? 0;
       if (count > this._maxTouch) {
         this._maxTouch = count;
-        const el = document.getElementById("stat-maxtouch");
-        if (el) el.textContent = String(this._maxTouch);
+        this._setStatText("maxTouch", this._els.statMaxTouch, this._maxTouch);
         if (this._maxTouch >= 3) {
           this.log(`Multitouch OK: ${this._maxTouch} simultaneous touches reached the app`, "info");
         }
@@ -73,14 +82,17 @@ export class LoggerUI {
     } catch (e) {}
     if (Array.isArray(saved) && saved.length > 0) {
       for (const c of saved.slice(-50).reverse()) {
-        this.logs.push({
+        const entry = {
+          id: this._nextLogId++,
           ts: c.ts || "—",
           message:
             `CRASH (prev session): ${c.msg}` +
             (c.heap ? ` | heap ${c.heap}MB` : "") +
             (c.sound ? ` | sound ${c.sound}` : ""),
           level: "error",
-        });
+        };
+        this.logs.push(entry);
+        this._logById.set(entry.id, entry);
       }
       this._hadPrevCrash = true;
     }
@@ -196,10 +208,60 @@ export class LoggerUI {
     `;
   }
 
+  _cacheDomRefs() {
+    if (!this.container) return;
+    const q = (sel) => this.container.querySelector(sel);
+    this._els = {
+      body: q("#logger-body"),
+      count: q("#logger-count"),
+      search: q("#logger-search"),
+      modal: q("#logger-modal"),
+      modalBody: q("#logger-modal-body"),
+      modalClose: q(".logger-modal-close"),
+      canvas: q("#logger-canvas"),
+      statFrame: q("#stat-frame"),
+      statFps: q("#stat-fps"),
+      statSpikes: q("#stat-spikes"),
+      statHeap: q("#stat-heap"),
+      statHeapSub: q("#stat-heap-sub"),
+      statHeapSplit: q("#stat-heap-split"),
+      statDecoded: q("#stat-decoded"),
+      statDecodedSub: q("#stat-decoded-sub"),
+      statLatency: q("#stat-latency"),
+      statMaxTouch: q("#stat-maxtouch"),
+    };
+  }
+
+  _setStatText(key, el, value) {
+    const str = String(value);
+    if (!el || this._lastStatText[key] === str) return;
+    this._lastStatText[key] = str;
+    el.textContent = str;
+  }
+
+  setVisible(visible) {
+    this._visible = !!visible;
+    if (!this._visible) {
+      if (this._rafId) {
+        cancelAnimationFrame(this._rafId);
+        this._rafId = null;
+      }
+      if (this._interval) {
+        clearInterval(this._interval);
+        this._interval = null;
+      }
+      this._isRunning = false;
+    } else if (!this._userPaused) {
+      this.start();
+    }
+  }
+
   bind() {
     this.container.querySelector("#logger-copy")?.addEventListener("click", () => this.copyLogs());
     this.container.querySelector("#logger-clear")?.addEventListener("click", () => {
       this.logs = [];
+      this._logById.clear();
+      this._rowNodes.clear();
       this._samples = [];
       try { localStorage.removeItem("soundgig_crash_log"); } catch (e) {}
       const badge = this.container.querySelector(".logger-badge[style*='f87171']");
@@ -209,38 +271,40 @@ export class LoggerUI {
     this.container.querySelector("#logger-export")?.addEventListener("click", () => this.exportLogs());
     this.container.querySelector("#logger-pause")?.addEventListener("click", (e) => {
       if (this._isRunning) {
+        this._userPaused = true;
         this.stop();
         e.target.textContent = "RESUME";
       } else {
+        this._userPaused = false;
         this.start();
         e.target.textContent = "PAUSE";
       }
     });
-    const search = this.container.querySelector("#logger-search");
+    const search = this._els.search;
     if (search) {
       search.addEventListener("input", (e) => {
         this._searchTerm = e.target.value.toLowerCase();
         this._renderLog();
       });
     }
-    const body = document.getElementById("logger-body");
+    const body = this._els.body;
     if (body) {
       body.addEventListener("click", (e) => {
         const row = e.target.closest(".logger-row");
         if (!row) return;
-        const idx = Number(row.dataset.idx);
-        const entry = this.logs[idx];
+        const id = Number(row.dataset.logId);
+        const entry = this._logById.get(id);
         if (!entry) return;
-        const modal = document.getElementById("logger-modal");
-        const modalBody = document.getElementById("logger-modal-body");
+        const modal = this._els.modal;
+        const modalBody = this._els.modalBody;
         if (modal && modalBody) {
           modalBody.textContent = `[${entry.ts}] ${entry.level.toUpperCase()}\n\n${entry.message}`;
           modal.classList.add("open");
         }
       });
     }
-    const modal = document.getElementById("logger-modal");
-    const modalClose = document.querySelector(".logger-modal-close");
+    const modal = this._els.modal;
+    const modalClose = this._els.modalClose;
     if (modalClose) {
       modalClose.addEventListener("click", () => modal?.classList.remove("open"));
     }
@@ -294,7 +358,12 @@ export class LoggerUI {
   }
 
   _frameLoop() {
-    if (!this._isRunning) return;
+    if (!this._isRunning || !this._visible) return;
+    if (typeof document !== "undefined" && document.hidden) {
+      this._lastFrame = performance.now();
+      this._rafId = requestAnimationFrame(() => this._frameLoop());
+      return;
+    }
     const now = performance.now();
     const dt = now - this._lastFrame;
     this._lastFrame = now;
@@ -332,24 +401,27 @@ export class LoggerUI {
       this.log(`CPU spike ${dt.toFixed(1)}ms | heap ${heap}MB | decoded ${decMB}MB | churn ${churnMB}MB | latency ${lat}ms | fps ${(1000/dt).toFixed(0)} | sound ${soundInfo} | voices ${voiceInfo} | why ${suggestion} | stack ${stackSnippet}`, "warn");
     }
 
-    this._updateFrameStats();
+    if (now - this._lastFramePaintAt >= FRAME_STATS_INTERVAL_MS) {
+      this._lastFramePaintAt = now;
+      this._updateFrameStats();
+    }
     this._rafId = requestAnimationFrame(() => this._frameLoop());
   }
 
   _updateFrameStats() {
     if (this._frameTimes.length === 0) return;
-    const avg = this._frameTimes.reduce((a,b)=>a+b,0)/this._frameTimes.length;
+    const avg = this._frameTimes.reduce((a, b) => a + b, 0) / this._frameTimes.length;
     const max = Math.max(...this._frameTimes);
     const fps = 1000 / avg;
-    const spikes = this._frameTimes.filter(t=>t>50).length;
+    const spikes = this._frameTimes.filter((t) => t > 50).length;
 
-    document.getElementById("stat-frame").textContent = `${avg.toFixed(1)} / ${max.toFixed(1)}`;
-    document.getElementById("stat-fps").textContent = fps.toFixed(0);
-    document.getElementById("stat-spikes").textContent = spikes;
+    this._setStatText("frame", this._els.statFrame, `${avg.toFixed(1)} / ${max.toFixed(1)}`);
+    this._setStatText("fps", this._els.statFps, fps.toFixed(0));
+    this._setStatText("spikes", this._els.statSpikes, spikes);
   }
 
   sample() {
-    if (!this._isRunning) return;
+    if (!this._isRunning || !this._visible || (typeof document !== "undefined" && document.hidden)) return;
     const mem = getMemoryStats();
     const latency = audioCore.measureLatency?.() || {};
     const heapUsed = mem.usedMB ?? 0;
@@ -398,20 +470,28 @@ export class LoggerUI {
     this._samples.push(sample);
     if (this._samples.length > 200) this._samples.shift();
 
-    document.getElementById("stat-heap").textContent = `${heapUsed} MB`;
-    document.getElementById("stat-heap-sub").textContent = heapLimit ? `/${heapLimit} MB` : "";
-    const splitEl = document.getElementById("stat-heap-split");
-    if (splitEl) splitEl.textContent = `pcm ${typeof decodedMB === "number" ? decodedMB : "—"} · churn ${churnTxt}`;
-    document.getElementById("stat-decoded").textContent = typeof decodedMB === "number" ? `${decodedMB} MB` : decodedMB;
-    const decodedSubEl = document.getElementById("stat-decoded-sub");
-    if (decodedSubEl && instInfo) decodedSubEl.textContent = instInfo;
-    document.getElementById("stat-latency").textContent = latencyMs ? `${latencyMs.toFixed(1)}` : "—";
+    this._setStatText("heap", this._els.statHeap, `${heapUsed} MB`);
+    this._setStatText("heapSub", this._els.statHeapSub, heapLimit ? `/${heapLimit} MB` : "");
+    this._setStatText(
+      "heapSplit",
+      this._els.statHeapSplit,
+      `pcm ${typeof decodedMB === "number" ? decodedMB : "—"} · churn ${churnTxt}`,
+    );
+    this._setStatText(
+      "decoded",
+      this._els.statDecoded,
+      typeof decodedMB === "number" ? `${decodedMB} MB` : decodedMB,
+    );
+    if (instInfo) {
+      this._setStatText("decodedSub", this._els.statDecodedSub, instInfo);
+    }
+    this._setStatText("latency", this._els.statLatency, latencyMs ? `${latencyMs.toFixed(1)}` : "—");
 
     this._drawChart();
   }
 
   _drawChart() {
-    const canvas = document.getElementById("logger-canvas");
+    const canvas = this._els.canvas;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     const w = canvas.width;
@@ -449,40 +529,100 @@ export class LoggerUI {
     ctx.stroke();
   }
 
+  _matchesSearch(entry, term) {
+    if (!term) return true;
+    return (
+      entry.message.toLowerCase().includes(term) ||
+      entry.level.toLowerCase().includes(term) ||
+      entry.ts.toLowerCase().includes(term)
+    );
+  }
+
+  _getOrCreateRowNode(entry) {
+    let row = this._rowNodes.get(entry.id);
+    if (row) return row;
+    const lvl = /^[a-z]+$/.test(String(entry.level)) ? entry.level : "info";
+    row = document.createElement("div");
+    row.className = `logger-row logger-${lvl}`;
+    row.dataset.logId = String(entry.id);
+    const tsSpan = document.createElement("span");
+    tsSpan.className = "logger-ts";
+    tsSpan.textContent = entry.ts;
+    const msgSpan = document.createElement("span");
+    msgSpan.className = "logger-msg";
+    msgSpan.textContent = entry.message;
+    row.appendChild(tsSpan);
+    row.appendChild(msgSpan);
+    this._rowNodes.set(entry.id, row);
+    return row;
+  }
+
   // Auto-clean every 20 minutes: removes info/warn noise but PRESERVES all
   // critical error/crash entries (and the persisted localStorage crash log,
   // which is only wiped by the CLEAR button).
   _pruneOldLogs() {
-    this.logs = this.logs.filter((l) => l.level === "error");
+    const kept = [];
+    const keptIds = new Set();
+    for (const l of this.logs) {
+      if (l.level === "error") {
+        kept.push(l);
+        keptIds.add(l.id);
+      }
+    }
+    for (const id of Array.from(this._logById.keys())) {
+      if (!keptIds.has(id)) {
+        this._logById.delete(id);
+        this._rowNodes.delete(id);
+      }
+    }
+    this.logs = kept;
     this._renderLog();
     this.log("Log auto-cleaned (20 min) — crash/error entries preserved", "info");
   }
 
-  log(message, level="info") {
+  log(message, level = "info") {
     const ts = new Date().toLocaleTimeString();
-    const entry = { ts, message, level };
+    const entry = { id: this._nextLogId++, ts, message: String(message), level };
     this.logs.unshift(entry);
-    if (this.logs.length > LOG_MAX_ROWS) this.logs.pop();
-    this._renderLog();
+    this._logById.set(entry.id, entry);
+
+    let evicted = null;
+    if (this.logs.length > LOG_MAX_ROWS) {
+      evicted = this.logs.pop();
+      if (evicted) {
+        this._logById.delete(evicted.id);
+        const oldRow = this._rowNodes.get(evicted.id);
+        if (oldRow?.parentNode) oldRow.remove();
+        this._rowNodes.delete(evicted.id);
+      }
+    }
+
+    const body = this._els.body;
+    if (!body) return;
+    const term = (this._searchTerm || "").toLowerCase();
+    if (this._matchesSearch(entry, term)) {
+      const row = this._getOrCreateRowNode(entry);
+      body.prepend(row);
+      const count = body.children.length;
+      this._setStatText("count", this._els.count, count);
+    } else if (evicted) {
+      this._setStatText("count", this._els.count, body.children.length);
+    }
   }
 
   _renderLog() {
-    const body = document.getElementById("logger-body");
+    const body = this._els.body;
     if (!body) return;
     const term = (this._searchTerm || "").toLowerCase();
-    const filtered = term ? this.logs.filter(l => l.message.toLowerCase().includes(term) || l.level.toLowerCase().includes(term) || l.ts.toLowerCase().includes(term)) : this.logs;
-    body.innerHTML = filtered.map((l)=>{
-      // `level` is interpolated into a class attribute — keep it to plain
-      // lowercase letters so a stray value can never break out of the attribute.
-      const lvl = /^[a-z]+$/.test(String(l.level)) ? l.level : "info";
-      return `
-      <div class="logger-row logger-${lvl}" data-idx="${this.logs.indexOf(l)}">
-        <span class="logger-ts">${escapeHtml(l.ts)}</span>
-        <span class="logger-msg">${escapeHtml(l.message)}</span>
-      </div>
-    `;}).join("");
-    const count = document.getElementById("logger-count");
-    if (count) count.textContent = filtered.length;
+    const filtered = term
+      ? this.logs.filter((l) => this._matchesSearch(l, term))
+      : this.logs;
+    const frag = document.createDocumentFragment();
+    for (const entry of filtered) {
+      frag.appendChild(this._getOrCreateRowNode(entry));
+    }
+    body.replaceChildren(frag);
+    this._setStatText("count", this._els.count, filtered.length);
   }
 
   copyLogs() {

@@ -106,8 +106,9 @@ pub fn start_audio_output(
                         if ch_usize == 2 {
                             data[out_start..out_end].copy_from_slice(slice);
                         } else {
-                            for (i, frame) in
-                                data[out_start..out_end].chunks_exact_mut(ch_usize).enumerate()
+                            for (i, frame) in data[out_start..out_end]
+                                .chunks_exact_mut(ch_usize)
+                                .enumerate()
                             {
                                 frame.fill(0.0);
                                 frame[0] = slice[i * 2];
@@ -138,8 +139,9 @@ pub fn start_audio_output(
                         engine.render(slice);
                         let out_start = frame_offset * ch_usize;
                         let out_end = out_start + chunk * ch_usize;
-                        for (i, frame) in
-                            data[out_start..out_end].chunks_exact_mut(ch_usize).enumerate()
+                        for (i, frame) in data[out_start..out_end]
+                            .chunks_exact_mut(ch_usize)
+                            .enumerate()
                         {
                             let l = (slice[i * 2].clamp(-1.0, 1.0) * 32767.0) as i16;
                             let r = (slice[i * 2 + 1].clamp(-1.0, 1.0) * 32767.0) as i16;

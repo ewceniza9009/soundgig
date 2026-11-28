@@ -96,6 +96,21 @@ class RustNativeBridge {
     this._prevHeld = [0, 0, 0, 0];
     this._pollInFlight = false;
     this._pollTimer = null;
+    this._pollRunning = false;
+    this._midiActivityTimer = null;
+    this._lastActivityAt = 0;
+    this._hudRefs = null;
+    this._lastHudState = {
+      midiConnected: null,
+      midiTitle: null,
+      latText: null,
+      latWarm: null,
+      latHot: null,
+      latTitle: null,
+      memText: null,
+      memState: null,
+    };
+    this._visibilityHandler = null;
     this._engineRef = null;
     this._fxRackRef = null;
     this._telemetryListeners = new Set();
@@ -149,6 +164,7 @@ class RustNativeBridge {
 
   noteOn(note, velocity = 95, when = 0, ctxTime = 0) {
     if (!this.enabled) return;
+    this.wakeTelemetry();
     const n = Math.max(0, Math.min(127, Math.round(note)));
     const v = Math.max(1, Math.min(127, Math.round(velocity)));
     this._schedule(when, ctxTime, () => {
@@ -163,6 +179,7 @@ class RustNativeBridge {
 
   noteOff(note, when = 0, ctxTime = 0) {
     if (!this.enabled) return;
+    this.wakeTelemetry();
     const n = Math.max(0, Math.min(127, Math.round(note)));
     this._schedule(when, ctxTime, () => {
       const android = getAndroidBridge();
@@ -725,117 +742,246 @@ class RustNativeBridge {
     return () => this._telemetryListeners.delete(fn);
   }
 
-  startTelemetryLoop(mle) {
-    if (!this.enabled || this._pollTimer) return;
-    this._engineRef = mle;
+  wakeTelemetry() {
+    this._lastActivityAt =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+  }
 
-    const tick = async () => {
-      if (this._pollInFlight) return;
-      this._pollInFlight = true;
-      try {
-        const t = await this._invoke("sg_telemetry");
-        if (!t) return;
-        this.telemetry = t;
+  _getHudRefs() {
+    if (typeof document === "undefined") return null;
+    const refs = this._hudRefs;
+    if (
+      refs &&
+      (!refs.midiPill || refs.midiPill.isConnected) &&
+      (!refs.latVal || refs.latVal.isConnected) &&
+      (!refs.latPill || refs.latPill.isConnected) &&
+      (!refs.memPill || refs.memPill.isConnected)
+    ) {
+      return refs;
+    }
+    this._hudRefs = {
+      midiPill: document.getElementById("hud-midi-pill"),
+      latVal: document.getElementById("hud-latency-val"),
+      latPill: document.getElementById("hud-latency-pill"),
+      memPill: document.getElementById("hud-mem-logger"),
+    };
+    return this._hudRefs;
+  }
 
-        // 1. Diff hardware MIDI / engine held-note bitmask -> light up 88-key visual keyboard & Piano Tutor
-        const cur = [
-          t.heldNotesLo >>> 0,
-          t.heldNotesHi >>> 0,
-          t.heldNotes2 >>> 0,
-          t.heldNotes3 >>> 0,
-        ];
-        for (let w = 0; w < 4; w++) {
-          const diff = (cur[w] ^ this._prevHeld[w]) >>> 0;
-          if (diff === 0) continue;
-          for (let b = 0; b < 32; b++) {
-            if ((diff & (1 << b)) !== 0) {
-              const midiNote = w * 32 + b;
-              const isDown = (cur[w] & (1 << b)) !== 0;
-              // Only mirror notes not already tracked as JS-initiated held notes to avoid double hooks
-              const mleRef = this._engineRef;
-              if (mleRef && !mleRef.heldNotes?.has(midiNote)) {
+  /**
+   * Event-driven HUD & engine mirror for a single TelemetrySnapshot.
+   * Performs strict dirty-checking so identical snapshots produce zero DOM mutations.
+   */
+  applyTelemetrySnapshot(t) {
+    if (!t) return;
+    this.telemetry = t;
+
+    // 1. Diff hardware MIDI / engine held-note bitmask -> light up 88-key visual keyboard & Piano Tutor
+    const cur = [
+      t.heldNotesLo >>> 0,
+      t.heldNotesHi >>> 0,
+      t.heldNotes2 >>> 0,
+      t.heldNotes3 >>> 0,
+    ];
+    let anyHeld = false;
+    for (let w = 0; w < 4; w++) {
+      if (cur[w] !== 0) anyHeld = true;
+      const diff = (cur[w] ^ this._prevHeld[w]) >>> 0;
+      if (diff === 0) continue;
+      for (let b = 0; b < 32; b++) {
+        if ((diff & (1 << b)) !== 0) {
+          const midiNote = w * 32 + b;
+          const isDown = (cur[w] & (1 << b)) !== 0;
+          // Only mirror notes not already tracked as JS-initiated held notes to avoid double hooks
+          const mleRef = this._engineRef;
+          if (mleRef && !mleRef.heldNotes?.has(midiNote)) {
+            try {
+              mleRef.onNoteChangeCallback?.(midiNote, isDown, isDown ? 96 : 0);
+            } catch (e) {}
+            if (mleRef._noteHooks) {
+              for (const hook of mleRef._noteHooks) {
                 try {
-                  mleRef.onNoteChangeCallback?.(midiNote, isDown, isDown ? 96 : 0);
+                  hook(midiNote, isDown, isDown ? 96 : 0, 0);
                 } catch (e) {}
-                if (mleRef._noteHooks) {
-                  for (const hook of mleRef._noteHooks) {
-                    try {
-                      hook(midiNote, isDown, isDown ? 96 : 0, 0);
-                    } catch (e) {}
-                  }
-                }
               }
             }
           }
-          this._prevHeld[w] = cur[w];
         }
+      }
+      this._prevHeld[w] = cur[w];
+    }
 
-        // 2. Mirror hardware Sustain pedal state back to UI sustain LED/button
-        if (t.sustainEvent === 0 || t.sustainEvent === 1) {
-          const down = t.sustainEvent === 1;
-          if (this._engineRef) {
-            this._engineRef.sustainPedalActive = down;
-            try {
-              this._engineRef.onSustainChangeCallback?.(down);
-            } catch (e) {}
-          }
-        }
+    if (anyHeld || t.midiActivity || t.loading || (t.activeVoices || 0) > 0) {
+      this.wakeTelemetry();
+    }
 
-        // 3. Update HUD MIDI pill & latency pill & memory pill cleanly
-        const midiPill = document.getElementById("hud-midi-pill");
-        if (midiPill) {
-          midiPill.classList.toggle("connected", !!t.midiConnected);
-          midiPill.title = t.midiConnected
-            ? `Native USB MIDI Connected: ${t.midiDevice} (Click to configure)`
-            : "No Hardware MIDI Connected — Click to scan/select MIDI device";
-          if (t.midiActivity) {
-            midiPill.classList.add("activity");
-            setTimeout(() => midiPill.classList.remove("activity"), 120);
-          }
-        }
+    // 2. Mirror hardware Sustain pedal state back to UI sustain LED/button
+    if (t.sustainEvent === 0 || t.sustainEvent === 1) {
+      const down = t.sustainEvent === 1;
+      if (this._engineRef) {
+        this._engineRef.sustainPedalActive = down;
+        try {
+          this._engineRef.onSustainChangeCallback?.(down);
+        } catch (e) {}
+      }
+    }
 
-        const latVal = document.getElementById("hud-latency-val");
-        const latPill = document.getElementById("hud-latency-pill");
-        if (latVal && typeof t.latencyMs === "number") {
-          const ms = t.latencyMs > 0 ? t.latencyMs.toFixed(1) : "2.7";
-          latVal.textContent = `${ms}ms`;
-          latPill?.classList.toggle("latency-warm", t.latencyMs > 18);
-          latPill?.classList.toggle("latency-hot", t.latencyMs > 40);
-          if (latPill) {
-            const engineLabel = getAndroidBridge() ? "Native Rust Oboe" : "Native Rust WASAPI";
-            latPill.title = `${engineLabel}: ${t.audioDevice} · ${ms}ms · DSP ${t.renderUs}µs · ${t.activeVoices}/64 voices (Click for Audio & MIDI Cockpit)`;
-          }
-        }
+    // 3. Diff-only updates to cached HUD pills (zero DOM writes when unchanged)
+    const refs = this._getHudRefs();
+    const last = this._lastHudState;
 
-        const memPill = document.getElementById("hud-mem-logger");
-        if (memPill && typeof t.ramMb === "number") {
-          const used = Math.round(t.ramMb);
-          const budget = Math.round(t.ramBudgetMb || 1024);
-          memPill.textContent = t.loading
-            ? `RAM ${used}MB ⏳`
-            : `RAM ${used}/${budget}MB`;
-          const pct = (used / budget) * 100;
-          const state = pct > 95 ? "error" : pct > 75 ? "warn" : "good";
-          memPill.className = memPill.classList.contains("logger-open")
-            ? `hud-mem-logger logger-open ${state}`
-            : `hud-mem-logger ${state}`;
+    if (refs?.midiPill) {
+      const connected = !!t.midiConnected;
+      if (last.midiConnected !== connected) {
+        last.midiConnected = connected;
+        refs.midiPill.classList.toggle("connected", connected);
+      }
+      const midiTitle = connected
+        ? `Native USB MIDI Connected: ${t.midiDevice} (Click to configure)`
+        : "No Hardware MIDI Connected — Click to scan/select MIDI device";
+      if (last.midiTitle !== midiTitle) {
+        last.midiTitle = midiTitle;
+        refs.midiPill.title = midiTitle;
+      }
+      if (t.midiActivity) {
+        if (!refs.midiPill.classList.contains("activity")) {
+          refs.midiPill.classList.add("activity");
         }
+        if (this._midiActivityTimer) clearTimeout(this._midiActivityTimer);
+        this._midiActivityTimer = setTimeout(() => {
+          this._midiActivityTimer = null;
+          refs.midiPill?.classList.remove("activity");
+        }, 120);
+      }
+    }
 
-        for (const cb of this._telemetryListeners) {
-          try {
-            cb(t);
-          } catch (e) {}
+    if (refs?.latVal && typeof t.latencyMs === "number") {
+      const ms = t.latencyMs > 0 ? t.latencyMs.toFixed(1) : "2.7";
+      const latText = `${ms}ms`;
+      if (last.latText !== latText) {
+        last.latText = latText;
+        refs.latVal.textContent = latText;
+      }
+      const warm = t.latencyMs > 18;
+      const hot = t.latencyMs > 40;
+      if (refs.latPill) {
+        if (last.latWarm !== warm) {
+          last.latWarm = warm;
+          refs.latPill.classList.toggle("latency-warm", warm);
         }
+        if (last.latHot !== hot) {
+          last.latHot = hot;
+          refs.latPill.classList.toggle("latency-hot", hot);
+        }
+        const engineLabel = getAndroidBridge()
+          ? "Native Rust Oboe"
+          : "Native Rust WASAPI";
+        const latTitle = `${engineLabel}: ${t.audioDevice} · ${ms}ms · DSP ${t.renderUs}µs · ${t.activeVoices}/64 voices (Click for Audio & MIDI Cockpit)`;
+        if (last.latTitle !== latTitle) {
+          last.latTitle = latTitle;
+          refs.latPill.title = latTitle;
+        }
+      }
+    }
+
+    if (refs?.memPill && typeof t.ramMb === "number") {
+      const used = Math.round(t.ramMb);
+      const budget = Math.round(t.ramBudgetMb || 1024);
+      const memText = t.loading
+        ? `RAM ${used}MB ⏳`
+        : `RAM ${used}/${budget}MB`;
+      if (last.memText !== memText) {
+        last.memText = memText;
+        refs.memPill.textContent = memText;
+      }
+      const pct = (used / budget) * 100;
+      const state = pct > 95 ? "error" : pct > 75 ? "warn" : "good";
+      if (last.memState !== state) {
+        if (last.memState) refs.memPill.classList.remove(last.memState);
+        refs.memPill.classList.add(state);
+        last.memState = state;
+      }
+    }
+
+    for (const cb of this._telemetryListeners) {
+      try {
+        cb(t);
+      } catch (e) {}
+    }
+  }
+
+  _nextPollIntervalMs() {
+    // Android @JavascriptInterface is synchronous -> stay at 4 Hz (250 ms).
+    if (getAndroidBridge()) return 250;
+    // Desktop Tauri IPC: stay responsive (33 ms) during active MIDI/notes/loading,
+    // then back off to a low-frequency 250 ms fallback while idle.
+    const now =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+    return now - this._lastActivityAt < 1500 ? 33 : 250;
+  }
+
+  startTelemetryLoop(mle) {
+    if (!this.enabled || this._pollRunning) return;
+    this._engineRef = mle;
+    this._pollRunning = true;
+    this.wakeTelemetry();
+
+    const scheduleNext = () => {
+      if (!this._pollRunning) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        this._pollTimer = null;
+        return;
+      }
+      this._pollTimer = setTimeout(tick, this._nextPollIntervalMs());
+    };
+
+    const tick = async () => {
+      if (!this._pollRunning) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        this._pollTimer = null;
+        return;
+      }
+      if (this._pollInFlight) {
+        scheduleNext();
+        return;
+      }
+      this._pollInFlight = true;
+      try {
+        const t = await this._invoke("sg_telemetry");
+        if (t) this.applyTelemetrySnapshot(t);
       } finally {
         this._pollInFlight = false;
+        scheduleNext();
       }
     };
 
-    // Desktop Tauri IPC is async (~30 Hz); Android @JavascriptInterface is synchronous across
-    // the WebView bridge, so poll at 4 Hz (250ms) on Android to keep touch & UI 100% silky-snappy!
-    const pollMs = getAndroidBridge() ? 250 : 33;
-    this._pollTimer = setInterval(tick, pollMs);
+    if (typeof document !== "undefined" && !this._visibilityHandler) {
+      this._visibilityHandler = () => {
+        if (!document.hidden && this._pollRunning && !this._pollTimer) {
+          this.wakeTelemetry();
+          tick();
+        }
+      };
+      document.addEventListener("visibilitychange", this._visibilityHandler);
+    }
+
     tick();
+  }
+
+  stopTelemetryLoop() {
+    this._pollRunning = false;
+    if (this._pollTimer) {
+      clearTimeout(this._pollTimer);
+      this._pollTimer = null;
+    }
+    if (this._midiActivityTimer) {
+      clearTimeout(this._midiActivityTimer);
+      this._midiActivityTimer = null;
+    }
+    if (typeof document !== "undefined" && this._visibilityHandler) {
+      document.removeEventListener("visibilitychange", this._visibilityHandler);
+      this._visibilityHandler = null;
+    }
   }
 }
 

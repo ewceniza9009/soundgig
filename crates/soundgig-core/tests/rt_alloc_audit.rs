@@ -183,7 +183,8 @@ fn rt_allocator_self_test_detects_intentional_heap_activity() {
 }
 
 #[test]
-fn rt_zero_alloc_across_render_notes_patch_swap_arp_looper_media_oneshot_recorder_and_device_switch() {
+fn rt_zero_alloc_across_render_notes_patch_swap_arp_looper_media_oneshot_recorder_and_device_switch(
+) {
     let (mut engine, handle) = Engine::new(48_000.0);
     let mut out = vec![0.0_f32; 256 * 2];
 
@@ -307,13 +308,10 @@ fn rt_zero_alloc_across_render_notes_patch_swap_arp_looper_media_oneshot_recorde
     handle.drain_garbage();
 
     // 7. WAV Recorder tap start, render, reattach (device switch), and stop (zero RT drop!)
-    let wav_path = std::env::temp_dir().join(format!(
-        "soundgig_rt_audit_rec_{}.wav",
-        std::process::id()
-    ));
+    let wav_path =
+        std::env::temp_dir().join(format!("soundgig_rt_audit_rec_{}.wav", std::process::id()));
     let _ = std::fs::remove_file(&wav_path);
-    let (session, tx1, active1) =
-        WavRecordingSession::start(&wav_path, 48_000).expect("start wav");
+    let (session, tx1, active1) = WavRecordingSession::start(&wav_path, 48_000).expect("start wav");
     handle.start_recorder(tx1, active1);
     handle.note_on(60, 100);
     assert_zero_rt_heap("recorder_start_and_push", || {

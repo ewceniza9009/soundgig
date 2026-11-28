@@ -189,9 +189,13 @@ export class MediaPlayerUI {
 
     this._bind();
     this._drawStaticWave();
-    // Re-starting the loop must not orphan a previously scheduled rAF chain.
-    if (this._raf) cancelAnimationFrame(this._raf);
-    this._raf = requestAnimationFrame(() => this._tick());
+    // Event-driven rAF: render initial time readout once and only spin rAF while playing.
+    if (this._raf) {
+      cancelAnimationFrame(this._raf);
+      this._raf = 0;
+    }
+    this._syncTimeReadout();
+    this._ensureTick();
 
     mediaPlayer.restore().then(() => {
       this.renderPlaylist();
@@ -220,7 +224,12 @@ export class MediaPlayerUI {
       plCount: this.container.querySelector("#media-pl-count"),
       moveUp: this.container.querySelector("#btn-media-move-up"),
       moveDown: this.container.querySelector("#btn-media-move-down"),
+      timeCur: this.container.querySelector("#media-time-cur"),
+      timeTotal: this.container.querySelector("#media-time-total"),
     };
+    this._lastTimeCur = null;
+    this._lastTimeTotal = null;
+    this._lastSeekVal = null;
 
     this.els.moveUp.addEventListener("click", () => {
       const cur = mediaPlayer.current;
@@ -394,6 +403,58 @@ export class MediaPlayerUI {
     this.renderPlaylist();
     this._renderNowPlaying();
     this._drawStaticWave();
+    this._syncTimeReadout();
+    this._updatePlayButtonState();
+    this._ensureTick();
+  }
+
+  _ensureTick() {
+    if (mediaPlayer?.isPlaying && !this._raf) {
+      this._raf = requestAnimationFrame(() => this._tick());
+    }
+  }
+
+  _syncTimeReadout() {
+    const track = mediaPlayer.current;
+    const timeCur = this.els?.timeCur;
+    const timeTotal = this.els?.timeTotal;
+    const seek = this.els?.seek;
+
+    if (track && mediaPlayer.audioEl) {
+      const ct = mediaPlayer.getCurrentTime();
+      const dur = (track.duration > 0)
+        ? track.duration
+        : (Number.isFinite(mediaPlayer.audioEl.duration) && mediaPlayer.audioEl.duration > 0)
+          ? mediaPlayer.audioEl.duration
+          : 0;
+
+      const curText = fmtTime(ct);
+      const totalText = fmtTime(dur);
+      if (timeCur && this._lastTimeCur !== curText) {
+        this._lastTimeCur = curText;
+        timeCur.textContent = curText;
+      }
+      if (timeTotal && this._lastTimeTotal !== totalText) {
+        this._lastTimeTotal = totalText;
+        timeTotal.textContent = totalText;
+      }
+      if (dur > 0 && seek) {
+        const nextSeek = String(Math.min(1000, Math.round((ct / dur) * 1000)));
+        if (this._lastSeekVal !== nextSeek) {
+          this._lastSeekVal = nextSeek;
+          seek.value = nextSeek;
+        }
+      }
+    } else {
+      if (timeCur && this._lastTimeCur !== "0:00") {
+        this._lastTimeCur = "0:00";
+        timeCur.textContent = "0:00";
+      }
+      if (timeTotal && this._lastTimeTotal !== "0:00") {
+        this._lastTimeTotal = "0:00";
+        timeTotal.textContent = "0:00";
+      }
+    }
   }
 
   renderPlaylist() {
@@ -582,71 +643,52 @@ export class MediaPlayerUI {
   }
 
   _tick() {
+    this._raf = 0;
+    const isPlaying = !!(mediaPlayer && mediaPlayer.isPlaying);
+    if (!isPlaying) {
+      this._syncTimeReadout();
+      this._updatePlayButtonState();
+      if (
+        this.meterL &&
+        this.meterR &&
+        (this.meterL.style.width !== "0%" || this.meterR.style.width !== "0%")
+      ) {
+        this.meterL.style.width = "0%";
+        this.meterR.style.width = "0%";
+      }
+      return;
+    }
+
     if (document.hidden) {
       this._raf = requestAnimationFrame(() => this._tick());
       return;
     }
     const now = performance.now();
-    const isPlaying = mediaPlayer && mediaPlayer.isPlaying;
-    const interval = isPlaying ? 33.0 : 200.0;
-
-    if (now - (this._lastTick || 0) < interval) {
+    if (now - (this._lastTick || 0) < 33.0) {
       this._raf = requestAnimationFrame(() => this._tick());
       return;
     }
     this._lastTick = now;
 
-    // Seek position + time readouts + meters
-    const track = mediaPlayer.current;
-    const timeCur = this.container.querySelector("#media-time-cur");
-    const timeTotal = this.container.querySelector("#media-time-total");
-    const seek = this.els.seek;
-
-    if (track && mediaPlayer.audioEl) {
-      const ct = mediaPlayer.getCurrentTime();
-      const dur = (track.duration > 0)
-        ? track.duration
-        : (Number.isFinite(mediaPlayer.audioEl.duration) && mediaPlayer.audioEl.duration > 0)
-          ? mediaPlayer.audioEl.duration
-          : 0;
-
-      if (timeCur) timeCur.textContent = fmtTime(ct);
-      if (timeTotal) timeTotal.textContent = fmtTime(dur);
-      if (dur > 0 && seek) {
-        seek.value = String(
-          Math.min(1000, Math.round((ct / dur) * 1000)),
-        );
-      }
-    } else {
-      if (timeCur) timeCur.textContent = "0:00";
-      if (timeTotal) timeTotal.textContent = "0:00";
-    }
-
+    this._syncTimeReadout();
     this._updatePlayButtonState();
 
     // Stereo meter fills with frequency tracking
-    if (isPlaying) {
-      const freq = mediaPlayer.getFrequencyData();
-      if (freq && this.meterL && this.meterR) {
-        const avg = (arr, from, to) => {
-          let s = 0;
-          const count = Math.max(1, to - from);
-          for (let i = from; i < to && i < arr.length; i++) s += arr[i];
-          return s / count;
-        };
-        const half = Math.floor(freq.length / 2);
-        const lvlL = Math.min(100, Math.round((avg(freq, 0, half) / 255) * 125));
-        const lvlR = Math.min(100, Math.round((avg(freq, Math.floor(half / 2), freq.length) / 255) * 125));
-        this.meterL.style.width = `${lvlL}%`;
-        this.meterR.style.width = `${lvlR}%`;
-      }
-    } else if (
-      this.meterL &&
-      this.meterR &&
-      (this.meterL.style.width !== "0%" || this.meterR.style.width !== "0%")
-    ) {
-      this.meterL.style.width = "0%";
-      this.meterR.style.width = "0%";
+    const freq = mediaPlayer.getFrequencyData();
+    if (freq && this.meterL && this.meterR) {
+      const avg = (arr, from, to) => {
+        let s = 0;
+        const count = Math.max(1, to - from);
+        for (let i = from; i < to && i < arr.length; i++) s += arr[i];
+        return s / count;
+      };
+      const half = Math.floor(freq.length / 2);
+      const lvlL = Math.min(100, Math.round((avg(freq, 0, half) / 255) * 125));
+      const lvlR = Math.min(100, Math.round((avg(freq, Math.floor(half / 2), freq.length) / 255) * 125));
+      const wL = `${lvlL}%`;
+      const wR = `${lvlR}%`;
+      if (this.meterL.style.width !== wL) this.meterL.style.width = wL;
+      if (this.meterR.style.width !== wR) this.meterR.style.width = wR;
     }
 
     this._raf = requestAnimationFrame(() => this._tick());

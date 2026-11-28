@@ -33,9 +33,7 @@ mod tests {
     #[test]
     fn ima_adpcm_roundtrip() {
         let frames = 1024;
-        let pcm: Vec<f32> = (0..frames)
-            .map(|i| (i as f32 * 0.05).sin() * 0.6)
-            .collect();
+        let pcm: Vec<f32> = (0..frames).map(|i| (i as f32 * 0.05).sin() * 0.6).collect();
         let encoded = encode_ima_adpcm(&pcm, 1);
         let decoded = decode_ima_adpcm(&encoded, 1, frames);
         assert_eq!(decoded.len(), frames);
@@ -81,8 +79,8 @@ mod tests {
         let _ = std::fs::remove_file(&tmp_wav);
 
         let (mut engine, handle) = Engine::new(48000.0);
-        let (session, tx, active) = recorder::WavRecordingSession::start(&tmp_wav, 48000)
-            .expect("start wav session");
+        let (session, tx, active) =
+            recorder::WavRecordingSession::start(&tmp_wav, 48000).expect("start wav session");
         handle.start_recorder(tx, active);
 
         // Start looper recording while playing a note
@@ -92,7 +90,10 @@ mod tests {
         for _ in 0..8 {
             engine.render(&mut buf);
         }
-        assert_eq!(handle.telemetry.snapshot().looper_state, LooperState::Recording as u8);
+        assert_eq!(
+            handle.telemetry.snapshot().looper_state,
+            LooperState::Recording as u8
+        );
 
         // Switch looper to playback, release key, verify loop audio continues
         handle.looper_rec_play();
@@ -100,16 +101,26 @@ mod tests {
         for _ in 0..4 {
             engine.render(&mut buf);
         }
-        assert_eq!(handle.telemetry.snapshot().looper_state, LooperState::Playing as u8);
+        assert_eq!(
+            handle.telemetry.snapshot().looper_state,
+            LooperState::Playing as u8
+        );
         let loop_rms: f32 = (buf.iter().map(|x| x * x).sum::<f32>() / buf.len() as f32).sqrt();
-        assert!(loop_rms > 0.005, "Expected audible looper playback, got {loop_rms}");
+        assert!(
+            loop_rms > 0.005,
+            "Expected audible looper playback, got {loop_rms}"
+        );
 
         handle.stop_recorder();
         engine.render(&mut buf);
         drop(session);
 
         let bytes = std::fs::read(&tmp_wav).expect("read recorded wav");
-        assert!(bytes.len() > 44, "Expected WAV header + PCM samples, got {} bytes", bytes.len());
+        assert!(
+            bytes.len() > 44,
+            "Expected WAV header + PCM samples, got {} bytes",
+            bytes.len()
+        );
         assert_eq!(&bytes[0..4], b"RIFF");
         assert_eq!(&bytes[8..12], b"WAVE");
         let _ = std::fs::remove_file(&tmp_wav);
@@ -165,18 +176,7 @@ mod tests {
         };
         let mut v = Voice::default();
         let _ = v.start_pcm(
-            &sample,
-            60,
-            60,
-            127,
-            0,
-            1.0,
-            0.0,
-            19000.0,
-            0.001,
-            0.5,
-            48000.0,
-            1,
+            &sample, 60, 60, 127, 0, 1.0, 0.0, 19000.0, 0.001, 0.5, 48000.0, 1,
         );
         // Render 400 samples (past loop_end=100 multiple times and well past frames=200)
         for step in 0..400 {
@@ -232,7 +232,10 @@ mod tests {
         }
         assert!(buf.iter().all(|s| s.is_finite()));
         let quiet_rms = (buf.iter().map(|x| x * x).sum::<f32>() / buf.len() as f32).sqrt();
-        assert!(quiet_rms < 0.05, "Expected expression=0 to attenuate output, got {quiet_rms}");
+        assert!(
+            quiet_rms < 0.05,
+            "Expected expression=0 to attenuate output, got {quiet_rms}"
+        );
 
         // Release sostenuto -> C4 should release and drop to 0 voices
         handle.sostenuto(false);
@@ -285,7 +288,10 @@ mod tests {
             .map(|(a, b)| (a - b).abs())
             .sum::<f32>()
             / buf_wet.len() as f32;
-        assert!(diff > 0.01, "Expected fx_bypass layer to differ cleanly from insert-FX layer, diff={diff}");
+        assert!(
+            diff > 0.01,
+            "Expected fx_bypass layer to differ cleanly from insert-FX layer, diff={diff}"
+        );
     }
 
     #[test]
@@ -331,7 +337,10 @@ mod tests {
         handle.note_on(67, 100);
         let mut buf = vec![0.0_f32; 2048 * 2];
         engine.render(&mut buf);
-        assert!(buf.iter().all(|s| s.is_finite()), "NaN/Inf detected in FX output!");
+        assert!(
+            buf.iter().all(|s| s.is_finite()),
+            "NaN/Inf detected in FX output!"
+        );
         let rms = (buf.iter().map(|s| s * s).sum::<f32>() / buf.len() as f32).sqrt();
         assert!(rms > 0.01 && rms < 1.0, "Unexpected studio FX RMS: {rms}");
     }
@@ -461,7 +470,10 @@ mod tests {
         handle.swap_patch(PatchState::default());
         engine.render(&mut buf);
         handle.drain_garbage();
-        assert!(weak_pcm.upgrade().is_some(), "Active voice should still hold PCM Arc");
+        assert!(
+            weak_pcm.upgrade().is_some(),
+            "Active voice should still hold PCM Arc"
+        );
 
         handle.panic();
         engine.render(&mut buf);
@@ -586,8 +598,7 @@ mod tests {
         f.write_all(&hdr).unwrap();
         f.write_all(&[0u8; 64]).unwrap();
         drop(f);
-        let load_err =
-            load_sgig_file(&p_tampered).expect_err("loader must reject tampered offset");
+        let load_err = load_sgig_file(&p_tampered).expect_err("loader must reject tampered offset");
         assert!(
             load_err.contains("offset"),
             "expected offset error, got: {load_err}"

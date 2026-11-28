@@ -490,10 +490,14 @@ impl MasterInsertFx {
             let high = fx.eq_high_db.clamp(-12.0, 12.0);
             self.eq_low_l.set_low_shelf(115.0, low, self.sample_rate);
             self.eq_low_r.set_low_shelf(115.0, low, self.sample_rate);
-            self.eq_mid_l.set_peaking(1150.0, 0.9, mid, self.sample_rate);
-            self.eq_mid_r.set_peaking(1150.0, 0.9, mid, self.sample_rate);
-            self.eq_high_l.set_high_shelf(4800.0, high, self.sample_rate);
-            self.eq_high_r.set_high_shelf(4800.0, high, self.sample_rate);
+            self.eq_mid_l
+                .set_peaking(1150.0, 0.9, mid, self.sample_rate);
+            self.eq_mid_r
+                .set_peaking(1150.0, 0.9, mid, self.sample_rate);
+            self.eq_high_l
+                .set_high_shelf(4800.0, high, self.sample_rate);
+            self.eq_high_r
+                .set_high_shelf(4800.0, high, self.sample_rate);
         }
     }
 
@@ -751,8 +755,12 @@ impl StereoChorus {
         let lp_c = (1.0 - (-TAU * 8500.0 / self.sample_rate).exp()).clamp(0.1, 0.95);
         self.wet_lp_l += lp_c * (l - self.wet_lp_l);
         self.wet_lp_r += lp_c * (r - self.wet_lp_r);
-        if self.wet_lp_l.abs() < 1e-20 { self.wet_lp_l = 0.0; }
-        if self.wet_lp_r.abs() < 1e-20 { self.wet_lp_r = 0.0; }
+        if self.wet_lp_l.abs() < 1e-20 {
+            self.wet_lp_l = 0.0;
+        }
+        if self.wet_lp_r.abs() < 1e-20 {
+            self.wet_lp_r = 0.0;
+        }
         self.buf_l[self.write_pos] = self.wet_lp_l;
         self.buf_r[self.write_pos] = self.wet_lp_r;
 
@@ -811,8 +819,8 @@ impl PingPongDelay {
             return (l, r);
         }
         let len = self.buf_l.len();
-        let delay_samples = ((ms / 1000.0) * self.sample_rate)
-            .clamp(16.0, (len - 2) as f32) as usize;
+        let delay_samples =
+            ((ms / 1000.0) * self.sample_rate).clamp(16.0, (len - 2) as f32) as usize;
         let read_pos = (self.write_pos + len - delay_samples) % len;
         let tap_l = self.buf_l[read_pos];
         let tap_r = self.buf_r[read_pos];
@@ -820,8 +828,12 @@ impl PingPongDelay {
         // Analog tape damping (~5.2 kHz one-pole lowpass in feedback path) + denormal flush
         self.fb_lp_l += 0.42 * (tap_l - self.fb_lp_l);
         self.fb_lp_r += 0.42 * (tap_r - self.fb_lp_r);
-        if self.fb_lp_l.abs() < 1e-20 { self.fb_lp_l = 0.0; }
-        if self.fb_lp_r.abs() < 1e-20 { self.fb_lp_r = 0.0; }
+        if self.fb_lp_l.abs() < 1e-20 {
+            self.fb_lp_l = 0.0;
+        }
+        if self.fb_lp_r.abs() < 1e-20 {
+            self.fb_lp_r = 0.0;
+        }
 
         let fb = feedback.clamp(0.0, 0.85);
         self.buf_l[self.write_pos] = l + self.fb_lp_r * fb;
@@ -1008,10 +1020,18 @@ impl StereoReverb {
         self.pre_hp_r += hp_c * (r - self.pre_hp_r);
         self.pre_lp_l += lp_c * ((l - self.pre_hp_l) - self.pre_lp_l);
         self.pre_lp_r += lp_c * ((r - self.pre_hp_r) - self.pre_lp_r);
-        if self.pre_hp_l.abs() < 1e-20 { self.pre_hp_l = 0.0; }
-        if self.pre_hp_r.abs() < 1e-20 { self.pre_hp_r = 0.0; }
-        if self.pre_lp_l.abs() < 1e-20 { self.pre_lp_l = 0.0; }
-        if self.pre_lp_r.abs() < 1e-20 { self.pre_lp_r = 0.0; }
+        if self.pre_hp_l.abs() < 1e-20 {
+            self.pre_hp_l = 0.0;
+        }
+        if self.pre_hp_r.abs() < 1e-20 {
+            self.pre_hp_r = 0.0;
+        }
+        if self.pre_lp_l.abs() < 1e-20 {
+            self.pre_lp_l = 0.0;
+        }
+        if self.pre_lp_r.abs() < 1e-20 {
+            self.pre_lp_r = 0.0;
+        }
 
         // 18ms pre-delay preserves crisp piano/pluck attack transients
         let pre_l = self.predelay_l[self.predelay_pos];

@@ -136,7 +136,11 @@ impl AudioHostClient {
         }
     }
 
-    fn restart(&mut self, device: Option<String>, buffer_frames: u32) -> Result<(EngineHandle, u32), String> {
+    fn restart(
+        &mut self,
+        device: Option<String>,
+        buffer_frames: u32,
+    ) -> Result<(EngineHandle, u32), String> {
         let (rtx, rrx) = mpsc::channel();
         self.tx
             .send(AudioHostCmd::Start {
@@ -562,7 +566,13 @@ fn locate_banks_dir() -> PathBuf {
             candidates.push(dir.join("banks"));
             candidates.push(dir.join("..").join("assets").join("banks"));
             candidates.push(dir.join("..").join("..").join("assets").join("banks"));
-            candidates.push(dir.join("..").join("..").join("..").join("assets").join("banks"));
+            candidates.push(
+                dir.join("..")
+                    .join("..")
+                    .join("..")
+                    .join("assets")
+                    .join("banks"),
+            );
         }
     }
     if let Ok(cwd) = std::env::current_dir() {
@@ -581,7 +591,10 @@ fn locate_banks_dir() -> PathBuf {
             return c.clone();
         }
     }
-    candidates.into_iter().next().unwrap_or_else(|| PathBuf::from("assets/banks"))
+    candidates
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| PathBuf::from("assets/banks"))
 }
 
 fn parse_wave(s: Option<&str>) -> VaWaveform {
@@ -639,11 +652,10 @@ impl AppBackend {
             let mut attack = lp.attack_s.clamp(0.001, 4.0);
             let mut release = lp.release_s.clamp(0.02, 6.0);
 
-            let va_id_opt = lp.va_prog_id.as_deref().or_else(|| {
-                lp.inst
-                    .as_deref()
-                    .and_then(|s| s.strip_prefix("va:"))
-            });
+            let va_id_opt = lp
+                .va_prog_id
+                .as_deref()
+                .or_else(|| lp.inst.as_deref().and_then(|s| s.strip_prefix("va:")));
 
             if let Some(va_id) = va_id_opt {
                 if let Some(prog) = self
@@ -1579,10 +1591,8 @@ mod security_tests {
 
     #[test]
     fn media_grant_revokes_on_delete_rename_device_switch_and_symlink_escape() {
-        let dir = std::env::temp_dir().join(format!(
-            "soundgig_media_revoke_test_{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("soundgig_media_revoke_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
 
@@ -1758,7 +1768,10 @@ mod security_tests {
             "Engine 2 should render audible samples immediately after EngineSnapshot::restore"
         );
         let snap2 = h2.telemetry.snapshot();
-        assert!(snap2.media_playing, "Media deck playing state must survive device switch");
+        assert!(
+            snap2.media_playing,
+            "Media deck playing state must survive device switch"
+        );
         assert_eq!(snap2.media_total_frames, 256);
 
         // Deterministic stop: zero std::thread::sleep() needed because reattach_tap() was acknowledged

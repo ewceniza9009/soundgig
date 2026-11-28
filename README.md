@@ -145,6 +145,26 @@ Xiaomi tablets (MIUI / HyperOS) enable a 3-finger screenshot gesture by default 
 - **Tauri CLI v2**: `cargo install tauri-cli` (for Windows NSIS installer builds)
 - **Android SDK & NDK 27** (`ANDROID_NDK_HOME`) + **JDK 17** (for Android APK builds)
 
+### Local & CI Verification Gate (Exact Parity)
+
+Run these commands locally before pushing — they match `.github/workflows/ci.yml` and `build-windows.ps1` preflight identically:
+
+```powershell
+# 1. Studio frontend (run before Tauri workspace checks: generate_context! needs studio/dist)
+cd studio
+npm ci
+npm test
+npm run build
+npm audit --audit-level=high
+cd ..
+
+# 2. Rust formatting, lint (-D warnings), and locked workspace tests
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace --jobs 2
+cargo test --locked -p soundgig-host --all-features --jobs 2
+```
+
 ### Build Commands
 
 ```powershell
@@ -152,22 +172,19 @@ Xiaomi tablets (MIUI / HyperOS) enable a 3-finger screenshot gesture by default 
 git clone https://github.com/ewceniza9009/soundgig.git
 cd soundgig
 
-# 2. Run all Rust unit tests (soundgig-core, soundgig-ffi, soundgig-desktop, soundgig-tauri)
-cargo test --locked --workspace
-
-# 3. Build Studio frontend bundle
+# 2. Build Studio frontend bundle & verify tests
 cd studio
 npm ci
+npm test
 npm run build
 cd ..
 
-# 4. Build Windows Desktop Release Binary (or NSIS Installer)
+# 3. Build Windows Desktop Release Binary (or NSIS Installer via preflight-gated script)
 cargo build --release --locked -p soundgig-tauri
-# Or build Windows NSIS Setup Installer:
-cd crates\soundgig-tauri
-cargo tauri build --bundles nsis
+# Or run full preflight + Windows NSIS + Portable build:
+powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
 
-# 5. Build Signed Android ARM64 Release APK
+# 4. Build Signed Android ARM64 Release APK
 powershell -ExecutionPolicy Bypass -File .\build-android.ps1
 # Output: dist-apk\SoundGig-Studio-release.apk
 ```

@@ -71,16 +71,20 @@ export class MasterRecorder {
       this._drainInterval = setInterval(() => this._drain(), 90);
     }
 
+    this._lastFormattedTime = "00:00";
     this.timerInterval = setInterval(() => {
       this.recordingDuration = (Date.now() - this.recordStartTime) / 1000;
+      const formattedTime = this.formatTime(this.recordingDuration);
+      if (formattedTime === this._lastFormattedTime) return;
+      this._lastFormattedTime = formattedTime;
       if (this.onStateChange) {
         this.onStateChange({
           isRecording: true,
           duration: this.recordingDuration,
-          formattedTime: this.formatTime(this.recordingDuration),
+          formattedTime,
         });
       }
-    }, 200);
+    }, 250);
 
     if (this.onStateChange) {
       this.onStateChange({

@@ -180,13 +180,27 @@ struct StudioPatchPayload {
     layers: Vec<StudioLayerPayload>,
 }
 
-fn d_true() -> bool { true }
-fn d_gain() -> f32 { 0.85 }
-fn d_1() -> u8 { 1 }
-fn d_127() -> u8 { 127 }
-fn d_cutoff() -> f32 { 18000.0 }
-fn d_attack() -> f32 { 0.004 }
-fn d_release() -> f32 { 0.32 }
+fn d_true() -> bool {
+    true
+}
+fn d_gain() -> f32 {
+    0.85
+}
+fn d_1() -> u8 {
+    1
+}
+fn d_127() -> u8 {
+    127
+}
+fn d_cutoff() -> f32 {
+    18000.0
+}
+fn d_attack() -> f32 {
+    0.004
+}
+fn d_release() -> f32 {
+    0.32
+}
 
 fn parse_wave(s: Option<&str>) -> VaWaveform {
     match s.unwrap_or("sawtooth").to_ascii_lowercase().as_str() {
@@ -375,7 +389,9 @@ pub unsafe extern "C" fn soundgig_mod_wheel(ptr: *mut SgEngine, amount: f32) {
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_expression(ptr: *mut SgEngine, amount: f32) {
     if !ptr.is_null() {
-        (*ptr).handle.expression(finite_clamp(amount, 0.0, 1.0, 1.0));
+        (*ptr)
+            .handle
+            .expression(finite_clamp(amount, 0.0, 1.0, 1.0));
     }
 }
 
@@ -464,10 +480,7 @@ pub unsafe extern "C" fn soundgig_set_fx(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn soundgig_set_fx_json(
-    ptr: *mut SgEngine,
-    fx_json: *const c_char,
-) -> bool {
+pub unsafe extern "C" fn soundgig_set_fx_json(ptr: *mut SgEngine, fx_json: *const c_char) -> bool {
     if ptr.is_null() {
         return false;
     }
@@ -586,10 +599,7 @@ fn get_available_bank_ids(sg: &SgEngine, dir_path: &Path) -> Vec<String> {
 /// Register the full list of available `.sgig` bank IDs (newline or comma separated) once at boot
 /// so patch switches never call `read_dir` and lazy on-demand asset extraction can resolve any bank.
 #[no_mangle]
-pub unsafe extern "C" fn soundgig_register_available_banks(
-    ptr: *mut SgEngine,
-    csv: *const c_char,
-) {
+pub unsafe extern "C" fn soundgig_register_available_banks(ptr: *mut SgEngine, csv: *const c_char) {
     if ptr.is_null() {
         return;
     }
@@ -1221,7 +1231,9 @@ mod tests {
                 .filter_map(|e| {
                     let p = e.path();
                     if p.extension().and_then(|s| s.to_str()) == Some("sgig") {
-                        p.file_stem().and_then(|s| s.to_str()).map(|s| s.to_string())
+                        p.file_stem()
+                            .and_then(|s| s.to_str())
+                            .map(|s| s.to_string())
                     } else {
                         None
                     }
@@ -1321,7 +1333,8 @@ mod tests {
                 );
                 let p_c = CString::new(payload).unwrap();
                 let mut buf = [0u8; 512];
-                let n = soundgig_resolve_patch_banks(eng, p_c.as_ptr(), buf.as_mut_ptr(), buf.len());
+                let n =
+                    soundgig_resolve_patch_banks(eng, p_c.as_ptr(), buf.as_mut_ptr(), buf.len());
                 assert!(n > 0, "Expected resolved bank for {inst}");
 
                 assert!(
@@ -1364,7 +1377,10 @@ mod tests {
             soundgig_note_on(eng, 60, 100);
             let mut buf = vec![0.5_f32; 256 * 2];
             soundgig_engine_render(eng, buf.as_mut_ptr(), 256);
-            assert!(buf.iter().all(|s| s.is_finite()), "NaN/Inf leaked past sanitize_fx");
+            assert!(
+                buf.iter().all(|s| s.is_finite()),
+                "NaN/Inf leaked past sanitize_fx"
+            );
 
             // C-1: Frames strictly above MAX_SUPPORTED_FRAMES must be rejected without writing past caller bounds
             let mut sentinel = [0.75_f32; 4];
@@ -1475,7 +1491,11 @@ mod tests {
 
             // Boundary 3: MAX with null engine pointer zeroes the ENTIRE caller-declared buffer
             let mut null_zero = vec![0.42_f32; n_max * 2];
-            soundgig_engine_render(std::ptr::null_mut(), null_zero.as_mut_ptr(), MAX_SUPPORTED_FRAMES);
+            soundgig_engine_render(
+                std::ptr::null_mut(),
+                null_zero.as_mut_ptr(),
+                MAX_SUPPORTED_FRAMES,
+            );
             assert!(
                 null_zero.iter().all(|&s| s == 0.0),
                 "null ptr within MAX_SUPPORTED_FRAMES must zero-fill full buffer"
@@ -1485,7 +1505,11 @@ mod tests {
             let mut tiny = [0.33_f32; 2];
             soundgig_engine_render(eng, tiny.as_mut_ptr(), MAX_SUPPORTED_FRAMES + 1);
             assert_eq!(tiny, [0.33_f32; 2]);
-            soundgig_engine_render(std::ptr::null_mut(), tiny.as_mut_ptr(), MAX_SUPPORTED_FRAMES + 1);
+            soundgig_engine_render(
+                std::ptr::null_mut(),
+                tiny.as_mut_ptr(),
+                MAX_SUPPORTED_FRAMES + 1,
+            );
             assert_eq!(tiny, [0.33_f32; 2]);
 
             // Boundary 5: 0 frames & null output pointer are no-ops
@@ -1544,7 +1568,10 @@ mod tests {
                 soundgig_note_on(e, 60, 100);
                 let mut b = vec![0.0_f32; 64 * 2];
                 soundgig_engine_render(e, b.as_mut_ptr(), 64);
-                assert!(b.iter().all(|s| s.is_finite()), "bad_sr={bad_sr} produced non-finite output");
+                assert!(
+                    b.iter().all(|s| s.is_finite()),
+                    "bad_sr={bad_sr} produced non-finite output"
+                );
                 soundgig_engine_destroy(e);
             }
 
@@ -1570,15 +1597,46 @@ mod tests {
             soundgig_set_arp(null_eng, true, true, 255, 255, f32::NAN, 255, f32::INFINITY);
             soundgig_register_available_banks(null_eng, empty_c.as_ptr());
             let mut out_buf = [0u8; 32];
-            assert_eq!(soundgig_resolve_patch_banks(null_eng, bad_json.as_ptr(), out_buf.as_mut_ptr(), 32), 0);
-            assert_eq!(soundgig_resolve_bank_for_inst(null_eng, empty_c.as_ptr(), out_buf.as_mut_ptr(), 32), 0);
-            assert!(!soundgig_sync_studio_patch(null_eng, bad_json.as_ptr(), empty_c.as_ptr()));
-            assert!(!soundgig_play_bank_note(null_eng, empty_c.as_ptr(), 255, 255, f32::NAN, empty_c.as_ptr()));
+            assert_eq!(
+                soundgig_resolve_patch_banks(null_eng, bad_json.as_ptr(), out_buf.as_mut_ptr(), 32),
+                0
+            );
+            assert_eq!(
+                soundgig_resolve_bank_for_inst(
+                    null_eng,
+                    empty_c.as_ptr(),
+                    out_buf.as_mut_ptr(),
+                    32
+                ),
+                0
+            );
+            assert!(!soundgig_sync_studio_patch(
+                null_eng,
+                bad_json.as_ptr(),
+                empty_c.as_ptr()
+            ));
+            assert!(!soundgig_play_bank_note(
+                null_eng,
+                empty_c.as_ptr(),
+                255,
+                255,
+                f32::NAN,
+                empty_c.as_ptr()
+            ));
             soundgig_stop_bank_note(null_eng, 255);
             soundgig_stop_one_shots(null_eng);
-            assert!(!soundgig_swap_patch_json(null_eng, bad_json.as_ptr(), empty_c.as_ptr()));
+            assert!(!soundgig_swap_patch_json(
+                null_eng,
+                bad_json.as_ptr(),
+                empty_c.as_ptr()
+            ));
             soundgig_trim_cache(null_eng, 0);
-            soundgig_get_telemetry(null_eng, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
+            soundgig_get_telemetry(
+                null_eng,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            );
             soundgig_get_telemetry_ex(
                 null_eng,
                 std::ptr::null_mut(),
@@ -1613,20 +1671,52 @@ mod tests {
             soundgig_register_available_banks(eng, invalid_utf8_ptr);
             soundgig_register_available_banks(eng, huge_json.as_ptr());
 
-            assert_eq!(soundgig_resolve_patch_banks(eng, null_c, out_buf.as_mut_ptr(), 32), 0);
-            assert_eq!(soundgig_resolve_patch_banks(eng, bad_json.as_ptr(), out_buf.as_mut_ptr(), 32), 0);
-            assert_eq!(soundgig_resolve_patch_banks(eng, bad_json.as_ptr(), std::ptr::null_mut(), 32), 0);
-            assert_eq!(soundgig_resolve_patch_banks(eng, bad_json.as_ptr(), out_buf.as_mut_ptr(), 0), 0);
+            assert_eq!(
+                soundgig_resolve_patch_banks(eng, null_c, out_buf.as_mut_ptr(), 32),
+                0
+            );
+            assert_eq!(
+                soundgig_resolve_patch_banks(eng, bad_json.as_ptr(), out_buf.as_mut_ptr(), 32),
+                0
+            );
+            assert_eq!(
+                soundgig_resolve_patch_banks(eng, bad_json.as_ptr(), std::ptr::null_mut(), 32),
+                0
+            );
+            assert_eq!(
+                soundgig_resolve_patch_banks(eng, bad_json.as_ptr(), out_buf.as_mut_ptr(), 0),
+                0
+            );
 
-            assert_eq!(soundgig_resolve_bank_for_inst(eng, null_c, out_buf.as_mut_ptr(), 32), 0);
-            assert_eq!(soundgig_resolve_bank_for_inst(eng, invalid_utf8_ptr, out_buf.as_mut_ptr(), 32), 0);
-            assert_eq!(soundgig_resolve_bank_for_inst(eng, empty_c.as_ptr(), std::ptr::null_mut(), 32), 0);
-            assert_eq!(soundgig_resolve_bank_for_inst(eng, empty_c.as_ptr(), out_buf.as_mut_ptr(), 0), 0);
+            assert_eq!(
+                soundgig_resolve_bank_for_inst(eng, null_c, out_buf.as_mut_ptr(), 32),
+                0
+            );
+            assert_eq!(
+                soundgig_resolve_bank_for_inst(eng, invalid_utf8_ptr, out_buf.as_mut_ptr(), 32),
+                0
+            );
+            assert_eq!(
+                soundgig_resolve_bank_for_inst(eng, empty_c.as_ptr(), std::ptr::null_mut(), 32),
+                0
+            );
+            assert_eq!(
+                soundgig_resolve_bank_for_inst(eng, empty_c.as_ptr(), out_buf.as_mut_ptr(), 0),
+                0
+            );
 
             assert!(!soundgig_sync_studio_patch(eng, null_c, empty_c.as_ptr()));
             assert!(!soundgig_sync_studio_patch(eng, bad_json.as_ptr(), null_c));
-            assert!(!soundgig_sync_studio_patch(eng, huge_json.as_ptr(), empty_c.as_ptr()));
-            assert!(!soundgig_sync_studio_patch(eng, invalid_utf8_ptr, empty_c.as_ptr()));
+            assert!(!soundgig_sync_studio_patch(
+                eng,
+                huge_json.as_ptr(),
+                empty_c.as_ptr()
+            ));
+            assert!(!soundgig_sync_studio_patch(
+                eng,
+                invalid_utf8_ptr,
+                empty_c.as_ptr()
+            ));
 
             // Studio patch with extreme VA spec floats & out-of-range layer params
             let extreme_studio_patch = CString::new(
@@ -1639,11 +1729,33 @@ mod tests {
                 empty_c.as_ptr()
             ));
 
-            assert!(!soundgig_play_bank_note(eng, null_c, 60, 100, f32::NAN, empty_c.as_ptr()));
-            assert!(!soundgig_play_bank_note(eng, invalid_utf8_ptr, 255, 255, f32::INFINITY, empty_c.as_ptr()));
+            assert!(!soundgig_play_bank_note(
+                eng,
+                null_c,
+                60,
+                100,
+                f32::NAN,
+                empty_c.as_ptr()
+            ));
+            assert!(!soundgig_play_bank_note(
+                eng,
+                invalid_utf8_ptr,
+                255,
+                255,
+                f32::INFINITY,
+                empty_c.as_ptr()
+            ));
             assert!(!soundgig_swap_patch_json(eng, null_c, empty_c.as_ptr()));
-            assert!(!soundgig_swap_patch_json(eng, bad_json.as_ptr(), empty_c.as_ptr()));
-            assert!(!soundgig_swap_patch_json(eng, huge_json.as_ptr(), empty_c.as_ptr()));
+            assert!(!soundgig_swap_patch_json(
+                eng,
+                bad_json.as_ptr(),
+                empty_c.as_ptr()
+            ));
+            assert!(!soundgig_swap_patch_json(
+                eng,
+                huge_json.as_ptr(),
+                empty_c.as_ptr()
+            ));
 
             // Exercise expression, arp, drone, performance, looper, out-of-range MIDI notes, and telemetry with null/non-null outs
             soundgig_set_performance(eng, 255, 255, 255);

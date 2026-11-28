@@ -1,0 +1,173 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Nightly run at 03:30 UTC (heavy APK + emulator verification)
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ANDROID_NDK_VERSION: "27.0.12077973"
+
+jobs:
+  # Lightweight Android gate on EVERY push & PR:
+  #   1. Cross-compile libsoundgig_ffi.so (aarch64-linux-android, --locked)
+  #   2. Assert ELF SONAME and NEEDED linkage via llvm-readelf
+  #   3. Run Gradle lint and JVM unit tests (no 2 GB asset pack, no emulator)
+  android-native-and-lint:
+    name: Android Native FFI Linkage + Gradle Lint & Unit Tests (B-3)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK & NDK ${{ env.ANDROID_NDK_VERSION }}
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+            cmake;3.22.1
+            ndk;27.0.12077973
+
+      - name: Set up Rust toolchain (aarch64-linux-android)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build libsoundgig_ffi.so (arm64-v8a release, --locked)
+        run: |
+          NDK_HOME="${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}"
+          TOOLCHAIN_BIN="${NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export ANDROID_NDK_HOME="${NDK_HOME}"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_AR="${TOOLCHAIN_BIN}/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="${TOOLCHAIN_BIN}/aarch64-linux-android26-clang"
+
+          cargo build --release --locked -p soundgig-ffi --target aarch64-linux-android
+
+          SO_PATH="target/aarch64-linux-android/release/libsoundgig_ffi.so"
+          test -f "${SO_PATH}"
+
+          echo "=== llvm-readelf -d ${SO_PATH} ==="
+          READELF_OUT="$("${TOOLCHAIN_BIN}/llvm-readelf" -d "${SO_PATH}")"
+          echo "${READELF_OUT}"
+
+          # Assert SONAME matches CMakeLists.txt IMPORTED_SONAME
+          echo "${READELF_OUT}" | grep -E '\(SONAME\).*\[libsoundgig_ffi\.so\]'
+          # Assert standard Android bionic linkage (NEEDED) and zero glibc/desktop leaks
+          echo "${READELF_OUT}" | grep -E '\(NEEDED\).*\[libc\.so\]'
+          if echo "${READELF_OUT}" | grep -E '\(NEEDED\).*(libc\.so\.6|libstdc\+\+\.so)'; then
+            echo "ERROR: Unexpected host glibc/libstdc++ dependency in Android FFI library!"
+            exit 1
+          fi
+
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cp "${SO_PATH}" android/app/src/main/jniLibs/arm64-v8a/libsoundgig_ffi.so
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Gradle Android lint & JVM unit tests
+        run: |
+          chmod +x android/gradlew
+          ./android/gradlew -p android lint test --no-daemon
+
+  # Heavy APK assembly & emulator verification: RELEASE TAGS / NIGHTLY / MANUAL ONLY (never on PRs)
+  android-release-and-emulator:
+    name: Android Release APK & API 35 Emulator (Tags / Nightly)
+    needs: android-native-and-lint
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+
+      - name: Build Studio UI bundle for Android assets
+        working-directory: studio
+        run: |
+          npm ci
+          npm run build
+          mkdir -p ../android/app/src/main/assets/studio
+          cp -r dist/* ../android/app/src/main/assets/studio/
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK & NDK ${{ env.ANDROID_NDK_VERSION }}
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+            cmake;3.22.1
+            ndk;27.0.12077973
+
+      - name: Set up Rust toolchain (aarch64-linux-android)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build arm64-v8a FFI library
+        run: |
+          NDK_HOME="${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}"
+          TOOLCHAIN_BIN="${NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export ANDROID_NDK_HOME="${NDK_HOME}"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_AR="${TOOLCHAIN_BIN}/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="${TOOLCHAIN_BIN}/aarch64-linux-android26-clang"
+
+          cargo build --release --locked -p soundgig-ffi --target aarch64-linux-android
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cp target/aarch64-linux-android/release/libsoundgig_ffi.so android/app/src/main/jniLibs/arm64-v8a/libsoundgig_ffi.so
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Assemble Release APK
+        run: |
+          chmod +x android/gradlew
+          ./android/gradlew -p android assembleRelease --no-daemon
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: soundgig-android-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 14
+
+      - name: Run Android Instrumented Tests (API 35 emulator)
+        if: hashFiles('android/app/src/androidTest/**') != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: ./android/gradlew -p android connectedAndroidTest --no-daemon

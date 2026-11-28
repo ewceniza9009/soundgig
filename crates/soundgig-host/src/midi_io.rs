@@ -3,7 +3,9 @@
 
 use midir::{Ignore, MidiInput, MidiInputConnection};
 use soundgig_core::{rtrb::Producer, EngineCommand, EngineHandle};
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{
+    AtomicBool, AtomicI32, AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering,
+};
 use std::sync::{Arc, Mutex, Weak};
 
 const CC_RING_CAP: usize = 128;
@@ -642,10 +644,26 @@ mod tests {
         assert_eq!(
             msgs,
             vec![
-                MidiMessage::NoteOn { channel: 0, note: 60, velocity: 100 },
-                MidiMessage::NoteOn { channel: 0, note: 64, velocity: 90 },
-                MidiMessage::NoteOn { channel: 0, note: 67, velocity: 80 },
-                MidiMessage::NoteOn { channel: 0, note: 60, velocity: 0 },
+                MidiMessage::NoteOn {
+                    channel: 0,
+                    note: 60,
+                    velocity: 100
+                },
+                MidiMessage::NoteOn {
+                    channel: 0,
+                    note: 64,
+                    velocity: 90
+                },
+                MidiMessage::NoteOn {
+                    channel: 0,
+                    note: 67,
+                    velocity: 80
+                },
+                MidiMessage::NoteOn {
+                    channel: 0,
+                    note: 60,
+                    velocity: 0
+                },
             ]
         );
     }
@@ -653,17 +671,23 @@ mod tests {
     #[test]
     fn interleaved_realtime_preserves_running_status_and_pending_data() {
         // Real-time 0xF8 (Clock) and 0xFE (Active Sensing) interleaved mid-message and between pairs
-        let msgs = parse_chunks(&[
-            &[0x91, 60, 0xF8, 110, 0xFE, 64, 0xFA, 95],
-        ]);
+        let msgs = parse_chunks(&[&[0x91, 60, 0xF8, 110, 0xFE, 64, 0xFA, 95]]);
         assert_eq!(
             msgs,
             vec![
                 MidiMessage::SystemRealtime(0xF8),
-                MidiMessage::NoteOn { channel: 1, note: 60, velocity: 110 },
+                MidiMessage::NoteOn {
+                    channel: 1,
+                    note: 60,
+                    velocity: 110
+                },
                 MidiMessage::SystemRealtime(0xFE),
                 MidiMessage::SystemRealtime(0xFA),
-                MidiMessage::NoteOn { channel: 1, note: 64, velocity: 95 },
+                MidiMessage::NoteOn {
+                    channel: 1,
+                    note: 64,
+                    velocity: 95
+                },
             ]
         );
     }
@@ -685,15 +709,43 @@ mod tests {
         assert_eq!(
             msgs,
             vec![
-                MidiMessage::NoteOn { channel: 0, note: 60, velocity: 100 },
+                MidiMessage::NoteOn {
+                    channel: 0,
+                    note: 60,
+                    velocity: 100
+                },
                 MidiMessage::SystemRealtime(0xF8),
-                MidiMessage::ControlChange { channel: 0, cc: 64, value: 127 },
-                MidiMessage::ProgramChange { channel: 2, program: 42 },
-                MidiMessage::ProgramChange { channel: 2, program: 43 },
-                MidiMessage::ChannelPressure { channel: 2, pressure: 88 },
-                MidiMessage::ChannelPressure { channel: 2, pressure: 99 },
-                MidiMessage::PolyAftertouch { channel: 2, note: 60, pressure: 77 },
-                MidiMessage::PolyAftertouch { channel: 2, note: 64, pressure: 55 },
+                MidiMessage::ControlChange {
+                    channel: 0,
+                    cc: 64,
+                    value: 127
+                },
+                MidiMessage::ProgramChange {
+                    channel: 2,
+                    program: 42
+                },
+                MidiMessage::ProgramChange {
+                    channel: 2,
+                    program: 43
+                },
+                MidiMessage::ChannelPressure {
+                    channel: 2,
+                    pressure: 88
+                },
+                MidiMessage::ChannelPressure {
+                    channel: 2,
+                    pressure: 99
+                },
+                MidiMessage::PolyAftertouch {
+                    channel: 2,
+                    note: 60,
+                    pressure: 77
+                },
+                MidiMessage::PolyAftertouch {
+                    channel: 2,
+                    note: 64,
+                    pressure: 55
+                },
             ]
         );
     }
@@ -704,7 +756,11 @@ mod tests {
         let msgs = parse_chunks(&[&[0x00, 0x40, 0x7F, 0xF4, 0xF5, 0xF7, 0x90, 0x90, 60, 100]]);
         assert_eq!(
             msgs,
-            vec![MidiMessage::NoteOn { channel: 0, note: 60, velocity: 100 }]
+            vec![MidiMessage::NoteOn {
+                channel: 0,
+                note: 60,
+                velocity: 100
+            }]
         );
 
         let mut parser = MidiStreamParser::new();
@@ -713,13 +769,18 @@ mod tests {
         for _ in 0..1000 {
             let mut pkt = [0u8; 16];
             for slot in &mut pkt {
-                state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                state = state
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 *slot = (state >> 56) as u8;
             }
             let len = ((state >> 48) as usize % pkt.len()) + 1;
             parser.feed(&pkt[..len], |_| count += 1);
         }
-        assert!(count > 0, "Fuzz stream should decode valid messages without panicking");
+        assert!(
+            count > 0,
+            "Fuzz stream should decode valid messages without panicking"
+        );
     }
 
     #[test]
@@ -733,7 +794,9 @@ mod tests {
         let mut parser = MidiStreamParser::new();
 
         // Feed NoteOn + PolyAftertouch + ChannelPressure + ProgramChange + CC74
-        let stream = [0x90, 60, 110, 0xA0, 60, 90, 0xD0, 100, 0xC0, 17, 0xB0, 74, 127];
+        let stream = [
+            0x90, 60, 110, 0xA0, 60, 90, 0xD0, 100, 0xC0, 17, 0xB0, 74, 127,
+        ];
         parser.feed(&stream, |msg| {
             dispatch_midi_message(msg, &fb, &pulse, &mut |cmd| {
                 midi_tx.push(cmd).expect("lock-free push");

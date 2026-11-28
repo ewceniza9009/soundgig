@@ -245,7 +245,9 @@ impl Voice {
         self.sample_frames = (sample.meta.frames as usize).min(max_frames);
         let displaced_pcm = self.sample_pcm.replace(Arc::clone(&sample.pcm));
         match (sample.meta.loop_start, sample.meta.loop_end) {
-            (Some(ls), Some(le)) if (le as usize) > (ls as usize) && (le as usize) <= self.sample_frames => {
+            (Some(ls), Some(le))
+                if (le as usize) > (ls as usize) && (le as usize) <= self.sample_frames =>
+            {
                 self.loop_start = Some(ls as usize);
                 self.loop_end = Some(le as usize);
             }
@@ -280,7 +282,8 @@ impl Voice {
             self.filter.set_params(vel_cutoff, 0.707, sample_rate);
             self.filter_r.set_params(vel_cutoff, 0.707, sample_rate);
         }
-        self.env.trigger(attack_s, 0.01, 1.0, release_s, sample_rate);
+        self.env
+            .trigger(attack_s, 0.01, 1.0, release_s, sample_rate);
         displaced_pcm
     }
 
@@ -338,7 +341,11 @@ impl Voice {
             && cfg.unison_detune <= 0.0001;
 
         let vel_norm = (velocity as f32 / 127.0).clamp(0.05, 1.0);
-        let unison_g = if cfg.unison_detune > 0.0001 { 0.32 } else { 0.0 };
+        let unison_g = if cfg.unison_detune > 0.0001 {
+            0.32
+        } else {
+            0.0
+        };
         let sum_g = (cfg.gain1 + cfg.gain2 + cfg.gain3 + unison_g).max(0.45);
         self.gain = (vel_norm.powf(1.18) * layer_gain * 0.48) / sum_g.sqrt();
         self.set_pan(pan);
@@ -432,7 +439,10 @@ impl Voice {
         // studio pcm-processor.js natural acoustic damper-pedal decay:
         // held pedal notes decay gently and release musically after 8s (6s for bg layers)
         // instead of stacking infinitely and muddying chords.
-        if (self.pedal_held || self.sostenuto_held) && !self.held && self.env.stage == EnvStage::Sustain {
+        if (self.pedal_held || self.sostenuto_held)
+            && !self.held
+            && self.env.stage == EnvStage::Sustain
+        {
             self.pedal_hold_samples += 1;
             let sr = self.va_sample_rate.max(8000.0);
             let is_bg = self.layer_idx > 0;
@@ -529,7 +539,11 @@ impl Voice {
         let (l, r) = if use_linear {
             let i2 = if let (Some(ls), Some(le)) = (self.loop_start, self.loop_end) {
                 if le > ls && le <= frames && i1 >= ls && i1 < le {
-                    if i1 + 1 >= le { ls } else { i1 + 1 }
+                    if i1 + 1 >= le {
+                        ls
+                    } else {
+                        i1 + 1
+                    }
                 } else {
                     (i1 + 1).min(frames - 1)
                 }
@@ -609,15 +623,16 @@ impl Voice {
     #[inline(always)]
     fn render_va(&mut self, cfg: VaPatchConfig, pitch_bend_ratio: f32) -> (f32, f32) {
         if self.va_glide_coeff > 0.0 {
-            self.va_cur_freq =
-                self.va_target_freq + (self.va_cur_freq - self.va_target_freq) * self.va_glide_coeff;
+            self.va_cur_freq = self.va_target_freq
+                + (self.va_cur_freq - self.va_target_freq) * self.va_glide_coeff;
         }
 
         // Control-rate (every 16 samples) filter envelope + LFO update
         let mut lfo_pitch_mul = 1.0_f32;
         if cfg.lfo_rate_hz > 0.01 || cfg.filter_env_amt.abs() > 5.0 {
             if cfg.lfo_rate_hz > 0.01 {
-                self.va_lfo_phase = (self.va_lfo_phase + cfg.lfo_rate_hz / self.va_sample_rate) % 1.0;
+                self.va_lfo_phase =
+                    (self.va_lfo_phase + cfg.lfo_rate_hz / self.va_sample_rate) % 1.0;
                 if cfg.lfo_pitch_depth > 0.0001 {
                     let vib = (self.va_lfo_phase * TAU).sin();
                     lfo_pitch_mul = 1.0 + vib * cfg.lfo_pitch_depth;

@@ -1,7 +1,9 @@
 //! Real-time lock-free audio engine (`Engine`) + thread-safe controller (`EngineHandle`).
 
 use crate::arpeggiator::{ArpConfig, ArpEvent, Arpeggiator};
-use crate::dsp::{soft_limit, FxConfig, MasterInsertFx, PingPongDelay, StereoChorus, StereoReverb, SvfFilter};
+use crate::dsp::{
+    soft_limit, FxConfig, MasterInsertFx, PingPongDelay, StereoChorus, StereoReverb, SvfFilter,
+};
 use crate::looper::LiveLooper;
 use crate::performance::{quantize_note_to_scale, ScaleType, VelocityCurve};
 use crate::recorder::WavRecorderTap;
@@ -112,25 +114,63 @@ impl Default for PatchState {
 }
 
 pub enum EngineCommand {
-    NoteOn { note: u8, velocity: u8 },
-    NoteOff { note: u8 },
-    SustainPedal { down: bool },
-    SostenutoPedal { down: bool },
-    SoftPedal { down: bool },
+    NoteOn {
+        note: u8,
+        velocity: u8,
+    },
+    NoteOff {
+        note: u8,
+    },
+    SustainPedal {
+        down: bool,
+    },
+    SostenutoPedal {
+        down: bool,
+    },
+    SoftPedal {
+        down: bool,
+    },
     ModWheel(f32),
     Expression(f32),
     FilterCutoffScale(f32),
-    PitchBend { semitones: f32 },
-    PolyAftertouch { note: u8, pressure: u8 },
-    ChannelPressure { pressure: u8 },
-    ProgramChange { program: u8 },
+    PitchBend {
+        semitones: f32,
+    },
+    PolyAftertouch {
+        note: u8,
+        pressure: u8,
+    },
+    ChannelPressure {
+        pressure: u8,
+    },
+    ProgramChange {
+        program: u8,
+    },
     SwapPatch(Box<PatchState>),
     SetFx(FxConfig),
-    SetLayerVolume { layer_idx: usize, volume: f32 },
-    SetLayerMute { layer_idx: usize, mute: bool },
-    SetLayerSolo { layer_idx: usize, solo: bool },
-    SetDrone { enabled: bool, root_note: u8, volume: f32, brightness_hz: f32 },
-    SetPerformance { scale: ScaleType, scale_root: u8, vel_curve: VelocityCurve },
+    SetLayerVolume {
+        layer_idx: usize,
+        volume: f32,
+    },
+    SetLayerMute {
+        layer_idx: usize,
+        mute: bool,
+    },
+    SetLayerSolo {
+        layer_idx: usize,
+        solo: bool,
+    },
+    SetDrone {
+        enabled: bool,
+        root_note: u8,
+        volume: f32,
+        brightness_hz: f32,
+    },
+    SetPerformance {
+        scale: ScaleType,
+        scale_root: u8,
+        vel_curve: VelocityCurve,
+    },
     SetArp(ArpConfig),
     LooperRecPlay,
     LooperStop,
@@ -344,7 +384,9 @@ impl EngineHandle {
     }
 
     pub fn note_off(&self, note: u8) {
-        self.send(EngineCommand::NoteOff { note: note.min(127) });
+        self.send(EngineCommand::NoteOff {
+            note: note.min(127),
+        });
     }
 
     pub fn sustain(&self, down: bool) {
@@ -733,7 +775,11 @@ impl Engine {
             .iter()
             .filter(|v| v.active && v.env.level > 0.05)
             .count();
-        let ref_voices = if self.patch.layers.len() > 1 { 8.0 } else { 4.0 };
+        let ref_voices = if self.patch.layers.len() > 1 {
+            8.0
+        } else {
+            4.0
+        };
         let scale_ref = if (audible_voices as f32) <= ref_voices {
             1.0
         } else {
@@ -800,9 +846,9 @@ impl Engine {
 
             let (il, ir) = self.insert_fx.process(sum_l, sum_r, &fx);
             let (cl, cr) = self.chorus.process(il + dry_l, ir + dry_r, fx.chorus_mix);
-            let (dl, dr) =
-                self.delay
-                    .process(cl, cr, fx.delay_ms, fx.delay_feedback, fx.delay_mix);
+            let (dl, dr) = self
+                .delay
+                .process(cl, cr, fx.delay_ms, fx.delay_feedback, fx.delay_mix);
             let (rl, rr) =
                 self.reverb
                     .process(dl, dr, fx.reverb_decay, fx.reverb_mix, fx.shimmer_mix);
@@ -960,7 +1006,8 @@ impl Engine {
                 volume,
                 brightness_hz,
             } => {
-                self.drone.configure(enabled, root_note, volume, brightness_hz);
+                self.drone
+                    .configure(enabled, root_note, volume, brightness_hz);
             }
             EngineCommand::SetPerformance {
                 scale,
@@ -1079,7 +1126,8 @@ impl Engine {
                 }
             }
             EngineCommand::StopAllOneShots => {
-                let mut displaced: [Option<Arc<Vec<i16>>>; MAX_VOICES] = [const { None }; MAX_VOICES];
+                let mut displaced: [Option<Arc<Vec<i16>>>; MAX_VOICES] =
+                    [const { None }; MAX_VOICES];
                 let mut n_displaced = 0usize;
                 for v in &mut self.voices {
                     if v.active && v.layer_idx == 250 {
@@ -1104,7 +1152,8 @@ impl Engine {
                 self.sustain_down = false;
                 self.sostenuto_down = false;
                 self.soft_pedal_down = false;
-                let mut displaced: [Option<Arc<Vec<i16>>>; MAX_VOICES] = [const { None }; MAX_VOICES];
+                let mut displaced: [Option<Arc<Vec<i16>>>; MAX_VOICES] =
+                    [const { None }; MAX_VOICES];
                 let mut n_displaced = 0usize;
                 for v in &mut self.voices {
                     v.active = false;
@@ -1151,7 +1200,8 @@ impl Engine {
 
             let played_note = (q_note as i32 + layer.transpose as i32).clamp(0, 127);
             let soft_cut = if self.soft_pedal_down { 0.78 } else { 1.0 };
-            let eff_cutoff = (layer.cutoff_hz * self.filter_cutoff_scale * soft_cut).clamp(180.0, 20000.0);
+            let eff_cutoff =
+                (layer.cutoff_hz * self.filter_cutoff_scale * soft_cut).clamp(180.0, 20000.0);
 
             match &layer.source {
                 LayerSource::None => {}

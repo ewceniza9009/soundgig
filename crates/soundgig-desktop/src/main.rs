@@ -458,7 +458,10 @@ impl SoundGigApp {
                     t,
                 )
             } else {
-                (UiLayerSource::Va(VaPatchConfig::from_waveform(VaWaveform::Saw)), 1.0)
+                (
+                    UiLayerSource::Va(VaPatchConfig::from_waveform(VaWaveform::Saw)),
+                    1.0,
+                )
             };
             let inst_low = format!("{} {}", l.inst, l.name).to_lowercase();
             let is_pad = inst_low.contains("pad")
@@ -471,7 +474,15 @@ impl SoundGigApp {
             let layer_fx_tag = l.fx.as_deref().unwrap_or("");
             let layer_wants_insert = matches!(
                 layer_fx_tag,
-                "rotary" | "overdrive" | "fuzz" | "amp" | "wah" | "talkbox" | "lofi_vinyl" | "tape_sat" | "phaser"
+                "rotary"
+                    | "overdrive"
+                    | "fuzz"
+                    | "amp"
+                    | "wah"
+                    | "talkbox"
+                    | "lofi_vinyl"
+                    | "tape_sat"
+                    | "phaser"
             ) || inst_low.contains("organ")
                 || inst_low.contains("hammond")
                 || inst_low.contains("dist")
@@ -484,8 +495,20 @@ impl SoundGigApp {
             } else {
                 19000.0
             };
-            let attack_s = if is_pad { 0.14 } else if is_str { 0.04 } else { 0.002 };
-            let release_s = if is_pad { 1.25 } else if is_str { 0.72 } else { 0.42 };
+            let attack_s = if is_pad {
+                0.14
+            } else if is_str {
+                0.04
+            } else {
+                0.002
+            };
+            let release_s = if is_pad {
+                1.25
+            } else if is_str {
+                0.72
+            } else {
+                0.42
+            };
             new_layers.push(UiLayer {
                 name: l.name.clone(),
                 enabled: l.enabled,
@@ -535,7 +558,9 @@ impl SoundGigApp {
                     ) {
                         Ok((bank_id, display_name)) => {
                             if let Some(patch) = self.setlist.get_mut(self.active_patch) {
-                                let idx = self.selected_layer.min(patch.layers.len().saturating_sub(1));
+                                let idx = self
+                                    .selected_layer
+                                    .min(patch.layers.len().saturating_sub(1));
                                 if let Some(layer) = patch.layers.get_mut(idx) {
                                     layer.name = display_name.clone();
                                     layer.source = UiLayerSource::Bank {
@@ -959,11 +984,17 @@ impl eframe::App for SoundGigApp {
                 self.sustain_latched = sus_ev > 0;
                 self.sustain_down = self.sustain_latched || self.sustain_space_held;
             }
-            let mod_bits = midi.feedback.mod_wheel_bits.swap(u32::MAX, Ordering::Relaxed);
+            let mod_bits = midi
+                .feedback
+                .mod_wheel_bits
+                .swap(u32::MAX, Ordering::Relaxed);
             if mod_bits != u32::MAX {
                 self.mod_wheel = f32::from_bits(mod_bits).clamp(0.0, 1.0);
             }
-            let pb_bits = midi.feedback.pitch_bend_bits.swap(u32::MAX, Ordering::Relaxed);
+            let pb_bits = midi
+                .feedback
+                .pitch_bend_bits
+                .swap(u32::MAX, Ordering::Relaxed);
             if pb_bits != u32::MAX {
                 self.pitch_wheel = f32::from_bits(pb_bits).clamp(-2.0, 2.0);
             }
@@ -1010,12 +1041,20 @@ impl eframe::App for SoundGigApp {
             || self.demo_playing
             || telem.media_playing
             || self.pending_sync;
-        ctx.request_repaint_after(std::time::Duration::from_millis(if is_active { 16 } else { 120 }));
+        ctx.request_repaint_after(std::time::Duration::from_millis(if is_active {
+            16
+        } else {
+            120
+        }));
 
         // ---------------- TOP GIG-HUD (studio Compact Single-Bar Cockpit) ----------------
         let pal = StagePalette::from_dark_mode(!self.sunlight_mode);
         let hud_frame = egui::Frame::none()
-            .fill(if pal.dark { Color32::from_rgb(14, 17, 25) } else { pal.bg_panel })
+            .fill(if pal.dark {
+                Color32::from_rgb(14, 17, 25)
+            } else {
+                pal.bg_panel
+            })
             .stroke(Stroke::new(1.0_f32, pal.border))
             .inner_margin(egui::Margin::symmetric(8.0, 4.0));
         egui::TopBottomPanel::top("gig_hud")
@@ -1059,16 +1098,35 @@ impl eframe::App for SoundGigApp {
                                 .color(Color32::from_rgb(125, 211, 252)),
                         )
                         .show_ui(ui, |ui| {
-                            ui.label(RichText::new("SETLIST PATCHES").size(10.0).strong().color(pal.accent));
+                            ui.label(
+                                RichText::new("SETLIST PATCHES")
+                                    .size(10.0)
+                                    .strong()
+                                    .color(pal.accent),
+                            );
                             for (si, sp) in self.setlist.iter().enumerate() {
-                                if ui.selectable_label(si == self.active_patch, format!("{:02}  {}", si + 1, sp.name)).clicked() {
+                                if ui
+                                    .selectable_label(
+                                        si == self.active_patch,
+                                        format!("{:02}  {}", si + 1, sp.name),
+                                    )
+                                    .clicked()
+                                {
                                     hud_pick_setlist = Some(si);
                                 }
                             }
                             ui.separator();
-                            ui.label(RichText::new("SIGNATURE 4-TIMBRE COMBIS (64)").size(10.0).strong().color(pal.purple));
+                            ui.label(
+                                RichText::new("SIGNATURE 4-TIMBRE COMBIS (64)")
+                                    .size(10.0)
+                                    .strong()
+                                    .color(pal.purple),
+                            );
                             for c in &self.triton.combis {
-                                if ui.selectable_label(self.active_prog_id == c.id, &c.name).clicked() {
+                                if ui
+                                    .selectable_label(self.active_prog_id == c.id, &c.name)
+                                    .clicked()
+                                {
                                     hud_pick_combi = Some(c.clone());
                                 }
                             }
@@ -1093,15 +1151,18 @@ impl eframe::App for SoundGigApp {
                         (WorkspaceMode::Player, "PLAYER"),
                     ] {
                         let active = self.mode == m;
-                        let btn = egui::Button::new(
-                            RichText::new(lbl).size(10.5).strong().color(if active {
+                        let btn = egui::Button::new(RichText::new(lbl).size(10.5).strong().color(
+                            if active {
                                 pal.text_on_accent
                             } else {
                                 pal.text_primary
-                            }),
-                        )
+                            },
+                        ))
                         .fill(if active { pal.accent } else { pal.bg_control })
-                        .stroke(Stroke::new(1.0_f32, if active { pal.accent } else { pal.border }));
+                        .stroke(Stroke::new(
+                            1.0_f32,
+                            if active { pal.accent } else { pal.border },
+                        ));
                         if ui.add_sized(Vec2::new(0.0, 25.0), btn).clicked() {
                             self.mode = m;
                         }
@@ -1109,7 +1170,10 @@ impl eframe::App for SoundGigApp {
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let panic_btn = egui::Button::new(
-                            RichText::new("PANIC").size(10.5).strong().color(Color32::WHITE),
+                            RichText::new("PANIC")
+                                .size(10.5)
+                                .strong()
+                                .color(Color32::WHITE),
                         )
                         .fill(pal.red);
                         if ui.add_sized(Vec2::new(50.0, 25.0), panic_btn).clicked() {
@@ -1142,23 +1206,41 @@ impl eframe::App for SoundGigApp {
                         }
 
                         let tools_btn = egui::Button::new(
-                            RichText::new(if self.tools_expanded { "TOOLS ▲" } else { "TOOLS ▼" })
-                                .size(10.0)
-                                .strong()
-                                .color(if self.tools_expanded { pal.text_on_accent } else { pal.text_primary }),
+                            RichText::new(if self.tools_expanded {
+                                "TOOLS ▲"
+                            } else {
+                                "TOOLS ▼"
+                            })
+                            .size(10.0)
+                            .strong()
+                            .color(if self.tools_expanded {
+                                pal.text_on_accent
+                            } else {
+                                pal.text_primary
+                            }),
                         )
-                        .fill(if self.tools_expanded { pal.blue } else { pal.bg_control });
+                        .fill(if self.tools_expanded {
+                            pal.blue
+                        } else {
+                            pal.bg_control
+                        });
                         if ui.add_sized(Vec2::new(62.0, 25.0), tools_btn).clicked() {
                             self.tools_expanded = !self.tools_expanded;
                         }
 
-                        let keys_btn = egui::Button::new(
-                            RichText::new("KEYS")
-                                .size(10.0)
-                                .strong()
-                                .color(if self.show_keyboard { pal.text_on_accent } else { pal.text_primary }),
-                        )
-                        .fill(if self.show_keyboard { pal.green } else { pal.bg_control });
+                        let keys_btn =
+                            egui::Button::new(RichText::new("KEYS").size(10.0).strong().color(
+                                if self.show_keyboard {
+                                    pal.text_on_accent
+                                } else {
+                                    pal.text_primary
+                                },
+                            ))
+                            .fill(if self.show_keyboard {
+                                pal.green
+                            } else {
+                                pal.bg_control
+                            });
                         if ui.add_sized(Vec2::new(46.0, 25.0), keys_btn).clicked() {
                             self.show_keyboard = !self.show_keyboard;
                         }
@@ -1187,7 +1269,12 @@ impl eframe::App for SoundGigApp {
                     ui.spacing_mut().item_spacing.x = 6.0;
 
                     // Audio output device selector
-                    ui.label(RichText::new("OUT:").size(9.5).strong().color(pal.text_muted));
+                    ui.label(
+                        RichText::new("OUT:")
+                            .size(9.5)
+                            .strong()
+                            .color(pal.text_muted),
+                    );
                     let raw_out = self
                         .audio
                         .as_ref()
@@ -1241,7 +1328,10 @@ impl eframe::App for SoundGigApp {
                                 (512, "512 frames (10.7ms)"),
                                 (1024, "1024 frames (21.3ms)"),
                             ] {
-                                if ui.selectable_value(&mut self.buffer_frames, f, lbl).clicked() {
+                                if ui
+                                    .selectable_value(&mut self.buffer_frames, f, lbl)
+                                    .clicked()
+                                {
                                     self.restart_audio();
                                     self.save_settings();
                                 }
@@ -1261,10 +1351,17 @@ impl eframe::App for SoundGigApp {
                     } else {
                         Color32::from_rgb(55, 62, 74)
                     };
-                    let (led_rect, _) = ui.allocate_exact_size(Vec2::splat(8.0), egui::Sense::hover());
-                    ui.painter().circle_filled(led_rect.center(), 3.5, led_color);
+                    let (led_rect, _) =
+                        ui.allocate_exact_size(Vec2::splat(8.0), egui::Sense::hover());
+                    ui.painter()
+                        .circle_filled(led_rect.center(), 3.5, led_color);
 
-                    ui.label(RichText::new("MIDI:").size(9.5).strong().color(pal.text_muted));
+                    ui.label(
+                        RichText::new("MIDI:")
+                            .size(9.5)
+                            .strong()
+                            .color(pal.text_muted),
+                    );
                     let raw_midi = self
                         .midi
                         .as_ref()
@@ -1286,7 +1383,11 @@ impl eframe::App for SoundGigApp {
                             }
                             ui.separator();
                             if self.midi_ports.is_empty() {
-                                ui.label(RichText::new("No MIDI devices found").size(10.0).color(pal.text_muted));
+                                ui.label(
+                                    RichText::new("No MIDI devices found")
+                                        .size(10.0)
+                                        .color(pal.text_muted),
+                                );
                             }
                             for p in &self.midi_ports {
                                 let is_sel = self.selected_midi.as_deref() == Some(p.as_str());
@@ -1315,7 +1416,12 @@ impl eframe::App for SoundGigApp {
 
                     // Master Volume compact slider + Stereo LED meter
                     if let Some(patch) = self.setlist.get_mut(self.active_patch) {
-                        ui.label(RichText::new("VOL:").size(9.5).strong().color(pal.text_muted));
+                        ui.label(
+                            RichText::new("VOL:")
+                                .size(9.5)
+                                .strong()
+                                .color(pal.text_muted),
+                        );
                         ui.scope(|ui| {
                             ui.spacing_mut().slider_width = 74.0;
                             let r = ui.add(
@@ -1360,209 +1466,297 @@ impl eframe::App for SoundGigApp {
                     });
                 });
 
-            // 2. Collapsible Secondary Stage Tools Shelf (RIG 1-8, 1-Click Pad Layer, REC, ARP, TAP Tempo, Transpose)
-            if self.tools_expanded {
-                ui.add_space(4.0);
-                egui::Frame::none()
-                    .fill(pal.bg_well)
-                    .stroke(Stroke::new(1.0_f32, pal.border))
-                    .rounding(6.0)
-                    .inner_margin(egui::Margin::symmetric(8.0, 4.0))
-                    .show(ui, |ui| {
-                        ui.horizontal_wrapped(|ui| {
-                            // Bay 1: Rig Slots 1-8 + STORE
-                            ui.label(RichText::new("RIG:").size(11.0).strong().color(pal.accent));
-                            let active_scene = self
-                                .setlist
-                                .get(self.active_patch)
-                                .map(|p| p.active_scene)
-                                .unwrap_or(0);
-                            for s_idx in 0..8 {
-                                let is_act = active_scene == s_idx;
-                                let sbtn = egui::Button::new(
-                                    RichText::new(format!("{}", s_idx + 1)).size(11.0).strong().color(
-                                        if is_act { pal.text_on_accent } else { pal.text_primary },
-                                    ),
-                                )
-                                .fill(if is_act { pal.accent } else { pal.bg_control });
-                                if ui.add_sized(Vec2::new(24.0, 24.0), sbtn).clicked() {
-                                    if let Some(patch) = self.setlist.get_mut(self.active_patch) {
-                                        if self.scene_store_mode {
-                                            if let Some(snap) = patch.scenes.get_mut(s_idx) {
-                                                snap.layer_mutes = patch.layers.iter().map(|l| l.mute).collect();
-                                                snap.layer_vols = patch.layers.iter().map(|l| l.volume).collect();
+                // 2. Collapsible Secondary Stage Tools Shelf (RIG 1-8, 1-Click Pad Layer, REC, ARP, TAP Tempo, Transpose)
+                if self.tools_expanded {
+                    ui.add_space(4.0);
+                    egui::Frame::none()
+                        .fill(pal.bg_well)
+                        .stroke(Stroke::new(1.0_f32, pal.border))
+                        .rounding(6.0)
+                        .inner_margin(egui::Margin::symmetric(8.0, 4.0))
+                        .show(ui, |ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                // Bay 1: Rig Slots 1-8 + STORE
+                                ui.label(
+                                    RichText::new("RIG:").size(11.0).strong().color(pal.accent),
+                                );
+                                let active_scene = self
+                                    .setlist
+                                    .get(self.active_patch)
+                                    .map(|p| p.active_scene)
+                                    .unwrap_or(0);
+                                for s_idx in 0..8 {
+                                    let is_act = active_scene == s_idx;
+                                    let sbtn = egui::Button::new(
+                                        RichText::new(format!("{}", s_idx + 1))
+                                            .size(11.0)
+                                            .strong()
+                                            .color(if is_act {
+                                                pal.text_on_accent
+                                            } else {
+                                                pal.text_primary
+                                            }),
+                                    )
+                                    .fill(if is_act { pal.accent } else { pal.bg_control });
+                                    if ui.add_sized(Vec2::new(24.0, 24.0), sbtn).clicked() {
+                                        if let Some(patch) = self.setlist.get_mut(self.active_patch)
+                                        {
+                                            if self.scene_store_mode {
+                                                if let Some(snap) = patch.scenes.get_mut(s_idx) {
+                                                    snap.layer_mutes = patch
+                                                        .layers
+                                                        .iter()
+                                                        .map(|l| l.mute)
+                                                        .collect();
+                                                    snap.layer_vols = patch
+                                                        .layers
+                                                        .iter()
+                                                        .map(|l| l.volume)
+                                                        .collect();
+                                                }
+                                                self.scene_store_mode = false;
+                                            } else if let Some(snap) =
+                                                patch.scenes.get(s_idx).cloned()
+                                            {
+                                                for (i, l) in patch.layers.iter_mut().enumerate() {
+                                                    if let Some(&m) = snap.layer_mutes.get(i) {
+                                                        l.mute = m;
+                                                    }
+                                                    if let Some(&v) = snap.layer_vols.get(i) {
+                                                        l.volume = v;
+                                                    }
+                                                }
                                             }
-                                            self.scene_store_mode = false;
-                                        } else if let Some(snap) = patch.scenes.get(s_idx).cloned() {
-                                            for (i, l) in patch.layers.iter_mut().enumerate() {
-                                                if let Some(&m) = snap.layer_mutes.get(i) { l.mute = m; }
-                                                if let Some(&v) = snap.layer_vols.get(i) { l.volume = v; }
-                                            }
-                                        }
-                                        patch.active_scene = s_idx;
-                                        self.pending_sync = true;
-                                    }
-                                }
-                            }
-                            let store_btn = egui::Button::new(
-                                RichText::new("STORE").size(10.5).strong().color(
-                                    if self.scene_store_mode { Color32::BLACK } else { pal.text_muted },
-                                ),
-                            )
-                            .fill(if self.scene_store_mode { pal.green } else { pal.bg_control });
-                            if ui.add_sized(Vec2::new(50.0, 24.0), store_btn).clicked() {
-                                self.scene_store_mode = !self.scene_store_mode;
-                            }
-
-                            ui.separator();
-
-                            // Bay 2: 1-Click Global Background Pad Layer
-                            let pad_btn = egui::Button::new(
-                                RichText::new(if self.pad_layer_enabled { "PAD: ON" } else { "PAD" })
-                                    .size(11.0)
-                                    .strong()
-                                    .color(if self.pad_layer_enabled { Color32::BLACK } else { pal.text_primary }),
-                            )
-                            .fill(if self.pad_layer_enabled { pal.green } else { pal.bg_control });
-                            if ui.add_sized(Vec2::new(62.0, 24.0), pad_btn).clicked() {
-                                self.pad_layer_enabled = !self.pad_layer_enabled;
-                                self.pending_sync = true;
-                            }
-                            const PAD_OPTIONS: [(&str, &str); 5] = [
-                                ("sf_roland_sc55_warm_pad", "SC-55 Warm Pad"),
-                                ("sf_roland_d50_fantasia", "Roland D-50 Fantasia"),
-                                ("sf_string_ensemble_1", "Triton Strings"),
-                                ("sf_choir_aahs", "Cathedral Choir"),
-                                ("sf_roland_space_voice", "Space Voice Pad"),
-                            ];
-                            let pad_label = PAD_OPTIONS
-                                .iter()
-                                .find(|&&(id, _)| id == self.pad_layer_bank)
-                                .map(|&(_, lbl)| lbl)
-                                .unwrap_or("SC-55 Warm Pad");
-                            egui::ComboBox::from_id_salt("hud_pad_layer_sel")
-                                .width(136.0)
-                                .selected_text(pad_label)
-                                .show_ui(ui, |ui| {
-                                    for (pid, lbl) in PAD_OPTIONS {
-                                        if ui.selectable_label(self.pad_layer_bank == pid, lbl).clicked() {
-                                            self.pad_layer_bank = pid.to_string();
-                                            self.pad_layer_enabled = true;
+                                            patch.active_scene = s_idx;
                                             self.pending_sync = true;
                                         }
                                     }
-                                });
-                            if ui.add(
-                                egui::Slider::new(&mut self.pad_layer_volume, 0.0..=1.0)
-                                    .show_value(false)
-                                    .text(""),
-                            )
-                            .changed()
-                            {
-                                self.pending_sync = true;
-                            }
-
-                            ui.separator();
-
-                            // Bay 3: REC WAV, ARP, TAP TEMPO, TRANSPOSE
-                            let is_rec = self.wav_session.is_some();
-                            let rec_btn = egui::Button::new(
-                                RichText::new(if is_rec { "■ REC" } else { "● REC" })
-                                    .size(11.0)
-                                    .strong()
-                                    .color(if is_rec { Color32::WHITE } else { pal.text_primary }),
-                            )
-                            .fill(if is_rec { pal.red } else { pal.bg_control });
-                            if ui.add_sized(Vec2::new(56.0, 24.0), rec_btn).clicked() {
-                                self.toggle_wav_recording();
-                            }
-
-                            let arp_btn = egui::Button::new(
-                                RichText::new(if self.arp_cfg.enabled { "ARP ON" } else { "ARP" })
-                                    .size(11.0)
-                                    .strong()
-                                    .color(if self.arp_cfg.enabled { Color32::BLACK } else { pal.text_primary }),
-                            )
-                            .fill(if self.arp_cfg.enabled { pal.accent } else { pal.bg_control });
-                            if ui.add_sized(Vec2::new(58.0, 24.0), arp_btn).clicked() {
-                                self.arp_cfg.enabled = !self.arp_cfg.enabled;
-                                if let Some(ref eng) = self.engine {
-                                    eng.set_arp(self.arp_cfg);
                                 }
-                            }
+                                let store_btn = egui::Button::new(
+                                    RichText::new("STORE").size(10.5).strong().color(
+                                        if self.scene_store_mode {
+                                            Color32::BLACK
+                                        } else {
+                                            pal.text_muted
+                                        },
+                                    ),
+                                )
+                                .fill(if self.scene_store_mode {
+                                    pal.green
+                                } else {
+                                    pal.bg_control
+                                });
+                                if ui.add_sized(Vec2::new(50.0, 24.0), store_btn).clicked() {
+                                    self.scene_store_mode = !self.scene_store_mode;
+                                }
 
-                            if ui.add_sized(Vec2::new(38.0, 24.0), egui::Button::new("TAP")).clicked() {
-                                let now = std::time::Instant::now();
-                                if let Some(prev) = self.tap_times.last() {
-                                    if now.duration_since(*prev).as_secs_f32() > 2.5 {
-                                        self.tap_times.clear();
+                                ui.separator();
+
+                                // Bay 2: 1-Click Global Background Pad Layer
+                                let pad_btn = egui::Button::new(
+                                    RichText::new(if self.pad_layer_enabled {
+                                        "PAD: ON"
+                                    } else {
+                                        "PAD"
+                                    })
+                                    .size(11.0)
+                                    .strong()
+                                    .color(
+                                        if self.pad_layer_enabled {
+                                            Color32::BLACK
+                                        } else {
+                                            pal.text_primary
+                                        },
+                                    ),
+                                )
+                                .fill(if self.pad_layer_enabled {
+                                    pal.green
+                                } else {
+                                    pal.bg_control
+                                });
+                                if ui.add_sized(Vec2::new(62.0, 24.0), pad_btn).clicked() {
+                                    self.pad_layer_enabled = !self.pad_layer_enabled;
+                                    self.pending_sync = true;
+                                }
+                                const PAD_OPTIONS: [(&str, &str); 5] = [
+                                    ("sf_roland_sc55_warm_pad", "SC-55 Warm Pad"),
+                                    ("sf_roland_d50_fantasia", "Roland D-50 Fantasia"),
+                                    ("sf_string_ensemble_1", "Triton Strings"),
+                                    ("sf_choir_aahs", "Cathedral Choir"),
+                                    ("sf_roland_space_voice", "Space Voice Pad"),
+                                ];
+                                let pad_label = PAD_OPTIONS
+                                    .iter()
+                                    .find(|&&(id, _)| id == self.pad_layer_bank)
+                                    .map(|&(_, lbl)| lbl)
+                                    .unwrap_or("SC-55 Warm Pad");
+                                egui::ComboBox::from_id_salt("hud_pad_layer_sel")
+                                    .width(136.0)
+                                    .selected_text(pad_label)
+                                    .show_ui(ui, |ui| {
+                                        for (pid, lbl) in PAD_OPTIONS {
+                                            if ui
+                                                .selectable_label(self.pad_layer_bank == pid, lbl)
+                                                .clicked()
+                                            {
+                                                self.pad_layer_bank = pid.to_string();
+                                                self.pad_layer_enabled = true;
+                                                self.pending_sync = true;
+                                            }
+                                        }
+                                    });
+                                if ui
+                                    .add(
+                                        egui::Slider::new(&mut self.pad_layer_volume, 0.0..=1.0)
+                                            .show_value(false)
+                                            .text(""),
+                                    )
+                                    .changed()
+                                {
+                                    self.pending_sync = true;
+                                }
+
+                                ui.separator();
+
+                                // Bay 3: REC WAV, ARP, TAP TEMPO, TRANSPOSE
+                                let is_rec = self.wav_session.is_some();
+                                let rec_btn = egui::Button::new(
+                                    RichText::new(if is_rec { "■ REC" } else { "● REC" })
+                                        .size(11.0)
+                                        .strong()
+                                        .color(if is_rec {
+                                            Color32::WHITE
+                                        } else {
+                                            pal.text_primary
+                                        }),
+                                )
+                                .fill(if is_rec {
+                                    pal.red
+                                } else {
+                                    pal.bg_control
+                                });
+                                if ui.add_sized(Vec2::new(56.0, 24.0), rec_btn).clicked() {
+                                    self.toggle_wav_recording();
+                                }
+
+                                let arp_btn = egui::Button::new(
+                                    RichText::new(if self.arp_cfg.enabled {
+                                        "ARP ON"
+                                    } else {
+                                        "ARP"
+                                    })
+                                    .size(11.0)
+                                    .strong()
+                                    .color(
+                                        if self.arp_cfg.enabled {
+                                            Color32::BLACK
+                                        } else {
+                                            pal.text_primary
+                                        },
+                                    ),
+                                )
+                                .fill(if self.arp_cfg.enabled {
+                                    pal.accent
+                                } else {
+                                    pal.bg_control
+                                });
+                                if ui.add_sized(Vec2::new(58.0, 24.0), arp_btn).clicked() {
+                                    self.arp_cfg.enabled = !self.arp_cfg.enabled;
+                                    if let Some(ref eng) = self.engine {
+                                        eng.set_arp(self.arp_cfg);
                                     }
                                 }
-                                self.tap_times.push(now);
-                                if self.tap_times.len() > 4 {
-                                    self.tap_times.remove(0);
-                                }
-                                if self.tap_times.len() >= 2 {
-                                    let span = now
-                                        .duration_since(self.tap_times[0])
-                                        .as_secs_f32()
-                                        / (self.tap_times.len() - 1) as f32;
-                                    if span > 0.25 {
-                                        let bpm = (60.0 / span).clamp(40.0, 220.0);
-                                        self.groove_bpm = bpm;
-                                        self.arp_cfg.bpm = bpm;
-                                        if let Some(ref eng) = self.engine {
-                                            eng.set_arp(self.arp_cfg);
+
+                                if ui
+                                    .add_sized(Vec2::new(38.0, 24.0), egui::Button::new("TAP"))
+                                    .clicked()
+                                {
+                                    let now = std::time::Instant::now();
+                                    if let Some(prev) = self.tap_times.last() {
+                                        if now.duration_since(*prev).as_secs_f32() > 2.5 {
+                                            self.tap_times.clear();
+                                        }
+                                    }
+                                    self.tap_times.push(now);
+                                    if self.tap_times.len() > 4 {
+                                        self.tap_times.remove(0);
+                                    }
+                                    if self.tap_times.len() >= 2 {
+                                        let span =
+                                            now.duration_since(self.tap_times[0]).as_secs_f32()
+                                                / (self.tap_times.len() - 1) as f32;
+                                        if span > 0.25 {
+                                            let bpm = (60.0 / span).clamp(40.0, 220.0);
+                                            self.groove_bpm = bpm;
+                                            self.arp_cfg.bpm = bpm;
+                                            if let Some(ref eng) = self.engine {
+                                                eng.set_arp(self.arp_cfg);
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            if ui
-                                .add(
-                                    egui::DragValue::new(&mut self.groove_bpm)
-                                        .range(40.0..=220.0)
-                                        .suffix(" BPM"),
-                                )
-                                .changed()
-                            {
-                                self.arp_cfg.bpm = self.groove_bpm;
-                                if let Some(ref eng) = self.engine {
-                                    eng.set_arp(self.arp_cfg);
+                                if ui
+                                    .add(
+                                        egui::DragValue::new(&mut self.groove_bpm)
+                                            .range(40.0..=220.0)
+                                            .suffix(" BPM"),
+                                    )
+                                    .changed()
+                                {
+                                    self.arp_cfg.bpm = self.groove_bpm;
+                                    if let Some(ref eng) = self.engine {
+                                        eng.set_arp(self.arp_cfg);
+                                    }
                                 }
-                            }
 
-                            ui.separator();
-                            ui.label(
-                                RichText::new(format!("KEY {:+}", self.master_transpose))
-                                    .monospace()
-                                    .size(11.0)
-                                    .strong()
-                                    .color(if self.master_transpose != 0 { pal.accent } else { pal.text_primary }),
-                            );
-                            if ui.add_sized(Vec2::new(22.0, 24.0), egui::Button::new("-")).clicked() {
-                                self.master_transpose = (self.master_transpose - 1).max(-12);
-                                self.pending_sync = true;
-                            }
-                            if ui.add_sized(Vec2::new(22.0, 24.0), egui::Button::new("+")).clicked() {
-                                self.master_transpose = (self.master_transpose + 1).min(12);
-                                self.pending_sync = true;
-                            }
-                            if self.master_transpose != 0
-                                && ui.add_sized(Vec2::new(24.0, 24.0), egui::Button::new("0")).clicked()
-                            {
-                                self.master_transpose = 0;
-                                self.pending_sync = true;
-                            }
+                                ui.separator();
+                                ui.label(
+                                    RichText::new(format!("KEY {:+}", self.master_transpose))
+                                        .monospace()
+                                        .size(11.0)
+                                        .strong()
+                                        .color(if self.master_transpose != 0 {
+                                            pal.accent
+                                        } else {
+                                            pal.text_primary
+                                        }),
+                                );
+                                if ui
+                                    .add_sized(Vec2::new(22.0, 24.0), egui::Button::new("-"))
+                                    .clicked()
+                                {
+                                    self.master_transpose = (self.master_transpose - 1).max(-12);
+                                    self.pending_sync = true;
+                                }
+                                if ui
+                                    .add_sized(Vec2::new(22.0, 24.0), egui::Button::new("+"))
+                                    .clicked()
+                                {
+                                    self.master_transpose = (self.master_transpose + 1).min(12);
+                                    self.pending_sync = true;
+                                }
+                                if self.master_transpose != 0
+                                    && ui
+                                        .add_sized(Vec2::new(24.0, 24.0), egui::Button::new("0"))
+                                        .clicked()
+                                {
+                                    self.master_transpose = 0;
+                                    self.pending_sync = true;
+                                }
+                            });
                         });
-                    });
-            }
-            ui.add_space(4.0);
-        });
+                }
+                ui.add_space(4.0);
+            });
 
         // ---------------- BOTTOM 88-KEY VIRTUAL KEYBOARD (studio VirtualKeyboardUI) ----------------
         if self.show_keyboard {
             let kb_frame = egui::Frame::none()
-                .fill(if pal.dark { Color32::from_rgb(13, 16, 23) } else { pal.bg_panel })
+                .fill(if pal.dark {
+                    Color32::from_rgb(13, 16, 23)
+                } else {
+                    pal.bg_panel
+                })
                 .stroke(Stroke::new(1.0_f32, pal.border))
                 .inner_margin(egui::Margin::symmetric(8.0, 5.0));
             egui::TopBottomPanel::bottom("keyboard_panel")
@@ -1572,7 +1766,13 @@ impl eframe::App for SoundGigApp {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
                         // Octave +/- unit
-                        if ui.add_sized(Vec2::new(34.0, 22.0), egui::Button::new(RichText::new("-OCT").size(9.5))).clicked() {
+                        if ui
+                            .add_sized(
+                                Vec2::new(34.0, 22.0),
+                                egui::Button::new(RichText::new("-OCT").size(9.5)),
+                            )
+                            .clicked()
+                        {
                             self.qwerty_octave = (self.qwerty_octave - 1).max(1);
                         }
                         ui.label(
@@ -1582,32 +1782,54 @@ impl eframe::App for SoundGigApp {
                                 .strong()
                                 .color(pal.accent),
                         );
-                        if ui.add_sized(Vec2::new(34.0, 22.0), egui::Button::new(RichText::new("+OCT").size(9.5))).clicked() {
+                        if ui
+                            .add_sized(
+                                Vec2::new(34.0, 22.0),
+                                egui::Button::new(RichText::new("+OCT").size(9.5)),
+                            )
+                            .clicked()
+                        {
                             self.qwerty_octave = (self.qwerty_octave + 1).min(7);
                         }
 
                         ui.separator();
-                        let wheels_btn = egui::Button::new(
-                            RichText::new("WHEELS")
-                                .size(10.0)
-                                .strong()
-                                .color(if self.wheels_visible { Color32::BLACK } else { pal.text_primary }),
-                        )
-                        .fill(if self.wheels_visible { pal.accent } else { pal.bg_control });
+                        let wheels_btn =
+                            egui::Button::new(RichText::new("WHEELS").size(10.0).strong().color(
+                                if self.wheels_visible {
+                                    Color32::BLACK
+                                } else {
+                                    pal.text_primary
+                                },
+                            ))
+                            .fill(if self.wheels_visible {
+                                pal.accent
+                            } else {
+                                pal.bg_control
+                            });
                         if ui.add_sized(Vec2::new(56.0, 22.0), wheels_btn).clicked() {
                             self.wheels_visible = !self.wheels_visible;
                         }
 
                         ui.separator();
-                        ui.label(RichText::new("KEY:").size(9.5).strong().color(pal.text_muted));
-                        const NOTE_NAMES: [&str; 12] = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+                        ui.label(
+                            RichText::new("KEY:")
+                                .size(9.5)
+                                .strong()
+                                .color(pal.text_muted),
+                        );
+                        const NOTE_NAMES: [&str; 12] = [
+                            "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B",
+                        ];
                         let mut perf_changed = false;
                         egui::ComboBox::from_id_salt("kb_scale_root")
                             .width(40.0)
                             .selected_text(NOTE_NAMES[(self.scale_root as usize) % 12])
                             .show_ui(ui, |ui| {
                                 for (i, n) in NOTE_NAMES.iter().enumerate() {
-                                    if ui.selectable_label(self.scale_root as usize == i, *n).clicked() {
+                                    if ui
+                                        .selectable_label(self.scale_root as usize == i, *n)
+                                        .clicked()
+                                    {
                                         self.scale_root = i as u8;
                                         perf_changed = true;
                                     }
@@ -1618,7 +1840,10 @@ impl eframe::App for SoundGigApp {
                             .selected_text(self.scale_type.label())
                             .show_ui(ui, |ui| {
                                 for s in ScaleType::ALL {
-                                    if ui.selectable_label(self.scale_type == s, s.label()).clicked() {
+                                    if ui
+                                        .selectable_label(self.scale_type == s, s.label())
+                                        .clicked()
+                                    {
                                         self.scale_type = s;
                                         perf_changed = true;
                                     }
@@ -1631,31 +1856,62 @@ impl eframe::App for SoundGigApp {
                             3 => "CHORD: 9TH",
                             _ => "CHORD: OFF",
                         };
-                        let chord_btn = egui::Button::new(
-                            RichText::new(chord_lbl).size(9.5).strong().color(
-                                if self.smart_chord_mode > 0 { Color32::BLACK } else { pal.text_primary },
-                            ),
-                        )
-                        .fill(if self.smart_chord_mode > 0 { pal.purple } else { pal.bg_control });
+                        let chord_btn =
+                            egui::Button::new(RichText::new(chord_lbl).size(9.5).strong().color(
+                                if self.smart_chord_mode > 0 {
+                                    Color32::BLACK
+                                } else {
+                                    pal.text_primary
+                                },
+                            ))
+                            .fill(if self.smart_chord_mode > 0 {
+                                pal.purple
+                            } else {
+                                pal.bg_control
+                            });
                         if ui.add_sized(Vec2::new(76.0, 22.0), chord_btn).clicked() {
                             self.smart_chord_mode = (self.smart_chord_mode + 1) % 4;
                         }
 
                         ui.separator();
-                        ui.label(RichText::new("VEL:").size(9.5).strong().color(pal.text_muted));
-                        for (lbl, v) in [("PP", 35u8), ("MP", 60), ("MF", 95), ("FF", 120), ("SFZ", 127)] {
+                        ui.label(
+                            RichText::new("VEL:")
+                                .size(9.5)
+                                .strong()
+                                .color(pal.text_muted),
+                        );
+                        for (lbl, v) in [
+                            ("PP", 35u8),
+                            ("MP", 60),
+                            ("MF", 95),
+                            ("FF", 120),
+                            ("SFZ", 127),
+                        ] {
                             let sel = self.default_vel == v;
                             let vb = egui::Button::new(
-                                RichText::new(lbl).size(9.5).strong().color(if sel { Color32::BLACK } else { pal.text_primary }),
+                                RichText::new(lbl).size(9.5).strong().color(if sel {
+                                    Color32::BLACK
+                                } else {
+                                    pal.text_primary
+                                }),
                             )
-                            .fill(if sel { pal.blue } else { pal.bg_control });
+                            .fill(if sel {
+                                pal.blue
+                            } else {
+                                pal.bg_control
+                            });
                             if ui.add_sized(Vec2::new(30.0, 22.0), vb).clicked() {
                                 self.default_vel = v;
                             }
                         }
 
                         ui.separator();
-                        ui.label(RichText::new("CURVE:").size(9.5).strong().color(pal.text_muted));
+                        ui.label(
+                            RichText::new("CURVE:")
+                                .size(9.5)
+                                .strong()
+                                .color(pal.text_muted),
+                        );
                         for (c, lbl) in [
                             (VelocityCurve::Linear, "LIN"),
                             (VelocityCurve::Hard, "PUNCH"),
@@ -1663,9 +1919,17 @@ impl eframe::App for SoundGigApp {
                         ] {
                             let sel = self.vel_curve == c;
                             let cb = egui::Button::new(
-                                RichText::new(lbl).size(9.5).strong().color(if sel { Color32::BLACK } else { pal.text_primary }),
+                                RichText::new(lbl).size(9.5).strong().color(if sel {
+                                    Color32::BLACK
+                                } else {
+                                    pal.text_primary
+                                }),
                             )
-                            .fill(if sel { pal.accent } else { pal.bg_control });
+                            .fill(if sel {
+                                pal.accent
+                            } else {
+                                pal.bg_control
+                            });
                             if ui.add_sized(Vec2::new(42.0, 22.0), cb).clicked() {
                                 self.vel_curve = c;
                                 perf_changed = true;
@@ -1673,18 +1937,34 @@ impl eframe::App for SoundGigApp {
                         }
                         if perf_changed {
                             if let Some(ref eng) = self.engine {
-                                eng.set_performance(self.scale_type, self.scale_root, self.vel_curve);
+                                eng.set_performance(
+                                    self.scale_type,
+                                    self.scale_root,
+                                    self.vel_curve,
+                                );
                             }
                         }
 
                         ui.separator();
                         let sus_btn = egui::Button::new(
-                            RichText::new(if self.sustain_down { "SUSTAIN ON" } else { "SUSTAIN (SPACE)" })
-                                .size(9.5)
-                                .strong()
-                                .color(if self.sustain_down { Color32::BLACK } else { pal.text_primary }),
+                            RichText::new(if self.sustain_down {
+                                "SUSTAIN ON"
+                            } else {
+                                "SUSTAIN (SPACE)"
+                            })
+                            .size(9.5)
+                            .strong()
+                            .color(if self.sustain_down {
+                                Color32::BLACK
+                            } else {
+                                pal.text_primary
+                            }),
                         )
-                        .fill(if self.sustain_down { pal.green } else { pal.bg_control });
+                        .fill(if self.sustain_down {
+                            pal.green
+                        } else {
+                            pal.bg_control
+                        });
                         if ui.add_sized(Vec2::new(104.0, 22.0), sus_btn).clicked() {
                             self.sustain_latched = !self.sustain_latched;
                             let eff = self.sustain_latched || self.sustain_space_held;
@@ -1696,23 +1976,34 @@ impl eframe::App for SoundGigApp {
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let hide_btn = egui::Button::new(
-                                RichText::new("▼ HIDE KEYS").size(9.5).strong().color(pal.text_muted),
+                                RichText::new("▼ HIDE KEYS")
+                                    .size(9.5)
+                                    .strong()
+                                    .color(pal.text_muted),
                             )
                             .fill(pal.bg_control);
                             if ui.add_sized(Vec2::new(78.0, 22.0), hide_btn).clicked() {
                                 self.show_keyboard = false;
                             }
                             let kb_btn = egui::Button::new(
-                                RichText::new("KB")
-                                    .size(9.5)
-                                    .strong()
-                                    .color(if self.show_qwerty_labels { Color32::BLACK } else { pal.text_muted }),
+                                RichText::new("KB").size(9.5).strong().color(
+                                    if self.show_qwerty_labels {
+                                        Color32::BLACK
+                                    } else {
+                                        pal.text_muted
+                                    },
+                                ),
                             )
-                            .fill(if self.show_qwerty_labels { pal.accent } else { pal.bg_control });
+                            .fill(if self.show_qwerty_labels {
+                                pal.accent
+                            } else {
+                                pal.bg_control
+                            });
                             if ui.add_sized(Vec2::new(28.0, 22.0), kb_btn).clicked() {
                                 self.show_qwerty_labels = !self.show_qwerty_labels;
                             }
-                            const ZOOM_LABELS: [&str; 4] = ["88 FULL", "5 OCT", "3.5 OCT", "2.5 OCT"];
+                            const ZOOM_LABELS: [&str; 4] =
+                                ["88 FULL", "5 OCT", "3.5 OCT", "2.5 OCT"];
                             egui::ComboBox::from_id_salt("kb_zoom_mode")
                                 .width(74.0)
                                 .selected_text(ZOOM_LABELS[(self.key_zoom as usize) % 4])
@@ -2897,14 +3188,18 @@ impl eframe::App for SoundGigApp {
 }
 
 fn midi_note_name(note: u8) -> String {
-    const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const NAMES: [&str; 12] = [
+        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+    ];
     let oct = (note as i32 / 12) - 1;
     format!("{}{}", NAMES[(note % 12) as usize], oct)
 }
 
 impl SoundGigApp {
     fn ui_drone_and_scale(&mut self, ui: &mut egui::Ui) {
-        const KEYS: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+        const KEYS: [&str; 12] = [
+            "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+        ];
         let pal = StagePalette::from_ui(ui);
         let card = || {
             egui::Frame::none()
@@ -2929,16 +3224,24 @@ impl SoundGigApp {
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let btn = egui::Button::new(
-                            RichText::new(if self.drone_enabled { "DRONE: ON" } else { "DRONE: OFF" })
-                                .size(12.0)
-                                .strong()
-                                .color(if self.drone_enabled {
-                                    pal.text_on_accent
-                                } else {
-                                    pal.text_primary
-                                }),
+                            RichText::new(if self.drone_enabled {
+                                "DRONE: ON"
+                            } else {
+                                "DRONE: OFF"
+                            })
+                            .size(12.0)
+                            .strong()
+                            .color(if self.drone_enabled {
+                                pal.text_on_accent
+                            } else {
+                                pal.text_primary
+                            }),
                         )
-                        .fill(if self.drone_enabled { pal.green } else { pal.bg_control })
+                        .fill(if self.drone_enabled {
+                            pal.green
+                        } else {
+                            pal.bg_control
+                        })
                         .stroke(Stroke::new(1.0_f32, pal.border));
                         if ui.add_sized(Vec2::new(120.0, 32.0), btn).clicked() {
                             self.drone_enabled = !self.drone_enabled;
@@ -2962,7 +3265,10 @@ impl SoundGigApp {
                                     }),
                                 )
                                 .fill(if active { pal.accent } else { pal.bg_control })
-                                .stroke(Stroke::new(1.0_f32, if active { pal.accent } else { pal.border }));
+                                .stroke(Stroke::new(
+                                    1.0_f32,
+                                    if active { pal.accent } else { pal.border },
+                                ));
                                 if ui.add_sized(Vec2::new(66.0, 38.0), btn).clicked() {
                                     self.drone_root = i as u8;
                                     self.drone_enabled = true;
@@ -3022,7 +3328,10 @@ impl SoundGigApp {
                         .selected_text(KEYS[self.scale_root as usize % 12])
                         .show_ui(ui, |ui| {
                             for (i, k) in KEYS.iter().enumerate() {
-                                if ui.selectable_value(&mut self.scale_root, i as u8, *k).clicked() {
+                                if ui
+                                    .selectable_value(&mut self.scale_root, i as u8, *k)
+                                    .clicked()
+                                {
                                     perf_changed = true;
                                 }
                             }
@@ -3032,7 +3341,10 @@ impl SoundGigApp {
                         .selected_text(self.scale_type.label())
                         .show_ui(ui, |ui| {
                             for s in ScaleType::ALL {
-                                if ui.selectable_value(&mut self.scale_type, s, s.label()).clicked() {
+                                if ui
+                                    .selectable_value(&mut self.scale_type, s, s.label())
+                                    .clicked()
+                                {
                                     perf_changed = true;
                                 }
                             }
@@ -3042,7 +3354,10 @@ impl SoundGigApp {
                         .selected_text(self.vel_curve.label())
                         .show_ui(ui, |ui| {
                             for v in VelocityCurve::ALL {
-                                if ui.selectable_value(&mut self.vel_curve, v, v.label()).clicked() {
+                                if ui
+                                    .selectable_value(&mut self.vel_curve, v, v.label())
+                                    .clicked()
+                                {
                                     perf_changed = true;
                                 }
                             }
@@ -3068,31 +3383,44 @@ impl SoundGigApp {
                 let mut arp_changed = false;
                 ui.horizontal_wrapped(|ui| {
                     let on_btn = egui::Button::new(
-                        RichText::new(if self.arp_cfg.enabled { "ARP: ON" } else { "ARP: OFF" })
-                            .size(12.0)
-                            .strong()
-                            .color(if self.arp_cfg.enabled {
-                                pal.text_on_accent
-                            } else {
-                                pal.text_primary
-                            }),
+                        RichText::new(if self.arp_cfg.enabled {
+                            "ARP: ON"
+                        } else {
+                            "ARP: OFF"
+                        })
+                        .size(12.0)
+                        .strong()
+                        .color(if self.arp_cfg.enabled {
+                            pal.text_on_accent
+                        } else {
+                            pal.text_primary
+                        }),
                     )
-                    .fill(if self.arp_cfg.enabled { pal.accent } else { pal.bg_control })
+                    .fill(if self.arp_cfg.enabled {
+                        pal.accent
+                    } else {
+                        pal.bg_control
+                    })
                     .stroke(Stroke::new(1.0_f32, pal.border));
                     if ui.add_sized(Vec2::new(96.0, 30.0), on_btn).clicked() {
                         self.arp_cfg.enabled = !self.arp_cfg.enabled;
                         arp_changed = true;
                     }
 
-                    let latch_btn = egui::Button::new(
-                        RichText::new("LATCH").size(12.0).strong().color(if self.arp_cfg.latch {
-                            pal.text_on_accent
+                    let latch_btn =
+                        egui::Button::new(RichText::new("LATCH").size(12.0).strong().color(
+                            if self.arp_cfg.latch {
+                                pal.text_on_accent
+                            } else {
+                                pal.text_primary
+                            },
+                        ))
+                        .fill(if self.arp_cfg.latch {
+                            pal.green
                         } else {
-                            pal.text_primary
-                        }),
-                    )
-                    .fill(if self.arp_cfg.latch { pal.green } else { pal.bg_control })
-                    .stroke(Stroke::new(1.0_f32, pal.border));
+                            pal.bg_control
+                        })
+                        .stroke(Stroke::new(1.0_f32, pal.border));
                     if ui.add_sized(Vec2::new(76.0, 30.0), latch_btn).clicked() {
                         self.arp_cfg.latch = !self.arp_cfg.latch;
                         arp_changed = true;
@@ -3102,7 +3430,10 @@ impl SoundGigApp {
                         .selected_text(self.arp_cfg.pattern.label())
                         .show_ui(ui, |ui| {
                             for p in ArpPattern::ALL {
-                                if ui.selectable_value(&mut self.arp_cfg.pattern, p, p.label()).clicked() {
+                                if ui
+                                    .selectable_value(&mut self.arp_cfg.pattern, p, p.label())
+                                    .clicked()
+                                {
                                     arp_changed = true;
                                 }
                             }
@@ -3111,7 +3442,10 @@ impl SoundGigApp {
                         .selected_text(self.arp_cfg.division.label())
                         .show_ui(ui, |ui| {
                             for d in ArpDivision::ALL {
-                                if ui.selectable_value(&mut self.arp_cfg.division, d, d.label()).clicked() {
+                                if ui
+                                    .selectable_value(&mut self.arp_cfg.division, d, d.label())
+                                    .clicked()
+                                {
                                     arp_changed = true;
                                 }
                             }
@@ -3188,12 +3522,24 @@ impl SoundGigApp {
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let latch_btn = egui::Button::new(
-                                RichText::new(if self.chord_latch { "LATCH: ON" } else { "LATCH: OFF" })
-                                    .size(11.0)
-                                    .strong()
-                                    .color(if self.chord_latch { Color32::BLACK } else { pal.text_primary }),
+                                RichText::new(if self.chord_latch {
+                                    "LATCH: ON"
+                                } else {
+                                    "LATCH: OFF"
+                                })
+                                .size(11.0)
+                                .strong()
+                                .color(if self.chord_latch {
+                                    Color32::BLACK
+                                } else {
+                                    pal.text_primary
+                                }),
                             )
-                            .fill(if self.chord_latch { pal.green } else { pal.bg_control });
+                            .fill(if self.chord_latch {
+                                pal.green
+                            } else {
+                                pal.bg_control
+                            });
                             if ui.add_sized(Vec2::new(88.0, 24.0), latch_btn).clicked() {
                                 self.chord_latch = !self.chord_latch;
                                 if !self.chord_latch {
@@ -3222,7 +3568,11 @@ impl SoundGigApp {
                                     pal.text_primary
                                 }),
                             )
-                            .fill(if active { pal.accent } else { pal.bg_well });
+                            .fill(if active {
+                                pal.accent
+                            } else {
+                                pal.bg_well
+                            });
                             if ui.add_sized(Vec2::new(0.0, 24.0), gbtn).clicked() {
                                 self.chord_genre_idx = gi;
                             }
@@ -3234,7 +3584,8 @@ impl SoundGigApp {
                         [self.chord_genre_idx % chord_banks::CHORD_GENRE_BANKS.len()];
                     let pad_cols = if bank.chords.len() > 12 { 4 } else { 3 };
                     let avail_w = ui.available_width().max(320.0);
-                    let pad_w = ((avail_w - (pad_cols as f32 - 1.0) * 8.0 - 8.0) / pad_cols as f32).max(88.0);
+                    let pad_w = ((avail_w - (pad_cols as f32 - 1.0) * 8.0 - 8.0) / pad_cols as f32)
+                        .max(88.0);
                     let pad_h = if bank.chords.len() > 12 { 42.0 } else { 58.0 };
 
                     let mut any_held = false;
@@ -3246,17 +3597,30 @@ impl SoundGigApp {
                                 .spacing([8.0, 8.0])
                                 .show(ui, |ui| {
                                     for (idx, pad) in bank.chords.iter().enumerate() {
-                                        let is_active = self.active_chord_pad.as_ref().map(|(i, _)| *i) == Some(idx);
+                                        let is_active =
+                                            self.active_chord_pad.as_ref().map(|(i, _)| *i)
+                                                == Some(idx);
                                         let lbl = format!("[{}]  {}", pad.key, pad.name);
                                         let btn = egui::Button::new(
-                                            RichText::new(lbl).size(12.0).strong().color(if is_active {
-                                                pal.text_on_accent
-                                            } else {
-                                                pal.text_primary
-                                            }),
+                                            RichText::new(lbl).size(12.0).strong().color(
+                                                if is_active {
+                                                    pal.text_on_accent
+                                                } else {
+                                                    pal.text_primary
+                                                },
+                                            ),
                                         )
-                                        .fill(if is_active { pal.accent } else { pal.bg_control })
-                                        .stroke(Stroke::new(1.0_f32, if is_active { pal.accent } else { pal.border }));
+                                        .fill(if is_active {
+                                            pal.accent
+                                        } else {
+                                            pal.bg_control
+                                        })
+                                        .stroke(
+                                            Stroke::new(
+                                                1.0_f32,
+                                                if is_active { pal.accent } else { pal.border },
+                                            ),
+                                        );
                                         let resp = ui.add_sized(Vec2::new(pad_w, pad_h), btn);
                                         let trigger = if self.chord_latch {
                                             resp.clicked()
@@ -3268,7 +3632,9 @@ impl SoundGigApp {
                                         }
                                         if trigger && (!is_active || self.chord_latch) {
                                             if self.chord_latch && is_active {
-                                                if let Some((_, old_notes)) = self.active_chord_pad.take() {
+                                                if let Some((_, old_notes)) =
+                                                    self.active_chord_pad.take()
+                                                {
                                                     for n in old_notes {
                                                         self.active_notes[n as usize] = false;
                                                         if let Some(ref eng) = self.engine {
@@ -3277,7 +3643,9 @@ impl SoundGigApp {
                                                     }
                                                 }
                                             } else {
-                                                if let Some((_, old_notes)) = self.active_chord_pad.take() {
+                                                if let Some((_, old_notes)) =
+                                                    self.active_chord_pad.take()
+                                                {
                                                     for n in old_notes {
                                                         self.active_notes[n as usize] = false;
                                                         if let Some(ref eng) = self.engine {
@@ -3342,7 +3710,12 @@ impl SoundGigApp {
                     });
                     ui.add_space(4.0);
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new("LAST 5:").size(10.0).strong().color(pal.text_muted));
+                        ui.label(
+                            RichText::new("LAST 5:")
+                                .size(10.0)
+                                .strong()
+                                .color(pal.text_muted),
+                        );
                         if self.chord_history.is_empty() {
                             ui.label(RichText::new("—").size(10.5).color(pal.text_muted));
                         } else {
@@ -3353,7 +3726,13 @@ impl SoundGigApp {
                                     .rounding(4.0)
                                     .inner_margin(egui::Margin::symmetric(6.0, 2.0))
                                     .show(ui, |ui| {
-                                        ui.label(RichText::new(ch).monospace().size(11.0).strong().color(pal.text_primary));
+                                        ui.label(
+                                            RichText::new(ch)
+                                                .monospace()
+                                                .size(11.0)
+                                                .strong()
+                                                .color(pal.text_primary),
+                                        );
                                     });
                             }
                         }
@@ -3383,7 +3762,13 @@ impl SoundGigApp {
                                 2 => pal.green,
                                 _ => pal.text_muted,
                             };
-                            ui.label(RichText::new(st_lbl).monospace().size(11.0).strong().color(st_col));
+                            ui.label(
+                                RichText::new(st_lbl)
+                                    .monospace()
+                                    .size(11.0)
+                                    .strong()
+                                    .color(st_col),
+                            );
                         });
                     });
                     ui.add_space(6.0);
@@ -3397,26 +3782,47 @@ impl SoundGigApp {
                             _ => "● REC LOOP",
                         };
                         let rbtn = egui::Button::new(
-                            RichText::new(rec_lbl).size(11.5).strong().color(Color32::WHITE),
+                            RichText::new(rec_lbl)
+                                .size(11.5)
+                                .strong()
+                                .color(Color32::WHITE),
                         )
-                        .fill(if telem.looper_state == 1 || telem.looper_state == 3 { pal.red } else { pal.green });
+                        .fill(
+                            if telem.looper_state == 1 || telem.looper_state == 3 {
+                                pal.red
+                            } else {
+                                pal.green
+                            },
+                        );
                         if ui.add_sized(Vec2::new(108.0, 30.0), rbtn).clicked() {
                             if let Some(ref eng) = self.engine {
                                 eng.looper_rec_play();
                             }
                         }
-                        if ui.add_sized(Vec2::new(72.0, 30.0), egui::Button::new("■ STOP")).clicked() {
+                        if ui
+                            .add_sized(Vec2::new(72.0, 30.0), egui::Button::new("■ STOP"))
+                            .clicked()
+                        {
                             if let Some(ref eng) = self.engine {
                                 eng.looper_stop();
                             }
                         }
-                        if ui.add_sized(Vec2::new(72.0, 30.0), egui::Button::new("✕ CLEAR")).clicked() {
+                        if ui
+                            .add_sized(Vec2::new(72.0, 30.0), egui::Button::new("✕ CLEAR"))
+                            .clicked()
+                        {
                             if let Some(ref eng) = self.engine {
                                 eng.looper_clear();
                             }
                         }
                         ui.label(RichText::new("VOL").size(10.5).color(pal.text_muted));
-                        if ui.add(egui::Slider::new(&mut self.looper_vol, 0.0..=1.2).show_value(false)).changed() {
+                        if ui
+                            .add(
+                                egui::Slider::new(&mut self.looper_vol, 0.0..=1.2)
+                                    .show_value(false),
+                            )
+                            .changed()
+                        {
                             if let Some(ref eng) = self.engine {
                                 eng.looper_volume(self.looper_vol);
                             }
@@ -3444,7 +3850,8 @@ impl SoundGigApp {
                     if resp.dragged() || resp.clicked() {
                         if let Some(pos) = resp.interact_pointer_pos() {
                             self.xy_pos[0] = ((pos.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
-                            self.xy_pos[1] = 1.0 - ((pos.y - rect.top()) / rect.height()).clamp(0.0, 1.0);
+                            self.xy_pos[1] =
+                                1.0 - ((pos.y - rect.top()) / rect.height()).clamp(0.0, 1.0);
                             if let Some(patch) = self.setlist.get_mut(self.active_patch) {
                                 patch.fx.reverb_mix = self.xy_pos[1] * 0.85;
                                 for l in &mut patch.layers {
@@ -3480,7 +3887,12 @@ impl SoundGigApp {
                     .color(pal.accent),
             );
             ui.separator();
-            ui.label(RichText::new("PRESETS:").size(10.5).strong().color(pal.text_muted));
+            ui.label(
+                RichText::new("PRESETS:")
+                    .size(10.5)
+                    .strong()
+                    .color(pal.text_muted),
+            );
             let mut apply_preset: Option<&str> = None;
             for (lbl, key) in [
                 ("Clean Grand", "clean_grand"),
@@ -3493,8 +3905,13 @@ impl SoundGigApp {
                 ("Rock Shred", "rock_lead"),
                 ("Dub Echo", "dub_space_echo"),
             ] {
-                let btn = egui::Button::new(RichText::new(lbl).size(10.0).strong().color(pal.text_primary))
-                    .fill(pal.bg_control);
+                let btn = egui::Button::new(
+                    RichText::new(lbl)
+                        .size(10.0)
+                        .strong()
+                        .color(pal.text_primary),
+                )
+                .fill(pal.bg_control);
                 if ui.add_sized(Vec2::new(0.0, 22.0), btn).clicked() {
                     apply_preset = Some(key);
                 }
@@ -3525,20 +3942,32 @@ impl SoundGigApp {
 
             egui::ScrollArea::vertical().show(ui, |ui| {
                 // Ableton-style Device Boxes — each with its own ON/OFF power button (studio fx-rack-ui.js)
-                let device_header = |ui: &mut egui::Ui, title: &str, is_on: bool, accent: Color32| -> bool {
+                let device_header = |ui: &mut egui::Ui,
+                                     title: &str,
+                                     is_on: bool,
+                                     accent: Color32|
+                 -> bool {
                     let mut toggled = false;
                     ui.horizontal(|ui| {
                         let pbtn = egui::Button::new(
                             RichText::new(if is_on { "ON" } else { "OFF" })
                                 .size(9.5)
                                 .strong()
-                                .color(if is_on { Color32::BLACK } else { pal.text_muted }),
+                                .color(if is_on {
+                                    Color32::BLACK
+                                } else {
+                                    pal.text_muted
+                                }),
                         )
                         .fill(if is_on { pal.green } else { pal.bg_well });
                         if ui.add_sized(Vec2::new(34.0, 20.0), pbtn).clicked() {
                             toggled = true;
                         }
-                        ui.label(RichText::new(title).size(11.0).strong().color(if is_on { accent } else { pal.text_muted }));
+                        ui.label(RichText::new(title).size(11.0).strong().color(if is_on {
+                            accent
+                        } else {
+                            pal.text_muted
+                        }));
                     });
                     toggled
                 };
@@ -3548,20 +3977,50 @@ impl SoundGigApp {
                     rack_frame().show(ui, |ui| {
                         ui.set_width(250.0);
                         ui.vertical(|ui| {
-                            let eq_on = fx.eq_low_db.abs() > 0.05 || fx.eq_mid_db.abs() > 0.05 || fx.eq_high_db.abs() > 0.05;
+                            let eq_on = fx.eq_low_db.abs() > 0.05
+                                || fx.eq_mid_db.abs() > 0.05
+                                || fx.eq_high_db.abs() > 0.05;
                             if device_header(ui, "3-BAND MASTER EQ", eq_on, pal.green) {
                                 if eq_on {
-                                    fx.eq_low_db = 0.0; fx.eq_mid_db = 0.0; fx.eq_high_db = 0.0;
+                                    fx.eq_low_db = 0.0;
+                                    fx.eq_mid_db = 0.0;
+                                    fx.eq_high_db = 0.0;
                                 } else {
-                                    fx.eq_low_db = 1.5; fx.eq_mid_db = 0.0; fx.eq_high_db = 2.0;
+                                    fx.eq_low_db = 1.5;
+                                    fx.eq_mid_db = 0.0;
+                                    fx.eq_high_db = 2.0;
                                 }
                                 changed = true;
                             }
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                changed |= rotary_knob(ui, "Low", &mut fx.eq_low_db, -12.0..=12.0, 0.0, pal.green, "dB");
-                                changed |= rotary_knob(ui, "Mid", &mut fx.eq_mid_db, -12.0..=12.0, 0.0, pal.green, "dB");
-                                changed |= rotary_knob(ui, "High", &mut fx.eq_high_db, -12.0..=12.0, 0.0, pal.green, "dB");
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Low",
+                                    &mut fx.eq_low_db,
+                                    -12.0..=12.0,
+                                    0.0,
+                                    pal.green,
+                                    "dB",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Mid",
+                                    &mut fx.eq_mid_db,
+                                    -12.0..=12.0,
+                                    0.0,
+                                    pal.green,
+                                    "dB",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "High",
+                                    &mut fx.eq_high_db,
+                                    -12.0..=12.0,
+                                    0.0,
+                                    pal.green,
+                                    "dB",
+                                );
                             });
                         });
                     });
@@ -3577,8 +4036,24 @@ impl SoundGigApp {
                             }
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                changed |= rotary_knob(ui, "Glue", &mut fx.comp_amount, 0.0..=1.0, 0.0, pal.green, "");
-                                changed |= rotary_knob(ui, "Width", &mut fx.stereo_width, 0.0..=2.0, 1.0, pal.blue, "");
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Glue",
+                                    &mut fx.comp_amount,
+                                    0.0..=1.0,
+                                    0.0,
+                                    pal.green,
+                                    "",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Width",
+                                    &mut fx.stereo_width,
+                                    0.0..=2.0,
+                                    1.0,
+                                    pal.blue,
+                                    "",
+                                );
                             });
                         });
                     });
@@ -3589,14 +4064,43 @@ impl SoundGigApp {
                         ui.vertical(|ui| {
                             let on = fx.autopan_depth > 0.01 || fx.tremolo_depth > 0.01;
                             if device_header(ui, "RHODES AUTO-PAN / TREM", on, pal.accent) {
-                                if on { fx.autopan_depth = 0.0; fx.tremolo_depth = 0.0; } else { fx.autopan_depth = 0.38; }
+                                if on {
+                                    fx.autopan_depth = 0.0;
+                                    fx.tremolo_depth = 0.0;
+                                } else {
+                                    fx.autopan_depth = 0.38;
+                                }
                                 changed = true;
                             }
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                changed |= rotary_knob(ui, "AutoPan", &mut fx.autopan_depth, 0.0..=1.0, 0.0, pal.blue, "");
-                                changed |= rotary_knob(ui, "Tremolo", &mut fx.tremolo_depth, 0.0..=1.0, 0.0, pal.accent, "");
-                                changed |= rotary_knob(ui, "Rate", &mut fx.tremolo_hz, 0.5..=14.0, 4.5, pal.accent, "Hz");
+                                changed |= rotary_knob(
+                                    ui,
+                                    "AutoPan",
+                                    &mut fx.autopan_depth,
+                                    0.0..=1.0,
+                                    0.0,
+                                    pal.blue,
+                                    "",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Tremolo",
+                                    &mut fx.tremolo_depth,
+                                    0.0..=1.0,
+                                    0.0,
+                                    pal.accent,
+                                    "",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Rate",
+                                    &mut fx.tremolo_hz,
+                                    0.5..=14.0,
+                                    4.5,
+                                    pal.accent,
+                                    "Hz",
+                                );
                             });
                         });
                     });
@@ -3607,13 +4111,34 @@ impl SoundGigApp {
                         ui.vertical(|ui| {
                             let on = fx.chorus_mix > 0.01 || fx.phaser_mix > 0.01;
                             if device_header(ui, "CHORUS & PHASER", on, pal.blue) {
-                                if on { fx.chorus_mix = 0.0; fx.phaser_mix = 0.0; } else { fx.chorus_mix = 0.35; }
+                                if on {
+                                    fx.chorus_mix = 0.0;
+                                    fx.phaser_mix = 0.0;
+                                } else {
+                                    fx.chorus_mix = 0.35;
+                                }
                                 changed = true;
                             }
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                changed |= rotary_knob(ui, "Chorus", &mut fx.chorus_mix, 0.0..=1.0, 0.0, pal.blue, "");
-                                changed |= rotary_knob(ui, "Phaser", &mut fx.phaser_mix, 0.0..=1.0, 0.0, pal.blue, "");
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Chorus",
+                                    &mut fx.chorus_mix,
+                                    0.0..=1.0,
+                                    0.0,
+                                    pal.blue,
+                                    "",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Phaser",
+                                    &mut fx.phaser_mix,
+                                    0.0..=1.0,
+                                    0.0,
+                                    pal.blue,
+                                    "",
+                                );
                             });
                         });
                     });
@@ -3629,15 +4154,35 @@ impl SoundGigApp {
                             }
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                changed |= rotary_knob(ui, "Speed", &mut fx.rotary_speed, 0.0..=1.0, 0.0, pal.accent, "");
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Speed",
+                                    &mut fx.rotary_speed,
+                                    0.0..=1.0,
+                                    0.0,
+                                    pal.accent,
+                                    "",
+                                );
                                 ui.vertical(|ui| {
                                     ui.add_space(8.0);
                                     let is_fast = fx.rotary_speed >= 0.50;
                                     let sbtn = egui::Button::new(
-                                        RichText::new(if !on { "BRAKE" } else if is_fast { "FAST" } else { "SLOW" })
-                                            .size(10.5)
-                                            .strong()
-                                            .color(if is_fast { Color32::BLACK } else { pal.text_primary }),
+                                        RichText::new(if !on {
+                                            "BRAKE"
+                                        } else if is_fast {
+                                            "FAST"
+                                        } else {
+                                            "SLOW"
+                                        })
+                                        .size(10.5)
+                                        .strong()
+                                        .color(
+                                            if is_fast {
+                                                Color32::BLACK
+                                            } else {
+                                                pal.text_primary
+                                            },
+                                        ),
                                     )
                                     .fill(if is_fast { pal.accent } else { pal.bg_control });
                                     if ui.add_sized(Vec2::new(68.0, 28.0), sbtn).clicked() {
@@ -3653,10 +4198,16 @@ impl SoundGigApp {
                     rack_frame().show(ui, |ui| {
                         ui.set_width(320.0);
                         ui.vertical(|ui| {
-                            let on = fx.drive_amount > 0.01 || fx.tape_sat > 0.01 || fx.lofi_amount > 0.01 || fx.formant_mix > 0.01;
+                            let on = fx.drive_amount > 0.01
+                                || fx.tape_sat > 0.01
+                                || fx.lofi_amount > 0.01
+                                || fx.formant_mix > 0.01;
                             if device_header(ui, "TUBE / TAPE / LO-FI / TALKBOX", on, pal.red) {
                                 if on {
-                                    fx.drive_amount = 0.0; fx.tape_sat = 0.0; fx.lofi_amount = 0.0; fx.formant_mix = 0.0;
+                                    fx.drive_amount = 0.0;
+                                    fx.tape_sat = 0.0;
+                                    fx.lofi_amount = 0.0;
+                                    fx.formant_mix = 0.0;
                                 } else {
                                     fx.tape_sat = 0.28;
                                 }
@@ -3664,10 +4215,42 @@ impl SoundGigApp {
                             }
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                changed |= rotary_knob(ui, "Drive", &mut fx.drive_amount, 0.0..=1.0, 0.0, pal.red, "");
-                                changed |= rotary_knob(ui, "Tape", &mut fx.tape_sat, 0.0..=1.0, 0.0, pal.accent, "");
-                                changed |= rotary_knob(ui, "Lo-Fi", &mut fx.lofi_amount, 0.0..=1.0, 0.0, pal.purple, "");
-                                changed |= rotary_knob(ui, "Talkbox", &mut fx.formant_mix, 0.0..=1.0, 0.0, pal.red, "");
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Drive",
+                                    &mut fx.drive_amount,
+                                    0.0..=1.0,
+                                    0.0,
+                                    pal.red,
+                                    "",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Tape",
+                                    &mut fx.tape_sat,
+                                    0.0..=1.0,
+                                    0.0,
+                                    pal.accent,
+                                    "",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Lo-Fi",
+                                    &mut fx.lofi_amount,
+                                    0.0..=1.0,
+                                    0.0,
+                                    pal.purple,
+                                    "",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Talkbox",
+                                    &mut fx.formant_mix,
+                                    0.0..=1.0,
+                                    0.0,
+                                    pal.red,
+                                    "",
+                                );
                             });
                         });
                     });
@@ -3683,9 +4266,33 @@ impl SoundGigApp {
                             }
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                changed |= rotary_knob(ui, "Mix", &mut fx.delay_mix, 0.0..=1.0, 0.0, pal.accent, "");
-                                changed |= rotary_knob(ui, "Time", &mut fx.delay_ms, 40.0..=1000.0, 340.0, pal.accent, "ms");
-                                changed |= rotary_knob(ui, "Fdbk", &mut fx.delay_feedback, 0.0..=0.85, 0.32, pal.accent, "");
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Mix",
+                                    &mut fx.delay_mix,
+                                    0.0..=1.0,
+                                    0.0,
+                                    pal.accent,
+                                    "",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Time",
+                                    &mut fx.delay_ms,
+                                    40.0..=1000.0,
+                                    340.0,
+                                    pal.accent,
+                                    "ms",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Fdbk",
+                                    &mut fx.delay_feedback,
+                                    0.0..=0.85,
+                                    0.32,
+                                    pal.accent,
+                                    "",
+                                );
                             });
                         });
                     });
@@ -3701,10 +4308,42 @@ impl SoundGigApp {
                             }
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                changed |= rotary_knob(ui, "Reverb", &mut fx.reverb_mix, 0.0..=1.0, 0.16, pal.purple, "");
-                                changed |= rotary_knob(ui, "Decay", &mut fx.reverb_decay, 0.2..=0.95, 0.78, pal.purple, "");
-                                changed |= rotary_knob(ui, "Shimmer", &mut fx.shimmer_mix, 0.0..=1.0, 0.0, pal.blue, "");
-                                changed |= rotary_knob(ui, "Master", &mut fx.master_gain, 0.0..=1.5, 0.92, pal.green, "");
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Reverb",
+                                    &mut fx.reverb_mix,
+                                    0.0..=1.0,
+                                    0.16,
+                                    pal.purple,
+                                    "",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Decay",
+                                    &mut fx.reverb_decay,
+                                    0.2..=0.95,
+                                    0.78,
+                                    pal.purple,
+                                    "",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Shimmer",
+                                    &mut fx.shimmer_mix,
+                                    0.0..=1.0,
+                                    0.0,
+                                    pal.blue,
+                                    "",
+                                );
+                                changed |= rotary_knob(
+                                    ui,
+                                    "Master",
+                                    &mut fx.master_gain,
+                                    0.0..=1.5,
+                                    0.92,
+                                    pal.green,
+                                    "",
+                                );
                             });
                         });
                     });
@@ -3723,19 +4362,24 @@ impl SoundGigApp {
                         );
                         if let Some(waiting) = self.midi_learn_waiting {
                             ui.label(
-                                RichText::new(format!("● WAITING FOR MIDI CC -> {} (move any knob/pad)", waiting.label()))
-                                    .size(11.0)
-                                    .strong()
-                                    .color(pal.green),
+                                RichText::new(format!(
+                                    "● WAITING FOR MIDI CC -> {} (move any knob/pad)",
+                                    waiting.label()
+                                ))
+                                .size(11.0)
+                                .strong()
+                                .color(pal.green),
                             );
                             if ui.button("Cancel").clicked() {
                                 self.midi_learn_waiting = None;
                             }
                         } else {
                             ui.label(
-                                RichText::new("Click LEARN then move any hardware MIDI knob or button")
-                                    .size(10.5)
-                                    .color(pal.text_muted),
+                                RichText::new(
+                                    "Click LEARN then move any hardware MIDI knob or button",
+                                )
+                                .size(10.5)
+                                .color(pal.text_muted),
                             );
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -3765,43 +4409,46 @@ impl SoundGigApp {
                                             .size(11.0)
                                             .color(pal.text_primary),
                                     );
-                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        if let Some(cc) = bound_cc {
-                                            if ui.small_button("✕").clicked() {
-                                                self.midi_mappings.remove(&cc);
-                                                midi_save_needed = true;
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if let Some(cc) = bound_cc {
+                                                if ui.small_button("✕").clicked() {
+                                                    self.midi_mappings.remove(&cc);
+                                                    midi_save_needed = true;
+                                                }
                                             }
-                                        }
-                                        let lbl = if is_wait {
-                                            "MOVE CC...".to_string()
-                                        } else if let Some(cc) = bound_cc {
-                                            format!("CC {cc}")
-                                        } else {
-                                            "LEARN".to_string()
-                                        };
-                                        let btn = egui::Button::new(
-                                            RichText::new(lbl).size(10.0).strong().color(
-                                                if is_wait {
-                                                    Color32::BLACK
-                                                } else if bound_cc.is_some() {
-                                                    pal.text_on_accent
-                                                } else {
-                                                    pal.text_primary
-                                                },
-                                            ),
-                                        )
-                                        .fill(if is_wait {
-                                            pal.green
-                                        } else if bound_cc.is_some() {
-                                            pal.blue
-                                        } else {
-                                            pal.bg_control
-                                        });
-                                        if ui.add_sized(Vec2::new(72.0, 22.0), btn).clicked() {
-                                            self.midi_learn_waiting =
-                                                if is_wait { None } else { Some(target) };
-                                        }
-                                    });
+                                            let lbl = if is_wait {
+                                                "MOVE CC...".to_string()
+                                            } else if let Some(cc) = bound_cc {
+                                                format!("CC {cc}")
+                                            } else {
+                                                "LEARN".to_string()
+                                            };
+                                            let btn = egui::Button::new(
+                                                RichText::new(lbl).size(10.0).strong().color(
+                                                    if is_wait {
+                                                        Color32::BLACK
+                                                    } else if bound_cc.is_some() {
+                                                        pal.text_on_accent
+                                                    } else {
+                                                        pal.text_primary
+                                                    },
+                                                ),
+                                            )
+                                            .fill(if is_wait {
+                                                pal.green
+                                            } else if bound_cc.is_some() {
+                                                pal.blue
+                                            } else {
+                                                pal.bg_control
+                                            });
+                                            if ui.add_sized(Vec2::new(72.0, 22.0), btn).clicked() {
+                                                self.midi_learn_waiting =
+                                                    if is_wait { None } else { Some(target) };
+                                            }
+                                        },
+                                    );
                                 });
                                 if i % 3 == 2 {
                                     ui.end_row();
@@ -3830,8 +4477,15 @@ impl SoundGigApp {
 
         // 1. Korg Triton Hardware Top Header (Brand + Realtime Controls 1-4 + Blue OLED Display + Workstation Badge)
         let header_frame = egui::Frame::none()
-            .fill(if pal.dark { Color32::from_rgb(22, 27, 38) } else { pal.bg_card })
-            .stroke(Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 24)))
+            .fill(if pal.dark {
+                Color32::from_rgb(22, 27, 38)
+            } else {
+                pal.bg_card
+            })
+            .stroke(Stroke::new(
+                1.0_f32,
+                Color32::from_rgba_unmultiplied(255, 255, 255, 24),
+            ))
             .rounding(8.0)
             .inner_margin(egui::Margin::symmetric(12.0, 6.0));
 
@@ -3868,11 +4522,47 @@ impl SoundGigApp {
                             let mut fx_changed = false;
                             let mut layer_changed = false;
                             if let Some(layer) = patch.layers.get_mut(self.selected_layer) {
-                                layer_changed |= compact_knob(ui, "1", "CUTOFF", &mut layer.cutoff_hz, 120.0..=19500.0, 19000.0, pal.accent, "Hz");
-                                layer_changed |= compact_knob(ui, "2", "ATTACK", &mut layer.attack_s, 0.001..=1.5, 0.003, pal.blue, "s");
-                                layer_changed |= compact_knob(ui, "3", "RELEASE", &mut layer.release_s, 0.02..=4.0, 0.45, pal.green, "s");
+                                layer_changed |= compact_knob(
+                                    ui,
+                                    "1",
+                                    "CUTOFF",
+                                    &mut layer.cutoff_hz,
+                                    120.0..=19500.0,
+                                    19000.0,
+                                    pal.accent,
+                                    "Hz",
+                                );
+                                layer_changed |= compact_knob(
+                                    ui,
+                                    "2",
+                                    "ATTACK",
+                                    &mut layer.attack_s,
+                                    0.001..=1.5,
+                                    0.003,
+                                    pal.blue,
+                                    "s",
+                                );
+                                layer_changed |= compact_knob(
+                                    ui,
+                                    "3",
+                                    "RELEASE",
+                                    &mut layer.release_s,
+                                    0.02..=4.0,
+                                    0.45,
+                                    pal.green,
+                                    "s",
+                                );
                             }
-                            fx_changed |= compact_knob(ui, "4", "FX MIX", &mut patch.fx.reverb_mix, 0.0..=1.0, 0.22, pal.purple, "");
+                            fx_changed |= compact_knob(
+                                ui,
+                                "4",
+                                "FX MIX",
+                                &mut patch.fx.reverb_mix,
+                                0.0..=1.0,
+                                0.22,
+                                pal.purple,
+                                "",
+                            );
                             if fx_changed {
                                 if let Some(ref eng) = self.engine {
                                     eng.set_fx(patch.fx);
@@ -3889,7 +4579,11 @@ impl SoundGigApp {
                 // Center: Authentic Triton Blue OLED LCD Display
                 let lcd_w = (avail_hdr_w - 490.0).max(220.0);
                 let oled_frame = egui::Frame::none()
-                    .fill(if pal.dark { Color32::from_rgb(4, 24, 41) } else { Color32::from_rgb(220, 236, 248) })
+                    .fill(if pal.dark {
+                        Color32::from_rgb(4, 24, 41)
+                    } else {
+                        Color32::from_rgb(220, 236, 248)
+                    })
                     .stroke(Stroke::new(1.2_f32, Color32::from_rgb(0, 210, 255)))
                     .rounding(6.0)
                     .inner_margin(egui::Margin::symmetric(12.0, 6.0));
@@ -3906,29 +4600,50 @@ impl SoundGigApp {
                         .get(self.active_patch)
                         .map(|p| p.layers.len())
                         .unwrap_or(0);
-                    let mode_tag = if self.active_triton_bank == "COMBI" { "COMBI" } else { "PROG" };
+                    let mode_tag = if self.active_triton_bank == "COMBI" {
+                        "COMBI"
+                    } else {
+                        "PROG"
+                    };
                     ui.horizontal(|ui| {
                         egui::Frame::none()
                             .fill(Color32::from_rgb(56, 189, 248))
                             .rounding(2.0)
                             .inner_margin(egui::Margin::symmetric(5.0, 1.0))
                             .show(ui, |ui| {
-                                ui.label(RichText::new(mode_tag).size(9.5).strong().color(Color32::BLACK));
+                                ui.label(
+                                    RichText::new(mode_tag)
+                                        .size(9.5)
+                                        .strong()
+                                        .color(Color32::BLACK),
+                                );
                             });
                         ui.label(
-                            RichText::new(if self.arp_cfg.enabled { "● ARP SYNC" } else { "● READY" })
-                                .size(10.0)
-                                .strong()
-                                .color(pal.green),
+                            RichText::new(if self.arp_cfg.enabled {
+                                "● ARP SYNC"
+                            } else {
+                                "● READY"
+                            })
+                            .size(10.0)
+                            .strong()
+                            .color(pal.green),
                         );
                         ui.label(
-                            RichText::new(format!("BANK: {}", self.active_triton_bank.replace('_', " ")))
-                                .size(10.0)
-                                .strong()
-                                .color(Color32::from_rgb(125, 211, 252)),
+                            RichText::new(format!(
+                                "BANK: {}",
+                                self.active_triton_bank.replace('_', " ")
+                            ))
+                            .size(10.0)
+                            .strong()
+                            .color(Color32::from_rgb(125, 211, 252)),
                         );
                         if self.pending_sync {
-                            ui.label(RichText::new("⏳ LOADING...").size(10.0).strong().color(pal.accent));
+                            ui.label(
+                                RichText::new("⏳ LOADING...")
+                                    .size(10.0)
+                                    .strong()
+                                    .color(pal.accent),
+                            );
                         }
                     });
                     ui.label(
@@ -3936,7 +4651,11 @@ impl SoundGigApp {
                             .monospace()
                             .size(18.5)
                             .strong()
-                            .color(if pal.dark { Color32::WHITE } else { Color32::from_rgb(10, 30, 55) }),
+                            .color(if pal.dark {
+                                Color32::WHITE
+                            } else {
+                                Color32::from_rgb(10, 30, 55)
+                            }),
                     );
                     let (layer_summary, fx_badges) = self
                         .setlist
@@ -3953,18 +4672,42 @@ impl SoundGigApp {
                                 .collect::<Vec<_>>()
                                 .join(" + ");
                             let mut tags = Vec::new();
-                            if p.fx.shimmer_mix > 0.05 { tags.push("SHIMMER"); }
-                            if p.fx.rotary_speed > 0.05 { tags.push("ROTARY"); }
-                            if p.fx.formant_mix > 0.05 { tags.push("TALKBOX"); }
-                            if p.fx.lofi_amount > 0.05 { tags.push("LO-FI"); }
-                            if p.fx.drive_amount > 0.05 { tags.push("DRIVE"); }
-                            if p.fx.tape_sat > 0.05 { tags.push("TAPE"); }
-                            if p.fx.phaser_mix > 0.05 { tags.push("PHASER"); }
-                            if p.fx.chorus_mix > 0.05 { tags.push("CHORUS"); }
-                            if p.fx.autopan_depth > 0.05 { tags.push("AUTOPAN"); }
-                            if p.fx.tremolo_depth > 0.05 { tags.push("TREM"); }
-                            if p.fx.delay_mix > 0.05 { tags.push("DELAY"); }
-                            if p.fx.reverb_mix > 0.05 { tags.push("HALL"); }
+                            if p.fx.shimmer_mix > 0.05 {
+                                tags.push("SHIMMER");
+                            }
+                            if p.fx.rotary_speed > 0.05 {
+                                tags.push("ROTARY");
+                            }
+                            if p.fx.formant_mix > 0.05 {
+                                tags.push("TALKBOX");
+                            }
+                            if p.fx.lofi_amount > 0.05 {
+                                tags.push("LO-FI");
+                            }
+                            if p.fx.drive_amount > 0.05 {
+                                tags.push("DRIVE");
+                            }
+                            if p.fx.tape_sat > 0.05 {
+                                tags.push("TAPE");
+                            }
+                            if p.fx.phaser_mix > 0.05 {
+                                tags.push("PHASER");
+                            }
+                            if p.fx.chorus_mix > 0.05 {
+                                tags.push("CHORUS");
+                            }
+                            if p.fx.autopan_depth > 0.05 {
+                                tags.push("AUTOPAN");
+                            }
+                            if p.fx.tremolo_depth > 0.05 {
+                                tags.push("TREM");
+                            }
+                            if p.fx.delay_mix > 0.05 {
+                                tags.push("DELAY");
+                            }
+                            if p.fx.reverb_mix > 0.05 {
+                                tags.push("HALL");
+                            }
                             (ls, tags.join(" · "))
                         })
                         .unwrap_or_default();
@@ -4008,7 +4751,11 @@ impl SoundGigApp {
 
         // 2. TouchView Sub-Tab Bar (Left: BROWSE / EASY EDIT / IFX / ARP  |  Right: Search Box)
         let subtab_frame = egui::Frame::none()
-            .fill(if pal.dark { Color32::from_rgb(29, 34, 46) } else { pal.bg_card })
+            .fill(if pal.dark {
+                Color32::from_rgb(29, 34, 46)
+            } else {
+                pal.bg_card
+            })
             .stroke(Stroke::new(1.0_f32, pal.border))
             .rounding(5.0)
             .inner_margin(egui::Margin::symmetric(8.0, 4.0));
@@ -4021,17 +4768,25 @@ impl SoundGigApp {
                     (TritonSubTab::Arp, "ARP & SCALE"),
                 ] {
                     let active = self.triton_subtab == st;
-                    let btn = egui::Button::new(
-                        RichText::new(lbl).size(11.0).strong().color(if active {
+                    let btn = egui::Button::new(RichText::new(lbl).size(11.0).strong().color(
+                        if active {
                             Color32::WHITE
                         } else {
                             pal.text_primary
-                        }),
-                    )
-                    .fill(if active { Color32::from_rgb(2, 132, 199) } else { pal.bg_control })
+                        },
+                    ))
+                    .fill(if active {
+                        Color32::from_rgb(2, 132, 199)
+                    } else {
+                        pal.bg_control
+                    })
                     .stroke(Stroke::new(
                         1.0_f32,
-                        if active { Color32::from_rgb(56, 189, 248) } else { pal.border },
+                        if active {
+                            Color32::from_rgb(56, 189, 248)
+                        } else {
+                            pal.border
+                        },
                     ));
                     if ui.add_sized(Vec2::new(0.0, 24.0), btn).clicked() {
                         self.triton_subtab = st;
@@ -4078,11 +4833,51 @@ impl SoundGigApp {
                 if let Some(patch) = self.setlist.get_mut(self.active_patch) {
                     if let Some(layer) = patch.layers.get_mut(self.selected_layer) {
                         ui.horizontal_wrapped(|ui| {
-                            changed |= rotary_knob(ui, "Cutoff", &mut layer.cutoff_hz, 120.0..=19500.0, 19000.0, pal.blue, "Hz");
-                            changed |= rotary_knob(ui, "Attack", &mut layer.attack_s, 0.001..=2.0, 0.004, pal.green, "s");
-                            changed |= rotary_knob(ui, "Release", &mut layer.release_s, 0.02..=4.0, 0.45, pal.green, "s");
-                            changed |= rotary_knob(ui, "Volume", &mut layer.volume, 0.0..=1.4, 0.85, pal.accent, "");
-                            changed |= rotary_knob(ui, "Pan", &mut layer.pan, -1.0..=1.0, 0.0, pal.blue, "");
+                            changed |= rotary_knob(
+                                ui,
+                                "Cutoff",
+                                &mut layer.cutoff_hz,
+                                120.0..=19500.0,
+                                19000.0,
+                                pal.blue,
+                                "Hz",
+                            );
+                            changed |= rotary_knob(
+                                ui,
+                                "Attack",
+                                &mut layer.attack_s,
+                                0.001..=2.0,
+                                0.004,
+                                pal.green,
+                                "s",
+                            );
+                            changed |= rotary_knob(
+                                ui,
+                                "Release",
+                                &mut layer.release_s,
+                                0.02..=4.0,
+                                0.45,
+                                pal.green,
+                                "s",
+                            );
+                            changed |= rotary_knob(
+                                ui,
+                                "Volume",
+                                &mut layer.volume,
+                                0.0..=1.4,
+                                0.85,
+                                pal.accent,
+                                "",
+                            );
+                            changed |= rotary_knob(
+                                ui,
+                                "Pan",
+                                &mut layer.pan,
+                                -1.0..=1.0,
+                                0.0,
+                                pal.blue,
+                                "",
+                            );
                         });
                     }
                 }
@@ -4096,14 +4891,50 @@ impl SoundGigApp {
         // 3. Hardware Bank Card Grid (8 equal columns matching studio triton-banks-row)
         let raw_sub = format!("{} Raw Banks", self.banks.entries.len());
         let bank_cards: [(&str, &str, &str, &str, Color32); 8] = [
-            ("USER_A", "UA", "USER BANK A", "Triton Main (43)", pal.accent),
+            (
+                "USER_A",
+                "UA",
+                "USER BANK A",
+                "Triton Main (43)",
+                pal.accent,
+            ),
             ("KORG_M1", "M1", "KORG M1 / X5D", "AI2 ROM (107)", pal.blue),
-            ("Y_EOS", "EO", "YAMAHA EOS", "Vintage Synth (62)", Color32::from_rgb(234, 179, 8)),
-            ("EDM_CLUB", "ED", "EDM CLUB", "Festival / Saw (75)", Color32::from_rgb(255, 95, 31)),
+            (
+                "Y_EOS",
+                "EO",
+                "YAMAHA EOS",
+                "Vintage Synth (62)",
+                Color32::from_rgb(234, 179, 8),
+            ),
+            (
+                "EDM_CLUB",
+                "ED",
+                "EDM CLUB",
+                "Festival / Saw (75)",
+                Color32::from_rgb(255, 95, 31),
+            ),
             ("COMBI", "CB", "COMBI", "4-Timbre Stacks (64)", pal.purple),
-            ("PERCUSSION", "DR", "PERCUSSION", "Drums / Kits (12)", pal.green),
-            ("CINEMATIC_FX", "FX", "CINEMATIC FX", "Vox & SFX (26)", Color32::from_rgb(236, 72, 153)),
-            ("RAW_SGIG", "SG", "ALL .SGIG", raw_sub.as_str(), Color32::from_rgb(96, 165, 250)),
+            (
+                "PERCUSSION",
+                "DR",
+                "PERCUSSION",
+                "Drums / Kits (12)",
+                pal.green,
+            ),
+            (
+                "CINEMATIC_FX",
+                "FX",
+                "CINEMATIC FX",
+                "Vox & SFX (26)",
+                Color32::from_rgb(236, 72, 153),
+            ),
+            (
+                "RAW_SGIG",
+                "SG",
+                "ALL .SGIG",
+                raw_sub.as_str(),
+                Color32::from_rgb(96, 165, 250),
+            ),
         ];
         ui.columns(8, |cols| {
             for (ci, &(bid, tag, title, desc, icon_c)) in bank_cards.iter().enumerate() {
@@ -4127,7 +4958,12 @@ impl SoundGigApp {
 
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("FILTER:").size(10.0).strong().color(pal.text_muted));
+            ui.label(
+                RichText::new("FILTER:")
+                    .size(10.0)
+                    .strong()
+                    .color(pal.text_muted),
+            );
             for (key, lbl) in [
                 ("", "ALL"),
                 ("piano", "PIANO"),
@@ -4141,27 +4977,26 @@ impl SoundGigApp {
                 ("drum", "DRUM / FX"),
             ] {
                 let active = self.active_cat_filter == key;
-                let btn = egui::Button::new(
-                    RichText::new(lbl).size(10.0).strong().color(if active {
+                let btn =
+                    egui::Button::new(RichText::new(lbl).size(10.0).strong().color(if active {
                         pal.text_on_accent
                     } else {
                         pal.text_muted
-                    }),
-                )
-                .fill(if active { pal.blue } else { pal.bg_well });
+                    }))
+                    .fill(if active { pal.blue } else { pal.bg_well });
                 if ui.add_sized(Vec2::new(0.0, 20.0), btn).clicked() {
                     self.active_cat_filter = key.to_string();
                 }
             }
             ui.separator();
             let fav_lbl = format!("★ FAV ({})", self.favorites.len());
-            let fav_btn = egui::Button::new(
-                RichText::new(fav_lbl).size(10.0).strong().color(if self.favorites_only {
+            let fav_btn = egui::Button::new(RichText::new(fav_lbl).size(10.0).strong().color(
+                if self.favorites_only {
                     Color32::BLACK
                 } else {
                     Color32::from_rgb(250, 204, 21)
-                }),
-            )
+                },
+            ))
             .fill(if self.favorites_only {
                 Color32::from_rgb(250, 204, 21)
             } else {
@@ -4183,11 +5018,38 @@ impl SoundGigApp {
             }
             let t = text.to_lowercase();
             match cat_f.as_str() {
-                "electric" => t.contains("electric") || t.contains("ep") || t.contains("rhodes") || t.contains("roads") || t.contains("clav"),
-                "piano" => (t.contains("piano") || t.contains("grand") || t.contains("upright")) && !t.contains("electric"),
-                "pad" => t.contains("pad") || t.contains("bell") || t.contains("choir") || t.contains("vox") || t.contains("dream"),
-                "drum" => t.contains("drum") || t.contains("kit") || t.contains("perc") || t.contains("fx") || t.contains("hit"),
-                "synth" => t.contains("synth") || t.contains("lead") || t.contains("edm") || t.contains("arp") || t.contains("pluck"),
+                "electric" => {
+                    t.contains("electric")
+                        || t.contains("ep")
+                        || t.contains("rhodes")
+                        || t.contains("roads")
+                        || t.contains("clav")
+                }
+                "piano" => {
+                    (t.contains("piano") || t.contains("grand") || t.contains("upright"))
+                        && !t.contains("electric")
+                }
+                "pad" => {
+                    t.contains("pad")
+                        || t.contains("bell")
+                        || t.contains("choir")
+                        || t.contains("vox")
+                        || t.contains("dream")
+                }
+                "drum" => {
+                    t.contains("drum")
+                        || t.contains("kit")
+                        || t.contains("perc")
+                        || t.contains("fx")
+                        || t.contains("hit")
+                }
+                "synth" => {
+                    t.contains("synth")
+                        || t.contains("lead")
+                        || t.contains("edm")
+                        || t.contains("arp")
+                        || t.contains("pluck")
+                }
                 other => t.contains(other),
             }
         };
@@ -4202,7 +5064,11 @@ impl SoundGigApp {
         let mut toggle_fav_id: Option<String> = None;
 
         egui::Frame::none()
-            .fill(if pal.dark { Color32::from_rgb(12, 15, 21) } else { pal.bg_panel })
+            .fill(if pal.dark {
+                Color32::from_rgb(12, 15, 21)
+            } else {
+                pal.bg_panel
+            })
             .stroke(Stroke::new(1.0_f32, pal.border))
             .rounding(6.0)
             .inner_margin(6.0)
@@ -4225,14 +5091,25 @@ impl SoundGigApp {
                                                 && (q.is_empty()
                                                     || c.name.to_lowercase().contains(&q)
                                                     || c.category.to_lowercase().contains(&q))
-                                                && (cat_matches(&c.category) || cat_matches(&c.name))
+                                                && (cat_matches(&c.category)
+                                                    || cat_matches(&c.name))
                                         })
                                         .collect();
                                     for (idx, c) in filtered.iter().enumerate() {
                                         let is_sel = self.active_prog_id == c.id;
                                         let is_fav = self.favorites.contains(&c.id);
                                         let num = format!("{:03}", idx + 1);
-                                        let resp = program_cell(ui, cell_w, "COMBI", &num, &c.name, &c.category, is_sel, is_fav, &pal);
+                                        let resp = program_cell(
+                                            ui,
+                                            cell_w,
+                                            "COMBI",
+                                            &num,
+                                            &c.name,
+                                            &c.category,
+                                            is_sel,
+                                            is_fav,
+                                            &pal,
+                                        );
                                         if resp.secondary_clicked() {
                                             toggle_fav_id = Some(c.id.clone());
                                         } else if resp.clicked() {
@@ -4253,7 +5130,8 @@ impl SoundGigApp {
                                                 && (q.is_empty()
                                                     || e.display_name.to_lowercase().contains(&q)
                                                     || e.id.to_lowercase().contains(&q))
-                                                && (cat_matches(&e.display_name) || cat_matches(e.category.label()))
+                                                && (cat_matches(&e.display_name)
+                                                    || cat_matches(e.category.label()))
                                         })
                                         .collect();
                                     for (idx, e) in filtered.iter().enumerate() {
@@ -4267,17 +5145,30 @@ impl SoundGigApp {
                                             "SGIG"
                                         };
                                         let num = format!("{:03}", idx + 1);
-                                        let resp = program_cell(ui, cell_w, tag, &num, &e.display_name, e.category.label(), is_sel, is_fav, &pal);
+                                        let resp = program_cell(
+                                            ui,
+                                            cell_w,
+                                            tag,
+                                            &num,
+                                            &e.display_name,
+                                            e.category.label(),
+                                            is_sel,
+                                            is_fav,
+                                            &pal,
+                                        );
                                         if resp.secondary_clicked() {
                                             toggle_fav_id = Some(e.id.clone());
                                         } else if resp.clicked() {
-                                            selected_raw_bank = Some((e.id.clone(), e.display_name.clone()));
+                                            selected_raw_bank =
+                                                Some((e.id.clone(), e.display_name.clone()));
                                         }
                                         if idx % cols == cols - 1 {
                                             ui.end_row();
                                         }
                                     }
-                                } else if let Some(bank) = self.triton.banks.get(&self.active_triton_bank) {
+                                } else if let Some(bank) =
+                                    self.triton.banks.get(&self.active_triton_bank)
+                                {
                                     let filtered: Vec<_> = bank
                                         .programs
                                         .iter()
@@ -4286,13 +5177,24 @@ impl SoundGigApp {
                                                 && (q.is_empty()
                                                     || p.name.to_lowercase().contains(&q)
                                                     || p.category.to_lowercase().contains(&q))
-                                                && (cat_matches(&p.category) || cat_matches(&p.name))
+                                                && (cat_matches(&p.category)
+                                                    || cat_matches(&p.name))
                                         })
                                         .collect();
                                     for (idx, p) in filtered.iter().enumerate() {
                                         let is_sel = self.active_prog_id == p.id;
                                         let is_fav = self.favorites.contains(&p.id);
-                                        let resp = program_cell(ui, cell_w, &bank_code, &p.num, &p.name, &p.category, is_sel, is_fav, &pal);
+                                        let resp = program_cell(
+                                            ui,
+                                            cell_w,
+                                            &bank_code,
+                                            &p.num,
+                                            &p.name,
+                                            &p.category,
+                                            is_sel,
+                                            is_fav,
+                                            &pal,
+                                        );
                                         if resp.secondary_clicked() {
                                             toggle_fav_id = Some(p.id.clone());
                                         } else if resp.clicked() {
@@ -4335,11 +5237,19 @@ impl SoundGigApp {
                         t,
                     )
                 } else {
-                    (UiLayerSource::Va(VaPatchConfig::from_waveform(VaWaveform::Saw)), 1.0)
+                    (
+                        UiLayerSource::Va(VaPatchConfig::from_waveform(VaWaveform::Saw)),
+                        1.0,
+                    )
                 };
                 let inst_low = format!("{} {}", l.inst, l.name).to_lowercase();
-                let is_pad = inst_low.contains("pad") || inst_low.contains("fantasia") || inst_low.contains("universe") || inst_low.contains("space");
-                let is_str = inst_low.contains("string") || inst_low.contains("choir") || inst_low.contains("voice");
+                let is_pad = inst_low.contains("pad")
+                    || inst_low.contains("fantasia")
+                    || inst_low.contains("universe")
+                    || inst_low.contains("space");
+                let is_str = inst_low.contains("string")
+                    || inst_low.contains("choir")
+                    || inst_low.contains("voice");
                 let layer_fx_tag = l.fx.as_deref().unwrap_or("");
                 let combi_has_heavy_insert = combi_fx.rotary_speed > 0.05
                     || combi_fx.drive_amount > 0.12
@@ -4347,7 +5257,15 @@ impl SoundGigApp {
                     || combi_fx.lofi_amount > 0.08;
                 let layer_wants_insert = matches!(
                     layer_fx_tag,
-                    "rotary" | "overdrive" | "fuzz" | "amp" | "wah" | "talkbox" | "lofi_vinyl" | "tape_sat" | "phaser"
+                    "rotary"
+                        | "overdrive"
+                        | "fuzz"
+                        | "amp"
+                        | "wah"
+                        | "talkbox"
+                        | "lofi_vinyl"
+                        | "tape_sat"
+                        | "phaser"
                 ) || inst_low.contains("organ")
                     || inst_low.contains("hammond")
                     || inst_low.contains("dist")
@@ -4360,8 +5278,20 @@ impl SoundGigApp {
                 } else {
                     19000.0
                 };
-                let attack_s = if is_pad { 0.14 } else if is_str { 0.04 } else { 0.002 };
-                let release_s = if is_pad { 1.25 } else if is_str { 0.72 } else { 0.42 };
+                let attack_s = if is_pad {
+                    0.14
+                } else if is_str {
+                    0.04
+                } else {
+                    0.002
+                };
+                let release_s = if is_pad {
+                    1.25
+                } else if is_str {
+                    0.72
+                } else {
+                    0.42
+                };
                 new_layers.push(UiLayer {
                     name: l.name.clone(),
                     enabled: l.enabled,
@@ -4484,7 +5414,8 @@ impl SoundGigApp {
                             vel_low: 1,
                             vel_high: 127,
                             transpose: 0,
-                            volume: (trim * 0.98 * p.level.unwrap_or(1.0).clamp(0.45, 1.35)).clamp(0.25, 1.30),
+                            volume: (trim * 0.98 * p.level.unwrap_or(1.0).clamp(0.45, 1.35))
+                                .clamp(0.25, 1.30),
                             pan: 0.0,
                             sustain_enabled: true,
                             fx_bypass: false,
@@ -4581,7 +5512,10 @@ impl SoundGigApp {
                 enabled: true,
                 mute: false,
                 solo: false,
-                source: UiLayerSource::Bank { id, name: name.clone() },
+                source: UiLayerSource::Bank {
+                    id,
+                    name: name.clone(),
+                },
                 key_low: 0,
                 key_high: 127,
                 vel_low: 1,
@@ -4619,25 +5553,49 @@ impl SoundGigApp {
         let mut changed = false;
         card().show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("SPLIT KEYBOARD CONSOLE").size(14.0).strong().color(pal.accent));
+                ui.label(
+                    RichText::new("SPLIT KEYBOARD CONSOLE")
+                        .size(14.0)
+                        .strong()
+                        .color(pal.accent),
+                );
                 egui::Frame::none()
                     .fill(pal.green)
                     .rounding(4.0)
                     .inner_margin(egui::Margin::symmetric(8.0, 2.0))
                     .show(ui, |ui| {
-                        ui.label(RichText::new("SPLIT IS ON").size(10.5).strong().color(Color32::BLACK));
+                        ui.label(
+                            RichText::new("SPLIT IS ON")
+                                .size(10.5)
+                                .strong()
+                                .color(Color32::BLACK),
+                        );
                     });
                 ui.separator();
-                ui.label(RichText::new("SPLIT POINT:").size(11.5).strong().color(pal.text_muted));
-                for (note, lbl) in [(48u8, "C3"), (53, "F3"), (55, "G3"), (59, "B3"), (60, "C4 (Middle C)"), (65, "F4"), (67, "G4"), (72, "C5")] {
+                ui.label(
+                    RichText::new("SPLIT POINT:")
+                        .size(11.5)
+                        .strong()
+                        .color(pal.text_muted),
+                );
+                for (note, lbl) in [
+                    (48u8, "C3"),
+                    (53, "F3"),
+                    (55, "G3"),
+                    (59, "B3"),
+                    (60, "C4 (Middle C)"),
+                    (65, "F4"),
+                    (67, "G4"),
+                    (72, "C5"),
+                ] {
                     let active = self.split_point == note;
-                    let btn = egui::Button::new(
-                        RichText::new(lbl).size(11.0).strong().color(if active {
+                    let btn = egui::Button::new(RichText::new(lbl).size(11.0).strong().color(
+                        if active {
                             pal.text_on_accent
                         } else {
                             pal.text_primary
-                        }),
-                    )
+                        },
+                    ))
                     .fill(if active { pal.accent } else { pal.bg_control });
                     if ui.add_sized(Vec2::new(0.0, 26.0), btn).clicked() {
                         self.split_point = note;
@@ -4667,8 +5625,20 @@ impl SoundGigApp {
             let mut sync = false;
             ui.columns(2, |cols| {
                 for (idx, tag, title, hint, color) in [
-                    (0usize, "LEFT / LOW KEYS", "LOWER ZONE", "Plays any note BELOW the split point", pal.blue),
-                    (1usize, "RIGHT / HIGH KEYS", "UPPER ZONE", "Plays any note AT or ABOVE the split point", pal.accent),
+                    (
+                        0usize,
+                        "LEFT / LOW KEYS",
+                        "LOWER ZONE",
+                        "Plays any note BELOW the split point",
+                        pal.blue,
+                    ),
+                    (
+                        1usize,
+                        "RIGHT / HIGH KEYS",
+                        "UPPER ZONE",
+                        "Plays any note AT or ABOVE the split point",
+                        pal.accent,
+                    ),
                 ] {
                     let layer = &mut patch.layers[idx];
                     let search_ref = if idx == 0 {
@@ -4680,25 +5650,38 @@ impl SoundGigApp {
                         card().show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new(tag).size(10.0).strong().color(color));
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    ui.label(
-                                        RichText::new(format!(
-                                            "{} – {}",
-                                            midi_note_name(layer.key_low),
-                                            midi_note_name(layer.key_high)
-                                        ))
-                                        .monospace()
-                                        .size(11.0)
-                                        .strong()
-                                        .color(color),
-                                    );
-                                });
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "{} – {}",
+                                                midi_note_name(layer.key_low),
+                                                midi_note_name(layer.key_high)
+                                            ))
+                                            .monospace()
+                                            .size(11.0)
+                                            .strong()
+                                            .color(color),
+                                        );
+                                    },
+                                );
                             });
-                            ui.label(RichText::new(title).size(16.0).strong().color(pal.text_primary));
+                            ui.label(
+                                RichText::new(title)
+                                    .size(16.0)
+                                    .strong()
+                                    .color(pal.text_primary),
+                            );
                             ui.label(RichText::new(hint).size(11.0).color(pal.text_muted));
                             ui.add_space(8.0);
 
-                            ui.label(RichText::new("SOUND / INSTRUMENT").size(10.5).strong().color(pal.text_muted));
+                            ui.label(
+                                RichText::new("SOUND / INSTRUMENT")
+                                    .size(10.5)
+                                    .strong()
+                                    .color(pal.text_muted),
+                            );
                             ui.horizontal(|ui| {
                                 ui.add(
                                     egui::TextEdit::singleline(search_ref)
@@ -4717,7 +5700,10 @@ impl SoundGigApp {
                                             {
                                                 continue;
                                             }
-                                            if ui.selectable_label(false, &entry.display_name).clicked() {
+                                            if ui
+                                                .selectable_label(false, &entry.display_name)
+                                                .clicked()
+                                            {
                                                 self.banks.request_load(&entry.id);
                                                 layer.name = entry.display_name.clone();
                                                 layer.source = UiLayerSource::Bank {
@@ -4733,8 +5719,16 @@ impl SoundGigApp {
 
                             ui.add_space(10.0);
                             ui.horizontal_wrapped(|ui| {
-                                ui.label(RichText::new("OCTAVE:").size(11.0).strong().color(pal.text_muted));
-                                if ui.add_sized(Vec2::new(40.0, 26.0), egui::Button::new("-12")).clicked() {
+                                ui.label(
+                                    RichText::new("OCTAVE:")
+                                        .size(11.0)
+                                        .strong()
+                                        .color(pal.text_muted),
+                                );
+                                if ui
+                                    .add_sized(Vec2::new(40.0, 26.0), egui::Button::new("-12"))
+                                    .clicked()
+                                {
                                     layer.transpose = (layer.transpose - 12).max(-36);
                                     sync = true;
                                 }
@@ -4745,21 +5739,41 @@ impl SoundGigApp {
                                         .strong()
                                         .color(color),
                                 );
-                                if ui.add_sized(Vec2::new(40.0, 26.0), egui::Button::new("+12")).clicked() {
+                                if ui
+                                    .add_sized(Vec2::new(40.0, 26.0), egui::Button::new("+12"))
+                                    .clicked()
+                                {
                                     layer.transpose = (layer.transpose + 12).min(36);
                                     sync = true;
                                 }
                                 ui.separator();
-                                if ui.checkbox(&mut layer.sustain_enabled, "Sustain Pedal").changed() {
+                                if ui
+                                    .checkbox(&mut layer.sustain_enabled, "Sustain Pedal")
+                                    .changed()
+                                {
                                     sync = true;
                                 }
                                 let fx_btn = egui::Button::new(
-                                    RichText::new(if layer.fx_bypass { "INSERT: DRY" } else { "INSERT: FX" })
-                                        .size(10.5)
-                                        .strong()
-                                        .color(if layer.fx_bypass { pal.text_muted } else { pal.text_on_accent }),
+                                    RichText::new(if layer.fx_bypass {
+                                        "INSERT: DRY"
+                                    } else {
+                                        "INSERT: FX"
+                                    })
+                                    .size(10.5)
+                                    .strong()
+                                    .color(
+                                        if layer.fx_bypass {
+                                            pal.text_muted
+                                        } else {
+                                            pal.text_on_accent
+                                        },
+                                    ),
                                 )
-                                .fill(if layer.fx_bypass { pal.bg_well } else { pal.purple });
+                                .fill(if layer.fx_bypass {
+                                    pal.bg_well
+                                } else {
+                                    pal.purple
+                                });
                                 if ui.add_sized(Vec2::new(96.0, 26.0), fx_btn).clicked() {
                                     layer.fx_bypass = !layer.fx_bypass;
                                     sync = true;
@@ -4768,9 +5782,33 @@ impl SoundGigApp {
 
                             ui.add_space(10.0);
                             ui.horizontal(|ui| {
-                                sync |= rotary_knob(ui, "Volume", &mut layer.volume, 0.0..=1.4, 0.90, color, "");
-                                sync |= rotary_knob(ui, "Cutoff", &mut layer.cutoff_hz, 200.0..=19500.0, 19000.0, pal.blue, "Hz");
-                                sync |= rotary_knob(ui, "Pan", &mut layer.pan, -1.0..=1.0, 0.0, pal.green, "");
+                                sync |= rotary_knob(
+                                    ui,
+                                    "Volume",
+                                    &mut layer.volume,
+                                    0.0..=1.4,
+                                    0.90,
+                                    color,
+                                    "",
+                                );
+                                sync |= rotary_knob(
+                                    ui,
+                                    "Cutoff",
+                                    &mut layer.cutoff_hz,
+                                    200.0..=19500.0,
+                                    19000.0,
+                                    pal.blue,
+                                    "Hz",
+                                );
+                                sync |= rotary_knob(
+                                    ui,
+                                    "Pan",
+                                    &mut layer.pan,
+                                    -1.0..=1.0,
+                                    0.0,
+                                    pal.green,
+                                    "",
+                                );
                             });
                         });
                     });
@@ -4842,7 +5880,12 @@ fn build_default_setlist(banks: &BankCache) -> Vec<UiPatch> {
             layers: vec![
                 UiLayer {
                     name: "Concert Grand Piano".into(),
-                    source: bank_or_va(banks, "sf_acoustic_grand_piano", "Grand Piano", VaWaveform::Triangle),
+                    source: bank_or_va(
+                        banks,
+                        "sf_acoustic_grand_piano",
+                        "Grand Piano",
+                        VaWaveform::Triangle,
+                    ),
                     volume: 0.96,
                     cutoff_hz: 19000.0,
                     attack_s: 0.002,
@@ -4851,7 +5894,12 @@ fn build_default_setlist(banks: &BankCache) -> Vec<UiPatch> {
                 },
                 UiLayer {
                     name: "SC-55 Silky Warm Pad".into(),
-                    source: bank_or_va(banks, "sf_roland_sc55_warm_pad", "SC-55 Warm Pad", VaWaveform::Saw),
+                    source: bank_or_va(
+                        banks,
+                        "sf_roland_sc55_warm_pad",
+                        "SC-55 Warm Pad",
+                        VaWaveform::Saw,
+                    ),
                     volume: 0.32,
                     cutoff_hz: 9500.0,
                     attack_s: 0.22,
@@ -4903,7 +5951,12 @@ fn build_default_setlist(banks: &BankCache) -> Vec<UiPatch> {
             name: "Upright Felt Piano".into(),
             layers: vec![UiLayer {
                 name: "Upright Piano".into(),
-                source: bank_or_va(banks, "abletunes_upright_piano", "Upright Piano", VaWaveform::Triangle),
+                source: bank_or_va(
+                    banks,
+                    "abletunes_upright_piano",
+                    "Upright Piano",
+                    VaWaveform::Triangle,
+                ),
                 volume: 0.95,
                 cutoff_hz: 19000.0,
                 ..Default::default()
@@ -4922,7 +5975,12 @@ fn build_default_setlist(banks: &BankCache) -> Vec<UiPatch> {
             layers: vec![
                 UiLayer {
                     name: "SC-55 Finger Bass (LH)".into(),
-                    source: bank_or_va(banks, "sf_roland_sc55_finger_bass", "Finger Bass", VaWaveform::Triangle),
+                    source: bank_or_va(
+                        banks,
+                        "sf_roland_sc55_finger_bass",
+                        "Finger Bass",
+                        VaWaveform::Triangle,
+                    ),
                     key_low: 0,
                     key_high: 59,
                     sustain_enabled: false,
@@ -4955,14 +6013,24 @@ fn build_default_setlist(banks: &BankCache) -> Vec<UiPatch> {
             layers: vec![
                 UiLayer {
                     name: "Concert Grand Piano".into(),
-                    source: bank_or_va(banks, "sf_acoustic_grand_piano", "Grand Piano", VaWaveform::Triangle),
+                    source: bank_or_va(
+                        banks,
+                        "sf_acoustic_grand_piano",
+                        "Grand Piano",
+                        VaWaveform::Triangle,
+                    ),
                     volume: 0.92,
                     cutoff_hz: 19000.0,
                     ..Default::default()
                 },
                 UiLayer {
                     name: "SC-55 Warm Pad".into(),
-                    source: bank_or_va(banks, "sf_roland_sc55_warm_pad", "Warm Pad", VaWaveform::Saw),
+                    source: bank_or_va(
+                        banks,
+                        "sf_roland_sc55_warm_pad",
+                        "Warm Pad",
+                        VaWaveform::Saw,
+                    ),
                     volume: 0.48,
                     cutoff_hz: 8500.0,
                     attack_s: 0.30,
@@ -5000,45 +6068,117 @@ fn groove_preset_pattern(idx: usize) -> [[bool; 16]; 4] {
     match idx {
         // 0: Pop / Rock 8-Beat
         0 => [
-            [true, false, false, false, false, false, false, false, true, false, true, false, false, false, false, false], // Kick
-            [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, false], // Snare
-            [true, false, true, false, true, false, true, false, true, false, true, false, true, false, true, false],   // Hat
-            [false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false], // Open Hat
+            [
+                true, false, false, false, false, false, false, false, true, false, true, false,
+                false, false, false, false,
+            ], // Kick
+            [
+                false, false, false, false, true, false, false, false, false, false, false, false,
+                true, false, false, false,
+            ], // Snare
+            [
+                true, false, true, false, true, false, true, false, true, false, true, false, true,
+                false, true, false,
+            ], // Hat
+            [
+                false, false, false, false, false, false, false, false, false, false, false, false,
+                false, false, true, false,
+            ], // Open Hat
         ],
         // 1: Neo-Soul Pocket
         1 => [
-            [true, false, false, false, false, false, true, false, false, true, false, false, false, false, false, true],
-            [false, false, false, false, true, false, false, true, false, false, false, false, true, false, false, false],
-            [true, true, true, false, true, true, true, false, true, true, true, false, true, true, true, false],
-            [false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, false],
+            [
+                true, false, false, false, false, false, true, false, false, true, false, false,
+                false, false, false, true,
+            ],
+            [
+                false, false, false, false, true, false, false, true, false, false, false, false,
+                true, false, false, false,
+            ],
+            [
+                true, true, true, false, true, true, true, false, true, true, true, false, true,
+                true, true, false,
+            ],
+            [
+                false, false, false, false, false, false, false, false, false, false, false, false,
+                true, false, false, false,
+            ],
         ],
         // 2: Gospel Shuffle
         2 => [
-            [true, false, false, true, false, false, true, false, true, false, false, true, false, false, false, false],
-            [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, true],
-            [true, false, true, true, false, true, true, false, true, false, true, true, false, true, true, false],
-            [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, false],
+            [
+                true, false, false, true, false, false, true, false, true, false, false, true,
+                false, false, false, false,
+            ],
+            [
+                false, false, false, false, true, false, false, false, false, false, false, false,
+                true, false, false, true,
+            ],
+            [
+                true, false, true, true, false, true, true, false, true, false, true, true, false,
+                true, true, false,
+            ],
+            [
+                false, false, false, false, true, false, false, false, false, false, false, false,
+                true, false, false, false,
+            ],
         ],
         // 3: Funk 16th
         3 => [
-            [true, false, false, true, false, false, true, false, false, false, true, false, false, true, false, false],
-            [false, false, false, false, true, false, false, true, false, true, false, false, true, false, false, false],
-            [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true],
-            [false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false],
+            [
+                true, false, false, true, false, false, true, false, false, false, true, false,
+                false, true, false, false,
+            ],
+            [
+                false, false, false, false, true, false, false, true, false, true, false, false,
+                true, false, false, false,
+            ],
+            [
+                true, true, true, true, true, true, true, true, true, true, true, true, true, true,
+                true, true,
+            ],
+            [
+                false, false, false, false, false, false, false, false, false, false, false, false,
+                false, false, true, false,
+            ],
         ],
         // 4: EDM 4-on-Floor
         4 => [
-            [true, false, false, false, true, false, false, false, true, false, false, false, true, false, false, false],
-            [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, false],
-            [false, false, true, false, false, false, true, false, false, false, true, false, false, false, true, false],
-            [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, true],
+            [
+                true, false, false, false, true, false, false, false, true, false, false, false,
+                true, false, false, false,
+            ],
+            [
+                false, false, false, false, true, false, false, false, false, false, false, false,
+                true, false, false, false,
+            ],
+            [
+                false, false, true, false, false, false, true, false, false, false, true, false,
+                false, false, true, false,
+            ],
+            [
+                false, false, false, false, true, false, false, false, false, false, false, false,
+                true, false, false, true,
+            ],
         ],
         // 5: Bossa / Latin
         _ => [
-            [true, false, false, true, true, false, false, true, true, false, false, true, true, false, false, false],
-            [false, false, true, false, false, true, false, false, false, false, true, false, false, true, false, false],
-            [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true],
-            [false, false, false, false, false, false, false, true, false, false, false, false, false, false, true, false],
+            [
+                true, false, false, true, true, false, false, true, true, false, false, true, true,
+                false, false, false,
+            ],
+            [
+                false, false, true, false, false, true, false, false, false, false, true, false,
+                false, true, false, false,
+            ],
+            [
+                true, true, true, true, true, true, true, true, true, true, true, true, true, true,
+                true, true,
+            ],
+            [
+                false, false, false, false, false, false, false, true, false, false, false, false,
+                false, false, true, false,
+            ],
         ],
     }
 }
@@ -5173,11 +6313,9 @@ impl SoundGigApp {
     }
 
     fn load_bank_and_trigger(&mut self, bank_id: &str, note: u8) {
-        let resolved = triton_db::resolve_bank_id(
-            bank_id,
-            self.banks.entries.iter().map(|e| e.id.as_str()),
-        )
-        .unwrap_or_else(|| bank_id.to_string());
+        let resolved =
+            triton_db::resolve_bank_id(bank_id, self.banks.entries.iter().map(|e| e.id.as_str()))
+                .unwrap_or_else(|| bank_id.to_string());
         if let Some(patch) = self.setlist.get_mut(self.active_patch) {
             let needs_swap = patch.layers.first().and_then(|l| match &l.source {
                 UiLayerSource::Bank { id, .. } => Some(id.as_str()),
@@ -5210,7 +6348,9 @@ impl SoundGigApp {
         let now = std::time::Instant::now();
         let step_ms = (60_000.0 / self.groove_bpm.max(40.0) / 4.0) as u64;
 
-        if self.groove_playing && now.duration_since(self.groove_last_tick).as_millis() as u64 >= step_ms {
+        if self.groove_playing
+            && now.duration_since(self.groove_last_tick).as_millis() as u64 >= step_ms
+        {
             self.groove_last_tick = now;
             let s = self.groove_step % 16;
             const DRUM_NOTES: [u8; 4] = [36, 38, 42, 46];
@@ -5256,7 +6396,8 @@ impl SoundGigApp {
                     && (song.events[self.demo_cursor].time as u64) <= elapsed_ms
                 {
                     let ev = &song.events[self.demo_cursor];
-                    let scaled_vel = ((ev.vel as f32 * self.demo_volume).round() as u8).clamp(1, 127);
+                    let scaled_vel =
+                        ((ev.vel as f32 * self.demo_volume).round() as u8).clamp(1, 127);
                     eng.note_on(ev.note, scaled_vel);
                     self.active_notes[ev.note as usize] = true;
                     let off_ms = ev.time as u64 + (ev.dur.max(60) as u64);
@@ -5294,21 +6435,34 @@ impl SoundGigApp {
                 );
                 ui.separator();
 
-                let play_lbl = if self.groove_playing { "⏹ STOP GROOVE" } else { "▶ START GROOVE" };
-                let play_btn = egui::Button::new(
-                    RichText::new(play_lbl)
-                        .size(12.0)
-                        .strong()
-                        .color(if self.groove_playing { Color32::WHITE } else { pal.text_on_accent }),
-                )
-                .fill(if self.groove_playing { pal.red } else { pal.green });
+                let play_lbl = if self.groove_playing {
+                    "⏹ STOP GROOVE"
+                } else {
+                    "▶ START GROOVE"
+                };
+                let play_btn =
+                    egui::Button::new(RichText::new(play_lbl).size(12.0).strong().color(
+                        if self.groove_playing {
+                            Color32::WHITE
+                        } else {
+                            pal.text_on_accent
+                        },
+                    ))
+                    .fill(if self.groove_playing {
+                        pal.red
+                    } else {
+                        pal.green
+                    });
                 if ui.add_sized(Vec2::new(136.0, 28.0), play_btn).clicked() {
                     self.groove_playing = !self.groove_playing;
                     self.groove_step = 0;
                     self.groove_last_tick = std::time::Instant::now();
                 }
 
-                if ui.add_sized(Vec2::new(24.0, 26.0), egui::Button::new("-")).clicked() {
+                if ui
+                    .add_sized(Vec2::new(24.0, 26.0), egui::Button::new("-"))
+                    .clicked()
+                {
                     self.groove_bpm = (self.groove_bpm - 2.0).max(50.0);
                 }
                 ui.label(
@@ -5318,15 +6472,22 @@ impl SoundGigApp {
                         .strong()
                         .color(pal.text_primary),
                 );
-                if ui.add_sized(Vec2::new(24.0, 26.0), egui::Button::new("+")).clicked() {
+                if ui
+                    .add_sized(Vec2::new(24.0, 26.0), egui::Button::new("+"))
+                    .clicked()
+                {
                     self.groove_bpm = (self.groove_bpm + 2.0).min(200.0);
                 }
 
                 let ed_btn = egui::Button::new(
-                    RichText::new(if self.groove_editor_open { "HIDE STEP GRID ▲" } else { "STEP GRID ▼" })
-                        .size(11.0)
-                        .strong()
-                        .color(pal.text_primary),
+                    RichText::new(if self.groove_editor_open {
+                        "HIDE STEP GRID ▲"
+                    } else {
+                        "STEP GRID ▼"
+                    })
+                    .size(11.0)
+                    .strong()
+                    .color(pal.text_primary),
                 )
                 .fill(pal.bg_control);
                 if ui.add_sized(Vec2::new(118.0, 26.0), ed_btn).clicked() {
@@ -5337,7 +6498,12 @@ impl SoundGigApp {
             ui.add_space(6.0);
             // 16-Step Synchronized LED Visualizer
             ui.horizontal(|ui| {
-                ui.label(RichText::new("4-BAR LOOP SYNC:").size(10.5).strong().color(pal.text_muted));
+                ui.label(
+                    RichText::new("4-BAR LOOP SYNC:")
+                        .size(10.5)
+                        .strong()
+                        .color(pal.text_muted),
+                );
                 for step in 0..16usize {
                     let is_head = self.groove_playing && ((self.groove_step + 15) % 16 == step);
                     let fill = if is_head {
@@ -5347,12 +6513,15 @@ impl SoundGigApp {
                     } else {
                         pal.bg_well
                     };
-                    let btn = egui::Button::new(
-                        RichText::new(format!("{}", step + 1))
-                            .size(10.0)
-                            .color(if is_head { Color32::BLACK } else { pal.text_muted }),
-                    )
-                    .fill(fill);
+                    let btn =
+                        egui::Button::new(RichText::new(format!("{}", step + 1)).size(10.0).color(
+                            if is_head {
+                                Color32::BLACK
+                            } else {
+                                pal.text_muted
+                            },
+                        ))
+                        .fill(fill);
                     let _ = ui.add_sized(Vec2::new(24.0, 20.0), btn);
                 }
             });
@@ -5361,19 +6530,32 @@ impl SoundGigApp {
                 ui.add_space(6.0);
                 let lane_names = ["KICK (36)", "SNARE (38)", "HI-HAT (42)", "OPEN/CLAP"];
                 let lane_colors = [pal.red, pal.accent, pal.green, pal.blue];
-                egui::Grid::new("groove_step_grid").spacing(Vec2::new(4.0, 4.0)).show(ui, |ui| {
-                    for lane in 0..4 {
-                        ui.label(RichText::new(lane_names[lane]).size(11.0).strong().color(lane_colors[lane]));
-                        for cell in &mut self.groove_pattern[lane] {
-                            let on = *cell;
-                            let fill = if on { lane_colors[lane] } else { pal.bg_well };
-                            if ui.add_sized(Vec2::new(28.0, 24.0), egui::Button::new("").fill(fill)).clicked() {
-                                *cell = !on;
+                egui::Grid::new("groove_step_grid")
+                    .spacing(Vec2::new(4.0, 4.0))
+                    .show(ui, |ui| {
+                        for lane in 0..4 {
+                            ui.label(
+                                RichText::new(lane_names[lane])
+                                    .size(11.0)
+                                    .strong()
+                                    .color(lane_colors[lane]),
+                            );
+                            for cell in &mut self.groove_pattern[lane] {
+                                let on = *cell;
+                                let fill = if on { lane_colors[lane] } else { pal.bg_well };
+                                if ui
+                                    .add_sized(
+                                        Vec2::new(28.0, 24.0),
+                                        egui::Button::new("").fill(fill),
+                                    )
+                                    .clicked()
+                                {
+                                    *cell = !on;
+                                }
                             }
+                            ui.end_row();
                         }
-                        ui.end_row();
-                    }
-                });
+                    });
             }
         });
 
@@ -5393,12 +6575,54 @@ impl SoundGigApp {
                     ui.add_space(6.0);
 
                     const GROOVES: [(&str, &str, &str, &str, f32, &str); 6] = [
-                        ("POP / ROCK", "Pop & Worship 8-Beat", "Crisp live acoustic kit pocket", "bank_mth_std1", 92.0, "Tight kick + warm snare"),
-                        ("NEO-SOUL", "Neo-Soul Laid-Back Pocket", "Swung 16th ghost-note groove", "bank_mth_jazz", 84.0, "Warm brush / vintage pocket"),
-                        ("GOSPEL", "Gospel Shuffle Groove", "Driving church triplet shuffle", "bank_mth_power", 104.0, "Punchy kick + open hats"),
-                        ("FUNK", "70s Funk 16th Pocket", "Tight dry snare & crisp hi-hats", "bank_mth_room88", 106.0, "Studio tight room kit"),
-                        ("CLUB / EDM", "Festival Four-on-Floor", "TR-909 punchy 128 BPM house groove", "bank_mth_tr909", 128.0, "Roland TR-909 drum machine"),
-                        ("LATIN / BOSSA", "Rio Bossa & Percussion", "Rim-click bossa pattern", "bank_rx7_drums", 116.0, "Yamaha RX7 1987 percussion"),
+                        (
+                            "POP / ROCK",
+                            "Pop & Worship 8-Beat",
+                            "Crisp live acoustic kit pocket",
+                            "bank_mth_std1",
+                            92.0,
+                            "Tight kick + warm snare",
+                        ),
+                        (
+                            "NEO-SOUL",
+                            "Neo-Soul Laid-Back Pocket",
+                            "Swung 16th ghost-note groove",
+                            "bank_mth_jazz",
+                            84.0,
+                            "Warm brush / vintage pocket",
+                        ),
+                        (
+                            "GOSPEL",
+                            "Gospel Shuffle Groove",
+                            "Driving church triplet shuffle",
+                            "bank_mth_power",
+                            104.0,
+                            "Punchy kick + open hats",
+                        ),
+                        (
+                            "FUNK",
+                            "70s Funk 16th Pocket",
+                            "Tight dry snare & crisp hi-hats",
+                            "bank_mth_room88",
+                            106.0,
+                            "Studio tight room kit",
+                        ),
+                        (
+                            "CLUB / EDM",
+                            "Festival Four-on-Floor",
+                            "TR-909 punchy 128 BPM house groove",
+                            "bank_mth_tr909",
+                            128.0,
+                            "Roland TR-909 drum machine",
+                        ),
+                        (
+                            "LATIN / BOSSA",
+                            "Rio Bossa & Percussion",
+                            "Rim-click bossa pattern",
+                            "bank_rx7_drums",
+                            116.0,
+                            "Yamaha RX7 1987 percussion",
+                        ),
                     ];
 
                     egui::ScrollArea::vertical()
@@ -5408,37 +6632,86 @@ impl SoundGigApp {
                                 .num_columns(2)
                                 .spacing([8.0, 8.0])
                                 .show(ui, |ui| {
-                                    for (i, (genre, title, desc, kit_id, bpm, kit_lbl)) in GROOVES.iter().enumerate() {
+                                    for (i, (genre, title, desc, kit_id, bpm, kit_lbl)) in
+                                        GROOVES.iter().enumerate()
+                                    {
                                         let is_act = self.groove_preset_idx == i;
                                         egui::Frame::none()
                                             .fill(if is_act { pal.bg_control } else { pal.bg_well })
-                                            .stroke(Stroke::new(1.0_f32, if is_act { pal.accent } else { pal.border }))
+                                            .stroke(Stroke::new(
+                                                1.0_f32,
+                                                if is_act { pal.accent } else { pal.border },
+                                            ))
                                             .rounding(6.0)
                                             .inner_margin(8.0)
                                             .show(ui, |ui| {
-                                                ui.set_width((ui.available_width() - 8.0).max(160.0));
+                                                ui.set_width(
+                                                    (ui.available_width() - 8.0).max(160.0),
+                                                );
                                                 ui.horizontal(|ui| {
-                                                    ui.label(RichText::new(*genre).size(10.0).strong().color(pal.accent));
-                                                    ui.label(RichText::new(format!("{bpm:.0} BPM")).monospace().size(10.0).color(pal.blue));
+                                                    ui.label(
+                                                        RichText::new(*genre)
+                                                            .size(10.0)
+                                                            .strong()
+                                                            .color(pal.accent),
+                                                    );
+                                                    ui.label(
+                                                        RichText::new(format!("{bpm:.0} BPM"))
+                                                            .monospace()
+                                                            .size(10.0)
+                                                            .color(pal.blue),
+                                                    );
                                                 });
-                                                ui.label(RichText::new(*title).size(12.5).strong().color(pal.text_primary));
-                                                ui.label(RichText::new(format!("{desc} ({kit_lbl})")).size(10.5).color(pal.text_muted));
-                                                let btn_lbl = if is_act && self.groove_playing { "⏹ PLAYING" } else { "▶ LOAD & PLAY" };
+                                                ui.label(
+                                                    RichText::new(*title)
+                                                        .size(12.5)
+                                                        .strong()
+                                                        .color(pal.text_primary),
+                                                );
+                                                ui.label(
+                                                    RichText::new(format!("{desc} ({kit_lbl})"))
+                                                        .size(10.5)
+                                                        .color(pal.text_muted),
+                                                );
+                                                let btn_lbl = if is_act && self.groove_playing {
+                                                    "⏹ PLAYING"
+                                                } else {
+                                                    "▶ LOAD & PLAY"
+                                                };
                                                 let btn = egui::Button::new(
-                                                    RichText::new(btn_lbl).size(11.0).strong().color(if is_act && self.groove_playing { Color32::WHITE } else { pal.text_on_accent }),
+                                                    RichText::new(btn_lbl)
+                                                        .size(11.0)
+                                                        .strong()
+                                                        .color(if is_act && self.groove_playing {
+                                                            Color32::WHITE
+                                                        } else {
+                                                            pal.text_on_accent
+                                                        }),
                                                 )
-                                                .fill(if is_act && self.groove_playing { pal.red } else { pal.accent });
-                                                if ui.add_sized(Vec2::new(ui.available_width(), 24.0), btn).clicked() {
+                                                .fill(if is_act && self.groove_playing {
+                                                    pal.red
+                                                } else {
+                                                    pal.accent
+                                                });
+                                                if ui
+                                                    .add_sized(
+                                                        Vec2::new(ui.available_width(), 24.0),
+                                                        btn,
+                                                    )
+                                                    .clicked()
+                                                {
                                                     if is_act && self.groove_playing {
                                                         self.groove_playing = false;
                                                     } else {
                                                         self.groove_preset_idx = i;
-                                                        self.groove_pattern = groove_preset_pattern(i);
+                                                        self.groove_pattern =
+                                                            groove_preset_pattern(i);
                                                         self.groove_bpm = *bpm;
                                                         self.groove_kit_id = (*kit_id).to_string();
                                                         self.load_bank_and_trigger(kit_id, 36);
                                                         self.groove_step = 0;
-                                                        self.groove_last_tick = std::time::Instant::now();
+                                                        self.groove_last_tick =
+                                                            std::time::Instant::now();
                                                         self.groove_playing = true;
                                                     }
                                                 }
@@ -5487,9 +6760,17 @@ impl SoundGigApp {
                         for (ci, lbl) in SFX_CATS.iter().enumerate() {
                             let active = self.sfx_cat == ci;
                             let btn = egui::Button::new(
-                                RichText::new(*lbl).size(10.5).strong().color(if active { pal.text_on_accent } else { pal.text_primary }),
+                                RichText::new(*lbl).size(10.5).strong().color(if active {
+                                    pal.text_on_accent
+                                } else {
+                                    pal.text_primary
+                                }),
                             )
-                            .fill(if active { pal.blue } else { pal.bg_control });
+                            .fill(if active {
+                                pal.blue
+                            } else {
+                                pal.bg_control
+                            });
                             if ui.add_sized(Vec2::new(0.0, 24.0), btn).clicked() {
                                 self.sfx_cat = ci;
                             }
@@ -5520,9 +6801,17 @@ impl SoundGigApp {
                             for (kid, klbl) in DRUM_KITS {
                                 let act = self.groove_kit_id == kid;
                                 let btn = egui::Button::new(
-                                    RichText::new(klbl).size(10.5).strong().color(if act { pal.text_on_accent } else { pal.text_primary }),
+                                    RichText::new(klbl).size(10.5).strong().color(if act {
+                                        pal.text_on_accent
+                                    } else {
+                                        pal.text_primary
+                                    }),
                                 )
-                                .fill(if act { pal.accent } else { pal.bg_well });
+                                .fill(if act {
+                                    pal.accent
+                                } else {
+                                    pal.bg_well
+                                });
                                 if ui.add_sized(Vec2::new(0.0, 22.0), btn).clicked() {
                                     self.groove_kit_id = kid.to_string();
                                 }
@@ -5541,8 +6830,16 @@ impl SoundGigApp {
                             ("Soprano Sax High".into(), "sf_soprano_sax".into(), 67),
                         ],
                         1 => vec![
-                            ("Synthesizer You Sample C2".into(), "sample_synthesizer_you".into(), 36),
-                            ("80s Gated Snare Hit".into(), "sample_synthesizer_you".into(), 38),
+                            (
+                                "Synthesizer You Sample C2".into(),
+                                "sample_synthesizer_you".into(),
+                                36,
+                            ),
+                            (
+                                "80s Gated Snare Hit".into(),
+                                "sample_synthesizer_you".into(),
+                                38,
+                            ),
                             ("Juno Chorus Swell".into(), "juno_tape_pad".into(), 60),
                             ("Analog Brass Hit".into(), "eos_analog_brass".into(), 60),
                         ],
@@ -5577,9 +6874,19 @@ impl SoundGigApp {
                         6 => {
                             let kit = self.groove_kit_id.clone();
                             [
-                                ("Kick", 36u8), ("Rim Shot", 37), ("Snare", 38), ("Clap", 39),
-                                ("Closed Hat", 42), ("Pedal Hat", 44), ("Open Hat", 46), ("Low Tom", 45),
-                                ("Mid Tom", 47), ("Hi Tom", 50), ("Crash", 49), ("Ride", 51), ("Cowbell", 56),
+                                ("Kick", 36u8),
+                                ("Rim Shot", 37),
+                                ("Snare", 38),
+                                ("Clap", 39),
+                                ("Closed Hat", 42),
+                                ("Pedal Hat", 44),
+                                ("Open Hat", 46),
+                                ("Low Tom", 45),
+                                ("Mid Tom", 47),
+                                ("Hi Tom", 50),
+                                ("Crash", 49),
+                                ("Ride", 51),
+                                ("Cowbell", 56),
                             ]
                             .iter()
                             .map(|&(name, n)| (format!("{name} ({n})"), kit.clone(), n))
@@ -5612,7 +6919,10 @@ impl SoundGigApp {
                                 .show(ui, |ui| {
                                     for (idx, (label, bank_id, note)) in pads.iter().enumerate() {
                                         let btn = egui::Button::new(
-                                            RichText::new(label).size(11.5).strong().color(pal.text_primary),
+                                            RichText::new(label)
+                                                .size(11.5)
+                                                .strong()
+                                                .color(pal.text_primary),
                                         )
                                         .fill(pal.bg_well)
                                         .stroke(Stroke::new(1.0_f32, pal.border));
@@ -5814,12 +7124,27 @@ impl SoundGigApp {
         // Header Bar
         card().show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("LIVE STAGE PLAYER — MEDIA DECK").size(15.0).strong().color(pal.accent));
+                ui.label(
+                    RichText::new("LIVE STAGE PLAYER — MEDIA DECK")
+                        .size(15.0)
+                        .strong()
+                        .color(pal.accent),
+                );
                 if !self.media_status.is_empty() {
-                    ui.label(RichText::new(&self.media_status).size(11.5).color(pal.green));
+                    ui.label(
+                        RichText::new(&self.media_status)
+                            .size(11.5)
+                            .color(pal.green),
+                    );
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add_sized(Vec2::new(72.0, 28.0), egui::Button::new("CLEAR").fill(pal.red)).clicked() {
+                    if ui
+                        .add_sized(
+                            Vec2::new(72.0, 28.0),
+                            egui::Button::new("CLEAR").fill(pal.red),
+                        )
+                        .clicked()
+                    {
                         if let Some(ref eng) = self.engine {
                             eng.media_stop();
                         }
@@ -5827,14 +7152,19 @@ impl SoundGigApp {
                         self.playlist_idx = None;
                         self.media_status.clear();
                     }
-                    if ui.add_sized(Vec2::new(148.0, 28.0), egui::Button::new("SCAN RECORDINGS")).clicked() {
+                    if ui
+                        .add_sized(Vec2::new(148.0, 28.0), egui::Button::new("SCAN RECORDINGS"))
+                        .clicked()
+                    {
                         if let Ok(rd) = std::fs::read_dir(".") {
                             let mut added = 0usize;
                             for e in rd.flatten() {
                                 let p = e.path();
                                 if let Some(ext) = p.extension().and_then(|s| s.to_str()) {
-                                    if matches!(ext.to_lowercase().as_str(), "wav" | "mp3" | "flac" | "ogg")
-                                        && !self.playlist.iter().any(|t| t.path == p)
+                                    if matches!(
+                                        ext.to_lowercase().as_str(),
+                                        "wav" | "mp3" | "flac" | "ogg"
+                                    ) && !self.playlist.iter().any(|t| t.path == p)
                                     {
                                         if let Ok(tr) = media_decode::decode_audio_file(&p) {
                                             self.playlist.push(tr);
@@ -5847,7 +7177,10 @@ impl SoundGigApp {
                         }
                     }
                     let add_btn = egui::Button::new(
-                        RichText::new("📂 ADD FILES").size(12.0).strong().color(pal.text_on_accent),
+                        RichText::new("📂 ADD FILES")
+                            .size(12.0)
+                            .strong()
+                            .color(pal.text_on_accent),
                     )
                     .fill(pal.accent);
                     if ui.add_sized(Vec2::new(112.0, 28.0), add_btn).clicked() {
@@ -5872,8 +7205,14 @@ impl SoundGigApp {
                                 if self.playlist_idx.is_none() {
                                     let last = self.playlist.len() - added;
                                     self.playlist_idx = Some(last);
-                                    if let (Some(ref eng), Some(tr)) = (&self.engine, self.playlist.get(last)) {
-                                        eng.media_load(std::sync::Arc::clone(&tr.pcm), tr.channels, tr.sample_rate);
+                                    if let (Some(ref eng), Some(tr)) =
+                                        (&self.engine, self.playlist.get(last))
+                                    {
+                                        eng.media_load(
+                                            std::sync::Arc::clone(&tr.pcm),
+                                            tr.channels,
+                                            tr.sample_rate,
+                                        );
                                     }
                                 }
                             }
@@ -5891,7 +7230,9 @@ impl SoundGigApp {
             cols[0].vertical(|ui| {
                 card().show(ui, |ui| {
                     let cur_track = self.playlist_idx.and_then(|i| self.playlist.get(i));
-                    let title = cur_track.map(|t| t.name.as_str()).unwrap_or("NO MEDIA LOADED");
+                    let title = cur_track
+                        .map(|t| t.name.as_str())
+                        .unwrap_or("NO MEDIA LOADED");
                     let ext = cur_track.map(|t| t.ext.as_str()).unwrap_or("—");
                     let dur_sec = cur_track.map(|t| t.duration_sec).unwrap_or(0.0);
                     let total_f = telem.media_total_frames.max(1) as f32;
@@ -5903,10 +7244,22 @@ impl SoundGigApp {
                     let cur_sec = progress * dur_sec;
 
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(ext).monospace().size(11.0).strong().color(pal.blue));
-                        ui.label(RichText::new(title).size(14.5).strong().color(pal.text_primary));
+                        ui.label(
+                            RichText::new(ext)
+                                .monospace()
+                                .size(11.0)
+                                .strong()
+                                .color(pal.blue),
+                        );
+                        ui.label(
+                            RichText::new(title)
+                                .size(14.5)
+                                .strong()
+                                .color(pal.text_primary),
+                        );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let fmt = |s: f32| format!("{}:{:02}", (s as u32) / 60, (s as u32) % 60);
+                            let fmt =
+                                |s: f32| format!("{}:{:02}", (s as u32) / 60, (s as u32) % 60);
                             ui.label(
                                 RichText::new(format!("{} / {}", fmt(cur_sec), fmt(dur_sec)))
                                     .monospace()
@@ -5926,15 +7279,34 @@ impl SoundGigApp {
 
                     ui.add_space(10.0);
                     ui.horizontal(|ui| {
-                        if ui.add_sized(Vec2::new(48.0, 32.0), egui::Button::new("⏮")).clicked() && !self.playlist.is_empty() {
+                        if ui
+                            .add_sized(Vec2::new(48.0, 32.0), egui::Button::new("⏮"))
+                            .clicked()
+                            && !self.playlist.is_empty()
+                        {
                             let cur = self.playlist_idx.unwrap_or(0);
-                            load_idx = Some(if cur == 0 { self.playlist.len() - 1 } else { cur - 1 });
+                            load_idx = Some(if cur == 0 {
+                                self.playlist.len() - 1
+                            } else {
+                                cur - 1
+                            });
                         }
-                        let pp_lbl = if telem.media_playing { "⏸ PAUSE" } else { "▶ PLAY" };
+                        let pp_lbl = if telem.media_playing {
+                            "⏸ PAUSE"
+                        } else {
+                            "▶ PLAY"
+                        };
                         let pp_btn = egui::Button::new(
-                            RichText::new(pp_lbl).size(12.5).strong().color(pal.text_on_accent),
+                            RichText::new(pp_lbl)
+                                .size(12.5)
+                                .strong()
+                                .color(pal.text_on_accent),
                         )
-                        .fill(if telem.media_playing { pal.accent } else { pal.green });
+                        .fill(if telem.media_playing {
+                            pal.accent
+                        } else {
+                            pal.green
+                        });
                         if ui.add_sized(Vec2::new(88.0, 32.0), pp_btn).clicked() {
                             if self.playlist_idx.is_none() && !self.playlist.is_empty() {
                                 load_idx = Some(0);
@@ -5942,26 +7314,45 @@ impl SoundGigApp {
                                 eng.media_play_pause(!telem.media_playing);
                             }
                         }
-                        if ui.add_sized(Vec2::new(62.0, 32.0), egui::Button::new("⏹ STOP")).clicked() {
+                        if ui
+                            .add_sized(Vec2::new(62.0, 32.0), egui::Button::new("⏹ STOP"))
+                            .clicked()
+                        {
                             if let Some(ref eng) = self.engine {
                                 eng.media_stop();
                             }
                         }
-                        if ui.add_sized(Vec2::new(48.0, 32.0), egui::Button::new("⏭")).clicked() && !self.playlist.is_empty() {
+                        if ui
+                            .add_sized(Vec2::new(48.0, 32.0), egui::Button::new("⏭"))
+                            .clicked()
+                            && !self.playlist.is_empty()
+                        {
                             let cur = self.playlist_idx.unwrap_or(0);
                             load_idx = Some((cur + 1) % self.playlist.len());
                         }
-                        let loop_btn = egui::Button::new(
-                            RichText::new("🔁 LOOP").size(11.0).strong().color(if self.media_loop { Color32::BLACK } else { pal.text_primary }),
-                        )
-                        .fill(if self.media_loop { pal.blue } else { pal.bg_control });
+                        let loop_btn =
+                            egui::Button::new(RichText::new("🔁 LOOP").size(11.0).strong().color(
+                                if self.media_loop {
+                                    Color32::BLACK
+                                } else {
+                                    pal.text_primary
+                                },
+                            ))
+                            .fill(if self.media_loop {
+                                pal.blue
+                            } else {
+                                pal.bg_control
+                            });
                         if ui.add_sized(Vec2::new(72.0, 32.0), loop_btn).clicked() {
                             self.media_loop = !self.media_loop;
                             if let Some(ref eng) = self.engine {
                                 eng.media_set_loop(self.media_loop);
                             }
                         }
-                        if ui.add(egui::Slider::new(&mut self.media_vol, 0.0..=1.2).text("VOL")).changed() {
+                        if ui
+                            .add(egui::Slider::new(&mut self.media_vol, 0.0..=1.2).text("VOL"))
+                            .changed()
+                        {
                             if let Some(ref eng) = self.engine {
                                 eng.media_set_volume(self.media_vol);
                             }
@@ -5973,7 +7364,12 @@ impl SoundGigApp {
             cols[1].vertical(|ui| {
                 card().show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(format!("PLAYLIST ({})", self.playlist.len())).size(13.0).strong().color(pal.blue));
+                        ui.label(
+                            RichText::new(format!("PLAYLIST ({})", self.playlist.len()))
+                                .size(13.0)
+                                .strong()
+                                .color(pal.blue),
+                        );
                         ui.add(
                             egui::TextEdit::singleline(&mut self.media_search)
                                 .desired_width(180.0)
@@ -5990,15 +7386,30 @@ impl SoundGigApp {
                                     continue;
                                 }
                                 let active = self.playlist_idx == Some(i);
-                                let dur = format!("{}:{:02}", (tr.duration_sec as u32) / 60, (tr.duration_sec as u32) % 60);
+                                let dur = format!(
+                                    "{}:{:02}",
+                                    (tr.duration_sec as u32) / 60,
+                                    (tr.duration_sec as u32) % 60
+                                );
                                 let btn = egui::Button::new(
                                     RichText::new(format!("[{}]  {}  ({})", tr.ext, tr.name, dur))
                                         .size(12.0)
                                         .strong()
-                                        .color(if active { pal.text_on_accent } else { pal.text_primary }),
+                                        .color(if active {
+                                            pal.text_on_accent
+                                        } else {
+                                            pal.text_primary
+                                        }),
                                 )
-                                .fill(if active { pal.accent } else { pal.bg_well });
-                                if ui.add_sized(Vec2::new(ui.available_width(), 32.0), btn).clicked() {
+                                .fill(if active {
+                                    pal.accent
+                                } else {
+                                    pal.bg_well
+                                });
+                                if ui
+                                    .add_sized(Vec2::new(ui.available_width(), 32.0), btn)
+                                    .clicked()
+                                {
                                     load_idx = Some(i);
                                 }
                             }

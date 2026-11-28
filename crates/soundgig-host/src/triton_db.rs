@@ -251,9 +251,11 @@ pub fn build_va_config(p: &TritonProgramRaw) -> VaPatchConfig {
         .any(|k| cat_name.contains(k));
     let is_bass = cat_name.contains("bass") || cat_name.contains("sub");
     let is_organ_or_ep = !is_sine
-        && ["organ", "ep", "piano", "tine", "clav", "vibe", "bell", "wurly", "rhodes"]
-            .iter()
-            .any(|k| cat_name.contains(k));
+        && [
+            "organ", "ep", "piano", "tine", "clav", "vibe", "bell", "wurly", "rhodes",
+        ]
+        .iter()
+        .any(|k| cat_name.contains(k));
     let is_pure_sine_lead = p.id == "A010"
         || p.id == "A046"
         || cat_name.contains("smooth sine")
@@ -346,7 +348,10 @@ pub fn build_va_config(p: &TritonProgramRaw) -> VaPatchConfig {
     // Studio Unison Detune (5-osc stereo richness on saw/synth/pad/lead/brass)
     let unison_detune = if is_sine || is_organ_or_ep {
         0.0
-    } else if cat_name.contains("supersaw") || cat_name.contains("trance") || cat_name.contains("mega") {
+    } else if cat_name.contains("supersaw")
+        || cat_name.contains("trance")
+        || cat_name.contains("mega")
+    {
         0.0115
     } else if is_pad || cat_name.contains("brass") {
         0.0075
@@ -845,34 +850,142 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
     if let Some(ref etype) = prog.eos_type {
         fx.reverb_mix = 0.18;
         match etype.as_str() {
-            "dreamn" => { fx.chorus_mix = 0.32; fx.reverb_mix = 0.26; fx.eq_low_db = 0.5; fx.eq_high_db = 1.0; }
-            "deeproads" => { fx.chorus_mix = 0.20; fx.reverb_mix = 0.18; fx.eq_low_db = 0.5; fx.eq_high_db = 1.0; }
-            "oldroads" => { fx.autopan_depth = 0.30; fx.autopan_hz = 1.2; fx.chorus_mix = 0.18; fx.reverb_mix = 0.16; fx.eq_high_db = 1.0; }
-            "wah_clavi" => { fx.delay_mix = 0.15; fx.eq_mid_db = 2.0; fx.eq_high_db = 2.2; }
-            "lofi_piano" => { fx.chorus_mix = 0.16; fx.reverb_mix = 0.22; fx.eq_low_db = 1.0; fx.eq_high_db = -1.0; }
-            "cp80" => { fx.chorus_mix = 0.32; fx.reverb_mix = 0.24; fx.eq_high_db = 1.5; }
-            "tx816" => { fx.chorus_mix = 0.35; fx.reverb_mix = 0.24; fx.eq_high_db = 1.8; }
-            "midi_grand" => { fx.chorus_mix = 0.14; fx.reverb_mix = 0.20; fx.eq_low_db = 0.5; fx.eq_high_db = 1.4; }
-            "vibes" => { fx.tremolo_depth = 0.38; fx.tremolo_hz = 4.2; fx.reverb_mix = 0.26; }
-            "eos_saw900" | "thicksaw" => { fx.chorus_mix = 0.32; fx.delay_mix = 0.22; fx.reverb_mix = 0.24; fx.eq_high_db = 1.5; }
-            "eos_extacy" => { fx.chorus_mix = 0.30; fx.delay_mix = 0.20; fx.reverb_mix = 0.22; fx.eq_high_db = 1.5; }
-            "square2" | "mg_square" => { fx.drive_amount = 0.28; fx.delay_mix = 0.20; fx.reverb_mix = 0.18; fx.eq_mid_db = 1.5; }
-            "seq_ana" => { fx.delay_mix = 0.22; fx.reverb_mix = 0.20; }
-            "sweeppad" => { fx.phaser_mix = 0.36; fx.reverb_mix = 0.32; fx.reverb_decay = 0.86; }
+            "dreamn" => {
+                fx.chorus_mix = 0.32;
+                fx.reverb_mix = 0.26;
+                fx.eq_low_db = 0.5;
+                fx.eq_high_db = 1.0;
+            }
+            "deeproads" => {
+                fx.chorus_mix = 0.20;
+                fx.reverb_mix = 0.18;
+                fx.eq_low_db = 0.5;
+                fx.eq_high_db = 1.0;
+            }
+            "oldroads" => {
+                fx.autopan_depth = 0.30;
+                fx.autopan_hz = 1.2;
+                fx.chorus_mix = 0.18;
+                fx.reverb_mix = 0.16;
+                fx.eq_high_db = 1.0;
+            }
+            "wah_clavi" => {
+                fx.delay_mix = 0.15;
+                fx.eq_mid_db = 2.0;
+                fx.eq_high_db = 2.2;
+            }
+            "lofi_piano" => {
+                fx.chorus_mix = 0.16;
+                fx.reverb_mix = 0.22;
+                fx.eq_low_db = 1.0;
+                fx.eq_high_db = -1.0;
+            }
+            "cp80" => {
+                fx.chorus_mix = 0.32;
+                fx.reverb_mix = 0.24;
+                fx.eq_high_db = 1.5;
+            }
+            "tx816" => {
+                fx.chorus_mix = 0.35;
+                fx.reverb_mix = 0.24;
+                fx.eq_high_db = 1.8;
+            }
+            "midi_grand" => {
+                fx.chorus_mix = 0.14;
+                fx.reverb_mix = 0.20;
+                fx.eq_low_db = 0.5;
+                fx.eq_high_db = 1.4;
+            }
+            "vibes" => {
+                fx.tremolo_depth = 0.38;
+                fx.tremolo_hz = 4.2;
+                fx.reverb_mix = 0.26;
+            }
+            "eos_saw900" | "thicksaw" => {
+                fx.chorus_mix = 0.32;
+                fx.delay_mix = 0.22;
+                fx.reverb_mix = 0.24;
+                fx.eq_high_db = 1.5;
+            }
+            "eos_extacy" => {
+                fx.chorus_mix = 0.30;
+                fx.delay_mix = 0.20;
+                fx.reverb_mix = 0.22;
+                fx.eq_high_db = 1.5;
+            }
+            "square2" | "mg_square" => {
+                fx.drive_amount = 0.28;
+                fx.delay_mix = 0.20;
+                fx.reverb_mix = 0.18;
+                fx.eq_mid_db = 1.5;
+            }
+            "seq_ana" => {
+                fx.delay_mix = 0.22;
+                fx.reverb_mix = 0.20;
+            }
+            "sweeppad" => {
+                fx.phaser_mix = 0.36;
+                fx.reverb_mix = 0.32;
+                fx.reverb_decay = 0.86;
+            }
             "warmpad" | "silky_pad" | "jp_strings" | "ob_strings" | "slow_strings" => {
                 fx.chorus_mix = 0.34;
                 fx.reverb_mix = 0.32;
                 fx.reverb_decay = 0.86;
             }
-            "fantasia" => { fx.phaser_mix = 0.32; fx.chorus_mix = 0.26; fx.reverb_mix = 0.34; fx.reverb_decay = 0.88; }
-            "space_voice" | "vocoder" | "eos_vocoder" => { fx.chorus_mix = 0.32; fx.delay_mix = 0.20; fx.reverb_mix = 0.30; fx.eq_mid_db = 1.5; }
-            "organ_60s" | "rotary_organ" => { fx.rotary_speed = 0.85; fx.drive_amount = 0.18; fx.reverb_mix = 0.20; }
-            "analog_brass" | "synth_brass" | "oct_brass" => { fx.comp_amount = 0.30; fx.chorus_mix = 0.22; fx.reverb_mix = 0.20; fx.eq_high_db = 1.5; }
-            "rubber_bass" | "seq_bass" | "upright_bass" => { fx.comp_amount = 0.35; fx.reverb_mix = 0.10; fx.eq_low_db = 2.5; }
-            "synbass101" | "acid_bass" => { fx.drive_amount = 0.35; fx.reverb_mix = 0.10; fx.eq_low_db = 3.0; }
-            "jazz_guitar" => { fx.comp_amount = 0.25; fx.chorus_mix = 0.12; fx.reverb_mix = 0.18; fx.eq_low_db = 1.2; fx.eq_mid_db = 1.4; }
-            "funk_gtr" => { fx.comp_amount = 0.30; fx.chorus_mix = 0.14; fx.reverb_mix = 0.16; fx.eq_mid_db = 1.8; fx.eq_high_db = 1.4; }
-            "euro_hit" | "tekk_hit1" | "tekk_hit2" | "tekk_hit3" => { fx.comp_amount = 0.45; fx.reverb_mix = 0.24; fx.eq_low_db = 1.5; fx.eq_high_db = 1.5; }
+            "fantasia" => {
+                fx.phaser_mix = 0.32;
+                fx.chorus_mix = 0.26;
+                fx.reverb_mix = 0.34;
+                fx.reverb_decay = 0.88;
+            }
+            "space_voice" | "vocoder" | "eos_vocoder" => {
+                fx.chorus_mix = 0.32;
+                fx.delay_mix = 0.20;
+                fx.reverb_mix = 0.30;
+                fx.eq_mid_db = 1.5;
+            }
+            "organ_60s" | "rotary_organ" => {
+                fx.rotary_speed = 0.85;
+                fx.drive_amount = 0.18;
+                fx.reverb_mix = 0.20;
+            }
+            "analog_brass" | "synth_brass" | "oct_brass" => {
+                fx.comp_amount = 0.30;
+                fx.chorus_mix = 0.22;
+                fx.reverb_mix = 0.20;
+                fx.eq_high_db = 1.5;
+            }
+            "rubber_bass" | "seq_bass" | "upright_bass" => {
+                fx.comp_amount = 0.35;
+                fx.reverb_mix = 0.10;
+                fx.eq_low_db = 2.5;
+            }
+            "synbass101" | "acid_bass" => {
+                fx.drive_amount = 0.35;
+                fx.reverb_mix = 0.10;
+                fx.eq_low_db = 3.0;
+            }
+            "jazz_guitar" => {
+                fx.comp_amount = 0.25;
+                fx.chorus_mix = 0.12;
+                fx.reverb_mix = 0.18;
+                fx.eq_low_db = 1.2;
+                fx.eq_mid_db = 1.4;
+            }
+            "funk_gtr" => {
+                fx.comp_amount = 0.30;
+                fx.chorus_mix = 0.14;
+                fx.reverb_mix = 0.16;
+                fx.eq_mid_db = 1.8;
+                fx.eq_high_db = 1.4;
+            }
+            "euro_hit" | "tekk_hit1" | "tekk_hit2" | "tekk_hit3" => {
+                fx.comp_amount = 0.45;
+                fx.reverb_mix = 0.24;
+                fx.eq_low_db = 1.5;
+                fx.eq_high_db = 1.5;
+            }
             _ => {}
         }
         if let Some(ref extra) = prog.layer {
@@ -887,29 +1000,106 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
     if let Some(ref utype) = prog.user_type {
         fx.reverb_mix = 0.18;
         match utype.as_str() {
-            "house_piano" | "mika_piano" => { fx.comp_amount = 0.30; fx.chorus_mix = 0.10; fx.reverb_mix = 0.20; fx.eq_low_db = 0.5; fx.eq_high_db = 0.5; }
-            "korg_organ" | "jns_hammond" => { fx.rotary_speed = 0.85; fx.drive_amount = 0.16; fx.reverb_mix = 0.18; fx.eq_mid_db = 0.8; }
-            "river_bass1" | "hiq_bass" | "retro_synthbass1" | "berlin_sub" | "jns_fingered_bass" => {
-                fx.comp_amount = 0.40; fx.reverb_mix = 0.06; fx.eq_low_db = 2.8;
+            "house_piano" | "mika_piano" => {
+                fx.comp_amount = 0.30;
+                fx.chorus_mix = 0.10;
+                fx.reverb_mix = 0.20;
+                fx.eq_low_db = 0.5;
+                fx.eq_high_db = 0.5;
             }
-            "river_bass2" => { fx.drive_amount = 0.14; fx.comp_amount = 0.35; fx.reverb_mix = 0.08; fx.eq_low_db = 2.8; }
-            "dx_funkbass" => { fx.comp_amount = 0.32; fx.chorus_mix = 0.12; fx.reverb_mix = 0.10; fx.eq_low_db = 2.0; }
-            "club_saw1" | "iconic_lead1" | "supersaw_jp80" | "trance_oct" | "trance_oct2" | "jns_5th_saw" => {
-                fx.chorus_mix = 0.28; fx.delay_mix = 0.20; fx.reverb_mix = 0.24; fx.eq_high_db = 0.6;
+            "korg_organ" | "jns_hammond" => {
+                fx.rotary_speed = 0.85;
+                fx.drive_amount = 0.16;
+                fx.reverb_mix = 0.18;
+                fx.eq_mid_db = 0.8;
             }
-            "club_brass" | "bigroom_saw" | "club_saw2" => { fx.comp_amount = 0.35; fx.chorus_mix = 0.20; fx.reverb_mix = 0.22; fx.eq_mid_db = 0.8; }
+            "river_bass1" | "hiq_bass" | "retro_synthbass1" | "berlin_sub"
+            | "jns_fingered_bass" => {
+                fx.comp_amount = 0.40;
+                fx.reverb_mix = 0.06;
+                fx.eq_low_db = 2.8;
+            }
+            "river_bass2" => {
+                fx.drive_amount = 0.14;
+                fx.comp_amount = 0.35;
+                fx.reverb_mix = 0.08;
+                fx.eq_low_db = 2.8;
+            }
+            "dx_funkbass" => {
+                fx.comp_amount = 0.32;
+                fx.chorus_mix = 0.12;
+                fx.reverb_mix = 0.10;
+                fx.eq_low_db = 2.0;
+            }
+            "club_saw1" | "iconic_lead1" | "supersaw_jp80" | "trance_oct" | "trance_oct2"
+            | "jns_5th_saw" => {
+                fx.chorus_mix = 0.28;
+                fx.delay_mix = 0.20;
+                fx.reverb_mix = 0.24;
+                fx.eq_high_db = 0.6;
+            }
+            "club_brass" | "bigroom_saw" | "club_saw2" => {
+                fx.comp_amount = 0.35;
+                fx.chorus_mix = 0.20;
+                fx.reverb_mix = 0.22;
+                fx.eq_mid_db = 0.8;
+            }
             "iconic_lead2" | "warehouse_saw" | "doctor_solo" | "jns_charang" => {
-                fx.drive_amount = 0.20; fx.delay_mix = 0.20; fx.reverb_mix = 0.22; fx.eq_mid_db = 1.2;
+                fx.drive_amount = 0.20;
+                fx.delay_mix = 0.20;
+                fx.reverb_mix = 0.22;
+                fx.eq_mid_db = 1.2;
             }
-            "rave_brass_stab" | "animals_pluck" => { fx.drive_amount = 0.26; fx.comp_amount = 0.45; fx.reverb_mix = 0.14; fx.eq_mid_db = 1.6; }
-            "acid_resonator" => { fx.drive_amount = 0.28; fx.delay_mix = 0.18; fx.reverb_mix = 0.10; fx.eq_low_db = 2.2; fx.eq_mid_db = 1.6; }
-            "k2500_oohs" | "gus_voice" | "jns_halo_pad" => { fx.phaser_mix = 0.24; fx.chorus_mix = 0.28; fx.reverb_mix = 0.34; fx.reverb_decay = 0.86; }
-            "trance_synth" | "jns_bowed_glass" => { fx.phaser_mix = 0.20; fx.delay_mix = 0.20; fx.reverb_mix = 0.28; }
-            "saw_gs" => { fx.chorus_mix = 0.24; fx.reverb_mix = 0.20; }
-            "jns_rhodes" => { fx.chorus_mix = 0.30; fx.reverb_mix = 0.22; fx.eq_low_db = 1.0; fx.eq_high_db = 0.5; }
-            "jns_shakuhachi" => { fx.delay_mix = 0.22; fx.reverb_mix = 0.28; fx.eq_high_db = 0.5; }
-            "jns_sitar" => { fx.comp_amount = 0.28; fx.delay_mix = 0.14; fx.reverb_mix = 0.20; }
-            "marshmello_lead" => { fx.chorus_mix = 0.26; fx.delay_mix = 0.18; fx.reverb_mix = 0.28; fx.shimmer_mix = 0.22; }
+            "rave_brass_stab" | "animals_pluck" => {
+                fx.drive_amount = 0.26;
+                fx.comp_amount = 0.45;
+                fx.reverb_mix = 0.14;
+                fx.eq_mid_db = 1.6;
+            }
+            "acid_resonator" => {
+                fx.drive_amount = 0.28;
+                fx.delay_mix = 0.18;
+                fx.reverb_mix = 0.10;
+                fx.eq_low_db = 2.2;
+                fx.eq_mid_db = 1.6;
+            }
+            "k2500_oohs" | "gus_voice" | "jns_halo_pad" => {
+                fx.phaser_mix = 0.24;
+                fx.chorus_mix = 0.28;
+                fx.reverb_mix = 0.34;
+                fx.reverb_decay = 0.86;
+            }
+            "trance_synth" | "jns_bowed_glass" => {
+                fx.phaser_mix = 0.20;
+                fx.delay_mix = 0.20;
+                fx.reverb_mix = 0.28;
+            }
+            "saw_gs" => {
+                fx.chorus_mix = 0.24;
+                fx.reverb_mix = 0.20;
+            }
+            "jns_rhodes" => {
+                fx.chorus_mix = 0.30;
+                fx.reverb_mix = 0.22;
+                fx.eq_low_db = 1.0;
+                fx.eq_high_db = 0.5;
+            }
+            "jns_shakuhachi" => {
+                fx.delay_mix = 0.22;
+                fx.reverb_mix = 0.28;
+                fx.eq_high_db = 0.5;
+            }
+            "jns_sitar" => {
+                fx.comp_amount = 0.28;
+                fx.delay_mix = 0.14;
+                fx.reverb_mix = 0.20;
+            }
+            "marshmello_lead" => {
+                fx.chorus_mix = 0.26;
+                fx.delay_mix = 0.18;
+                fx.reverb_mix = 0.28;
+                fx.shimmer_mix = 0.22;
+            }
             _ => {}
         }
         if let Some(ref extra) = prog.layer {
@@ -931,7 +1121,12 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
         apply_fx_preset_name(&mut fx, "talkbox_vocal");
         return fx;
     }
-    if has("compressor") || has("limiter") || has("punch") || cat_l.contains("percussion") || cat_l.contains("drum") {
+    if has("compressor")
+        || has("limiter")
+        || has("punch")
+        || cat_l.contains("percussion")
+        || cat_l.contains("drum")
+    {
         fx.comp_amount = 0.35;
     }
     if has("rock piano") || has("compressed rock") {
@@ -942,11 +1137,21 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
         fx.stereo_width = 1.25;
         fx.reverb_mix = 0.16;
     }
-    if has("dimension") || has("wide") || has("spatial") || has("universe") || has("nimbus") || cat_l.contains("choir") {
+    if has("dimension")
+        || has("wide")
+        || has("spatial")
+        || has("universe")
+        || has("nimbus")
+        || cat_l.contains("choir")
+    {
         fx.stereo_width = 1.25;
     }
     if has("overdrive") || has("distortion") || has(" tube") {
-        if prog.id == "A037" || prog.id == "A042" || name_l.contains("feedback guitar") || name_l.contains("distortionguitar") {
+        if prog.id == "A037"
+            || prog.id == "A042"
+            || name_l.contains("feedback guitar")
+            || name_l.contains("distortionguitar")
+        {
             fx.drive_amount = 0.24;
         } else if has("distortion") {
             fx.drive_amount = 0.46;
@@ -995,7 +1200,13 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
     if has("tape") && !has("tape delay") {
         fx.tape_sat = 0.28;
     }
-    if has("vinyl") || has("lofi") || has("lo-fi") || has("crackle") || has("flutter") || has("wobble") {
+    if has("vinyl")
+        || has("lofi")
+        || has("lo-fi")
+        || has("crackle")
+        || has("flutter")
+        || has("wobble")
+    {
         fx.lofi_amount = 0.48;
         fx.tape_sat = 0.24;
     }
@@ -1022,7 +1233,10 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
 
 /// Instrument loudness trim matching `studio/src/audio\native-pcm-engine.js` `getInstrumentTrimGain`.
 pub fn instrument_trim_gain(bank_id: &str) -> f32 {
-    let id = bank_id.strip_prefix("sf_").unwrap_or(bank_id).to_lowercase();
+    let id = bank_id
+        .strip_prefix("sf_")
+        .unwrap_or(bank_id)
+        .to_lowercase();
     if id.starts_with("juno_") || id.starts_with("sc55_") {
         if id.contains("piano")
             || id.contains("ep")
@@ -1032,10 +1246,18 @@ pub fn instrument_trim_gain(bank_id: &str) -> f32 {
         {
             return 0.95;
         }
-        if id.contains("pad") || id.contains("string") || id.contains("choir") || id.contains("dream") {
+        if id.contains("pad")
+            || id.contains("string")
+            || id.contains("choir")
+            || id.contains("dream")
+        {
             return 0.82;
         }
-        if id.contains("lead") || id.contains("brass") || id.contains("synth") || id.contains("stab") {
+        if id.contains("lead")
+            || id.contains("brass")
+            || id.contains("synth")
+            || id.contains("stab")
+        {
             return 0.92;
         }
         if id.contains("bass") {
@@ -1057,21 +1279,19 @@ pub fn instrument_trim_gain(bank_id: &str) -> f32 {
         if id.contains("pad") || id.contains("chord") || id.contains("swell") {
             return 0.60;
         }
-        if id.contains("fx") || id.contains("impact") || id.contains("riser") || id.contains("downlifter") {
+        if id.contains("fx")
+            || id.contains("impact")
+            || id.contains("riser")
+            || id.contains("downlifter")
+        {
             return 0.78;
         }
         return 0.64;
     }
     if id.starts_with("eos_") {
         return match id.as_str() {
-            "eos_dreamn"
-            | "eos_vocoder"
-            | "eos_sweeppad"
-            | "eos_warmpad"
-            | "eos_fantasia"
-            | "eos_jp_strings"
-            | "eos_ob_strings"
-            | "eos_slow_strings" => 0.66,
+            "eos_dreamn" | "eos_vocoder" | "eos_sweeppad" | "eos_warmpad" | "eos_fantasia"
+            | "eos_jp_strings" | "eos_ob_strings" | "eos_slow_strings" => 0.66,
             "eos_silky_pad" | "eos_space_voice" => 0.60,
             "eos_organ_60s" | "eos_rotary_organ" => 0.68,
             _ => 0.88,
@@ -1105,7 +1325,11 @@ pub struct BankResolutionError {
 
 impl std::fmt::Display for BankResolutionError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "no matching bank for requested instrument '{}'", self.requested)
+        write!(
+            f,
+            "no matching bank for requested instrument '{}'",
+            self.requested
+        )
     }
 }
 
@@ -1351,7 +1575,9 @@ mod tests {
                     .filter_map(|e| {
                         let p = e.path();
                         if p.extension().and_then(|s| s.to_str()) == Some("sgig") {
-                            p.file_stem().and_then(|s| s.to_str()).map(|s| s.to_string())
+                            p.file_stem()
+                                .and_then(|s| s.to_str())
+                                .map(|s| s.to_string())
                         } else {
                             None
                         }
@@ -1361,8 +1587,14 @@ mod tests {
             .unwrap_or_default();
 
         let db = TritonDatabase::load_embedded();
-        assert!(!db.banks.is_empty(), "Embedded Triton DB must contain banks");
-        assert!(db.combis.len() >= 50, "Embedded Triton DB must contain combis");
+        assert!(
+            !db.banks.is_empty(),
+            "Embedded Triton DB must contain banks"
+        );
+        assert!(
+            db.combis.len() >= 50,
+            "Embedded Triton DB must contain combis"
+        );
 
         // When the local 342-bank .sgig pack is present, enforce zero unmatched PCM programs & combis strictly.
         // On clean git clones / CI runners where binary .sgig packs are gitignored, still validate
@@ -1475,19 +1707,41 @@ mod tests {
 
         // Verify Studio Stage EP (A020) uses 80-sample stereo sf_electric_piano_1 & NEVER choppy tremolo
         let user_a = db.banks.get("USER_A").expect("USER_A");
-        let a020 = user_a.programs.iter().find(|p| p.id == "A020").expect("A020");
+        let a020 = user_a
+            .programs
+            .iter()
+            .find(|p| p.id == "A020")
+            .expect("A020");
         assert_eq!(
-            resolve_bank_id(a020.resolved_inst.as_deref().unwrap(), available.iter().map(|s| s.as_str())).as_deref(),
+            resolve_bank_id(
+                a020.resolved_inst.as_deref().unwrap(),
+                available.iter().map(|s| s.as_str())
+            )
+            .as_deref(),
             Some("sf_electric_piano_1")
         );
         let a020_fx = fx_from_triton(a020);
-        assert_eq!(a020_fx.tremolo_depth, 0.0, "A020 Tremolo/Pan must NOT enable choppy tremolo");
-        assert!(a020_fx.autopan_depth > 0.2, "A020 should enable gentle AutoPan");
+        assert_eq!(
+            a020_fx.tremolo_depth, 0.0,
+            "A020 Tremolo/Pan must NOT enable choppy tremolo"
+        );
+        assert!(
+            a020_fx.autopan_depth > 0.2,
+            "A020 should enable gentle AutoPan"
+        );
 
         // Verify Dark Jazz-Organ (A005) uses sf_drawbar_organ & gentle slow Chorale rotary
-        let a005 = user_a.programs.iter().find(|p| p.id == "A005").expect("A005");
+        let a005 = user_a
+            .programs
+            .iter()
+            .find(|p| p.id == "A005")
+            .expect("A005");
         assert_eq!(
-            resolve_bank_id(a005.resolved_inst.as_deref().unwrap(), available.iter().map(|s| s.as_str())).as_deref(),
+            resolve_bank_id(
+                a005.resolved_inst.as_deref().unwrap(),
+                available.iter().map(|s| s.as_str())
+            )
+            .as_deref(),
             Some("sf_drawbar_organ")
         );
         let a005_fx = fx_from_triton(a005);
@@ -1495,14 +1749,30 @@ mod tests {
 
         // Verify KX_JAZZ_03 (Vibraphone) and KX_JAZZ_04 (Upright Jazz Bass) are NOT swapped
         let m1 = db.banks.get("KORG_M1").expect("KORG_M1");
-        let vibes = m1.programs.iter().find(|p| p.id == "KX_JAZZ_03").expect("KX_JAZZ_03");
-        let bass = m1.programs.iter().find(|p| p.id == "KX_JAZZ_04").expect("KX_JAZZ_04");
+        let vibes = m1
+            .programs
+            .iter()
+            .find(|p| p.id == "KX_JAZZ_03")
+            .expect("KX_JAZZ_03");
+        let bass = m1
+            .programs
+            .iter()
+            .find(|p| p.id == "KX_JAZZ_04")
+            .expect("KX_JAZZ_04");
         assert_eq!(
-            resolve_bank_id(vibes.resolved_inst.as_deref().unwrap(), available.iter().map(|s| s.as_str())).as_deref(),
+            resolve_bank_id(
+                vibes.resolved_inst.as_deref().unwrap(),
+                available.iter().map(|s| s.as_str())
+            )
+            .as_deref(),
             Some("sf_vibraphone")
         );
         assert_eq!(
-            resolve_bank_id(bass.resolved_inst.as_deref().unwrap(), available.iter().map(|s| s.as_str())).as_deref(),
+            resolve_bank_id(
+                bass.resolved_inst.as_deref().unwrap(),
+                available.iter().map(|s| s.as_str())
+            )
+            .as_deref(),
             Some("sf_acoustic_bass")
         );
 

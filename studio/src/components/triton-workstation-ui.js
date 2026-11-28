@@ -743,20 +743,8 @@ export class TritonWorkstationUI {
           this.container.querySelectorAll(".triton-bank-card").forEach(b => {
             b.classList.toggle("active", b.getAttribute("data-bank") === this.activeBankId);
           });
-          // Re-render only the program grid (bank content changed)
-          const grid = this.container.querySelector(".touchview-program-grid");
-          if (grid) {
-            grid.innerHTML = this.getGridPrograms()
-              .map(p => `
-              <div class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}">
-                <span class="prog-bank-code">${escapeHtml(this.activeBankId.replace("_", " "))}</span>
-                <span class="prog-num">${escapeHtml(p.num)}</span>
-                <span class="prog-name-label">${escapeHtml(p.name)}</span>
-                <span class="prog-star">★</span>
-              </div>`)
-              .join("");
-            this.bindProgramGrid();
-          }
+          // Re-render only the program grid via keyed DOM reconciliation (no innerHTML wipe)
+          this._syncProgramGrid(this.getGridPrograms());
         }
       };
       btn.addEventListener("touchstart", (e) => {
@@ -772,66 +760,160 @@ export class TritonWorkstationUI {
     });
   }
 
+  _createProgramCell(p, bankCode) {
+    const cell = document.createElement("div");
+    cell.className = `triton-prog-cell${this.isGridCellActive(p) ? " active" : ""}`;
+    cell.dataset.progId = p.id;
+
+    const codeEl = document.createElement("span");
+    codeEl.className = "prog-bank-code";
+    codeEl.textContent = bankCode;
+
+    const numEl = document.createElement("span");
+    numEl.className = "prog-num";
+    numEl.textContent = p.num ?? "";
+
+    const nameEl = document.createElement("span");
+    nameEl.className = "prog-name-label";
+    nameEl.textContent = p.name ?? "";
+
+    const starEl = document.createElement("span");
+    starEl.className = "prog-star";
+    starEl.textContent = "★";
+
+    cell.append(codeEl, numEl, nameEl, starEl);
+    cell._parts = { codeEl, numEl, nameEl };
+    return cell;
+  }
+
+  /**
+   * Keyed DOM reconciliation for the TouchView program grid.
+   * Reuses existing cell elements by `prog.id` and only patches changed text/active state,
+   * eliminating full `grid.innerHTML` rebuilds and listener churn on search/bank switches.
+   */
+  _syncProgramGrid(programs) {
+    const grid = this.container?.querySelector(".touchview-program-grid");
+    if (!grid) return;
+
+    if (!this._gridCellCache) {
+      this._gridCellCache = new Map();
+    }
+    // Seed cache from initial server/template-rendered cells if present
+    for (const existing of grid.querySelectorAll(".triton-prog-cell")) {
+      const id = existing.getAttribute("data-prog-id");
+      if (id && !this._gridCellCache.has(id)) {
+        existing._parts = {
+          codeEl: existing.querySelector(".prog-bank-code"),
+          numEl: existing.querySelector(".prog-num"),
+          nameEl: existing.querySelector(".prog-name-label"),
+        };
+        this._gridCellCache.set(id, existing);
+      }
+    }
+
+    const bankCode = this.activeBankId.replace("_", " ");
+    const desired = [];
+    for (const p of programs) {
+      let cell = this._gridCellCache.get(p.id);
+      if (!cell) {
+        cell = this._createProgramCell(p, bankCode);
+        this._gridCellCache.set(p.id, cell);
+      } else {
+        const isActive = this.isGridCellActive(p);
+        cell.classList.toggle("active", isActive);
+        if (cell._parts?.codeEl && cell._parts.codeEl.textContent !== bankCode) {
+          cell._parts.codeEl.textContent = bankCode;
+        }
+        const numText = String(p.num ?? "");
+        if (cell._parts?.numEl && cell._parts.numEl.textContent !== numText) {
+          cell._parts.numEl.textContent = numText;
+        }
+        const nameText = String(p.name ?? "");
+        if (cell._parts?.nameEl && cell._parts.nameEl.textContent !== nameText) {
+          cell._parts.nameEl.textContent = nameText;
+        }
+      }
+      desired.push(cell);
+    }
+
+    // Reconcile children in place: only move/insert/remove nodes that actually differ.
+    const desiredSet = new Set(desired);
+    for (let i = grid.children.length - 1; i >= 0; i--) {
+      const child = grid.children[i];
+      if (!desiredSet.has(child)) {
+        child.remove();
+      }
+    }
+    for (let i = 0; i < desired.length; i++) {
+      const target = desired[i];
+      const current = grid.children[i];
+      if (current !== target) {
+        grid.insertBefore(target, current || null);
+      }
+    }
+  }
+
   bindProgramGrid() {
-    this.container.querySelectorAll(".triton-prog-cell").forEach(cell => {
-      let lastTap = 0;
-      const handleSelect = (e) => {
-        if (e) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-        const now = performance.now();
-        if (now - lastTap < 80) return;
-        lastTap = now;
+    const grid = this.container?.querySelector(".touchview-program-grid");
+    if (!grid || grid.dataset.delegatedBound === "1") return;
+    grid.dataset.delegatedBound = "1";
 
-        const progId = cell.getAttribute("data-prog-id");
-        if (!progId) return;
+    let lastTap = 0;
+    grid.addEventListener("click", (e) => {
+      const cell = e.target.closest(".triton-prog-cell");
+      if (!cell || !grid.contains(cell)) return;
+      e.preventDefault();
+      e.stopPropagation();
 
-        // COMBI bank: trigger 4-timbre stack + update LCD
-        if (this.isCombiBank()) {
-          const cp = COMBI_PRESETS[progId];
-          if (cp) {
-            this.activeProg = cp;
-            this._persistSelection();
-            this._suppressAutoBankSwitch = true;
-            try {
-              multiLayerEngine.setCombiPreset(progId);
-              this.updateLcdAndGridHighlight(progId, cp.name, "BANK: COMBI", `CATEGORY: ${(cp.category || "COMBI").toUpperCase()}`);
-            } finally {
-              setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
-            }
-          }
-          return;
-        }
+      const now = performance.now();
+      if (now - lastTap < 80) return;
+      lastTap = now;
 
-        const currentBank = TRITON_BANKS[this.activeBankId] || TRITON_BANKS.USER_A;
-        let prog = (currentBank.programs || []).find(p => p.id === progId);
-        if (!prog) {
-          for (const bank of Object.values(TRITON_BANKS)) {
-            prog = (bank.programs || []).find(p => p.id === progId);
-            if (prog) break;
-          }
-        }
+      const progId = cell.getAttribute("data-prog-id");
+      if (!progId) return;
 
-        if (prog) {
-          this.activeProg = prog;
+      // COMBI bank: trigger 4-timbre stack + update LCD
+      if (this.isCombiBank()) {
+        const cp = COMBI_PRESETS[progId];
+        if (cp) {
+          this.activeProg = cp;
           this._persistSelection();
           this._suppressAutoBankSwitch = true;
           try {
-            this.applyTritonProgram(prog, true);
-            this.updateLcdAndGridHighlight(
-              prog.id,
-              prog.name,
-              `BANK: ${this.activeBankId.replace("_", " ")} ${prog.num || ""}`,
-              `CATEGORY: ${(prog.category || "").toUpperCase()}`
-            );
+            multiLayerEngine.setCombiPreset(progId);
+            this.updateLcdAndGridHighlight(progId, cp.name, "BANK: COMBI", `CATEGORY: ${(cp.category || "COMBI").toUpperCase()}`);
           } finally {
             setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
           }
         }
-      };
+        return;
+      }
 
-      cell.addEventListener("click", handleSelect);
+      const currentBank = TRITON_BANKS[this.activeBankId] || TRITON_BANKS.USER_A;
+      let prog = (currentBank.programs || []).find(p => p.id === progId);
+      if (!prog) {
+        for (const bank of Object.values(TRITON_BANKS)) {
+          prog = (bank.programs || []).find(p => p.id === progId);
+          if (prog) break;
+        }
+      }
+
+      if (prog) {
+        this.activeProg = prog;
+        this._persistSelection();
+        this._suppressAutoBankSwitch = true;
+        try {
+          this.applyTritonProgram(prog, true);
+          this.updateLcdAndGridHighlight(
+            prog.id,
+            prog.name,
+            `BANK: ${this.activeBankId.replace("_", " ")} ${prog.num || ""}`,
+            `CATEGORY: ${(prog.category || "").toUpperCase()}`
+          );
+        } finally {
+          setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
+        }
+      }
     });
   }
 
@@ -1563,23 +1645,7 @@ export class TritonWorkstationUI {
     const clearBtn = document.getElementById("triton-search-clear");
 
     const updateGrid = () => {
-      const programs = this.getGridPrograms();
-      const grid = this.container.querySelector(".touchview-program-grid");
-      if (grid) {
-        grid.innerHTML = programs
-          .map(
-            p => `
-          <div class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}">
-            <span class="prog-bank-code">${escapeHtml(this.activeBankId.replace("_", " "))}</span>
-            <span class="prog-num">${escapeHtml(p.num)}</span>
-            <span class="prog-name-label">${escapeHtml(p.name)}</span>
-            <span class="prog-star">★</span>
-          </div>
-        `
-          )
-          .join("");
-        this.bindProgramGrid();
-      }
+      this._syncProgramGrid(this.getGridPrograms());
     };
 
     searchInput?.addEventListener("input", e => {

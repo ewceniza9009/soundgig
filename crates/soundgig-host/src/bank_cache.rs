@@ -282,11 +282,7 @@ impl BankCache {
             .lock()
             .map(|m| m.keys().cloned().collect())
             .unwrap_or_default();
-        let loading_ids = self
-            .loading
-            .lock()
-            .map(|s| s.clone())
-            .unwrap_or_default();
+        let loading_ids = self.loading.lock().map(|s| s.clone()).unwrap_or_default();
         (loaded_ids, loading_ids)
     }
 
@@ -300,10 +296,7 @@ impl BankCache {
     }
 
     pub fn is_loading(&self, id: &str) -> bool {
-        self.loading
-            .lock()
-            .map(|s| s.contains(id))
-            .unwrap_or(false)
+        self.loading.lock().map(|s| s.contains(id)).unwrap_or(false)
     }
 
     /// Non-blocking cache lookup: returns RAM bank immediately if cached, or queues
@@ -431,10 +424,7 @@ impl BankCache {
             .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
             .collect();
         let slug = slug.trim_matches('_');
-        let id = format!(
-            "user_{}",
-            if slug.is_empty() { "sample" } else { slug }
-        );
+        let id = format!("user_{}", if slug.is_empty() { "sample" } else { slug });
         let display_name = format!("User: {}", raw_name.trim());
         let sgig_path = self.banks_dir.join(format!("{id}.sgig"));
 
@@ -610,7 +600,10 @@ mod tests {
         // Misaligned stereo PCM (odd sample count) must be rejected explicitly
         let err_misaligned =
             cache.import_pcm_as_bank("Misaligned", Arc::new(vec![0.1; 65]), 2, 48_000, 60);
-        assert!(err_misaligned.is_err(), "Misaligned stereo PCM must be rejected");
+        assert!(
+            err_misaligned.is_err(),
+            "Misaligned stereo PCM must be rejected"
+        );
 
         // Unsupported channel count (0 or 3) must be rejected explicitly
         assert!(cache

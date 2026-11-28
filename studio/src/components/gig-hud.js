@@ -60,6 +60,21 @@ export class GigHudUI {
     this.sunlightMode = localStorage.getItem("soundgig_sunlight_mode") === "1";
     this._vuRunning = false;
     this.vuAnimationId = null;
+    this._shellRendered = false;
+    this._refs = {};
+    this._lastState = {
+      liveText: null,
+      liveIcon: null,
+      layerLabel: null,
+      layerActive: null,
+      layerPad: null,
+      memText: null,
+      memState: null,
+      latText: null,
+      latWarm: null,
+      latHot: null,
+    };
+    this._popoverState = null;
 
     const savedTools = localStorage.getItem("midikey_tools_expanded");
     if (savedTools !== null) {
@@ -73,6 +88,7 @@ export class GigHudUI {
     }
 
     this.render();
+    this._cacheDomRefs();
     this.bindPillInteractions();
     this.bindRecorder();
     this.bindRegistration();
@@ -82,20 +98,29 @@ export class GigHudUI {
     multiLayerEngine.addLayerChangeListener(() => {
       this.syncSoundDisplay();
       this.syncToolsIndicator();
+      this.updateMemoryLogger();
     });
 
     // Sound-loading feedback (P1): a newly selected preset whose instruments
     // are still decoding shows an instant "loading" readout on the live badge
     // instead of silent lag; the end callback re-syncs to the current state.
     multiLayerEngine.onSoundLoadingCallback = (loading, presetName) => {
-      const liveText = document.getElementById("hud-live-text");
-      const liveIcon = document.getElementById("hud-live-icon");
+      const liveText = this._refs.liveText || document.getElementById("hud-live-text");
+      const liveIcon = this._refs.liveIcon || document.getElementById("hud-live-icon");
       if (!liveText) return;
       if (loading) {
-        liveText.innerText = `⏳ Loading ${presetName || "preset"}…`;
-        if (liveIcon) liveIcon.innerText = "⏳";
+        const nextText = `⏳ Loading ${presetName || "preset"}…`;
+        if (this._lastState.liveText !== nextText) {
+          this._lastState.liveText = nextText;
+          liveText.textContent = nextText;
+        }
+        if (liveIcon && this._lastState.liveIcon !== "⏳") {
+          this._lastState.liveIcon = "⏳";
+          liveIcon.textContent = "⏳";
+        }
       } else {
         this.syncSoundDisplay();
+        this.updateMemoryLogger();
       }
     };
 
@@ -105,12 +130,49 @@ export class GigHudUI {
     this.startMemoryLogger();
   }
 
+  _cacheDomRefs() {
+    if (!this.container) return;
+    const byId = (id) =>
+      this.container.querySelector(`#${id}`) || document.getElementById(id);
+    this._refs = {
+      liveText: byId("hud-live-text"),
+      liveIcon: byId("hud-live-icon"),
+      perfSelect: byId("hud-perf-select"),
+      layerBtn: byId("btn-toggle-layer"),
+      layerSelect: byId("hud-layer-select"),
+      memPill: byId("hud-mem-logger"),
+      latencyPill: byId("hud-latency-pill"),
+      latencyVal: byId("hud-latency-val"),
+      midiPill: byId("hud-midi-pill"),
+      toolsBtn: byId("btn-hud-toggle-tools"),
+      toolsDrawer: byId("hud-tools-drawer"),
+      toolsIcon: this.container.querySelector(".tools-btn-icon"),
+      clockBtn: byId("btn-midi-clock"),
+      sunBtn: byId("hud-sunlight-btn"),
+      themeIcon: byId("hud-theme-icon"),
+      themeLabel: byId("hud-theme-label"),
+      volSlider: byId("hud-master-vol"),
+      volReadout: byId("hud-master-vol-val"),
+      rigBankBtns: Array.from(this.container.querySelectorAll(".rig-bank-pill")),
+      rigSlotBtns: Array.from(this.container.querySelectorAll(".rig-slot-pill")),
+      rigSaveBtn: byId("hud-rig-save-btn"),
+    };
+  }
+
   refresh() {
+    // PF-1: Render static HUD shell once; subsequent refreshes patch cached DOM nodes in place.
+    if (this._shellRendered && this.container?.firstElementChild) {
+      this.syncSoundDisplay();
+      this.syncToolsIndicator();
+      this.updateMemoryLogger();
+      return;
+    }
     this.render();
+    this._cacheDomRefs();
     this.bindPillInteractions();
     this.bindRecorder();
     this.bindRegistration();
-    // Re-render replaced the DOM, so restart the VU loop to re-capture nodes.
+    // Initial render created the DOM, so restart the VU loop to capture nodes.
     this.stopVuMonitor();
     if (!this.gigMode) {
       this.startVuMonitor();
@@ -1049,6 +1111,7 @@ export class GigHudUI {
         </div>
       </div>
     `;
+    this._shellRendered = true;
   }
 
   bindRecorder() {
@@ -1369,47 +1432,57 @@ export class GigHudUI {
   }
 
   syncSoundDisplay() {
-    // 1. Update Live Active Sound Badge (Instant, zero lag readout)
-    const liveText = document.getElementById("hud-live-text");
-    const liveIcon = document.getElementById("hud-live-icon");
-    if (liveText) liveText.innerText = this.getActiveSoundName();
-    if (liveIcon) liveIcon.innerText = this.getSoundIcon();
+    // 1. Update Live Active Sound Badge via cached refs (diff-only, textContent avoids reflow)
+    const liveText = this._refs.liveText || document.getElementById("hud-live-text");
+    const liveIcon = this._refs.liveIcon || document.getElementById("hud-live-icon");
+    const nextName = this.getActiveSoundName();
+    const nextIcon = this.getSoundIcon();
+    if (liveText && this._lastState.liveText !== nextName) {
+      this._lastState.liveText = nextName;
+      liveText.textContent = nextName;
+    }
+    if (liveIcon && this._lastState.liveIcon !== nextIcon) {
+      this._lastState.liveIcon = nextIcon;
+      liveIcon.textContent = nextIcon;
+    }
 
     // 2. Sync Performance Stacks / Combi / Split select dropdown
-    const perfSelect = document.getElementById("hud-perf-select");
+    const perfSelect = this._refs.perfSelect || document.getElementById("hud-perf-select");
     if (perfSelect) {
       const activeId = this.getActiveSoundId();
-      let found = false;
-      for (let i = 0; i < perfSelect.options.length; i++) {
-        if (perfSelect.options[i].value === activeId) {
-          perfSelect.selectedIndex = i;
-          found = true;
-          break;
+      if (perfSelect.value !== activeId) {
+        let found = false;
+        for (let i = 0; i < perfSelect.options.length; i++) {
+          if (perfSelect.options[i].value === activeId) {
+            perfSelect.selectedIndex = i;
+            found = true;
+            break;
+          }
         }
-      }
-      if (!found) {
-        let customOpt = perfSelect.querySelector(
-          'option[data-dynamic-active="true"]',
-        );
-        if (!customOpt) {
-          customOpt = document.createElement("option");
-          customOpt.setAttribute("data-dynamic-active", "true");
-          perfSelect.appendChild(customOpt);
+        if (!found) {
+          let customOpt = perfSelect.querySelector(
+            'option[data-dynamic-active="true"]',
+          );
+          if (!customOpt) {
+            customOpt = document.createElement("option");
+            customOpt.setAttribute("data-dynamic-active", "true");
+            perfSelect.appendChild(customOpt);
+          }
+          customOpt.value = activeId;
+          customOpt.textContent = `${nextIcon} ${nextName}`;
+          customOpt.selected = true;
+        } else {
+          const customOpt = perfSelect.querySelector(
+            'option[data-dynamic-active="true"]',
+          );
+          if (customOpt) customOpt.remove();
         }
-        customOpt.value = activeId;
-        customOpt.innerText = `${this.getSoundIcon()} ${this.getActiveSoundName()}`;
-        customOpt.selected = true;
-      } else {
-        const customOpt = perfSelect.querySelector(
-          'option[data-dynamic-active="true"]',
-        );
-        if (customOpt) customOpt.remove();
       }
     }
 
     // 3. Sync Layer 2 Toggle button & dropdown
-    const layerBtn = document.getElementById("btn-toggle-layer");
-    const layerSelect = document.getElementById("hud-layer-select");
+    const layerBtn = this._refs.layerBtn || document.getElementById("btn-toggle-layer");
+    const layerSelect = this._refs.layerSelect || document.getElementById("hud-layer-select");
     const isLayerActive =
       multiLayerEngine.isDualLayerActive &&
       (multiLayerEngine.layers[1]?.enabled ?? false);
@@ -1418,22 +1491,36 @@ export class GigHudUI {
     const isLayerPad = this.isPadSound(activeLayerBank);
 
     if (layerBtn) {
-      layerBtn.classList.toggle("active", isLayerActive);
-      layerBtn.classList.toggle("is-pad", isLayerPad);
-      layerBtn.innerText = isLayerActive
+      const nextLabel = isLayerActive
         ? isLayerPad
           ? "🌌 PAD ON"
           : "LAYER ON"
         : isLayerPad
           ? "🌌 PAD"
           : "LAYER";
-      layerBtn.title = isLayerPad
-        ? "Toggle Background Ambient Pad Layer"
-        : "Toggle 2nd Sound Layer";
+      if (this._lastState.layerActive !== isLayerActive) {
+        this._lastState.layerActive = isLayerActive;
+        layerBtn.classList.toggle("active", isLayerActive);
+      }
+      if (this._lastState.layerPad !== isLayerPad) {
+        this._lastState.layerPad = isLayerPad;
+        layerBtn.classList.toggle("is-pad", isLayerPad);
+        layerBtn.title = isLayerPad
+          ? "Toggle Background Ambient Pad Layer"
+          : "Toggle 2nd Sound Layer";
+      }
+      if (this._lastState.layerLabel !== nextLabel) {
+        this._lastState.layerLabel = nextLabel;
+        layerBtn.textContent = nextLabel;
+      }
     }
     if (layerSelect) {
-      layerSelect.classList.toggle("active", isLayerActive);
-      layerSelect.value = activeLayerBank;
+      if (layerSelect.classList.contains("active") !== isLayerActive) {
+        layerSelect.classList.toggle("active", isLayerActive);
+      }
+      if (layerSelect.value !== activeLayerBank) {
+        layerSelect.value = activeLayerBank;
+      }
     }
 
     // 4. Refresh rig bank & slot pill states for current bank
@@ -1443,30 +1530,44 @@ export class GigHudUI {
   syncRegistrationUi() {
     const curBank = registrationManager.currentBank || "A";
     const bankSlots = registrationManager.banks[curBank] || [];
-    const bankBtns = this.container.querySelectorAll(".rig-bank-pill");
+    const bankBtns =
+      this._refs.rigBankBtns?.length
+        ? this._refs.rigBankBtns
+        : this.container.querySelectorAll(".rig-bank-pill");
     bankBtns.forEach((b) => {
-      b.classList.toggle("active", b.getAttribute("data-bank") === curBank);
+      const active = b.getAttribute("data-bank") === curBank;
+      if (b.classList.contains("active") !== active) {
+        b.classList.toggle("active", active);
+      }
     });
-    const slotBtns = this.container.querySelectorAll(".rig-slot-pill");
+    const slotBtns =
+      this._refs.rigSlotBtns?.length
+        ? this._refs.rigSlotBtns
+        : this.container.querySelectorAll(".rig-slot-pill");
     slotBtns.forEach((btn) => {
       const slotNum = parseInt(btn.getAttribute("data-slot"), 10);
       const slotData = bankSlots[slotNum - 1];
       const slotTitle = slotData?.name || `Rig ${curBank}-${slotNum}`;
-      btn.title = `Rig ${curBank}-${slotNum}: ${slotTitle} (Press F${slotNum}, Shift+F${slotNum} to Store)`;
+      const nextTitle = `Rig ${curBank}-${slotNum}: ${slotTitle} (Press F${slotNum}, Shift+F${slotNum} to Store)`;
+      if (btn.title !== nextTitle) btn.title = nextTitle;
       const isSlotActive =
         registrationManager.activeBank === curBank &&
         registrationManager.activeSlot === slotNum;
-      btn.classList.toggle("active", isSlotActive);
+      if (btn.classList.contains("active") !== isSlotActive) {
+        btn.classList.toggle("active", isSlotActive);
+      }
     });
-    const saveBtn = this.container.querySelector("#hud-rig-save-btn");
+    const saveBtn = this._refs.rigSaveBtn || this.container.querySelector("#hud-rig-save-btn");
     if (saveBtn) {
-      saveBtn.title = `Store Current Sound & FX to Active Slot (Shift+F${registrationManager.currentSlot || 1})`;
+      const nextSaveTitle = `Store Current Sound & FX to Active Slot (Shift+F${registrationManager.currentSlot || 1})`;
+      if (saveBtn.title !== nextSaveTitle) saveBtn.title = nextSaveTitle;
     }
   }
 
   updateMemoryLogger() {
     if (rustBridge.enabled) return;
-    const pill = document.getElementById("hud-mem-logger");
+    if (typeof document !== "undefined" && document.hidden) return;
+    const pill = this._refs.memPill || document.getElementById("hud-mem-logger");
     if (!pill) return;
     let usedMB = null;
     let budgetMB = null;
@@ -1483,24 +1584,35 @@ export class GigHudUI {
       }
     } catch (e) {}
     if (usedMB === null) {
-      pill.textContent = "MEM --";
-      pill.className = pill.classList.contains("logger-open")
-        ? "hud-mem-logger logger-open"
-        : "hud-mem-logger";
+      if (this._lastState.memText !== "MEM --") {
+        this._lastState.memText = "MEM --";
+        pill.textContent = "MEM --";
+      }
+      if (this._lastState.memState !== "") {
+        if (this._lastState.memState) pill.classList.remove(this._lastState.memState);
+        this._lastState.memState = "";
+      }
       return;
     }
     const pct = (usedMB / budgetMB) * 100;
     const state = pct > 100 ? "error" : pct > 70 ? "warn" : "good";
-    pill.textContent = `MEM ${usedMB}/${budgetMB}MB`;
-    pill.className = pill.classList.contains("logger-open")
-      ? `hud-mem-logger logger-open ${state}`
-      : `hud-mem-logger ${state}`;
+    const nextText = `MEM ${usedMB}/${budgetMB}MB`;
+    if (this._lastState.memText !== nextText) {
+      this._lastState.memText = nextText;
+      pill.textContent = nextText;
+    }
+    if (this._lastState.memState !== state) {
+      if (this._lastState.memState) pill.classList.remove(this._lastState.memState);
+      pill.classList.add(state);
+      this._lastState.memState = state;
+    }
   }
 
   startMemoryLogger() {
-    if (this._memLoggerTimer) return;
+    if (rustBridge.enabled || this._memLoggerTimer) return;
     this.updateMemoryLogger();
-    this._memLoggerTimer = setInterval(() => this.updateMemoryLogger(), 2000);
+    // Event-driven updates happen on layer/sound loads; keep only a low-frequency 10s fallback.
+    this._memLoggerTimer = setInterval(() => this.updateMemoryLogger(), 10000);
   }
 
   toggleLoggerPanel() {
@@ -1527,9 +1639,11 @@ export class GigHudUI {
       this._loggerUI = new LoggerUI("logger-mount");
     }
     const isOpen = overlay.style.display !== "none";
-    overlay.style.display = isOpen ? "none" : "flex";
-    const pill = document.getElementById("hud-mem-logger");
-    if (pill) pill.classList.toggle("logger-open", !isOpen);
+    const willOpen = !isOpen;
+    overlay.style.display = willOpen ? "flex" : "none";
+    this._loggerUI?.setVisible?.(willOpen);
+    const pill = this._refs.memPill || document.getElementById("hud-mem-logger");
+    if (pill) pill.classList.toggle("logger-open", willOpen);
   }
 
   bindPillInteractions() {
@@ -1820,46 +1934,58 @@ export class GigHudUI {
     }
   }
 
+  _paintLatencyPill(l) {
+    const latencyVal =
+      this._refs.latencyVal || document.getElementById("hud-latency-val");
+    const latencyPill =
+      this._refs.latencyPill || document.getElementById("hud-latency-pill");
+    const shown = l?.measuredMs || l?.reportedMs;
+    if (!shown || !latencyVal) return;
+    this._latencySmoothed =
+      this._latencySmoothed === null
+        ? shown
+        : this._latencySmoothed * 0.6 + shown * 0.4;
+    if (
+      typeof this._latencySmoothed === "number" &&
+      !isNaN(this._latencySmoothed)
+    ) {
+      const nextText = `${l.estimated ? "~" : ""}${this._latencySmoothed.toFixed(1)}ms`;
+      if (this._lastState.latText !== nextText) {
+        this._lastState.latText = nextText;
+        latencyVal.textContent = nextText;
+      }
+      const warm = this._latencySmoothed > 20;
+      const hot = this._latencySmoothed > 50;
+      if (latencyPill) {
+        if (this._lastState.latWarm !== warm) {
+          this._lastState.latWarm = warm;
+          latencyPill.classList.toggle("latency-warm", warm);
+        }
+        if (this._lastState.latHot !== hot) {
+          this._lastState.latHot = hot;
+          latencyPill.classList.toggle("latency-hot", hot);
+        }
+      }
+    }
+  }
+
   startVuMonitor() {
     if (rustBridge.enabled) return;
     if (this._vuRunning) return;
     this._vuRunning = true;
 
-    const latencyVal = document.getElementById("hud-latency-val");
-    const latencyPill = document.getElementById("hud-latency-pill");
     let lastUpdate = 0;
 
     const updateFrame = (now) => {
       if (!this._vuRunning) return;
 
-      // Throttle to ~10Hz, matching the original setInterval(100) cadence.
-      // requestAnimationFrame lets the tab pause the loop when backgrounded
-      // instead of burning CPU for a hidden HUD.
-      if (now - lastUpdate >= 100) {
+      // PF-1: Low-frequency 2Hz fallback (500ms), skipped when hidden, diff-only DOM writes.
+      if (
+        !(typeof document !== "undefined" && document.hidden) &&
+        now - lastUpdate >= 500
+      ) {
         lastUpdate = now;
-        const l = audioCore.measureLatency();
-        const shown = l.measuredMs || l.reportedMs;
-        if (shown) {
-          this._latencySmoothed =
-            this._latencySmoothed === null
-              ? shown
-              : this._latencySmoothed * 0.6 + shown * 0.4;
-          if (
-            latencyVal &&
-            typeof this._latencySmoothed === "number" &&
-            !isNaN(this._latencySmoothed)
-          ) {
-            latencyVal.innerText = `${l.estimated ? "~" : ""}${this._latencySmoothed.toFixed(1)}ms`;
-            latencyPill?.classList.toggle(
-              "latency-warm",
-              this._latencySmoothed > 20,
-            );
-            latencyPill?.classList.toggle(
-              "latency-hot",
-              this._latencySmoothed > 50,
-            );
-          }
-        }
+        this._paintLatencyPill(audioCore.measureLatency());
       }
       this.vuAnimationId = requestAnimationFrame(updateFrame);
     };
@@ -1875,7 +2001,87 @@ export class GigHudUI {
     }
   }
 
-  _renderLatencyPopover(l, smoothed) {
+  _updateLatencyPopoverInPlace(pop, l, smoothed) {
+    const shown =
+      typeof l.measuredMs === "number"
+        ? l.measuredMs
+        : typeof l.reportedMs === "number"
+          ? l.reportedMs
+          : null;
+    const primary =
+      typeof smoothed === "number" && !isNaN(smoothed)
+        ? `${smoothed.toFixed(1)}ms`
+        : typeof shown === "number" && !isNaN(shown)
+          ? `${shown.toFixed(1)}ms`
+          : "—";
+    const bufferMs =
+      typeof l.baseMs === "number" && !isNaN(l.baseMs) ? l.baseMs : 0;
+    const sampleRate =
+      typeof l.sampleRate === "number" && l.sampleRate > 0
+        ? l.sampleRate
+        : 48000;
+    const bufferSamples = bufferMs
+      ? Math.round((bufferMs / 1000) * sampleRate)
+      : 0;
+    const measuredFrames = l.measuredFrames || bufferSamples;
+    const stalled = typeof l.lockMs === "number" && Math.abs(l.lockMs) > 50;
+    const currentProf = l.profile || "balanced";
+    const recom = l.recommendedProfile;
+
+    pop.querySelectorAll(".latency-prof-btn").forEach((btn) => {
+      const isAct = btn.getAttribute("data-profile") === currentProf;
+      if (btn.classList.contains("active") !== isAct) {
+        btn.classList.toggle("active", isAct);
+      }
+    });
+
+    const metricValues = [
+      l.profileLabel || "Balanced Studio",
+      `${(typeof l.measuredMs === "number" && !isNaN(l.measuredMs) ? l.measuredMs : 7.6).toFixed(1)} ms${l.estimated ? " (browser est.)" : ""}`,
+      primary,
+      `${(typeof l.baseMs === "number" && !isNaN(l.baseMs) ? l.baseMs : 2.6).toFixed(1)} ms (${bufferSamples} samples @ ${(sampleRate / 1000).toFixed(1)} kHz)`,
+      measuredFrames > 0 ? `${measuredFrames} frames` : "—",
+      typeof l.lockMs === "number" && !isNaN(l.lockMs)
+        ? `${l.lockMs.toFixed(1)} ms`
+        : "—",
+      l.state || "running",
+    ];
+    const rowsContainer = pop.querySelector("#latency-pop-metrics");
+    if (rowsContainer) {
+      const valEls = rowsContainer.querySelectorAll(".latency-pop-val");
+      metricValues.forEach((val, idx) => {
+        if (valEls[idx] && valEls[idx].textContent !== val) {
+          valEls[idx].textContent = val;
+        }
+      });
+    }
+
+    const recoEl = pop.querySelector("#latency-pop-reco");
+    if (recoEl && recom) {
+      recoEl.classList.toggle("reco-active", !!recom.isActive);
+      const nextReco = recom.isActive
+        ? "✔ Negotiated buffer matches this profile."
+        : `💡 Device negotiated ${measuredFrames} frames — closest: ${recom.label}.`;
+      if (recoEl.textContent !== nextReco) recoEl.textContent = nextReco;
+    }
+
+    const tipEl = pop.querySelector("#latency-pop-tip-text");
+    if (tipEl) {
+      const nextTip = stalled
+        ? "⚠️ Audio clock stalled — play a note to re-lock."
+        : l.pendingRestart
+          ? "🔄 Saved — buffer profile applies on next launch (no audio restart needed)."
+          : "🔹 Real latency = base buffer + OS output buffer.";
+      if (tipEl.textContent !== nextTip) tipEl.textContent = nextTip;
+    }
+  }
+
+  _renderLatencyPopover(l, smoothed, forceRebuild = false) {
+    const existingPop = document.getElementById("hud-latency-popover");
+    if (existingPop && !forceRebuild) {
+      this._updateLatencyPopoverInPlace(existingPop, l, smoothed);
+      return;
+    }
     this._closeLatencyPopover();
 
     const pill = document.getElementById("hud-latency-pill");
@@ -2055,10 +2261,10 @@ export class GigHudUI {
               </button>
             </div>
           </div>
-          <div class="latency-pop-body">${rows}</div>
+          <div class="latency-pop-body" id="latency-pop-metrics">${rows}</div>
           ${
             recom
-              ? `<div class="latency-pop-reco ${recom.isActive ? "reco-active" : ""}">
+              ? `<div class="latency-pop-reco ${recom.isActive ? "reco-active" : ""}" id="latency-pop-reco">
                   ${
                     recom.isActive
                       ? "✔ Negotiated buffer matches this profile."
@@ -2068,7 +2274,7 @@ export class GigHudUI {
               : ""
           }
           <div class="latency-pop-tip">
-            <span>${
+            <span id="latency-pop-tip-text">${
               stalled
                 ? "⚠️ Audio clock stalled — play a note to re-lock."
                 : l.pendingRestart
@@ -2313,7 +2519,7 @@ export class GigHudUI {
         await audioCore.outputBridge.retryEnable();
         if (!pop.isConnected) return;
         const newL = audioCore.measureLatency();
-        this._renderLatencyPopover(newL, this._latencySmoothed);
+        this._renderLatencyPopover(newL, this._latencySmoothed, true);
       });
     pop
       .querySelector("#latency-btn-native-disable")
@@ -2321,7 +2527,7 @@ export class GigHudUI {
         e.stopPropagation();
         audioCore.outputBridge.disable();
         const newL = audioCore.measureLatency();
-        this._renderLatencyPopover(newL, this._latencySmoothed);
+        this._renderLatencyPopover(newL, this._latencySmoothed, true);
       });
 
     // Sample cache maintenance: live usage readout + full IndexedDB wipe.
