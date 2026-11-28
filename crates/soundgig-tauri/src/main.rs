@@ -11,7 +11,7 @@ use soundgig_host::bank_cache::BankCache;
 use soundgig_host::midi_io::MidiManager;
 use soundgig_host::settings::AppSettings;
 use soundgig_host::triton_db::{
-    build_va_config, instrument_trim_gain, resolve_bank_id, TritonDatabase,
+    build_va_config, instrument_trim_gain, resolve_bank_id_checked, TritonDatabase,
 };
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -449,26 +449,31 @@ impl AppBackend {
                 source = LayerSource::Va(va);
             }
 
-            // 2. Otherwise resolve PCM `.sgig` bank
+            // 2. Otherwise resolve PCM `.sgig` bank strictly (never silently fall back to an unrelated bank)
             if matches!(source, LayerSource::None) {
                 if let Some(inst) = lp.inst.as_deref() {
-                    if let Some(bank_id) = resolve_bank_id(inst, available.iter().copied()) {
-                        trim = instrument_trim_gain(&bank_id);
-                        if let Some(loaded) = self.cache.get_cached(&bank_id) {
-                            source = LayerSource::Bank(loaded);
-                        } else {
-                            needed_banks.push(bank_id);
-                            // Instant warm fallback VA only if the bank isn't in RAM yet (rare <15ms window)
-                            source = LayerSource::Va(VaPatchConfig {
-                                osc1: VaWaveform::Triangle,
-                                osc2: VaWaveform::Sine,
-                                gain1: 0.4,
-                                gain2: 0.25,
-                                cutoff_hz: 4200.0,
-                                attack_s: 0.005,
-                                release_s: 0.35,
-                                ..VaPatchConfig::from_waveform(VaWaveform::Triangle)
-                            });
+                    match resolve_bank_id_checked(inst, available.iter().copied()) {
+                        Ok(bank_id) => {
+                            trim = instrument_trim_gain(&bank_id);
+                            if let Some(loaded) = self.cache.get_cached(&bank_id) {
+                                source = LayerSource::Bank(loaded);
+                            } else {
+                                needed_banks.push(bank_id);
+                                // Instant warm fallback VA only if the bank isn't in RAM yet (rare <15ms window)
+                                source = LayerSource::Va(VaPatchConfig {
+                                    osc1: VaWaveform::Triangle,
+                                    osc2: VaWaveform::Sine,
+                                    gain1: 0.4,
+                                    gain2: 0.25,
+                                    cutoff_hz: 4200.0,
+                                    attack_s: 0.005,
+                                    release_s: 0.35,
+                                    ..VaPatchConfig::from_waveform(VaWaveform::Triangle)
+                                });
+                            }
+                        }
+                        Err(err) => {
+                            log::warn!("{err}");
                         }
                     }
                 }
@@ -596,8 +601,12 @@ fn sg_play_bank_note(
     let handle = eng.handle();
     let b = backend.lock().map_err(|e| e.to_string())?;
     let available: Vec<&str> = b.cache.entries.iter().map(|e| e.id.as_str()).collect();
-    let Some(bid) = resolve_bank_id(&inst, available.iter().copied()) else {
-        return Ok(());
+    let bid = match resolve_bank_id_checked(&inst, available.iter().copied()) {
+        Ok(id) => id,
+        Err(err) => {
+            log::warn!("{err}");
+            return Err(err.to_string());
+        }
     };
     let eff_gain = (gain * instrument_trim_gain(&bid)).clamp(0.05, 2.2);
     let safe_note = note.min(127);
@@ -739,7 +748,7 @@ fn sg_telemetry(
     if b.last_midi_scan.elapsed() >= Duration::from_secs(2) {
         b.last_midi_scan = Instant::now();
         let pref = b.settings.selected_midi.clone();
-        b.midi.check_hotplug(pref.as_deref(), handle.clone());
+        b.midi.check_hotplug(pref.as_deref());
     }
 
     let audio_device = b.audio.device_name.clone();
@@ -870,7 +879,8 @@ fn sg_set_audio_device(
 
     // Re-attach MIDI input + restore active patch, FX, master gain, drone, perf, and active WAV recorder
     let midi_pref = b.settings.selected_midi.clone();
-    b.midi = MidiManager::connect(midi_pref.as_deref(), new_handle.clone());
+    b.midi
+        .reconnect_with_engine(midi_pref.as_deref(), new_handle.clone());
     let patch = b
         .last_patch
         .clone()
@@ -897,13 +907,17 @@ fn sg_set_audio_device(
 #[tauri::command]
 fn sg_set_midi_device(
     port: Option<String>,
-    eng: State<'_, EngineState>,
+    _eng: State<'_, EngineState>,
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<String, String> {
     let mut b = backend.lock().map_err(|e| e.to_string())?;
     let pref = port.as_deref().filter(|s| !s.is_empty());
-    b.midi = MidiManager::connect(pref, eng.handle());
-    b.settings.selected_midi = Some(b.midi.connected_name.clone());
+    b.midi.reconnect(pref);
+    b.settings.selected_midi = if b.midi.is_connected() {
+        Some(b.midi.connected_name.clone())
+    } else {
+        pref.map(|s| s.to_string())
+    };
     b.settings.save();
     Ok(b.midi.connected_name.clone())
 }

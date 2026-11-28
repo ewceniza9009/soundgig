@@ -9,7 +9,7 @@ use crate::sgig::LoadedBank;
 use crate::tonic_drone::TonicDrone;
 use crate::voice::{allocate_voice, VaPatchConfig, VaWaveform, Voice, MAX_VOICES};
 use rtrb::{Consumer, Producer, RingBuffer};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 pub const MAX_LAYERS: usize = 8;
@@ -101,6 +101,9 @@ pub enum EngineCommand {
     Expression(f32),
     FilterCutoffScale(f32),
     PitchBend { semitones: f32 },
+    PolyAftertouch { note: u8, pressure: u8 },
+    ChannelPressure { pressure: u8 },
+    ProgramChange { program: u8 },
     SwapPatch(Box<PatchState>),
     SetFx(FxConfig),
     SetLayerVolume { layer_idx: usize, volume: f32 },
@@ -149,7 +152,7 @@ pub enum DeferredDrop {
     MediaPcm(Arc<Vec<f32>>),
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct TelemetryAtomic {
     pub active_voices: AtomicUsize,
     pub peak_l_bits: AtomicU32,
@@ -164,6 +167,30 @@ pub struct TelemetryAtomic {
     pub held_notes_hi: AtomicU64,
     pub dropped_commands: AtomicU64,
     pub rt_gc_drops: AtomicU64,
+    pub midi_program: AtomicI32,
+    pub channel_pressure_bits: AtomicU32,
+}
+
+impl Default for TelemetryAtomic {
+    fn default() -> Self {
+        Self {
+            active_voices: AtomicUsize::new(0),
+            peak_l_bits: AtomicU32::new(0),
+            peak_r_bits: AtomicU32::new(0),
+            last_render_us: AtomicU32::new(0),
+            looper_state: std::sync::atomic::AtomicU8::new(0),
+            looper_pos_bits: AtomicU32::new(0),
+            media_playing: AtomicBool::new(false),
+            media_pos_frames: AtomicU32::new(0),
+            media_total_frames: AtomicU32::new(0),
+            held_notes_lo: AtomicU64::new(0),
+            held_notes_hi: AtomicU64::new(0),
+            dropped_commands: AtomicU64::new(0),
+            rt_gc_drops: AtomicU64::new(0),
+            midi_program: AtomicI32::new(-1),
+            channel_pressure_bits: AtomicU32::new(0),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -181,6 +208,8 @@ pub struct TelemetrySnapshot {
     pub held_notes_hi: u64,
     pub dropped_commands: u64,
     pub rt_gc_drops: u64,
+    pub midi_program: i32,
+    pub channel_pressure: f32,
 }
 
 impl TelemetrySnapshot {
@@ -210,6 +239,8 @@ impl TelemetryAtomic {
             held_notes_hi: self.held_notes_hi.load(Ordering::Relaxed),
             dropped_commands: self.dropped_commands.load(Ordering::Relaxed),
             rt_gc_drops: self.rt_gc_drops.load(Ordering::Relaxed),
+            midi_program: self.midi_program.load(Ordering::Relaxed),
+            channel_pressure: f32::from_bits(self.channel_pressure_bits.load(Ordering::Relaxed)),
         }
     }
 }
@@ -217,11 +248,49 @@ impl TelemetryAtomic {
 #[derive(Clone)]
 pub struct EngineHandle {
     tx: Arc<std::sync::Mutex<Producer<EngineCommand>>>,
+    midi_tx: Arc<std::sync::Mutex<Option<Producer<EngineCommand>>>>,
     garbage_rx: Arc<std::sync::Mutex<Consumer<DeferredDrop>>>,
     pub telemetry: Arc<TelemetryAtomic>,
 }
 
 impl EngineHandle {
+    /// Checks out the dedicated lock-free SPSC MIDI command producer for the hardware MIDI thread.
+    /// Return it via `return_midi_tx` when disconnecting or reconnecting MIDI.
+    pub fn try_take_midi_tx(&self) -> Option<Producer<EngineCommand>> {
+        self.midi_tx.lock().ok()?.take()
+    }
+
+    /// Returns the dedicated lock-free SPSC MIDI producer back to the engine handle.
+    pub fn return_midi_tx(&self, tx: Producer<EngineCommand>) {
+        if let Ok(mut slot) = self.midi_tx.lock() {
+            *slot = Some(tx);
+        }
+    }
+
+    /// Weak reference to the MIDI producer slot so a failed `connect()` on the control thread
+    /// can return the producer on drop without keeping an owning `Arc<EngineHandle>` inside the callback.
+    pub fn midi_tx_return_slot(
+        &self,
+    ) -> std::sync::Weak<std::sync::Mutex<Option<Producer<EngineCommand>>>> {
+        Arc::downgrade(&self.midi_tx)
+    }
+
+    /// Non-blocking command send that never drains deferred drops (safe fallback when
+    /// calling from a non-control thread without the dedicated SPSC MIDI producer).
+    pub fn try_send_no_gc(&self, cmd: EngineCommand) {
+        if let Ok(mut guard) = self.tx.try_lock() {
+            if guard.push(cmd).is_err() {
+                self.telemetry
+                    .dropped_commands
+                    .fetch_add(1, Ordering::Relaxed);
+            }
+        } else {
+            self.telemetry
+                .dropped_commands
+                .fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
     /// Drains heap-owning values retired on the audio thread so `free()` happens off-thread.
     pub fn drain_garbage(&self) {
         if let Ok(mut rx) = self.garbage_rx.try_lock() {
@@ -278,6 +347,25 @@ impl EngineHandle {
 
     pub fn pitch_bend(&self, semitones: f32) {
         self.send(EngineCommand::PitchBend { semitones });
+    }
+
+    pub fn poly_aftertouch(&self, note: u8, pressure: u8) {
+        self.send(EngineCommand::PolyAftertouch {
+            note: note & 0x7F,
+            pressure: pressure & 0x7F,
+        });
+    }
+
+    pub fn channel_pressure(&self, pressure: u8) {
+        self.send(EngineCommand::ChannelPressure {
+            pressure: pressure & 0x7F,
+        });
+    }
+
+    pub fn program_change(&self, program: u8) {
+        self.send(EngineCommand::ProgramChange {
+            program: program & 0x7F,
+        });
     }
 
     pub fn swap_patch(&self, patch: PatchState) {
@@ -453,6 +541,7 @@ impl MediaPlayerState {
 pub struct Engine {
     sample_rate: f32,
     rx: Consumer<EngineCommand>,
+    midi_rx: Consumer<EngineCommand>,
     garbage_tx: Producer<DeferredDrop>,
     /// Preallocated spill buffer so `defer_drop` never allocates or drops on the RT thread
     /// even if the host pauses draining `garbage_rx` temporarily.
@@ -465,6 +554,8 @@ pub struct Engine {
     sostenuto_down: bool,
     soft_pedal_down: bool,
     mod_wheel: f32,
+    channel_pressure: f32,
+    midi_program: i32,
     mod_lfo_phase: f32,
     expression: f32,
     expression_smooth: f32,
@@ -493,11 +584,13 @@ pub struct Engine {
 impl Engine {
     pub fn new(sample_rate: f32) -> (Self, EngineHandle) {
         let (tx, rx) = RingBuffer::new(2048);
+        let (midi_tx, midi_rx) = RingBuffer::new(1024);
         let (garbage_tx, garbage_rx) = RingBuffer::new(2048);
         let telemetry = Arc::new(TelemetryAtomic::default());
         let engine = Self {
             sample_rate,
             rx,
+            midi_rx,
             garbage_tx,
             overflow_gc: Vec::with_capacity(256),
             telemetry: Arc::clone(&telemetry),
@@ -508,6 +601,8 @@ impl Engine {
             sostenuto_down: false,
             soft_pedal_down: false,
             mod_wheel: 0.0,
+            channel_pressure: 0.0,
+            midi_program: -1,
             mod_lfo_phase: 0.0,
             expression: 1.0,
             expression_smooth: 1.0,
@@ -534,6 +629,7 @@ impl Engine {
         };
         let handle = EngineHandle {
             tx: Arc::new(std::sync::Mutex::new(tx)),
+            midi_tx: Arc::new(std::sync::Mutex::new(Some(midi_tx))),
             garbage_rx: Arc::new(std::sync::Mutex::new(garbage_rx)),
             telemetry,
         };
@@ -567,6 +663,9 @@ impl Engine {
     /// Real-time audio render callback. Zero heap allocations, zero locks.
     pub fn render(&mut self, output_interleaved: &mut [f32]) {
         self.flush_overflow_gc();
+        while let Ok(cmd) = self.midi_rx.pop() {
+            self.handle_command(cmd);
+        }
         while let Ok(cmd) = self.rx.pop() {
             self.handle_command(cmd);
         }
@@ -586,9 +685,10 @@ impl Engine {
 
         let pb_ratio = 2.0_f64.powf(self.pitch_bend_semitones as f64 / 12.0);
         let mut fx = self.patch.fx;
-        // Mod Wheel (CC1) adds subtle vibrato + chorus shimmer without overwriting patch preset
-        if self.mod_wheel > 0.01 {
-            fx.chorus_mix = (fx.chorus_mix + self.mod_wheel * 0.35).clamp(0.0, 1.0);
+        // Mod Wheel (CC1) + Aftertouch/Channel Pressure add subtle vibrato + chorus shimmer
+        let mod_depth = (self.mod_wheel + self.channel_pressure * 0.55).clamp(0.0, 1.0);
+        if mod_depth > 0.01 {
+            fx.chorus_mix = (fx.chorus_mix + mod_depth * 0.35).clamp(0.0, 1.0);
         }
         let target_expr = self.expression * if self.soft_pedal_down { 0.72 } else { 1.0 };
 
@@ -631,10 +731,10 @@ impl Engine {
         for frame in output_interleaved.as_chunks_mut::<2>().0 {
             self.expression_smooth += (target_expr - self.expression_smooth) * 0.004;
             let expr_g = self.expression_smooth;
-            let mod_vib_mul = if self.mod_wheel > 0.01 {
+            let mod_vib_mul = if mod_depth > 0.01 {
                 self.mod_lfo_phase = (self.mod_lfo_phase + vib_inc) % 1.0;
-                // Up to +/- 28 cents musical vibrato at full mod wheel
-                let vib = (self.mod_lfo_phase * std::f32::consts::TAU).sin() * self.mod_wheel * 0.016;
+                // Up to +/- 28 cents musical vibrato at full mod wheel / aftertouch
+                let vib = (self.mod_lfo_phase * std::f32::consts::TAU).sin() * mod_depth * 0.016;
                 1.0 + vib as f64
             } else {
                 1.0
@@ -742,6 +842,12 @@ impl Engine {
         self.telemetry
             .media_total_frames
             .store(self.media.total_frames as u32, Ordering::Relaxed);
+        self.telemetry
+            .midi_program
+            .store(self.midi_program, Ordering::Relaxed);
+        self.telemetry
+            .channel_pressure_bits
+            .store(self.channel_pressure.to_bits(), Ordering::Relaxed);
     }
 
     fn handle_command(&mut self, cmd: EngineCommand) {
@@ -778,6 +884,15 @@ impl Engine {
             }
             EngineCommand::PitchBend { semitones } => {
                 self.pitch_bend_semitones = semitones.clamp(-12.0, 12.0);
+            }
+            EngineCommand::PolyAftertouch { note: _, pressure } => {
+                self.channel_pressure = (pressure.min(127) as f32) / 127.0;
+            }
+            EngineCommand::ChannelPressure { pressure } => {
+                self.channel_pressure = (pressure.min(127) as f32) / 127.0;
+            }
+            EngineCommand::ProgramChange { program } => {
+                self.midi_program = (program & 0x7F) as i32;
             }
             EngineCommand::SwapPatch(new_patch) => {
                 // Patch Remain: increment generation, old held/pedal notes keep ringing

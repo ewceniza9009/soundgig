@@ -4,8 +4,9 @@
 //! surfaces scan/load errors cleanly, and uses lock-free atomics for RAM telemetry.
 
 use soundgig_core::{
-    encode_pcm16, load_sgig_file, write_sgig_file, BankMeta, DecodedSample, LoadedBank,
-    SampleCodec, SampleEntryMeta,
+    encode_pcm16, load_sgig_file, resample_linear_interleaved, write_sgig_file, BankMeta,
+    DecodedSample, LoadedBank, SampleCodec, SampleEntryMeta, CANONICAL_BANK_SAMPLE_RATE,
+    MAX_SAMPLE_RATE, MIN_SAMPLE_RATE,
 };
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -378,7 +379,10 @@ impl BankCache {
     }
 
     /// Convert a decoded user audio file (WAV/FLAC/MP3/OGG) into a lossless `.sgig` bank,
-    /// save it to `banks_dir`, register it immediately in RAM cache, and return `(bank_id, display_name)`.
+    /// enforcing the single SoundGig sample-rate & payload alignment policy (resampling valid
+    /// sources deterministically to `CANONICAL_BANK_SAMPLE_RATE` = 48 kHz and rejecting
+    /// unsupported rates or misaligned PCM buffers), save it to `banks_dir`, register it
+    /// immediately in RAM cache, and return `(bank_id, display_name)`.
     pub fn import_pcm_as_bank(
         &mut self,
         raw_name: &str,
@@ -387,11 +391,40 @@ impl BankCache {
         sample_rate: u32,
         root_note: u8,
     ) -> Result<(String, String), String> {
-        let ch = channels.clamp(1, 2);
-        let frames = pcm.len() / ch;
-        if frames < 16 {
+        if channels == 0 || channels > 2 {
+            return Err(format!(
+                "Unsupported channel count {channels} for '{raw_name}' (expected 1 or 2)"
+            ));
+        }
+        if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&sample_rate) {
+            return Err(format!(
+                "Unsupported sample rate {sample_rate} Hz for '{raw_name}' (supported: {MIN_SAMPLE_RATE}..={MAX_SAMPLE_RATE} Hz)"
+            ));
+        }
+        if !pcm.len().is_multiple_of(channels) {
+            return Err(format!(
+                "Misaligned PCM buffer for '{raw_name}': {} samples is not divisible by {channels} channels",
+                pcm.len()
+            ));
+        }
+        let src_frames = pcm.len() / channels;
+        if src_frames < 16 {
             return Err("Sample too short to import".into());
         }
+
+        // Single canonical sample-rate policy: resample valid non-48 kHz imports deterministically
+        // to 48,000 Hz so every imported bank has consistent pitch & frame accounting.
+        let target_rate = CANONICAL_BANK_SAMPLE_RATE;
+        let normalized_pcm: Vec<f32> = if sample_rate == target_rate {
+            (*pcm).clone()
+        } else {
+            resample_linear_interleaved(&pcm, channels, sample_rate, target_rate)?
+        };
+        let frames = normalized_pcm.len() / channels;
+        if frames < 16 {
+            return Err("Resampled audio too short to import".into());
+        }
+
         let slug: String = raw_name
             .to_lowercase()
             .chars()
@@ -405,6 +438,7 @@ impl BankCache {
         let display_name = format!("User: {}", raw_name.trim());
         let sgig_path = self.banks_dir.join(format!("{id}.sgig"));
 
+        let payload = encode_pcm16(&normalized_pcm);
         let entry_meta = SampleEntryMeta {
             name: raw_name.to_string(),
             root_note,
@@ -412,14 +446,14 @@ impl BankCache {
             key_high: 127,
             vel_low: 1,
             vel_high: 127,
-            sample_rate: sample_rate.max(8000),
-            channels: ch as u16,
+            sample_rate: target_rate,
+            channels: channels as u16,
             frames: frames as u32,
             loop_start: None,
             loop_end: None,
             codec: SampleCodec::Pcm16,
             data_offset: 0,
-            data_len: 0,
+            data_len: payload.len() as u64,
         };
         let meta = BankMeta {
             id: id.clone(),
@@ -427,11 +461,10 @@ impl BankCache {
             category: "User".into(),
             samples: vec![entry_meta.clone()],
         };
-        let payload = encode_pcm16(&pcm);
         write_sgig_file(&sgig_path, &meta, &[payload])
             .map_err(|e| format!("Failed to write {}: {e}", sgig_path.display()))?;
 
-        let pcm_i16 = Arc::new(soundgig_core::f32_to_pcm16_vec(&pcm));
+        let pcm_i16 = Arc::new(soundgig_core::f32_to_pcm16_vec(&normalized_pcm));
         let loaded_bank = Arc::new(LoadedBank {
             meta,
             samples: vec![DecodedSample {
@@ -552,7 +585,41 @@ mod tests {
         let reloaded = load_sgig_file(&dir.join("user_warm_bell.sgig")).expect("reload sgig");
         assert_eq!(reloaded.samples.len(), 1);
         assert_eq!(reloaded.samples[0].meta.root_note, 60);
+        assert_eq!(reloaded.samples[0].meta.sample_rate, 48000);
         assert_eq!(reloaded.samples[0].meta.frames, frames as u32);
+
+        // 44.1 kHz import must deterministically resample to canonical 48 kHz
+        let frames_44k = 441usize;
+        let pcm_44k: Vec<f32> = (0..frames_44k * 2)
+            .map(|i| ((i as f32) * 0.08).sin() * 0.6)
+            .collect();
+        let (id44, _) = cache
+            .import_pcm_as_bank("Warm Bell 44k", Arc::new(pcm_44k), 2, 44_100, 60)
+            .expect("44.1 kHz import should resample deterministically");
+        let reloaded_44 = load_sgig_file(&dir.join(format!("{id44}.sgig"))).expect("reload 44k");
+        assert_eq!(reloaded_44.samples[0].meta.sample_rate, 48_000);
+        assert_eq!(reloaded_44.samples[0].meta.frames, 480);
+
+        // Unsupported sample rates (< 8000 or > 384000) must be rejected explicitly
+        let err_low = cache.import_pcm_as_bank("Too Low", Arc::new(vec![0.1; 64]), 1, 4_000, 60);
+        assert!(err_low.is_err(), "4 kHz import must be rejected");
+        let err_high =
+            cache.import_pcm_as_bank("Too High", Arc::new(vec![0.1; 64]), 1, 500_000, 60);
+        assert!(err_high.is_err(), "500 kHz import must be rejected");
+
+        // Misaligned stereo PCM (odd sample count) must be rejected explicitly
+        let err_misaligned =
+            cache.import_pcm_as_bank("Misaligned", Arc::new(vec![0.1; 65]), 2, 48_000, 60);
+        assert!(err_misaligned.is_err(), "Misaligned stereo PCM must be rejected");
+
+        // Unsupported channel count (0 or 3) must be rejected explicitly
+        assert!(cache
+            .import_pcm_as_bank("Bad Ch 0", Arc::new(vec![0.1; 64]), 0, 48_000, 60)
+            .is_err());
+        assert!(cache
+            .import_pcm_as_bank("Bad Ch 3", Arc::new(vec![0.1; 96]), 3, 48_000, 60)
+            .is_err());
+
         let _ = fs::remove_dir_all(&dir);
     }
 }

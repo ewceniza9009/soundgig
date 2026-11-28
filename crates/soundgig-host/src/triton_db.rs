@@ -1097,26 +1097,56 @@ pub fn instrument_trim_gain(bank_id: &str) -> f32 {
     0.88
 }
 
-/// Strict resolver (returns `None` on unknown IDs; used by unit tests to catch unmapped instruments).
+/// Typed error returned when an instrument/bank hint cannot be resolved to any known bank.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BankResolutionError {
+    pub requested: String,
+}
+
+impl std::fmt::Display for BankResolutionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "no matching bank for requested instrument '{}'", self.requested)
+    }
+}
+
+impl std::error::Error for BankResolutionError {}
+
+/// Strict resolver returning a typed `BankResolutionError` when an instrument name
+/// matches no direct bank ID or curated alias. Never guesses or falls back to an unrelated bank.
+pub fn resolve_bank_id_checked<'a>(
+    inst: &str,
+    available_ids: impl Iterator<Item = &'a str>,
+) -> Result<String, BankResolutionError> {
+    let all: Vec<&str> = available_ids.collect();
+    resolve_bank_id_inner(inst, &all).ok_or_else(|| BankResolutionError {
+        requested: inst.to_string(),
+    })
+}
+
+/// Strict resolver (returns `None` on unknown IDs; never guesses or falls back to unrelated banks).
 pub fn resolve_bank_id_strict<'a>(
     inst: &str,
     available_ids: impl Iterator<Item = &'a str>,
 ) -> Option<String> {
     let all: Vec<&str> = available_ids.collect();
-    resolve_bank_id_inner(inst, &all, false)
+    resolve_bank_id_inner(inst, &all)
 }
 
-/// Map a Triton/Combi instrument name or category to an available `.sgig` bank id (with non-silent fallback).
+/// Production bank resolver: strictly resolves exact bank IDs, known prefixes (`sf_`, `bank_`,
+/// `abletunes_`, `korg_`), and explicitly curated aliases. Unknown names return `None` instead
+/// of falling back to an unrelated bank.
 pub fn resolve_bank_id<'a>(
     inst: &str,
     available_ids: impl Iterator<Item = &'a str>,
 ) -> Option<String> {
-    let all: Vec<&str> = available_ids.collect();
-    resolve_bank_id_inner(inst, &all, true)
+    resolve_bank_id_strict(inst, available_ids)
 }
 
-fn resolve_bank_id_inner(inst: &str, all: &[&str], allow_fallback: bool) -> Option<String> {
-    let lower = inst.to_lowercase();
+fn resolve_bank_id_inner(inst: &str, all: &[&str]) -> Option<String> {
+    let lower = inst.trim().to_lowercase();
+    if lower.is_empty() {
+        return None;
+    }
     let candidates = [
         lower.clone(),
         format!("sf_{lower}"),
@@ -1302,70 +1332,7 @@ fn resolve_bank_id_inner(inst: &str, all: &[&str], allow_fallback: bool) -> Opti
         }
     }
 
-    // Prefix / family aliases
-    let alias = if lower.starts_with("animal_") {
-        "animal_garrix_pluck"
-    } else if lower.starts_with("bloom_") {
-        "bloom_closer_lead"
-    } else if lower.contains("piano") && lower.contains("fm") {
-        "abletunes_fm_piano"
-    } else if lower.contains("upright") {
-        "abletunes_upright_piano"
-    } else if lower.contains("grand") || lower == "piano16" || lower.contains("piano") {
-        "sf_acoustic_grand_piano"
-    } else if lower.contains("ep")
-        || lower.contains("rhodes")
-        || lower.contains("roads")
-        || lower.contains("tine")
-    {
-        "sf_electric_piano_1"
-    } else if lower.contains("organ") || lower.contains("b3") || lower.contains("rotary") {
-        "sf_rock_organ"
-    } else if lower.contains("warm_pad") || lower.contains("universe") || lower.contains("pad") {
-        "sf_roland_sc55_warm_pad"
-    } else if lower.contains("string") {
-        "sf_string_ensemble_1"
-    } else if lower.contains("brass") {
-        "sf_brass_section"
-    } else if lower.contains("sax") {
-        "sf_alto_sax"
-    } else if lower.contains("nylon") {
-        "sf_acoustic_guitar_nylon"
-    } else if lower.contains("guitar") {
-        "sf_electric_guitar_clean"
-    } else if lower.contains("bass") {
-        "sf_acoustic_bass"
-    } else if lower.contains("bell") || lower.contains("vibe") || lower.contains("chime") || lower.contains("kalimba") {
-        "sf_vibraphone"
-    } else if lower.contains("flute") || lower.contains("whistle") || lower.contains("ocarina") {
-        "sf_flute"
-    } else if lower.contains("choir") || lower.contains("vox") || lower.contains("ooh") {
-        "sf_choir_aahs"
-    } else if lower.contains("drum") || lower.contains("kick") || lower.contains("snare") || lower.contains("perc") || lower.contains("taiko") {
-        "bank_mth_std1"
-    } else if lower.contains("horn") || lower.contains("trumpet") || lower.contains("trombone") {
-        "sf_brass_section"
-    } else if lower.contains("fx") || lower.contains("siren") || lower.contains("laser") || lower.contains("boom") {
-        "sf_fx_boom_r"
-    } else if lower.contains("lead") || lower.contains("saw") || lower.contains("synth") {
-        "sf_x5d_layersynth"
-    } else if allow_fallback {
-        "sf_acoustic_grand_piano"
-    } else {
-        ""
-    };
-    if !alias.is_empty() {
-        if let Some(&hit) = all.iter().find(|&&id| id == alias) {
-            return Some(hit.to_string());
-        }
-    }
-    if !allow_fallback {
-        return None;
-    }
-    all.iter()
-        .find(|&&id| id == "sf_acoustic_grand_piano")
-        .or_else(|| all.first())
-        .map(|&s| s.to_string())
+    None
 }
 
 #[cfg(test)]
@@ -1538,5 +1505,25 @@ mod tests {
             resolve_bank_id(bass.resolved_inst.as_deref().unwrap(), available.iter().map(|s| s.as_str())).as_deref(),
             Some("sf_acoustic_bass")
         );
+
+        // Strict production resolver must NEVER guess via substrings or fall back to piano/first bank
+        for bogus in [
+            "",
+            "   ",
+            "totally_unknown_bank_xyz",
+            "fake_grand_piano_never_existed",
+            "my_custom_synth_lead_999",
+            "unknown_drum_kit_404",
+            "mystery_organ_b3_bogus",
+        ] {
+            assert!(
+                resolve_bank_id(bogus, available.iter().map(|s| s.as_str())).is_none(),
+                "Production resolver must not guess a bank for '{bogus}'"
+            );
+            let err = resolve_bank_id_checked(bogus, available.iter().map(|s| s.as_str()))
+                .expect_err("Checked resolver must return BankResolutionError for unknown names");
+            assert_eq!(err.requested, bogus);
+            assert!(err.to_string().contains(bogus));
+        }
     }
 }

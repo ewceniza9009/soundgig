@@ -698,10 +698,14 @@ impl SoundGigApp {
     fn restart_audio(&mut self) {
         match start_audio_output(self.selected_output.as_deref(), self.buffer_frames) {
             Ok((out, eng)) => {
-                self.midi = Some(MidiManager::connect(
-                    self.selected_midi.as_deref(),
-                    eng.clone(),
-                ));
+                if let Some(ref mut midi) = self.midi {
+                    midi.reconnect_with_engine(self.selected_midi.as_deref(), eng.clone());
+                } else {
+                    self.midi = Some(MidiManager::connect(
+                        self.selected_midi.as_deref(),
+                        eng.clone(),
+                    ));
+                }
                 self.audio = Some(out);
                 self.engine = Some(eng);
                 self.audio_error = None;
@@ -1296,7 +1300,9 @@ impl eframe::App for SoundGigApp {
                     }
                     if let Some(p) = picked_midi {
                         self.selected_midi = Some(p);
-                        if let Some(ref eng) = self.engine {
+                        if let Some(ref mut midi) = self.midi {
+                            midi.reconnect(self.selected_midi.as_deref());
+                        } else if let Some(ref eng) = self.engine {
                             self.midi = Some(MidiManager::connect(
                                 self.selected_midi.as_deref(),
                                 eng.clone(),

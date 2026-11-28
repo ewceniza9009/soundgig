@@ -16,9 +16,12 @@ pub use engine::{
 };
 pub use looper::LooperState;
 pub use performance::{quantize_note_to_scale, ArpPattern, ScaleType, VelocityCurve};
+pub use rtrb;
 pub use sgig::{
-    encode_pcm16, f32_to_pcm16_vec, load_sgig_file, write_sgig_file, BankMeta, DecodedSample,
-    LoadedBank, SampleCodec, SampleEntryMeta,
+    encode_pcm16, expected_payload_bytes, f32_to_pcm16_vec, load_sgig_file,
+    resample_linear_interleaved, validate_sample_rate, write_sgig_file, BankMeta, DecodedSample,
+    LoadedBank, SampleCodec, SampleEntryMeta, SgigError, CANONICAL_BANK_SAMPLE_RATE,
+    MAX_SAMPLE_RATE, MIN_SAMPLE_RATE,
 };
 pub use voice::{VaPatchConfig, VaWaveform};
 
@@ -472,5 +475,132 @@ mod tests {
             "drain_garbage() must reclaim deferred voice PCM Arc off-thread"
         );
         assert_eq!(handle.telemetry.snapshot().rt_gc_drops, 0);
+    }
+
+    #[test]
+    fn sgig_writer_and_loader_reject_mismatches_and_tampered_offsets() {
+        use crate::sgig::{
+            encode_pcm16, load_sgig_file, resample_linear_interleaved, write_sgig_file, BankMeta,
+            SampleCodec, SampleEntryMeta, SgigError,
+        };
+        use std::io::Write;
+
+        let dir = std::env::temp_dir().join("soundgig_core_test_sgig_validation");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let make_entry = |name: &str, rate: u32, ch: u16, frames: u32| SampleEntryMeta {
+            name: name.into(),
+            root_note: 60,
+            key_low: 0,
+            key_high: 127,
+            vel_low: 1,
+            vel_high: 127,
+            sample_rate: rate,
+            channels: ch,
+            frames,
+            loop_start: None,
+            loop_end: None,
+            codec: SampleCodec::Pcm16,
+            data_offset: 0,
+            data_len: 0,
+        };
+
+        // 1. Header/payload count mismatch must fail with SampleCountMismatch and write no file
+        let p_mismatch = dir.join("count_mismatch.sgig");
+        let meta_two = BankMeta {
+            id: "mismatch".into(),
+            name: "Mismatch".into(),
+            category: "Test".into(),
+            samples: vec![make_entry("a", 48000, 1, 32), make_entry("b", 48000, 1, 32)],
+        };
+        let one_payload = vec![encode_pcm16(&[0.25_f32; 32])];
+        let err = write_sgig_file(&p_mismatch, &meta_two, &one_payload)
+            .expect_err("divergent header/payload count must be rejected");
+        assert!(matches!(
+            err,
+            SgigError::SampleCountMismatch {
+                expected_samples: 2,
+                actual_payloads: 1,
+                ..
+            }
+        ));
+        assert!(
+            !p_mismatch.exists(),
+            "failed validation must never write a partial .sgig file"
+        );
+
+        // 2. Payload byte-length mismatch must fail with PayloadLengthMismatch
+        let p_len = dir.join("len_mismatch.sgig");
+        let meta_one = BankMeta {
+            id: "len".into(),
+            name: "Len".into(),
+            category: "Test".into(),
+            samples: vec![make_entry("a", 48000, 2, 32)],
+        };
+        let wrong_payload = vec![encode_pcm16(&[0.1_f32; 32])]; // mono bytes for stereo header!
+        let err_len = write_sgig_file(&p_len, &meta_one, &wrong_payload)
+            .expect_err("payload byte-length mismatch must be rejected");
+        assert!(matches!(
+            err_len,
+            SgigError::PayloadLengthMismatch {
+                expected_bytes: 128,
+                actual_bytes: 64,
+                ..
+            }
+        ));
+
+        // 3. Unsupported sample rate must fail with UnsupportedSampleRate
+        let p_rate = dir.join("bad_rate.sgig");
+        let meta_rate = BankMeta {
+            id: "rate".into(),
+            name: "Rate".into(),
+            category: "Test".into(),
+            samples: vec![make_entry("a", 500_000, 1, 32)],
+        };
+        let err_rate = write_sgig_file(&p_rate, &meta_rate, &one_payload)
+            .expect_err("unsupported sample rate must be rejected");
+        assert!(matches!(
+            err_rate,
+            SgigError::UnsupportedSampleRate {
+                sample_rate: 500_000,
+                ..
+            }
+        ));
+
+        // 4. Loader rejects tampered payload offset (manually craft .sgig with bogus offset)
+        let p_tampered = dir.join("tampered_offset.sgig");
+        let mut tampered_entry = make_entry("a", 48000, 1, 16);
+        tampered_entry.data_offset = 12; // non-zero offset for first sample!
+        tampered_entry.data_len = 32;
+        let tampered_meta = BankMeta {
+            id: "tampered".into(),
+            name: "Tampered".into(),
+            category: "Test".into(),
+            samples: vec![tampered_entry],
+        };
+        let hdr = serde_json::to_vec(&tampered_meta).unwrap();
+        let mut f = std::fs::File::create(&p_tampered).unwrap();
+        f.write_all(crate::sgig::SGIG_MAGIC).unwrap();
+        f.write_all(&(hdr.len() as u32).to_le_bytes()).unwrap();
+        f.write_all(&hdr).unwrap();
+        f.write_all(&[0u8; 64]).unwrap();
+        drop(f);
+        let load_err =
+            load_sgig_file(&p_tampered).expect_err("loader must reject tampered offset");
+        assert!(
+            load_err.contains("offset"),
+            "expected offset error, got: {load_err}"
+        );
+
+        // 5. Linear resampler deterministic 44.1 kHz -> 48 kHz conversion
+        let pcm_44k: Vec<f32> = (0..441 * 2).map(|i| (i as f32 * 0.05).sin()).collect();
+        let resampled =
+            resample_linear_interleaved(&pcm_44k, 2, 44_100, 48_000).expect("resample 44.1->48");
+        assert_eq!(resampled.len(), 480 * 2);
+        assert!(resampled.iter().all(|s| s.is_finite()));
+        assert!(resample_linear_interleaved(&pcm_44k, 2, 4_000, 48_000).is_err());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

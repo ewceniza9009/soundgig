@@ -7,12 +7,324 @@
 //!   [12+H..] Concatenated sample payloads (IMA-ADPCM or PCM16 LE)
 
 use serde::{Deserialize, Serialize};
+use std::fmt;
 use std::fs::File;
 use std::io::{BufReader, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub const SGIG_MAGIC: &[u8; 8] = b"SGIG0001";
+pub const MIN_SAMPLE_RATE: u32 = 8_000;
+pub const MAX_SAMPLE_RATE: u32 = 384_000;
+pub const CANONICAL_BANK_SAMPLE_RATE: u32 = 48_000;
+pub const MAX_HEADER_BYTES: usize = 16 * 1024 * 1024;
+pub const MAX_SAMPLE_PAYLOAD_BYTES: u64 = 256 * 1024 * 1024;
+
+#[derive(Debug)]
+pub enum SgigError {
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    InvalidMagic {
+        path: PathBuf,
+    },
+    InvalidHeaderLen {
+        path: PathBuf,
+        len: usize,
+    },
+    HeaderJson {
+        path: PathBuf,
+        detail: String,
+    },
+    SampleCountMismatch {
+        path: PathBuf,
+        expected_samples: usize,
+        actual_payloads: usize,
+    },
+    InvalidChannels {
+        path: PathBuf,
+        sample: String,
+        channels: u16,
+    },
+    UnsupportedSampleRate {
+        path: PathBuf,
+        sample: String,
+        sample_rate: u32,
+        min: u32,
+        max: u32,
+    },
+    ZeroFrames {
+        path: PathBuf,
+        sample: String,
+    },
+    PayloadTooLarge {
+        path: PathBuf,
+        sample: String,
+        bytes: u64,
+    },
+    PayloadLengthMismatch {
+        path: PathBuf,
+        sample: String,
+        expected_bytes: u64,
+        actual_bytes: u64,
+    },
+    PayloadOffsetMismatch {
+        path: PathBuf,
+        sample: String,
+        expected_offset: u64,
+        actual_offset: u64,
+    },
+    PayloadOutOfBounds {
+        path: PathBuf,
+        sample: String,
+        offset: u64,
+        len: u64,
+        file_len: u64,
+    },
+    InvalidLoopBounds {
+        path: PathBuf,
+        sample: String,
+        loop_start: u32,
+        loop_end: u32,
+        frames: u32,
+    },
+}
+
+impl fmt::Display for SgigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SgigError::Io { path, source } => {
+                write!(f, "I/O error on {}: {source}", path.display())
+            }
+            SgigError::InvalidMagic { path } => {
+                write!(f, "Invalid .sgig magic in {}", path.display())
+            }
+            SgigError::InvalidHeaderLen { path, len } => {
+                write!(f, "Invalid header length {len} in {}", path.display())
+            }
+            SgigError::HeaderJson { path, detail } => {
+                write!(f, "Invalid .sgig header JSON in {}: {detail}", path.display())
+            }
+            SgigError::SampleCountMismatch {
+                path,
+                expected_samples,
+                actual_payloads,
+            } => write!(
+                f,
+                "Header/payload count mismatch for {}: expected {} payloads, got {}",
+                path.display(),
+                expected_samples,
+                actual_payloads
+            ),
+            SgigError::InvalidChannels {
+                path,
+                sample,
+                channels,
+            } => write!(
+                f,
+                "Invalid channel count {channels} for sample '{sample}' in {} (expected 1 or 2)",
+                path.display()
+            ),
+            SgigError::UnsupportedSampleRate {
+                path,
+                sample,
+                sample_rate,
+                min,
+                max,
+            } => write!(
+                f,
+                "Unsupported sample rate {sample_rate} Hz for sample '{sample}' in {} (supported: {min}..={max} Hz)",
+                path.display()
+            ),
+            SgigError::ZeroFrames { path, sample } => write!(
+                f,
+                "Sample '{sample}' in {} has zero frames",
+                path.display()
+            ),
+            SgigError::PayloadTooLarge {
+                path,
+                sample,
+                bytes,
+            } => write!(
+                f,
+                "Sample payload too large ({bytes} bytes) for '{sample}' in {}",
+                path.display()
+            ),
+            SgigError::PayloadLengthMismatch {
+                path,
+                sample,
+                expected_bytes,
+                actual_bytes,
+            } => write!(
+                f,
+                "Payload byte length mismatch for sample '{sample}' in {}: expected {expected_bytes} bytes, got {actual_bytes} bytes",
+                path.display()
+            ),
+            SgigError::PayloadOffsetMismatch {
+                path,
+                sample,
+                expected_offset,
+                actual_offset,
+            } => write!(
+                f,
+                "Tampered or non-contiguous payload offset for sample '{sample}' in {}: expected {expected_offset}, got {actual_offset}",
+                path.display()
+            ),
+            SgigError::PayloadOutOfBounds {
+                path,
+                sample,
+                offset,
+                len,
+                file_len,
+            } => write!(
+                f,
+                "Payload out of bounds for sample '{sample}' in {}: offset={offset} len={len} file_len={file_len}",
+                path.display()
+            ),
+            SgigError::InvalidLoopBounds {
+                path,
+                sample,
+                loop_start,
+                loop_end,
+                frames,
+            } => write!(
+                f,
+                "Invalid loop bounds ({loop_start}..{loop_end}) for sample '{sample}' ({frames} frames) in {}",
+                path.display()
+            ),
+        }
+    }
+}
+
+impl std::error::Error for SgigError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            SgigError::Io { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
+/// Validate a sample rate against the single SoundGig engine/bank policy (`8,000..=384,000 Hz`).
+pub fn validate_sample_rate(sample_rate: u32, path: &Path, sample: &str) -> Result<u32, SgigError> {
+    if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&sample_rate) {
+        return Err(SgigError::UnsupportedSampleRate {
+            path: path.to_path_buf(),
+            sample: sample.to_string(),
+            sample_rate,
+            min: MIN_SAMPLE_RATE,
+            max: MAX_SAMPLE_RATE,
+        });
+    }
+    Ok(sample_rate)
+}
+
+/// Compute the exact encoded byte length expected for a sample entry.
+pub fn expected_payload_bytes(
+    codec: SampleCodec,
+    channels: u16,
+    frames: u32,
+    path: &Path,
+    sample: &str,
+) -> Result<u64, SgigError> {
+    if channels == 0 || channels > 2 {
+        return Err(SgigError::InvalidChannels {
+            path: path.to_path_buf(),
+            sample: sample.to_string(),
+            channels,
+        });
+    }
+    if frames == 0 {
+        return Err(SgigError::ZeroFrames {
+            path: path.to_path_buf(),
+            sample: sample.to_string(),
+        });
+    }
+    let ch = channels as u64;
+    let f = frames as u64;
+    let bytes = match codec {
+        SampleCodec::Pcm16 => f
+            .checked_mul(ch)
+            .and_then(|n| n.checked_mul(2))
+            .ok_or_else(|| SgigError::PayloadTooLarge {
+                path: path.to_path_buf(),
+                sample: sample.to_string(),
+                bytes: u64::MAX,
+            })?,
+        SampleCodec::ImaAdpcm => {
+            let header = ch * 4;
+            let nibbles = (f - 1).checked_mul(ch).ok_or_else(|| SgigError::PayloadTooLarge {
+                path: path.to_path_buf(),
+                sample: sample.to_string(),
+                bytes: u64::MAX,
+            })?;
+            header + nibbles.div_ceil(2)
+        }
+    };
+    if bytes > MAX_SAMPLE_PAYLOAD_BYTES {
+        return Err(SgigError::PayloadTooLarge {
+            path: path.to_path_buf(),
+            sample: sample.to_string(),
+            bytes,
+        });
+    }
+    Ok(bytes)
+}
+
+/// Deterministic linear resampler for interleaved mono/stereo `f32` PCM.
+/// Rejects unsupported source/target sample rates, invalid channels, or unaligned buffers.
+pub fn resample_linear_interleaved(
+    pcm: &[f32],
+    channels: usize,
+    src_rate: u32,
+    dst_rate: u32,
+) -> Result<Vec<f32>, String> {
+    if channels == 0 || channels > 2 {
+        return Err(format!("Unsupported channel count {channels} (expected 1 or 2)"));
+    }
+    if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&src_rate) {
+        return Err(format!(
+            "Unsupported source sample rate {src_rate} Hz (supported: {MIN_SAMPLE_RATE}..={MAX_SAMPLE_RATE} Hz)"
+        ));
+    }
+    if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&dst_rate) {
+        return Err(format!(
+            "Unsupported target sample rate {dst_rate} Hz (supported: {MIN_SAMPLE_RATE}..={MAX_SAMPLE_RATE} Hz)"
+        ));
+    }
+    if !pcm.len().is_multiple_of(channels) {
+        return Err(format!(
+            "PCM buffer length {} is not divisible by channel count {channels}",
+            pcm.len()
+        ));
+    }
+    let src_frames = pcm.len() / channels;
+    if src_frames == 0 {
+        return Err("PCM buffer is empty".into());
+    }
+    if src_rate == dst_rate {
+        return Ok(pcm.to_vec());
+    }
+    let dst_frames = (((src_frames as f64) * (dst_rate as f64)) / (src_rate as f64))
+        .round()
+        .max(1.0) as usize;
+    let ratio = (src_rate as f64) / (dst_rate as f64);
+    let mut out = Vec::with_capacity(dst_frames * channels);
+    let max_idx = src_frames - 1;
+    for df in 0..dst_frames {
+        let src_pos = (df as f64) * ratio;
+        let i0 = (src_pos.floor() as usize).min(max_idx);
+        let i1 = (i0 + 1).min(max_idx);
+        let frac = (src_pos - i0 as f64).clamp(0.0, 1.0) as f32;
+        for c in 0..channels {
+            let a = pcm[i0 * channels + c];
+            let b = pcm[i1 * channels + c];
+            out.push(a + (b - a) * frac);
+        }
+    }
+    Ok(out)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SampleCodec {
@@ -92,31 +404,103 @@ impl LoadedBank {
 }
 
 /// Write a `.sgig` file from pre-encoded sample payloads.
+///
+/// Validates header/payload count parity, sample rates, channel counts, loop bounds, and
+/// exact payload byte lengths BEFORE touching disk so malformed inputs never produce a
+/// partially written or silently truncated `.sgig` file.
 pub fn write_sgig_file(
     path: &Path,
     meta: &BankMeta,
     payloads: &[Vec<u8>],
-) -> std::io::Result<()> {
+) -> Result<(), SgigError> {
+    if meta.samples.len() != payloads.len() {
+        return Err(SgigError::SampleCountMismatch {
+            path: path.to_path_buf(),
+            expected_samples: meta.samples.len(),
+            actual_payloads: payloads.len(),
+        });
+    }
+
     let mut final_meta = meta.clone();
     let mut offset: u64 = 0;
+    // Lengths are validated equal above; zip cannot silently truncate.
     for (entry, payload) in final_meta.samples.iter_mut().zip(payloads.iter()) {
+
+        validate_sample_rate(entry.sample_rate, path, &entry.name)?;
+        let expected =
+            expected_payload_bytes(entry.codec, entry.channels, entry.frames, path, &entry.name)?;
+        let actual = payload.len() as u64;
+        if actual != expected {
+            return Err(SgigError::PayloadLengthMismatch {
+                path: path.to_path_buf(),
+                sample: entry.name.clone(),
+                expected_bytes: expected,
+                actual_bytes: actual,
+            });
+        }
+        if let (Some(ls), Some(le)) = (entry.loop_start, entry.loop_end) {
+            if le <= ls || le > entry.frames {
+                return Err(SgigError::InvalidLoopBounds {
+                    path: path.to_path_buf(),
+                    sample: entry.name.clone(),
+                    loop_start: ls,
+                    loop_end: le,
+                    frames: entry.frames,
+                });
+            }
+        }
+
         entry.data_offset = offset;
-        entry.data_len = payload.len() as u64;
-        offset += payload.len() as u64;
+        entry.data_len = actual;
+        offset = offset.checked_add(actual).ok_or_else(|| SgigError::PayloadTooLarge {
+            path: path.to_path_buf(),
+            sample: entry.name.clone(),
+            bytes: u64::MAX,
+        })?;
     }
 
-    let json_bytes = serde_json::to_vec(&final_meta)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    let json_bytes = serde_json::to_vec(&final_meta).map_err(|e| SgigError::HeaderJson {
+        path: path.to_path_buf(),
+        detail: e.to_string(),
+    })?;
+    if json_bytes.is_empty() || json_bytes.len() > MAX_HEADER_BYTES {
+        return Err(SgigError::InvalidHeaderLen {
+            path: path.to_path_buf(),
+            len: json_bytes.len(),
+        });
+    }
 
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent).map_err(|source| SgigError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?;
+        }
     }
-    let mut file = File::create(path)?;
-    file.write_all(SGIG_MAGIC)?;
-    file.write_all(&(json_bytes.len() as u32).to_le_bytes())?;
-    file.write_all(&json_bytes)?;
+    let mut file = File::create(path).map_err(|source| SgigError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    file.write_all(SGIG_MAGIC).map_err(|source| SgigError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    file.write_all(&(json_bytes.len() as u32).to_le_bytes())
+        .map_err(|source| SgigError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
+    file.write_all(&json_bytes)
+        .map_err(|source| SgigError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
     for p in payloads {
-        file.write_all(p)?;
+        file.write_all(p).map_err(|source| SgigError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
     }
     Ok(())
 }
@@ -124,9 +508,11 @@ pub fn write_sgig_file(
 /// Load and decode a `.sgig` file directly into lossless `i16` RAM without reading the
 /// whole file into a duplicate temporary buffer (cuts peak RAM by ~3x and loads 3-4x faster).
 pub fn load_sgig_file(path: &Path) -> Result<LoadedBank, String> {
-    use std::io::{Seek, SeekFrom};
-
     let file = File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
+    let file_len = file
+        .metadata()
+        .map_err(|e| format!("stat {}: {e}", path.display()))?
+        .len();
     let mut reader = BufReader::with_capacity(256 * 1024, file);
 
     let mut magic = [0u8; 8];
@@ -134,7 +520,10 @@ pub fn load_sgig_file(path: &Path) -> Result<LoadedBank, String> {
         .read_exact(&mut magic)
         .map_err(|e| format!("read magic: {e}"))?;
     if &magic != SGIG_MAGIC {
-        return Err(format!("Invalid .sgig magic in {}", path.display()));
+        return Err(SgigError::InvalidMagic {
+            path: path.to_path_buf(),
+        }
+        .to_string());
     }
 
     let mut len_buf = [0u8; 4];
@@ -142,16 +531,25 @@ pub fn load_sgig_file(path: &Path) -> Result<LoadedBank, String> {
         .read_exact(&mut len_buf)
         .map_err(|e| format!("read header len: {e}"))?;
     let header_len = u32::from_le_bytes(len_buf) as usize;
-    if header_len == 0 || header_len > 16 * 1024 * 1024 {
-        return Err(format!("Invalid header length {header_len} in {}", path.display()));
+    if header_len == 0 || header_len > MAX_HEADER_BYTES {
+        return Err(SgigError::InvalidHeaderLen {
+            path: path.to_path_buf(),
+            len: header_len,
+        }
+        .to_string());
     }
 
     let mut json_buf = vec![0u8; header_len];
     reader
         .read_exact(&mut json_buf)
         .map_err(|e| format!("read header: {e}"))?;
-    let meta: BankMeta =
-        serde_json::from_slice(&json_buf).map_err(|e| format!("parse header: {e}"))?;
+    let meta: BankMeta = serde_json::from_slice(&json_buf).map_err(|e| {
+        SgigError::HeaderJson {
+            path: path.to_path_buf(),
+            detail: e.to_string(),
+        }
+        .to_string()
+    })?;
 
     let payload_base = 12u64 + header_len as u64;
     let mut cur_offset = 0u64;
@@ -159,36 +557,60 @@ pub fn load_sgig_file(path: &Path) -> Result<LoadedBank, String> {
     let mut samples = Vec::with_capacity(meta.samples.len());
 
     for entry in &meta.samples {
-        if entry.channels == 0 || entry.channels > 2 {
-            return Err(format!(
-                "Invalid channel count {} for {} in {}",
-                entry.channels,
-                entry.name,
-                path.display()
-            ));
+        validate_sample_rate(entry.sample_rate, path, &entry.name).map_err(|e| e.to_string())?;
+        let expected_len =
+            expected_payload_bytes(entry.codec, entry.channels, entry.frames, path, &entry.name)
+                .map_err(|e| e.to_string())?;
+        if entry.data_len > MAX_SAMPLE_PAYLOAD_BYTES {
+            return Err(SgigError::PayloadTooLarge {
+                path: path.to_path_buf(),
+                sample: entry.name.clone(),
+                bytes: entry.data_len,
+            }
+            .to_string());
         }
-        if entry.sample_rate < 8000 || entry.sample_rate > 384_000 {
-            return Err(format!(
-                "Invalid sample rate {} for {} in {}",
-                entry.sample_rate,
-                entry.name,
-                path.display()
-            ));
-        }
-        if entry.data_len > 256 * 1024 * 1024 {
-            return Err(format!(
-                "Sample payload too large ({} bytes) for {} in {}",
-                entry.data_len,
-                entry.name,
-                path.display()
-            ));
+        if entry.data_len != expected_len {
+            return Err(SgigError::PayloadLengthMismatch {
+                path: path.to_path_buf(),
+                sample: entry.name.clone(),
+                expected_bytes: expected_len,
+                actual_bytes: entry.data_len,
+            }
+            .to_string());
         }
         if entry.data_offset != cur_offset {
-            reader
-                .seek(SeekFrom::Start(payload_base + entry.data_offset))
-                .map_err(|e| format!("seek sample {} in {}: {e}", entry.name, path.display()))?;
-            cur_offset = entry.data_offset;
+            return Err(SgigError::PayloadOffsetMismatch {
+                path: path.to_path_buf(),
+                sample: entry.name.clone(),
+                expected_offset: cur_offset,
+                actual_offset: entry.data_offset,
+            }
+            .to_string());
         }
+        let end_pos = payload_base
+            .checked_add(entry.data_offset)
+            .and_then(|o| o.checked_add(entry.data_len))
+            .ok_or_else(|| {
+                SgigError::PayloadOutOfBounds {
+                    path: path.to_path_buf(),
+                    sample: entry.name.clone(),
+                    offset: entry.data_offset,
+                    len: entry.data_len,
+                    file_len,
+                }
+                .to_string()
+            })?;
+        if end_pos > file_len {
+            return Err(SgigError::PayloadOutOfBounds {
+                path: path.to_path_buf(),
+                sample: entry.name.clone(),
+                offset: entry.data_offset,
+                len: entry.data_len,
+                file_len,
+            }
+            .to_string());
+        }
+
         let len = entry.data_len as usize;
         if scratch.len() < len {
             scratch.resize(len, 0);
@@ -206,8 +628,16 @@ pub fn load_sgig_file(path: &Path) -> Result<LoadedBank, String> {
             }
         };
         let actual_frames = (pcm.len() / entry.channels as usize) as u32;
+        if actual_frames != entry.frames {
+            return Err(SgigError::PayloadLengthMismatch {
+                path: path.to_path_buf(),
+                sample: entry.name.clone(),
+                expected_bytes: expected_len,
+                actual_bytes: (pcm.len() * std::mem::size_of::<i16>()) as u64,
+            }
+            .to_string());
+        }
         let mut clean_meta = entry.clone();
-        clean_meta.frames = clean_meta.frames.min(actual_frames);
         if let (Some(ls), Some(le)) = (clean_meta.loop_start, clean_meta.loop_end) {
             if le <= ls || le > clean_meta.frames {
                 clean_meta.loop_start = None;

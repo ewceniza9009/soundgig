@@ -1,5 +1,6 @@
 //! Native multi-format audio decoder for the SoundGig Live Stage Media Deck.
 
+use soundgig_core::{MAX_SAMPLE_RATE, MIN_SAMPLE_RATE};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -9,6 +10,45 @@ use symphonia::core::formats::FormatOptions;
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
+
+/// Enforce single sample-rate & channel-count consistency across every decoded packet.
+/// Rejects unsupported sample rates (`< 8000` or `> 384000` Hz) and mid-file rate/channel shifts.
+pub fn validate_decoded_packet_spec(
+    locked_rate: &mut Option<u32>,
+    locked_channels: &mut Option<usize>,
+    packet_rate: u32,
+    packet_channels: usize,
+    source_label: &str,
+) -> Result<(), String> {
+    if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&packet_rate) {
+        return Err(format!(
+            "Unsupported sample rate {packet_rate} Hz in {source_label} (supported: {MIN_SAMPLE_RATE}..={MAX_SAMPLE_RATE} Hz)"
+        ));
+    }
+    if packet_channels == 0 {
+        return Err(format!("Zero audio channels in {source_label}"));
+    }
+    match *locked_rate {
+        None => *locked_rate = Some(packet_rate),
+        Some(prev) if prev != packet_rate => {
+            return Err(format!(
+                "Mid-file sample rate change ({prev} Hz -> {packet_rate} Hz) rejected in {source_label}"
+            ));
+        }
+        Some(_) => {}
+    }
+    let out_ch = packet_channels.min(2);
+    match *locked_channels {
+        None => *locked_channels = Some(out_ch),
+        Some(prev) if prev != out_ch => {
+            return Err(format!(
+                "Mid-file channel count change ({prev} -> {out_ch}) rejected in {source_label}"
+            ));
+        }
+        Some(_) => {}
+    }
+    Ok(())
+}
 
 #[derive(Clone)]
 pub struct MediaTrack {
@@ -59,11 +99,9 @@ pub fn decode_audio_file(path: &Path) -> Result<MediaTrack, String> {
         .make(&codec_params, &DecoderOptions::default())
         .map_err(|e| format!("decoder: {e}"))?;
 
-    let mut sample_rate = codec_params.sample_rate.unwrap_or(44100);
-    let mut channels = codec_params
-        .channels
-        .map(|c| c.count().clamp(1, 2))
-        .unwrap_or(2);
+    let mut locked_rate: Option<u32> = None;
+    let mut locked_channels: Option<usize> = None;
+    let source_label = path.display().to_string();
     let mut all_samples: Vec<f32> = Vec::new();
 
     loop {
@@ -84,9 +122,15 @@ pub fn decode_audio_file(path: &Path) -> Result<MediaTrack, String> {
             Err(_) => continue,
         };
         let spec = *decoded.spec();
-        sample_rate = spec.rate;
-        let src_ch = spec.channels.count().max(1);
-        channels = src_ch.min(2);
+        let src_ch = spec.channels.count();
+        validate_decoded_packet_spec(
+            &mut locked_rate,
+            &mut locked_channels,
+            spec.rate,
+            src_ch,
+            &source_label,
+        )?;
+        let channels = locked_channels.unwrap_or(1);
 
         let mut sbuf = SampleBuffer::<f32>::new(decoded.capacity() as u64, spec);
         sbuf.copy_interleaved_ref(decoded);
@@ -102,6 +146,18 @@ pub fn decode_audio_file(path: &Path) -> Result<MediaTrack, String> {
             }
         }
     }
+
+    let sample_rate = locked_rate
+        .or(codec_params.sample_rate)
+        .ok_or_else(|| format!("missing sample rate in {source_label}"))?;
+    if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&sample_rate) {
+        return Err(format!(
+            "Unsupported sample rate {sample_rate} Hz in {source_label} (supported: {MIN_SAMPLE_RATE}..={MAX_SAMPLE_RATE} Hz)"
+        ));
+    }
+    let channels = locked_channels
+        .or_else(|| codec_params.channels.map(|c| c.count().clamp(1, 2)))
+        .ok_or_else(|| format!("missing channel layout in {source_label}"))?;
 
     let total_frames = all_samples.len() / channels.max(1);
     if total_frames < 8 {
@@ -136,4 +192,35 @@ pub fn decode_audio_file(path: &Path) -> Result<MediaTrack, String> {
         duration_sec,
         peaks,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn packet_spec_validator_rejects_mid_file_rate_and_channel_changes() {
+        let mut rate = None;
+        let mut ch = None;
+        assert!(validate_decoded_packet_spec(&mut rate, &mut ch, 44_100, 2, "test.wav").is_ok());
+        assert!(validate_decoded_packet_spec(&mut rate, &mut ch, 44_100, 2, "test.wav").is_ok());
+        let err = validate_decoded_packet_spec(&mut rate, &mut ch, 48_000, 2, "test.wav")
+            .expect_err("mid-file sample rate shift must fail");
+        assert!(err.contains("44100") && err.contains("48000"));
+
+        let mut rate2 = None;
+        let mut ch2 = None;
+        assert!(validate_decoded_packet_spec(&mut rate2, &mut ch2, 48_000, 2, "test.wav").is_ok());
+        assert!(
+            validate_decoded_packet_spec(&mut rate2, &mut ch2, 48_000, 1, "test.wav").is_err(),
+            "mid-file channel shift must fail"
+        );
+
+        let mut rate3 = None;
+        let mut ch3 = None;
+        assert!(validate_decoded_packet_spec(&mut rate3, &mut ch3, 4_000, 2, "low.wav").is_err());
+        assert!(
+            validate_decoded_packet_spec(&mut rate3, &mut ch3, 500_000, 2, "high.wav").is_err()
+        );
+    }
 }

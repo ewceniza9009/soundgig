@@ -6,7 +6,8 @@
 use rayon::prelude::*;
 use serde::Deserialize;
 use soundgig_core::sgig::{
-    encode_pcm16, write_sgig_file, BankMeta, SampleCodec, SampleEntryMeta,
+    encode_pcm16, write_sgig_file, BankMeta, SampleCodec, SampleEntryMeta, MAX_SAMPLE_RATE,
+    MIN_SAMPLE_RATE,
 };
 use std::collections::HashMap;
 use std::fs;
@@ -66,8 +67,8 @@ fn decode_bytes(bytes: Vec<u8>, ext: &str) -> Result<DecodedAudio, String> {
         .make(&codec_params, &DecoderOptions::default())
         .map_err(|e| format!("decoder: {e}"))?;
 
-    let mut sample_rate = codec_params.sample_rate.unwrap_or(44100);
-    let mut channels = codec_params.channels.map(|c| c.count() as u16).unwrap_or(1);
+    let mut locked_rate: Option<u32> = None;
+    let mut locked_channels: Option<u16> = None;
     let mut all_samples: Vec<f32> = Vec::new();
 
     loop {
@@ -88,25 +89,57 @@ fn decode_bytes(bytes: Vec<u8>, ext: &str) -> Result<DecodedAudio, String> {
             Err(_) => continue,
         };
         let spec = *decoded.spec();
-        sample_rate = spec.rate;
-        channels = spec.channels.count().min(2) as u16;
+        if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&spec.rate) {
+            return Err(format!(
+                "unsupported sample rate {} Hz (supported: {MIN_SAMPLE_RATE}..={MAX_SAMPLE_RATE} Hz)",
+                spec.rate
+            ));
+        }
+        match locked_rate {
+            None => locked_rate = Some(spec.rate),
+            Some(prev) if prev != spec.rate => {
+                return Err(format!(
+                    "mid-file sample rate change ({prev} Hz -> {} Hz)",
+                    spec.rate
+                ));
+            }
+            Some(_) => {}
+        }
+        let src_ch = spec.channels.count();
+        if src_ch == 0 {
+            return Err("zero audio channels".into());
+        }
+        let out_ch = src_ch.min(2) as u16;
+        match locked_channels {
+            None => locked_channels = Some(out_ch),
+            Some(prev) if prev != out_ch => {
+                return Err(format!("mid-file channel change ({prev} -> {out_ch})"));
+            }
+            Some(_) => {}
+        }
 
         let mut sbuf = SampleBuffer::<f32>::new(decoded.capacity() as u64, spec);
         sbuf.copy_interleaved_ref(decoded);
         let raw = sbuf.samples();
-        let src_ch = spec.channels.count().max(1);
-        if src_ch == channels as usize {
+        if src_ch == out_ch as usize {
             all_samples.extend_from_slice(raw);
         } else {
             // Downmix >2ch to stereo
             for frame in raw.chunks_exact(src_ch) {
                 all_samples.push(frame[0]);
-                if channels == 2 {
+                if out_ch == 2 {
                     all_samples.push(frame.get(1).copied().unwrap_or(frame[0]));
                 }
             }
         }
     }
+
+    let sample_rate = locked_rate
+        .or(codec_params.sample_rate)
+        .ok_or_else(|| "missing sample rate".to_string())?;
+    let channels = locked_channels
+        .or_else(|| codec_params.channels.map(|c| c.count().clamp(1, 2) as u16))
+        .ok_or_else(|| "missing channel count".to_string())?;
 
     // Trim trailing silence to keep .sgig compact
     let ch = channels.max(1) as usize;
@@ -177,6 +210,10 @@ fn decode_bytes(bytes: Vec<u8>, ext: &str) -> Result<DecodedAudio, String> {
             }
         }
     }
+
+    // Ensure exact channel alignment before computing frames
+    let aligned_len = (all_samples.len() / ch) * ch;
+    all_samples.truncate(aligned_len);
 
     let frames = (all_samples.len() / ch) as u32;
     if frames < 4 {
