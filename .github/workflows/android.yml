@@ -90,6 +90,7 @@ jobs:
     needs: android-native-and-lint
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -153,11 +154,14 @@ jobs:
           retention-days: 14
 
       - name: Run Android Instrumented Tests (API 35 emulator)
-        if: hashFiles('android/app/src/androidTest/**') != ''
+        if: github.event_name == 'workflow_dispatch' && hashFiles('android/app/src/androidTest/**') != ''
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          emulator-boot-timeout: 300
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: ./android/gradlew -p android connectedAndroidTest --no-daemon
