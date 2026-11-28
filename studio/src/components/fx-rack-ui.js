@@ -592,6 +592,7 @@ export class FxRackUI {
   }
 
   dispatchParam(param, val) {
+    if (!audioCore.fxRack) audioCore.init();
     if (!audioCore.fxRack) return;
     const fx = audioCore.fxRack;
 
@@ -784,6 +785,7 @@ export class FxRackUI {
         btn.innerText = isActive ? "ON" : "OFF";
         const bypassed = !isActive;
 
+        if (!audioCore.fxRack) audioCore.init();
         if (!audioCore.fxRack) return;
         const fx = audioCore.fxRack;
 

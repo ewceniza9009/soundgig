@@ -638,11 +638,17 @@ class RustNativeBridge {
           num(fxRack.stereoWidener.mix, 1.0)
       : 1.0;
 
-    // Master EQ uses lowShelf / midPeak / highShelf BiquadFilterNodes
+    // Master EQ uses lowShelf / midPeak / highShelf BiquadFilterNodes (plus direct dB fields for suspended ctx)
     const eqOn = fxRack.masterEq?.enabled !== false;
-    const eqLow = eqOn ? num(fxRack.masterEq?.lowShelf?.gain?.value, 0.0) : 0.0;
-    const eqMid = eqOn ? num(fxRack.masterEq?.midPeak?.gain?.value, 0.0) : 0.0;
-    const eqHigh = eqOn ? num(fxRack.masterEq?.highShelf?.gain?.value, 0.0) : 0.0;
+    const eqLow = eqOn
+      ? num(fxRack.masterEq?.lowDb ?? fxRack.masterEq?.lowShelf?.gain?.value, 0.0)
+      : 0.0;
+    const eqMid = eqOn
+      ? num(fxRack.masterEq?.midDb ?? fxRack.masterEq?.midPeak?.gain?.value, 0.0)
+      : 0.0;
+    const eqHigh = eqOn
+      ? num(fxRack.masterEq?.highDb ?? fxRack.masterEq?.highShelf?.gain?.value, 0.0)
+      : 0.0;
 
     // Leslie Rotary uses speedMode ("fast" | "slow" | "chorale") + mix
     const rotaryVal = fxRack.rotary?.enabled

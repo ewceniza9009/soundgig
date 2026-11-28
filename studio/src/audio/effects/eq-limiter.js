@@ -50,17 +50,35 @@ export class StudioEqLimiter {
 
   setLowGain(db) {
     this.enabled = true;
-    this.lowShelf.gain.setTargetAtTime(Math.max(-12, Math.min(12, db)), this.ctx.currentTime, 0.02);
+    const v = Math.max(-12, Math.min(12, db));
+    this.lowDb = v;
+    if (this.ctx?.state === "running") {
+      this.lowShelf.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+    } else {
+      this.lowShelf.gain.value = v;
+    }
   }
 
   setMidGain(db) {
     this.enabled = true;
-    this.midPeak.gain.setTargetAtTime(Math.max(-12, Math.min(12, db)), this.ctx.currentTime, 0.02);
+    const v = Math.max(-12, Math.min(12, db));
+    this.midDb = v;
+    if (this.ctx?.state === "running") {
+      this.midPeak.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+    } else {
+      this.midPeak.gain.value = v;
+    }
   }
 
   setHighGain(db) {
     this.enabled = true;
-    this.highShelf.gain.setTargetAtTime(Math.max(-12, Math.min(12, db)), this.ctx.currentTime, 0.02);
+    const v = Math.max(-12, Math.min(12, db));
+    this.highDb = v;
+    if (this.ctx?.state === "running") {
+      this.highShelf.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+    } else {
+      this.highShelf.gain.value = v;
+    }
   }
 
   setEq(lowDb = 0, midDb = 0, highDb = 0) {

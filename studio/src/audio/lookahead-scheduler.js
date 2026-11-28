@@ -107,11 +107,6 @@ export class LookaheadScheduler {
 
   _loop() {
     if (!this.running) return;
-    const ctx = audioCore.ctx;
-    if (!ctx) {
-      this.stop();
-      return;
-    }
 
     // Consumers that generate an infinite stream (arpeggiator, looper) re-fill
     // the queue here so the horizon stays populated one lookahead at a time.
@@ -119,7 +114,7 @@ export class LookaheadScheduler {
       try { fn(this); } catch (e) {}
     }
 
-    const horizon = ctx.currentTime + this.scheduleAheadSec;
+    const horizon = audioCore.now() + this.scheduleAheadSec;
     let guard = 0;
     while (this.queue.length && this.queue[0].when <= horizon && guard++ < 512) {
       const ev = this.queue.shift();

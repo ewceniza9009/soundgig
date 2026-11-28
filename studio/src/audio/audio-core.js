@@ -226,6 +226,13 @@ export class AudioCore {
 
   // Watchdog: browsers suspend/interrupt audio on tab switch/bluetooth changes and it
   // never comes back on its own (total silence that feels like a crash)
+  now() {
+    if (this.ctx && this.ctx.state === "running") {
+      return this.ctx.currentTime;
+    }
+    return performance.now() / 1000;
+  }
+
   ensureRunning() {
     if (rustBridge.enabled) return;
     try {

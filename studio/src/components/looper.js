@@ -433,9 +433,7 @@ export class ClipLooper {
     multiLayerEngine.noteOn = (note, vel, when) => {
       origMlOn(note, vel, when);
       if (this.recordingTrackId !== null && !multiLayerEngine._schedAuthor) {
-        const ctx = audioCore.ctx;
-        if (!ctx) return;
-        const offset = ctx.currentTime - this.recordStartTime;
+        const offset = audioCore.now() - this.recordStartTime;
         if (offset >= 0) {
           const track = this.tracks[this.recordingTrackId];
           track.events.push({ type: "on", note, vel, time: offset });
@@ -449,9 +447,7 @@ export class ClipLooper {
     multiLayerEngine.noteOff = (note, when) => {
       origMlOff(note, when);
       if (this.recordingTrackId !== null && !multiLayerEngine._schedAuthor) {
-        const ctx = audioCore.ctx;
-        if (!ctx) return;
-        const offset = ctx.currentTime - this.recordStartTime;
+        const offset = audioCore.now() - this.recordStartTime;
         if (offset >= 0) {
           const track = this.tracks[this.recordingTrackId];
           track.events.push({ type: "off", note, time: offset });
@@ -467,9 +463,7 @@ export class ClipLooper {
       multiLayerEngine.fastNoteOff = (note, when) => {
         origMlFastOff(note, when);
         if (this.recordingTrackId !== null && !multiLayerEngine._schedAuthor) {
-          const ctx = audioCore.ctx;
-          if (!ctx) return;
-          const offset = ctx.currentTime - this.recordStartTime;
+          const offset = audioCore.now() - this.recordStartTime;
           if (offset >= 0) {
             this.tracks[this.recordingTrackId].events.push({
               type: "off",
@@ -484,9 +478,7 @@ export class ClipLooper {
     multiLayerEngine.setSustainPedal = (down, when) => {
       origMlSus(down, when);
       if (this.recordingTrackId !== null && !multiLayerEngine._schedAuthor) {
-        const ctx = audioCore.ctx;
-        if (!ctx) return;
-        const offset = ctx.currentTime - this.recordStartTime;
+        const offset = audioCore.now() - this.recordStartTime;
         if (offset >= 0) {
           const track = this.tracks[this.recordingTrackId];
           track.events.push({ type: "sustain", down, time: offset });
@@ -528,33 +520,30 @@ export class ClipLooper {
     if (this.countInBars > 0) {
       this._startCountIn(trackId);
     } else {
-      const ctx = audioCore.ctx;
-      if (!ctx) return;
-      this._beginRecordingAt(trackId, ctx.currentTime);
+      this._beginRecordingAt(trackId, audioCore.now());
     }
   }
 
   _startCountIn(trackId) {
     const track = this.tracks[trackId];
-    const ctx = audioCore.ctx;
-    if (!ctx) return;
 
     track.state = "counting";
     this.updateTrackUi(trackId);
 
     const beat = this.beatSec();
     const countInBeats = this.countInBars * this.beatsPerBar;
-    const startAt = ctx.currentTime + 0.1;
+    const now = audioCore.now();
+    const startAt = now + 0.1;
     const recordAt = startAt + countInBeats * beat;
 
     this._scheduleCountInClicks(startAt, countInBeats, beat);
 
-    const delayMs = Math.max(0, (recordAt - ctx.currentTime) * 1000);
+    const delayMs = Math.max(0, (recordAt - now) * 1000);
     track.countIn = {
       timerId: setTimeout(() => {
         track.countIn = null;
         if (track.state !== "counting") return;
-        this._beginRecordingAt(trackId, recordAt);
+        this._beginRecordingAt(trackId, audioCore.now());
       }, delayMs),
     };
   }
@@ -571,9 +560,25 @@ export class ClipLooper {
   }
 
   _scheduleCountInClicks(startAt, beats, beatSec) {
+    this._stopCountInClicks();
+    if (typeof window !== "undefined" && window.__SOUNDGIG_NATIVE__ && window.rustBridge?.enabled) {
+      const now = audioCore.now();
+      for (let i = 0; i < beats; i++) {
+        const t = startAt + i * beatSec;
+        const downbeat = i % this.beatsPerBar === 0;
+        window.rustBridge.playBankNote(
+          "rx7_drums",
+          downbeat ? 75 : 37,
+          downbeat ? 115 : 88,
+          downbeat ? 1.0 : 0.75,
+          t,
+          now,
+        );
+      }
+      return;
+    }
     const ctx = audioCore.ctx;
     if (!ctx) return;
-    this._stopCountInClicks();
     for (let i = 0; i < beats; i++) {
       const t = startAt + i * beatSec;
       const osc = ctx.createOscillator();
@@ -602,8 +607,6 @@ export class ClipLooper {
 
   _beginRecordingAt(trackId, startAt) {
     const track = this.tracks[trackId];
-    const ctx = audioCore.ctx;
-    if (!ctx) return;
 
     this.recordingTrackId = trackId;
     this.recordStartTime = startAt;
@@ -667,10 +670,8 @@ export class ClipLooper {
 
   finishRecording(trackId) {
     const track = this.tracks[trackId];
-    const ctx = audioCore.ctx;
-    if (!ctx) return;
 
-    const elapsed = Math.max(0, ctx.currentTime - this.recordStartTime);
+    const elapsed = Math.max(0, audioCore.now() - this.recordStartTime);
     this.recordingTrackId = null;
     this.recordStartTime = 0;
     this._stopCountInClicks();
@@ -769,7 +770,6 @@ export class ClipLooper {
     }
     const track = this.tracks[trackId];
     this.stopPlayback(trackId);
-    if (!audioCore.ctx) return;
     if (!track.preset) track.preset = this._snapshotPreset();
 
     // Re-pin (idempotent) — a clip played later must keep its instruments
@@ -817,16 +817,14 @@ export class ClipLooper {
       this.startLeadSec,
       noteScheduler.scheduleAheadSec * 0.5,
     );
-    track.nextIterStart = audioCore.ctx.currentTime + lead;
+    track.nextIterStart = audioCore.now() + lead;
 
     const scheduleIter = () => {
       if (track.state !== "playing") return;
-      const ctx = audioCore.ctx;
-      if (!ctx) return;
 
       while (
         track.nextIterStart <
-        ctx.currentTime + noteScheduler.scheduleAheadSec
+        audioCore.now() + noteScheduler.scheduleAheadSec
       ) {
         // Start every iteration from a neutral sustain state so a clip that was
         // recorded with the pedal UP never inherits a leftover sustain flag
@@ -913,6 +911,13 @@ export class ClipLooper {
       const pcm = multiLayerEngine.pcmEngine;
       if (!pcm || typeof pcm.playLooperNote !== "function") continue;
 
+      const activeLayers = (preset.layers || []).filter((l) => l && l.enabled);
+      const layerNorm = activeLayers.length > 1 ? 1 / Math.sqrt(activeLayers.length) : 1.0;
+      const isNative = typeof window !== "undefined" && !!(window.__SOUNDGIG_NATIVE__ && window.rustBridge);
+      const gainArg = isNative
+        ? Math.max(0.15, (typeof L.gain === "number" ? L.gain : 1.0) * layerNorm * Math.max(0.4, this.looperGain * 2.0))
+        : 1.0;
+
       try {
         const voice = pcm.playLooperNote(
           trackId,
@@ -920,7 +925,7 @@ export class ClipLooper {
           L.inst,
           transposed,
           velocity,
-          1.0,
+          gainArg,
           at,
         );
         if (!voice) {
