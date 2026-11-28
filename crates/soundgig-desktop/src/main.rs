@@ -5340,11 +5340,11 @@ impl SoundGigApp {
                 egui::Grid::new("groove_step_grid").spacing(Vec2::new(4.0, 4.0)).show(ui, |ui| {
                     for lane in 0..4 {
                         ui.label(RichText::new(lane_names[lane]).size(11.0).strong().color(lane_colors[lane]));
-                        for step in 0..16 {
-                            let on = self.groove_pattern[lane][step];
+                        for cell in &mut self.groove_pattern[lane] {
+                            let on = *cell;
                             let fill = if on { lane_colors[lane] } else { pal.bg_well };
                             if ui.add_sized(Vec2::new(28.0, 24.0), egui::Button::new("").fill(fill)).clicked() {
-                                self.groove_pattern[lane][step] = !on;
+                                *cell = !on;
                             }
                         }
                         ui.end_row();

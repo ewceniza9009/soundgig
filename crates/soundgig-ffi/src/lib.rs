@@ -1075,53 +1075,108 @@ mod tests {
 
     #[test]
     fn android_resolve_and_render_audible_guitar_sax_and_combi_patches() {
-        let banks_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        let real_banks_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../android/app/src/main/assets/banks");
-        let csv: String = std::fs::read_dir(&banks_dir)
-            .expect("read android banks")
-            .flatten()
-            .filter_map(|e| {
-                let p = e.path();
-                if p.extension().and_then(|s| s.to_str()) == Some("sgig") {
-                    p.file_stem().and_then(|s| s.to_str()).map(|s| s.to_string())
-                } else {
-                    None
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(",");
-        assert!(csv.split(',').count() >= 340);
+
+        let (banks_dir, csv, single_insts, cleanup_dir): (
+            std::path::PathBuf,
+            String,
+            Vec<&str>,
+            Option<std::path::PathBuf>,
+        ) = if let Ok(rd) = std::fs::read_dir(&real_banks_dir) {
+            let found_csv: String = rd
+                .flatten()
+                .filter_map(|e| {
+                    let p = e.path();
+                    if p.extension().and_then(|s| s.to_str()) == Some("sgig") {
+                        p.file_stem().and_then(|s| s.to_str()).map(|s| s.to_string())
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            assert!(found_csv.split(',').count() >= 340);
+            (
+                real_banks_dir,
+                found_csv,
+                vec![
+                    "electric_guitar_clean",
+                    "acoustic_guitar_nylon",
+                    "acoustic_guitar_steel",
+                    "distortion_guitar",
+                    "overdriven_guitar",
+                    "eos_jazz_guitar",
+                    "juno_jazz_guitar",
+                    "alto_sax",
+                    "tenor_sax",
+                    "soprano_sax",
+                    "sax_genuine_solo",
+                    "sax_sensual",
+                    "sax_blues_growl",
+                    "sax_funk_stab",
+                    "sax_fall",
+                    "sax_scoop",
+                    "m1_fretless",
+                    "m1_kalimba",
+                    "m1_ooh_ahh",
+                    "m1_pan_flute",
+                    "m1_symphonic",
+                    "crystal_chimes",
+                    "dub_horn",
+                    "nature_birds",
+                    "sy_surf_pluck_c4",
+                ],
+                None,
+            )
+        } else {
+            // CI runners do not check in the 2 GB gitignored .sgig asset pack:
+            // synthesize a real lossless .sgig fixture in temp_dir so the full Android FFI
+            // resolve -> sync -> audible PCM render pipeline is still verified end-to-end.
+            let tmp = std::env::temp_dir().join(format!("sg_ci_banks_{}", std::process::id()));
+            let _ = std::fs::create_dir_all(&tmp);
+            let frames = 2048usize;
+            let pcm: Vec<f32> = (0..frames)
+                .map(|i| (2.0 * std::f32::consts::PI * 261.63 * i as f32 / 48000.0).sin() * 0.7)
+                .collect();
+            let payload = soundgig_core::encode_pcm16(&pcm);
+            let meta = soundgig_core::BankMeta {
+                id: "sf_electric_guitar_clean".into(),
+                name: "CI Electric Guitar Clean".into(),
+                category: "Test".into(),
+                samples: vec![soundgig_core::SampleEntryMeta {
+                    name: "c4".into(),
+                    root_note: 60,
+                    key_low: 0,
+                    key_high: 127,
+                    vel_low: 1,
+                    vel_high: 127,
+                    sample_rate: 48000,
+                    channels: 1,
+                    frames: frames as u32,
+                    loop_start: Some(128),
+                    loop_end: Some(1920),
+                    codec: soundgig_core::SampleCodec::Pcm16,
+                    data_offset: 0,
+                    data_len: 0,
+                }],
+            };
+            soundgig_core::write_sgig_file(
+                &tmp.join("sf_electric_guitar_clean.sgig"),
+                &meta,
+                &[payload],
+            )
+            .expect("write synthetic CI sgig fixture");
+            (
+                tmp.clone(),
+                "sf_electric_guitar_clean".into(),
+                vec!["electric_guitar_clean"],
+                Some(tmp),
+            )
+        };
 
         let dir_c = CString::new(banks_dir.to_string_lossy().as_ref()).unwrap();
         let csv_c = CString::new(csv).unwrap();
-
-        let single_insts = [
-            "electric_guitar_clean",
-            "acoustic_guitar_nylon",
-            "acoustic_guitar_steel",
-            "distortion_guitar",
-            "overdriven_guitar",
-            "eos_jazz_guitar",
-            "juno_jazz_guitar",
-            "alto_sax",
-            "tenor_sax",
-            "soprano_sax",
-            "sax_genuine_solo",
-            "sax_sensual",
-            "sax_blues_growl",
-            "sax_funk_stab",
-            "sax_fall",
-            "sax_scoop",
-            "m1_fretless",
-            "m1_kalimba",
-            "m1_ooh_ahh",
-            "m1_pan_flute",
-            "m1_symphonic",
-            "crystal_chimes",
-            "dub_horn",
-            "nature_birds",
-            "sy_surf_pluck_c4",
-        ];
 
         unsafe {
             let eng = soundgig_engine_create(48000.0);
@@ -1149,6 +1204,9 @@ mod tests {
             }
 
             soundgig_engine_destroy(eng);
+        }
+        if let Some(dir) = cleanup_dir {
+            let _ = std::fs::remove_dir_all(dir);
         }
     }
 }
