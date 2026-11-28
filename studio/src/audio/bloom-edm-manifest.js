@@ -1,0 +1,105 @@
+/**
+ * Wilsonix MIDIKey - Stickz "Bloom" Future Bass & Melodic EDM Soundbanks Manifest
+ * Iconic Chainsmokers & Future Bass Presets from Stickz Bloom
+ * LEAD - Closer, LEAD - Roses, LEAD - Inside Out, LEAD - Let You Go,
+ * PAD - Paris, PLUCK - All We Know, PAD - Knowledge, etc.
+ */
+
+export const BLOOM_EDM_BANKS = {
+  bloom_closer_lead: {
+    id: "bloom_closer_lead",
+    name: "✨ Modern Pop Lead - Closer",
+    category: "✨ Modern Pop & Future Synths",
+    file: "bloom_shot_026_hyper_saw.flac",
+    rootMidi: 60,
+    subCategory: "Lead & Saw",
+  },
+  bloom_roses_lead: {
+    id: "bloom_roses_lead",
+    name: "✨ Modern Pop Lead - Roses",
+    category: "✨ Modern Pop & Future Synths",
+    file: "bloom_shot_025_pop_saw.flac",
+    rootMidi: 60,
+    subCategory: "Pop / Lead",
+  },
+  bloom_inside_out_lead: {
+    id: "bloom_inside_out_lead",
+    name: "✨ Modern Pop Lead - Inside Out",
+    category: "✨ Modern Pop & Future Synths",
+    file: "bloom_shot_032_vocal_lead.flac",
+    rootMidi: 60,
+    subCategory: "Vocal Synth",
+  },
+  bloom_let_you_go_lead: {
+    id: "bloom_let_you_go_lead",
+    name: "✨ Modern Soaring Lead - Let You Go",
+    category: "✨ Modern Pop & Future Synths",
+    file: "bloom_shot_002_soaring_lead.flac",
+    rootMidi: 72,
+    subCategory: "Lead",
+  },
+  bloom_wise_lead: {
+    id: "bloom_wise_lead",
+    name: "✨ Modern Drop Saw - Wise",
+    category: "✨ Modern Pop & Future Synths",
+    file: "bloom_shot_024_drop_saw.flac",
+    rootMidi: 60,
+    subCategory: "Lead & Saw",
+  },
+  bloom_paris_pad: {
+    id: "bloom_paris_pad",
+    name: "✨ Future Chord Swell - Paris",
+    category: "✨ Modern Pop & Future Synths",
+    file: "bloom_shot_022_flume_chord.flac",
+    rootMidi: 60,
+    subCategory: "Future Bass / Chords",
+  },
+  bloom_knowledge_pad: {
+    id: "bloom_knowledge_pad",
+    name: "✨ Future Chord Swell - Knowledge",
+    category: "✨ Modern Pop & Future Synths",
+    file: "bloom_shot_023_chord_swell.flac",
+    rootMidi: 60,
+    subCategory: "Future Bass / Chords",
+  },
+  bloom_outside_in_pad: {
+    id: "bloom_outside_in_pad",
+    name: "✨ Modern Vocal Stab - Outside In",
+    category: "✨ Modern Pop & Future Synths",
+    file: "bloom_shot_016_vocal_stab.flac",
+    rootMidi: 72,
+    subCategory: "Vocal Synth",
+  },
+  bloom_all_we_know_pluck: {
+    id: "bloom_all_we_know_pluck",
+    name: "✨ Modern Glassy Pluck - All We Know",
+    category: "✨ Modern Pop & Future Synths",
+    file: "bloom_shot_012_glassy_pluck.flac",
+    rootMidi: 72,
+    subCategory: "Pluck",
+  },
+  bloom_breakdown_bass: {
+    id: "bloom_breakdown_bass",
+    name: "✨ Modern Gritty Reese - Breakdown",
+    category: "✨ Modern Pop & Future Synths",
+    file: "bloom_shot_033_gritty_reese.flac",
+    rootMidi: 48,
+    subCategory: "Bass & Sub",
+  },
+  bloom_crushed_sub: {
+    id: "bloom_crushed_sub",
+    name: "✨ Modern Punch Bass - Crushed Sub",
+    category: "✨ Modern Pop & Future Synths",
+    file: "bloom_shot_015_punch_bass.flac",
+    rootMidi: 48,
+    subCategory: "Bass & Sub",
+  },
+  bloom_so_far_pad: {
+    id: "bloom_so_far_pad",
+    name: "✨ Modern FM Pluck Bass - So Far",
+    category: "✨ Modern Pop & Future Synths",
+    file: "bloom_shot_017_fm_pluck_bass.flac",
+    rootMidi: 48,
+    subCategory: "Bass & Sub",
+  },
+};

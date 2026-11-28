@@ -1,0 +1,511 @@
+/* ============================================================================
+   WILSONIX MIDIKEY — LIGHT THEME · KEYBOARD DECK STRIP
+   Unified Satin Aluminum DAW Strip styling
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   0 · KEYBOARD CONTROLS STRIP CONTAINER
+   ---------------------------------------------------------------------------- */
+[data-theme="light"] .keyboard-controls-bar {
+  background: linear-gradient(180deg, #edf0f5 0%, #e2e6ec 100%);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.16);
+  box-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+/* ----------------------------------------------------------------------------
+   1 · PITCH BEND / MOD / AIR WHEELS
+   ---------------------------------------------------------------------------- */
+[data-theme="light"] .wheel-bay {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(0, 0, 0, 0.10);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+[data-theme="light"] .wheel-unit label {
+  color: #475569;
+}
+[data-theme="light"] .wheel-track {
+  background: #cbd5e1;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+[data-theme="light"] .wheel-thumb {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+/* ----------------------------------------------------------------------------
+   2 · MODULAR HUD UNITS CONTAINER (OCTAVE, SCALE, VELOCITY, ZOOM, ETC)
+   ---------------------------------------------------------------------------- */
+[data-theme="light"] .octave-hud-unit,
+[data-theme="light"] .scale-hud-unit,
+[data-theme="light"] .velocity-accent-unit,
+[data-theme="light"] .key-zoom-unit {
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: none;
+}
+
+[data-theme="light"] .xy-toggle-unit,
+[data-theme="light"] .wheels-toggle-unit,
+[data-theme="light"] .chord-hud-unit,
+[data-theme="light"] .layout-hud-unit,
+[data-theme="light"] .sustain-latch-unit,
+[data-theme="light"] .qwerty-toggle-unit,
+[data-theme="light"] .stage-toggle-unit,
+[data-theme="light"] .panic-unit,
+[data-theme="light"] .collapse-keys-unit {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* ----------------------------------------------------------------------------
+   3 · BUTTONS & READOUTS
+   ---------------------------------------------------------------------------- */
+[data-theme="light"] .hud-btn {
+  background: #f1f4f8;
+  color: #334155;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+[data-theme="light"] .hud-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .octave-hud-unit .hud-btn {
+  background: transparent;
+  color: #475569;
+  border: none;
+}
+[data-theme="light"] .octave-hud-unit .hud-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #0f172a;
+}
+[data-theme="light"] .octave-hud-unit .hud-btn.range-btn {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0284c7;
+  border: none;
+}
+[data-theme="light"] .octave-hud-unit .hud-btn.range-btn:hover {
+  background: #0284c7;
+  color: #ffffff;
+}
+[data-theme="light"] .octave-readout {
+  color: #ea580c;
+  text-shadow: none;
+}
+
+/* ----------------------------------------------------------------------------
+   4 · VELOCITY & CURVE
+   ---------------------------------------------------------------------------- */
+[data-theme="light"] .velocity-readout {
+  color: #475569;
+}
+[data-theme="light"] .accent-mini-btn,
+[data-theme="light"] .zoom-btn {
+  background: #f1f4f8;
+  color: #475569;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+[data-theme="light"] .accent-mini-btn:hover,
+[data-theme="light"] .zoom-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+[data-theme="light"] .accent-mini-btn.active,
+[data-theme="light"] .zoom-btn.active {
+  background: linear-gradient(135deg, #ff764d 0%, #ea580c 100%);
+  color: #ffffff;
+  border-color: #ea580c;
+}
+
+/* ----------------------------------------------------------------------------
+   5 · DROPDOWNS & SELECTS
+   ---------------------------------------------------------------------------- */
+[data-theme="light"] .hud-select,
+[data-theme="light"] .hud-root-select,
+[data-theme="light"] .hud-scale-select,
+[data-theme="light"] .hud-dropdown-select {
+  background-color: #ffffff !important;
+  color: #0284c7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  color-scheme: light !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] .hud-select option,
+[data-theme="light"] .hud-root-select option,
+[data-theme="light"] .hud-scale-select option,
+[data-theme="light"] .hud-dropdown-select option {
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+  color-scheme: light !important;
+}
+
+/* ----------------------------------------------------------------------------
+   6 · LABELS & TOGGLES
+   ---------------------------------------------------------------------------- */
+[data-theme="light"] .scale-label,
+[data-theme="light"] .zoom-label {
+  color: #475569;
+}
+[data-theme="light"] .toggle-pill {
+  color: #475569;
+}
+[data-theme="light"] .toggle-pill input[type="checkbox"]:checked + span {
+  color: #0284c7;
+}
+
+/* ----------------------------------------------------------------------------
+   7 · SUSTAIN PEDAL LATCH
+   ---------------------------------------------------------------------------- */
+[data-theme="light"] .sustain-btn {
+  color: #475569;
+}
+[data-theme="light"] .pedal-led {
+  background: #94a3b8;
+}
+[data-theme="light"] .sustain-btn.active {
+  color: #059669;
+}
+[data-theme="light"] .sustain-btn.active .pedal-led {
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+}
+
+/* ----------------------------------------------------------------------------
+   8 · PANIC & HIDE KEYS BUTTONS
+   ---------------------------------------------------------------------------- */
+[data-theme="light"] .panic-btn {
+  background: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+[data-theme="light"] .panic-btn:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+[data-theme="light"] .collapse-keys-btn {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #d97706;
+}
+[data-theme="light"] .collapse-keys-btn:hover {
+  background: rgba(245, 158, 11, 0.25);
+  color: #b45309;
+}
+[data-theme="light"] .collapse-keys-btn.active {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #ffffff;
+}
+
+/* EXCLUDED from light theme (user directive): the WS tab strip
+   (COMBI / FX / DEMO / CHORDS / «all ws-tab-btns») keeps its dark base.
+   Base lives at workstation.css:1298-1341. Re-pin under light so the
+   app's native variable flip cannot white them out. */
+[data-theme="light"] .ws-tab-btn:hover,
+[data-theme="light"] .ws-tab-btn {
+  background: linear-gradient(180deg, #222836 0%, #171c26 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-top-color: rgba(255, 255, 255, 0.2);
+  color: #94a3b8;
+  font-size: 0.58rem;
+  font-weight: 800;
+  padding: 3px 5px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  letter-spacing: 0.3px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  transition: all 0.12s ease;
+  flex-shrink: 0 !important;
+}
+[data-theme="light"] .ws-tab-btn:hover {
+  background: linear-gradient(180deg, #2d3546 0%, #202735 100%);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+[data-theme="light"] .ws-tab-btn.active {
+  background: linear-gradient(135deg, rgba(255, 118, 77, 0.35), rgba(255, 118, 77, 0.12));
+  border-color: var(--accent-amber);
+  color: #ffedd5;
+  box-shadow: 0 0 8px var(--accent-amber-glow), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* CHORD PADS — excluded from the light theme like the ws tab strip.
+   Base dark: .chord-pad at workstation.css:2066 uses var(--bg-card) #282d3a
+   + var(--border-subtle) rgba(255,255,255,0.08); .active at :2090 uses
+   var(--accent-cyan). Users: pad should NOT follow the native light flip. */
+[data-theme="light"] .chord-pad {
+  background: #282d3a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+[data-theme="light"] .chord-pad:hover {
+  background: #2d3546;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+[data-theme="light"] .chord-pad.active {
+  background: linear-gradient(135deg, rgba(0, 210, 255, 0.35), rgba(0, 210, 255, 0.1));
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 16px var(--accent-cyan-glow);
+}
+
+/* COMBICHEM LAYERS CONSOLE - excluded from the light theme like the ws
+   tab strip + chord pads. Base: .combi-layers-console at triton.css:478
+   uses var(--bg-surface) #181b22 (dark) / #f1f3f5 (LIGHT, theme.css:65) +
+   var(--border-subtle). Users: the console shell must NOT follow the flip. */
+[data-theme="light"] .combi-layers-console {
+  background: #181b22;
+  border: 1px solid var(--border-subtle);
+}
+
+/* combi layer rows / child surfaces - keep the console family dark */
+[data-theme="light"] .combi-layer-row,
+[data-theme="light"] .combi-layer-header,
+[data-theme="light"] .combi-layers-title,
+[data-theme="light"] .combi-layers-label {
+  background: #181b22;
+  border: 1px solid var(--border-subtle);
+}
+
+/* LAYER CHANNEL STRIP — re-pin the surface the user pasted to the TRUE dark base.
+   Base: triton.css:1092 background: var(--bg-card) (#282d3a dark, #ffffff light) ;
+         :1093 border: 1px solid var(--border-subtle) (rgba(255,255,255,0.08) dark) */
+[data-theme="light"] .layer-channel-strip {
+  background: #282d3a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+[data-theme="light"] .layer-channel-strip.active,
+[data-theme="light"] .layer-channel-strip:hover {
+  background: #2d3546;
+}
+
+/* CHORD-STATION + LOOPER-STATION CARDS — full console family via VARIABLE
+   SCOPE, not per-descendant. These two shells each own the var scope
+   (base: .chord-station-card at workstation.css:1905, .looper-station-card
+   at workstation.css:2356 both define the console region). Native light
+   flips --bg-surface → #ffffff (theme.css:65), --bg-card → #ffffff (:67),
+   --bg-card-hover → #f0f0f0 (:68), --border-subtle → rgba(0,0,0,0.08)
+   (:73), --border-medium → rgba(0,0,0,0.15) (:74) — so EVERY descendant
+   the user named (chord pads, looper rows, bank/genre strips, titles,
+   headers, stations) went white. One scope-level re-pin of all five flip
+   vars to their TRUE dark literals (theme.css:10/12/13/32/33) = every
+   descendant inherits dark. No per-class list. No next-surface left. */
+[data-theme="light"] .chord-station-card,
+[data-theme="light"] .looper-station-card {
+  --bg-surface: #181b22 !important;
+  --bg-card: #282d3a !important;
+  --bg-card-hover: #313747 !important;
+  --border-subtle: rgba(255, 255, 255, 0.08) !important;
+  --border-medium: rgba(255, 255, 255, 0.15) !important;
+}
+
+/* FX RACK STRIP — same inheritance cure as the chord/looper station cards:
+   re-pin the 5 flip vars at the strip's own scope so the ENTIRE rack
+   family (strip + rack frame + every fx slot row + params + buttons)
+   stays dark under light. Mirror: triton.css:1905-family, verified dark
+   literals from theme.css:10/12/13/32/33. */
+[data-theme="light"] .fx-rack-strip {
+  --bg-surface: #181b22;
+  --bg-card: #282d3a;
+  --bg-card-hover: #313747;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-medium: rgba(255, 255, 255, 0.15);
+}
+[data-theme="light"] .fx-rack-strip .fx-rack,
+[data-theme="light"] .fx-rack-strip .fx-rack-frame,
+[data-theme="light"] .fx-rack-strip .fx-slot-row {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+/* CHORD / LOOPER STATION — TEXT-SIDE re-pin (mirror of the shell bg re-pin).
+   Ang shell nag-upit na (#181b22), apan ang pad-name/genre text nasakay sa
+   --text-primary #f3f4f6 (dark) → #3c3c43 (light, theme.css:75) — busa dark
+   text sa dark surface = dili makita. Re-pin ang tanang text var sa ilawom
+   sa shell scope -> tanang descendant nga mo-inherit, light-on-dark. */
+[data-theme="light"] .chord-station-card,
+[data-theme="light"] .looper-station-card,
+[data-theme="light"] .split-console-view,
+[data-theme="light"] .split-keyboard-console,
+[data-theme="light"] .fx-rack-strip {
+  --text-primary: #f3f4f6 !important;
+  --text-secondary: #cbd5e1 !important;
+  --text-subtle: #94a3b8 !important;
+  --text-muted: #94a3b8 !important;
+  --text-on-accent: #ffffff !important;
+  color: var(--text-primary);
+}
+
+/* SPLIT CONSOLE VIEW — Complete light theme re-pin */
+[data-theme="light"] .split-console-view {
+  --bg-surface: #181b22 !important;
+  --bg-card: #282d3a !important;
+  --bg-card-hover: #313747 !important;
+  --border-subtle: rgba(255, 255, 255, 0.08) !important;
+  --border-medium: rgba(255, 255, 255, 0.15) !important;
+  background: linear-gradient(180deg, rgba(168, 85, 247, 0.1), rgba(10, 12, 18, 0.85)) !important;
+  border-color: rgba(168, 85, 247, 0.35) !important;
+}
+
+[data-theme="light"] .split-console-view.on {
+  border-color: var(--accent-amber) !important;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.2) !important;
+}
+
+[data-theme="light"] .split-console-sub {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="light"] .split-console-sub b {
+  color: #fde68a !important;
+}
+
+[data-theme="light"] .split-master-area {
+  background: rgba(0, 0, 0, 0.4) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+[data-theme="light"] .split-label {
+  color: #94a3b8 !important;
+}
+
+[data-theme="light"] .split-status-badge {
+  background: #1a1f28 !important;
+  color: #94a3b8 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+[data-theme="light"] .split-status-badge.on {
+  background: var(--accent-amber) !important;
+  color: #0f1117 !important;
+  border-color: var(--accent-amber) !important;
+}
+
+[data-theme="light"] .split-point-select {
+  background-color: #0f131a !important;
+  color: #38bdf8 !important;
+  border: 1px solid var(--accent-amber) !important;
+}
+
+[data-theme="light"] .split-point-select option {
+  background-color: #0f131a !important;
+  color: #f1f5f9 !important;
+}
+
+[data-theme="light"] .split-card {
+  background: rgba(12, 15, 22, 0.75) !important;
+}
+
+[data-theme="light"] .split-card-tag {
+  color: #94a3b8 !important;
+}
+
+[data-theme="light"] .split-card-hint {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="light"] .timbre-combo-input {
+  background: #090c12 !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+[data-theme="light"] .timbre-combo-list {
+  background: #0d111a !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+}
+
+[data-theme="light"] .timbre-opt-name {
+  color: #f1f5f9 !important;
+}
+
+[data-theme="light"] .timbre-opt-meta {
+  color: #94a3b8 !important;
+}
+
+[data-theme="light"] .split-fx-select {
+  background-color: #090c12 !important;
+  color: #38bdf8 !important;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
+}
+
+[data-theme="light"] .split-fx-select option {
+  background-color: #0d111a !important;
+  color: #f1f5f9 !important;
+}
+
+[data-theme="light"] .split-oct-btn {
+  background: linear-gradient(180deg, #2a3346 0%, #1c2331 100%) !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+[data-theme="light"] .split-oct-val {
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .split-vol-val {
+  color: #fb923c !important;
+}
+
+[data-theme="light"] .split-card-current {
+  background: rgba(0, 0, 0, 0.45) !important;
+  color: #cbd5e1 !important;
+  border: 1px dashed rgba(255, 255, 255, 0.16) !important;
+}
+
+[data-theme="light"] .split-card-current b {
+  color: var(--accent-amber) !important;
+}
+
+[data-theme="light"] .split-help-line {
+  color: #cbd5e1 !important;
+  background: rgba(0, 0, 0, 0.3) !important;
+  border: 1px dashed rgba(255, 255, 255, 0.12) !important;
+}
+
+[data-theme="light"] .split-help-line b {
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .demo-station-card,
+[data-theme="light"] .demo-volume-control,
+[data-theme="light"] .demo-station-frame {
+  --bg-surface: #181b22 !important;
+  --bg-card: #282d3a !important;
+  --bg-card-hover: #313747 !important;
+  --border-subtle: rgba(255, 255, 255, 0.08) !important;
+  --border-medium: rgba(255, 255, 255, 0.15) !important;
+  --text-primary: #f3f4f6 !important;
+  --text-secondary: #9ca3af !important;
+  --text-muted: #6b7280 !important;
+  background: #181b22 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+[data-theme="light"] .license-dialog {
+  background: linear-gradient(180deg, #1d222e 0%, #12151d 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+}
+
+[data-theme="light"] .hud-theme-toggle-btn {
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%) !important;
+  border: 1px solid rgba(0, 0, 0, 0.2) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), inset 0 1px 0 #ffffff !important;
+}
+
+[data-theme="light"] .hud-theme-toggle-btn .theme-toggle-label {
+  color: #1e293b !important;
+}
+
+[data-theme="light"] .hud-theme-toggle-btn .theme-svg-sun {
+  color: #d97706 !important;
+  filter: drop-shadow(0 0 3px rgba(217, 119, 6, 0.5)) !important;
+}
+
+

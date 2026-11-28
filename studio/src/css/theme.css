@@ -1,0 +1,571 @@
+/* ==========================================================================
+   MIDIKEY ELITE - ABLETON STUDIO DESIGN SYSTEM
+   Curated Dark Palette, Glassmorphism, HSL Color Tokens, Responsive Layout
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+  /* Surface colors - Flagship Obsidian & Carbon Palette */
+  --bg-deep: #0b0d13;
+  --bg-base: #0f121a;
+  --bg-surface: #141722;
+  --bg-surface-elevated: #1a1f2e;
+  --bg-card: #202636;
+  --bg-card-hover: #293044;
+  --bg-glass: rgba(16, 20, 29, 0.82);
+  --bg-glass-elevated: rgba(24, 29, 43, 0.9);
+
+  /* Ableton & Bitwig Flagship Accents */
+  --accent-amber: #ff764d;
+  --accent-amber-bright: #ff8a65;
+  --accent-amber-glow: rgba(255, 118, 77, 0.45);
+  --accent-bitwig-orange: #ff5f1f;
+  --accent-cyan: #00e5ff;
+  --accent-cyan-bright: #38bdf8;
+  --accent-cyan-glow: rgba(0, 229, 255, 0.4);
+  --accent-green: #00f59b;
+  --accent-green-glow: rgba(0, 245, 155, 0.45);
+  --accent-red: #ff334b;
+  --accent-red-glow: rgba(255, 51, 75, 0.45);
+  --accent-purple: #9d4edd;
+  --accent-purple-glow: rgba(157, 78, 221, 0.4);
+  --accent-yellow: #facc15;
+
+  /* Text hierarchy */
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-dim: #475569;
+  --text-inverse: #0b0d13;
+
+  /* Micro-Borders & Inner Bevel Lighting */
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-medium: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --border-active: var(--accent-amber);
+  --inner-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --inner-bevel-card: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+
+  /* Elevation Shadows & Ambient Glows */
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.7);
+  --shadow-glow-amber: 0 0 18px rgba(255, 118, 77, 0.35);
+  --shadow-glow-cyan: 0 0 18px rgba(0, 229, 255, 0.35);
+
+  /* Hardware LED Glow Tokens */
+  --led-green-on: 0 0 10px rgba(0, 245, 155, 0.75), 0 0 2px #00f59b;
+  --led-amber-on: 0 0 10px rgba(255, 118, 77, 0.75), 0 0 2px #ff764d;
+  --led-cyan-on: 0 0 10px rgba(0, 229, 255, 0.75), 0 0 2px #00e5ff;
+  --led-red-on: 0 0 10px rgba(255, 51, 75, 0.75), 0 0 2px #ff334b;
+
+  /* Elite Hardware Chassis Materials (Nord / Kronos Obsidian & Carbon) */
+  --chassis-obsidian: #0b0d13;
+  --chassis-carbon: #10131c;
+  --chassis-gunmetal: #161a25;
+  --chassis-steel: #1e2433;
+  --chassis-titanium: #283044;
+  --chassis-bevel-highlight: rgba(255, 255, 255, 0.11);
+  --chassis-bevel-shadow: rgba(0, 0, 0, 0.65);
+
+  /* Micro-Chamfers & Precision Milled Bevels */
+  --bevel-chamfer-top: inset 0 1px 0 var(--chassis-bevel-highlight), inset 0 -1px 0 var(--chassis-bevel-shadow);
+  --bevel-recessed-well: inset 0 2px 4px rgba(0, 0, 0, 0.75), inset 0 0 1px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.05);
+  --bevel-tactile-pad: 0 2px 5px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+  --milled-groove: inset 0 1px 2px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  /* OLED & Phosphor Optical Displays */
+  --oled-bg: #07090e;
+  --oled-border: 1px solid rgba(255, 255, 255, 0.08);
+  --oled-inner-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.9), inset 0 0 1px rgba(0, 0, 0, 0.95);
+  --oled-amber-text: #ff9800;
+  --oled-amber-glow: 0 0 8px rgba(255, 152, 0, 0.5), 0 0 2px rgba(255, 152, 0, 0.9);
+  --oled-cyan-text: #00e5ff;
+  --oled-cyan-glow: 0 0 8px rgba(0, 229, 255, 0.5), 0 0 2px rgba(0, 229, 255, 0.9);
+  --oled-green-text: #00f59b;
+  --oled-green-glow: 0 0 8px rgba(0, 245, 155, 0.5), 0 0 2px rgba(0, 245, 155, 0.9);
+
+  /* Dimensions & Radii */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-full: 9999px;
+
+  /* Typography */
+  --font-family-studio: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-family-mono: "JetBrains Mono", "SF Mono", Consolas, monospace;
+
+  /* Safe Area Insets for Mobile/Tablet Hardware Notches */
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+
+  /* Touch Target Standard (Minimum 44px on mobile) */
+  --touch-target-min: 44px;
+}
+
+/* Light theme override */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-deep: #e8eaed;
+  --bg-surface: #f1f3f5;
+  --bg-surface-elevated: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f0f0f0;
+  --text-primary: #1a1a2e;
+  --text-secondary: #555570;
+  --text-muted: #8888a0;
+  --text-inverse: #f3f4f6;
+  --border-subtle: rgba(0, 0, 0, 0.08);
+  --border-medium: rgba(0, 0, 0, 0.15);
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.12);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+/* Base reset & box-sizing */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* P3.2: Restore text selection on content users legitimately need to copy:
+   machine ID, license key input, status/error text, and form inputs.
+   Piano keys and UI chrome keep user-select:none via the reset above. */
+code#hw-fingerprint-val,
+.fingerprint-box code,
+#license-key-input,
+.activation-msg,
+input[type="text"],
+input[type="email"],
+input[type="password"],
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+html, body {
+  width: 100%;
+  height: auto;
+  min-height: 100%;
+  background-color: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-family-studio);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-behavior: auto;
+  touch-action: manipulation;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* App Master Layout */
+#app-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100vh;
+  background: radial-gradient(circle at 50% 0%, #1e2330 0%, #12141a 100%);
+  overflow-x: hidden;
+}
+
+.studio-main-viewport {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* Scrollbar customization (Desktop slim scrollbar, completely hidden on touch/mobile) */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-surface);
+}
+::-webkit-scrollbar-thumb {
+  background: #333d4e;
+  border-radius: var(--radius-full);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-amber);
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  * {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+  *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+}
+
+/* ==========================================================================
+   GLOBAL FORM & ENTRY CONTROLS - COMPACT STUDIO DESIGN SYSTEM
+   ========================================================================== */
+
+/* Universal Text & Number Inputs */
+input[type="text"],
+input[type="number"],
+input[type="search"],
+input[type="password"] {
+  font-family: var(--font-family-studio);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #f1f5f9;
+  background: linear-gradient(180deg, rgba(12, 15, 21, 0.95) 0%, rgba(18, 22, 30, 0.95) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-top-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  padding: 3px 8px;
+  height: 25px;
+  box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.04);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  box-sizing: border-box;
+}
+
+input[type="text"]:hover,
+input[type="number"]:hover,
+input[type="search"]:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+input[type="search"]:focus {
+  border-color: var(--accent-amber);
+  background: #0f131a;
+  box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.8), 0 0 0 1.5px rgba(255, 118, 77, 0.3), 0 0 8px var(--accent-amber-glow);
+}
+
+input[type="text"]::placeholder,
+input[type="number"]::placeholder,
+input[type="search"]::placeholder {
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* Universal Dropdowns & Selects */
+select {
+  color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  font-family: var(--font-family-studio);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  background: linear-gradient(180deg, #222836 0%, #161b24 100%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%2394a3b8' d='M0 0l5 5 5-5z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 6px center;
+  background-size: 8px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-top-color: rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+  padding: 2px 20px 2px 7px;
+  height: 24px;
+  line-height: 1.2;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  outline: none;
+  transition: all 0.14s ease;
+  box-sizing: border-box;
+}
+
+select:hover {
+  background: linear-gradient(180deg, #283042 0%, #1a202c 100%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23ff764d' d='M0 0l5 5 5-5z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 6px center;
+  background-size: 8px 5px;
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
+select:focus {
+  border-color: var(--accent-amber);
+  box-shadow: 0 0 0 1.5px rgba(255, 118, 77, 0.35), 0 0 8px var(--accent-amber-glow);
+}
+
+select option, select optgroup {
+  background: #141720;
+  color: #f1f5f9;
+  font-size: 0.75rem;
+  padding: 4px 6px;
+}
+
+/* Universal Range Sliders (Webkit & Firefox) */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  height: 20px;
+  width: 100%;
+  margin: 0;
+  vertical-align: middle;
+}
+
+input[type="range"]:focus {
+  outline: none;
+}
+
+/* Range Track - WebKit */
+input[type="range"]::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 6px;
+  background: linear-gradient(180deg, #151a24 0%, #222b3a 100%);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Range Thumb - WebKit */
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #d1d5db 35%, #64748b 75%, #1e293b 100%);
+  border: 2px solid #0f172a;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.9), 0 0 2px rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+  border-color: var(--accent-amber);
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.9), 0 0 8px var(--accent-amber);
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.05);
+  box-shadow: 0 0 10px var(--accent-amber);
+}
+
+/* Range Track - Firefox */
+input[type="range"]::-moz-range-track {
+  width: 100%;
+  height: 6px;
+  background: linear-gradient(180deg, #151a24 0%, #222b3a 100%);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Range Thumb - Firefox */
+input[type="range"]::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #d1d5db 35%, #64748b 75%, #1e293b 100%);
+  border: 2px solid #0f172a;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.9), 0 0 2px rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+input[type="range"]:hover::-moz-range-thumb {
+  transform: scale(1.15);
+  border-color: var(--accent-amber);
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.9), 0 0 8px var(--accent-amber);
+}
+
+input[type="range"]:active::-moz-range-thumb {
+  transform: scale(1.05);
+  box-shadow: 0 0 10px var(--accent-amber);
+}
+
+/* Universal Button Refinements */
+button {
+  font-family: var(--font-family-studio);
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+  border-radius: 5px;
+  background-clip: padding-box;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-top-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: all 0.14s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+button:focus {
+  outline: none;
+}
+
+button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(255, 118, 77, 0.4);
+}
+
+button:active {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+/* Global Version Badge in HUD Tools Drawer */
+.hud-drawer-version {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  font-family: var(--font-family-mono, monospace);
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.04em;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.hud-drawer-version .version-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 5px rgba(34, 197, 94, 0.7);
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   ELITE HARDWARE PERFORMANCE & GPU ACCELERATION UTILITIES
+   Strictly zero-reflow, compositor-promoted rendering
+   ========================================================================== */
+
+.gpu-accelerated {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+  will-change: transform, opacity;
+}
+
+.contain-paint {
+  contain: layout paint style;
+}
+
+.contain-strict {
+  contain: strict;
+}
+
+.touch-target-elite {
+  min-height: 48px;
+  min-width: 48px;
+  touch-action: manipulation;
+}
+
+/* OLED Smoked Glass Telemetry Display */
+.oled-display-screen {
+  background: var(--oled-bg);
+  border: var(--oled-border);
+  box-shadow: var(--oled-inner-shadow);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  font-family: var(--font-family-mono);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+  letter-spacing: 0.05em;
+}
+
+.oled-value-amber {
+  color: var(--oled-amber-text);
+  text-shadow: var(--oled-amber-glow);
+}
+
+.oled-value-cyan {
+  color: var(--oled-cyan-text);
+  text-shadow: var(--oled-cyan-glow);
+}
+
+.oled-value-green {
+  color: var(--oled-green-text);
+  text-shadow: var(--oled-green-glow);
+}
+
+/* Tactile Illuminated Silicone Pads (Nord / Akai MPK / Push Style) */
+.pad-silicone {
+  background: linear-gradient(180deg, #1f2533 0%, #151922 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top-color: rgba(255, 255, 255, 0.2);
+  box-shadow: var(--bevel-tactile-pad);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.08s ease;
+}
+
+.pad-silicone:active {
+  transform: translateY(1.5px) scale(0.98);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+.pad-silicone.pad-amber.active,
+.pad-silicone.pad-amber[data-active="true"] {
+  background: linear-gradient(180deg, #ff764d 0%, #ea580c 100%);
+  border-color: #ff9d7f;
+  color: #0b0d13;
+  box-shadow: 0 0 16px rgba(255, 118, 77, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.pad-silicone.pad-cyan.active,
+.pad-silicone.pad-cyan[data-active="true"] {
+  background: linear-gradient(180deg, #00e5ff 0%, #0284c7 100%);
+  border-color: #67e8f9;
+  color: #0b0d13;
+  box-shadow: 0 0 16px rgba(0, 229, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.pad-silicone.pad-emerald.active,
+.pad-silicone.pad-emerald[data-active="true"] {
+  background: linear-gradient(180deg, #00f59b 0%, #059669 100%);
+  border-color: #6ee7b7;
+  color: #0b0d13;
+  box-shadow: 0 0 16px rgba(0, 245, 155, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.pad-silicone.pad-crimson.active,
+.pad-silicone.pad-crimson[data-active="true"] {
+  background: linear-gradient(180deg, #ff334b 0%, #dc2626 100%);
+  border-color: #fca5a5;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(255, 51, 75, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* Milled Hardware Separation Seam */
+.chassis-divider {
+  height: 2px;
+  width: 100%;
+  background: #090b10;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.8);
+  margin: 2px 0;
+}
+
+

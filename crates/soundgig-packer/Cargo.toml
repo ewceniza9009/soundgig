@@ -1,0 +1,11 @@
+[package]
+name = "soundgig-packer"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+soundgig-core = { path = "../soundgig-core" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+rayon = "1.10"
+symphonia = { version = "0.5", features = ["mp3", "flac", "wav", "pcm"] }

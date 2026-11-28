@@ -1,0 +1,454 @@
+#include <jni.h>
+#include <oboe/Oboe.h>
+#include <android/log.h>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <memory>
+#include <mutex>
+
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "SOUNDGIG_OBOE", __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "SOUNDGIG_OBOE", __VA_ARGS__)
+
+struct SgEngine;
+
+extern "C" {
+    SgEngine* soundgig_engine_create(float sample_rate);
+    void soundgig_engine_destroy(SgEngine* ptr);
+    void soundgig_engine_render(SgEngine* ptr, float* out_interleaved, uint32_t frames);
+    void soundgig_note_on(SgEngine* ptr, uint8_t note, uint8_t velocity);
+    void soundgig_note_off(SgEngine* ptr, uint8_t note);
+    void soundgig_sustain(SgEngine* ptr, bool down);
+    void soundgig_sostenuto(SgEngine* ptr, bool down);
+    void soundgig_soft_pedal(SgEngine* ptr, bool down);
+    void soundgig_mod_wheel(SgEngine* ptr, float amount);
+    void soundgig_expression(SgEngine* ptr, float amount);
+    void soundgig_filter_cutoff_scale(SgEngine* ptr, float scale);
+    void soundgig_pitch_bend(SgEngine* ptr, float semitones);
+    void soundgig_panic(SgEngine* ptr);
+    void soundgig_set_master_volume(SgEngine* ptr, float gain);
+    void soundgig_set_fx(
+        SgEngine* ptr, float drive_amount, float tremolo_depth, float tremolo_hz,
+        float chorus_mix, float delay_mix, float delay_ms, float delay_feedback,
+        float reverb_mix, float reverb_decay, float stereo_width, float master_gain
+    );
+    bool soundgig_set_fx_json(SgEngine* ptr, const char* fx_json);
+    void soundgig_set_drone(SgEngine* ptr, bool enabled, uint8_t root_note, float volume, float brightness_hz);
+    void soundgig_set_performance(SgEngine* ptr, uint8_t scale_idx, uint8_t scale_root, uint8_t vel_curve_idx);
+    void soundgig_set_arp(
+        SgEngine* ptr, bool enabled, bool latch, uint8_t pattern_idx,
+        uint8_t division_idx, float bpm, uint8_t octaves, float gate
+    );
+    bool soundgig_swap_patch_json(SgEngine* ptr, const char* patch_json, const char* banks_dir);
+    void soundgig_register_available_banks(SgEngine* ptr, const char* csv);
+    size_t soundgig_resolve_patch_banks(SgEngine* ptr, const char* payload_json, uint8_t* out_buf, size_t out_cap);
+    size_t soundgig_resolve_bank_for_inst(SgEngine* ptr, const char* inst, uint8_t* out_buf, size_t out_cap);
+    bool soundgig_sync_studio_patch(SgEngine* ptr, const char* payload_json, const char* banks_dir);
+    bool soundgig_play_bank_note(SgEngine* ptr, const char* inst, uint8_t note, uint8_t vel, float gain, const char* banks_dir);
+    void soundgig_stop_bank_note(SgEngine* ptr, uint8_t note);
+    void soundgig_stop_one_shots(SgEngine* ptr);
+    void soundgig_get_telemetry(SgEngine* ptr, uint32_t* out_voices, float* out_peak_l, float* out_peak_r);
+    void soundgig_get_telemetry_ex(
+        SgEngine* ptr, uint32_t* out_voices, float* out_peak_l, float* out_peak_r,
+        float* out_ram_mb, uint32_t* out_loaded_banks, uint64_t* out_held_lo, uint64_t* out_held_hi
+    );
+    void soundgig_looper_rec_play(SgEngine* ptr);
+    void soundgig_looper_stop(SgEngine* ptr);
+    void soundgig_looper_clear(SgEngine* ptr);
+    void soundgig_looper_volume(SgEngine* ptr, float volume);
+    uint8_t soundgig_looper_state(SgEngine* ptr);
+}
+
+class SoundGigOboe : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
+public:
+    bool start() {
+        std::lock_guard<std::mutex> lock(mMutex);
+        stopLocked();
+
+        oboe::AudioStreamBuilder builder;
+        builder.setDirection(oboe::Direction::Output)
+               ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
+               ->setSharingMode(oboe::SharingMode::Exclusive)
+               ->setUsage(oboe::Usage::Game)
+               ->setContentType(oboe::ContentType::Music)
+               ->setFormat(oboe::AudioFormat::Float)
+               ->setChannelCount(2)
+               ->setDataCallback(this)
+               ->setErrorCallback(this);
+
+        oboe::Result r = builder.openStream(mStream);
+        if (r != oboe::Result::OK || !mStream) {
+            LOGE("Failed to open Oboe stream: %s", oboe::convertToText(r));
+            return false;
+        }
+
+        int32_t burst = mStream->getFramesPerBurst();
+        if (burst > 0) {
+            mStream->setBufferSizeInFrames(burst * 2);
+        }
+
+        mSampleRate = mStream->getSampleRate();
+        mBufferFrames = mStream->getBufferSizeInFrames();
+        mIsAAudio = (mStream->getAudioApi() == oboe::AudioApi::AAudio);
+        mEngine = soundgig_engine_create(static_cast<float>(mSampleRate));
+
+        r = mStream->requestStart();
+        if (r != oboe::Result::OK) {
+            LOGE("Failed to start Oboe stream: %s", oboe::convertToText(r));
+            stopLocked();
+            return false;
+        }
+
+        LOGI("Oboe started: %d Hz, burst=%d, buf=%d, api=%s",
+             mSampleRate, burst, mBufferFrames, mIsAAudio ? "AAudio" : "OpenSLES");
+        return true;
+    }
+
+    void stop() {
+        std::lock_guard<std::mutex> lock(mMutex);
+        stopLocked();
+    }
+
+    oboe::DataCallbackResult onAudioReady(
+            oboe::AudioStream* /*stream*/,
+            void* audioData,
+            int32_t numFrames) override {
+        if (mEngine && audioData && numFrames > 0) {
+            auto t0 = std::chrono::steady_clock::now();
+            soundgig_engine_render(mEngine, static_cast<float*>(audioData), static_cast<uint32_t>(numFrames));
+            auto us = std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now() - t0
+            ).count();
+            mRenderUs.store(static_cast<uint32_t>(us), std::memory_order_relaxed);
+        }
+        return oboe::DataCallbackResult::Continue;
+    }
+
+    void onErrorAfterClose(oboe::AudioStream* /*stream*/, oboe::Result error) override {
+        LOGE("Oboe stream error after close: %s — restarting", oboe::convertToText(error));
+        start();
+    }
+
+    float latencyMs() const {
+        if (!mStream) return 0.0f;
+        auto res = mStream->calculateLatencyMillis();
+        if (res) return static_cast<float>(res.value());
+        int32_t sr = mStream->getSampleRate();
+        int32_t buf = mStream->getBufferSizeInFrames();
+        return sr > 0 ? (static_cast<float>(buf) / static_cast<float>(sr)) * 1000.0f : 0.0f;
+    }
+
+    int32_t sampleRate() const { return mSampleRate; }
+    int32_t bufferFrames() const { return mBufferFrames; }
+    bool isAAudio() const { return mIsAAudio; }
+    uint32_t renderUs() const { return mRenderUs.load(std::memory_order_relaxed); }
+    SgEngine* engine() const { return mEngine; }
+
+private:
+    void stopLocked() {
+        if (mStream) {
+            mStream->stop();
+            mStream->close();
+            mStream.reset();
+        }
+        if (mEngine) {
+            soundgig_engine_destroy(mEngine);
+            mEngine = nullptr;
+        }
+    }
+
+    std::mutex mMutex;
+    std::shared_ptr<oboe::AudioStream> mStream;
+    SgEngine* mEngine = nullptr;
+    int32_t mSampleRate = 48000;
+    int32_t mBufferFrames = 192;
+    bool mIsAAudio = true;
+    std::atomic<uint32_t> mRenderUs{0};
+};
+
+static SoundGigOboe gOboe;
+
+extern "C" {
+
+JNIEXPORT jboolean JNICALL
+Java_com_soundgig_app_NativeAudio_start(JNIEnv*, jobject) {
+    return gOboe.start() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_stop(JNIEnv*, jobject) {
+    gOboe.stop();
+}
+
+JNIEXPORT jfloat JNICALL
+Java_com_soundgig_app_NativeAudio_getLatencyMs(JNIEnv*, jobject) {
+    return gOboe.latencyMs();
+}
+
+JNIEXPORT jint JNICALL
+Java_com_soundgig_app_NativeAudio_getSampleRate(JNIEnv*, jobject) {
+    return static_cast<jint>(gOboe.sampleRate());
+}
+
+JNIEXPORT jint JNICALL
+Java_com_soundgig_app_NativeAudio_getBufferFrames(JNIEnv*, jobject) {
+    return static_cast<jint>(gOboe.bufferFrames());
+}
+
+JNIEXPORT jint JNICALL
+Java_com_soundgig_app_NativeAudio_getRenderUs(JNIEnv*, jobject) {
+    return static_cast<jint>(gOboe.renderUs());
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_soundgig_app_NativeAudio_isAAudio(JNIEnv*, jobject) {
+    return gOboe.isAAudio() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_noteOn(JNIEnv*, jobject, jint note, jint vel) {
+    soundgig_note_on(gOboe.engine(), static_cast<uint8_t>(note), static_cast<uint8_t>(vel));
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_noteOff(JNIEnv*, jobject, jint note) {
+    soundgig_note_off(gOboe.engine(), static_cast<uint8_t>(note));
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_sustain(JNIEnv*, jobject, jboolean down) {
+    soundgig_sustain(gOboe.engine(), down == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_sostenuto(JNIEnv*, jobject, jboolean down) {
+    soundgig_sostenuto(gOboe.engine(), down == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_softPedal(JNIEnv*, jobject, jboolean down) {
+    soundgig_soft_pedal(gOboe.engine(), down == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_modWheel(JNIEnv*, jobject, jfloat amount) {
+    soundgig_mod_wheel(gOboe.engine(), amount);
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_expression(JNIEnv*, jobject, jfloat amount) {
+    soundgig_expression(gOboe.engine(), amount);
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_filterCutoffScale(JNIEnv*, jobject, jfloat scale) {
+    soundgig_filter_cutoff_scale(gOboe.engine(), scale);
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_pitchBend(JNIEnv*, jobject, jfloat semitones) {
+    soundgig_pitch_bend(gOboe.engine(), semitones);
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_panic(JNIEnv*, jobject) {
+    soundgig_panic(gOboe.engine());
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_setMasterVolume(JNIEnv*, jobject, jfloat gain) {
+    soundgig_set_master_volume(gOboe.engine(), gain);
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_setFx(
+    JNIEnv*, jobject,
+    jfloat drive, jfloat tremDepth, jfloat tremHz, jfloat chorus,
+    jfloat delayMix, jfloat delayMs, jfloat delayFb,
+    jfloat reverbMix, jfloat reverbDecay, jfloat width, jfloat master
+) {
+    soundgig_set_fx(
+        gOboe.engine(), drive, tremDepth, tremHz, chorus,
+        delayMix, delayMs, delayFb, reverbMix, reverbDecay, width, master
+    );
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_setDrone(
+    JNIEnv*, jobject, jboolean enabled, jint root, jfloat vol, jfloat brightness
+) {
+    soundgig_set_drone(gOboe.engine(), enabled == JNI_TRUE, static_cast<uint8_t>(root), vol, brightness);
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_setPerformance(
+    JNIEnv*, jobject, jint scaleIdx, jint scaleRoot, jint velCurveIdx
+) {
+    soundgig_set_performance(
+        gOboe.engine(),
+        static_cast<uint8_t>(scaleIdx),
+        static_cast<uint8_t>(scaleRoot),
+        static_cast<uint8_t>(velCurveIdx)
+    );
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_setArp(
+    JNIEnv*, jobject, jboolean enabled, jboolean latch, jint patIdx,
+    jint divIdx, jfloat bpm, jint octaves, jfloat gate
+) {
+    soundgig_set_arp(
+        gOboe.engine(), enabled == JNI_TRUE, latch == JNI_TRUE,
+        static_cast<uint8_t>(patIdx), static_cast<uint8_t>(divIdx),
+        bpm, static_cast<uint8_t>(octaves), gate
+    );
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_soundgig_app_NativeAudio_swapPatchJson(
+    JNIEnv* env, jobject, jstring patchJson, jstring banksDir
+) {
+    const char* json = env->GetStringUTFChars(patchJson, nullptr);
+    const char* dir = env->GetStringUTFChars(banksDir, nullptr);
+    bool ok = soundgig_swap_patch_json(gOboe.engine(), json, dir);
+    env->ReleaseStringUTFChars(patchJson, json);
+    env->ReleaseStringUTFChars(banksDir, dir);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_registerAvailableBanks(JNIEnv* env, jobject, jstring csv) {
+    const char* s = env->GetStringUTFChars(csv, nullptr);
+    soundgig_register_available_banks(gOboe.engine(), s);
+    env->ReleaseStringUTFChars(csv, s);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_soundgig_app_NativeAudio_resolveBanksForPatch(JNIEnv* env, jobject, jstring payloadJson) {
+    const char* json = env->GetStringUTFChars(payloadJson, nullptr);
+    char buf[1024];
+    buf[0] = '\0';
+    soundgig_resolve_patch_banks(gOboe.engine(), json, reinterpret_cast<uint8_t*>(buf), sizeof(buf));
+    env->ReleaseStringUTFChars(payloadJson, json);
+    return env->NewStringUTF(buf);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_soundgig_app_NativeAudio_resolveBankForInst(JNIEnv* env, jobject, jstring inst) {
+    const char* s = env->GetStringUTFChars(inst, nullptr);
+    char buf[256];
+    buf[0] = '\0';
+    soundgig_resolve_bank_for_inst(gOboe.engine(), s, reinterpret_cast<uint8_t*>(buf), sizeof(buf));
+    env->ReleaseStringUTFChars(inst, s);
+    return env->NewStringUTF(buf);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_soundgig_app_NativeAudio_syncStudioPatch(
+    JNIEnv* env, jobject, jstring payloadJson, jstring banksDir
+) {
+    const char* json = env->GetStringUTFChars(payloadJson, nullptr);
+    const char* dir = env->GetStringUTFChars(banksDir, nullptr);
+    bool ok = soundgig_sync_studio_patch(gOboe.engine(), json, dir);
+    env->ReleaseStringUTFChars(payloadJson, json);
+    env->ReleaseStringUTFChars(banksDir, dir);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_soundgig_app_NativeAudio_playBankNote(
+    JNIEnv* env, jobject, jstring inst, jint note, jint vel, jfloat gain, jstring banksDir
+) {
+    const char* instStr = env->GetStringUTFChars(inst, nullptr);
+    const char* dir = env->GetStringUTFChars(banksDir, nullptr);
+    bool ok = soundgig_play_bank_note(
+        gOboe.engine(), instStr,
+        static_cast<uint8_t>(note), static_cast<uint8_t>(vel), gain, dir
+    );
+    env->ReleaseStringUTFChars(inst, instStr);
+    env->ReleaseStringUTFChars(banksDir, dir);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_stopBankNote(JNIEnv*, jobject, jint note) {
+    soundgig_stop_bank_note(gOboe.engine(), static_cast<uint8_t>(note));
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_stopOneShots(JNIEnv*, jobject) {
+    soundgig_stop_one_shots(gOboe.engine());
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_soundgig_app_NativeAudio_setFxJson(JNIEnv* env, jobject, jstring fxJson) {
+    const char* json = env->GetStringUTFChars(fxJson, nullptr);
+    bool ok = soundgig_set_fx_json(gOboe.engine(), json);
+    env->ReleaseStringUTFChars(fxJson, json);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_looperRecPlay(JNIEnv*, jobject) {
+    soundgig_looper_rec_play(gOboe.engine());
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_looperStop(JNIEnv*, jobject) {
+    soundgig_looper_stop(gOboe.engine());
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_looperClear(JNIEnv*, jobject) {
+    soundgig_looper_clear(gOboe.engine());
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_looperVolume(JNIEnv*, jobject, jfloat volume) {
+    soundgig_looper_volume(gOboe.engine(), volume);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_soundgig_app_NativeAudio_looperState(JNIEnv*, jobject) {
+    return static_cast<jint>(soundgig_looper_state(gOboe.engine()));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_soundgig_app_NativeAudio_getActiveVoices(JNIEnv*, jobject) {
+    uint32_t v = 0;
+    float l = 0, r = 0;
+    soundgig_get_telemetry(gOboe.engine(), &v, &l, &r);
+    return static_cast<jint>(v);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_soundgig_app_NativeAudio_getTelemetryJson(JNIEnv* env, jobject) {
+    uint32_t voices = 0;
+    float pl = 0.0f, pr = 0.0f, ramMb = 0.0f;
+    uint32_t loadedBanks = 0;
+    uint64_t heldLo = 0, heldHi = 0;
+    soundgig_get_telemetry_ex(
+        gOboe.engine(), &voices, &pl, &pr, &ramMb, &loadedBanks, &heldLo, &heldHi
+    );
+    uint32_t lo0 = static_cast<uint32_t>(heldLo & 0xFFFFFFFFULL);
+    uint32_t lo1 = static_cast<uint32_t>(heldLo >> 32);
+    uint32_t hi0 = static_cast<uint32_t>(heldHi & 0xFFFFFFFFULL);
+    uint32_t hi1 = static_cast<uint32_t>(heldHi >> 32);
+    char buf[512];
+    std::snprintf(
+        buf, sizeof(buf),
+        "{\"activeVoices\":%u,\"peakL\":%.4f,\"peakR\":%.4f,\"renderUs\":%u,"
+        "\"latencyMs\":%.2f,\"sampleRate\":%d,\"bufferFrames\":%d,"
+        "\"ramMb\":%.1f,\"ramBudgetMb\":1024.0,\"audioDevice\":\"%s\","
+        "\"heldNotesLo\":%u,\"heldNotesHi\":%u,\"heldNotes2\":%u,\"heldNotes3\":%u,"
+        "\"loadedBanks\":%u,\"totalBanks\":342}",
+        voices, pl, pr, gOboe.renderUs(),
+        gOboe.latencyMs(), gOboe.sampleRate(), gOboe.bufferFrames(),
+        ramMb, gOboe.isAAudio() ? "Android Oboe AAudio (Low-Latency)" : "Android OpenSL ES",
+        lo0, lo1, hi0, hi1, loadedBanks
+    );
+    return env->NewStringUTF(buf);
+}
+
+} // extern "C"

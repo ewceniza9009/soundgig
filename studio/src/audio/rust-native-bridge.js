@@ -1,0 +1,711 @@
+/**
+ * SoundGig Native Rust Audio & MIDI Bridge (Tauri v2)
+ *
+ * When running inside SoundGig Studio Desktop (Tauri v2), ALL audio synthesis,
+ * .sgig lossless sample playback, studio DSP FX, Tonic Drone, Master WAV recording,
+ * and USB hardware MIDI run 100% in native Rust (`soundgig-core` + WASAPI + `midir`).
+ *
+ * The WebView handles UI rendering only — zero JS audio decoding, zero AudioWorklet
+ * overhead, and 0ms WebView latency on USB MIDI input.
+ */
+
+const DRONE_NOTE_MAP = {
+  C: 36,
+  "C#": 37,
+  Db: 37,
+  D: 38,
+  Eb: 39,
+  "D#": 39,
+  E: 40,
+  F: 41,
+  "F#": 42,
+  Gb: 42,
+  G: 43,
+  Ab: 44,
+  "G#": 44,
+  A: 45,
+  Bb: 46,
+  "A#": 46,
+  B: 47,
+};
+
+function getTauriInvoke() {
+  if (typeof window === "undefined") return null;
+  return (
+    window.__TAURI__?.core?.invoke ||
+    window.__TAURI_INTERNALS__?.invoke ||
+    null
+  );
+}
+
+function getAndroidBridge() {
+  if (typeof window === "undefined") return null;
+  return window.__SOUNDGIG_ANDROID__ && typeof window.__SOUNDGIG_ANDROID__.invoke === "function"
+    ? window.__SOUNDGIG_ANDROID__
+    : null;
+}
+
+export const isNativeRust = !!(getTauriInvoke() || getAndroidBridge());
+
+if (typeof window !== "undefined") {
+  window.__SOUNDGIG_NATIVE__ = isNativeRust;
+  if (getAndroidBridge() && typeof document !== "undefined") {
+    document.documentElement.classList.add("sg-android-native");
+  }
+}
+
+class RustNativeBridge {
+  constructor() {
+    this.enabled = isNativeRust;
+    this.telemetry = null;
+    this._patchQueued = false;
+    this._fxQueued = false;
+    this._scheduledTimers = new Set();
+    this._prevHeld = [0, 0, 0, 0];
+    this._pollInFlight = false;
+    this._pollTimer = null;
+    this._engineRef = null;
+    this._fxRackRef = null;
+    this._telemetryListeners = new Set();
+  }
+
+  _invoke(cmd, args) {
+    const tauriFn = getTauriInvoke();
+    if (tauriFn) {
+      return tauriFn(cmd, args).catch((err) => {
+        console.warn(`[SoundGig Rust IPC] ${cmd} failed:`, err);
+        return null;
+      });
+    }
+    const android = getAndroidBridge();
+    if (android) {
+      try {
+        const raw = android.invoke(cmd, args ? JSON.stringify(args) : "");
+        if (!raw || raw === "null") return Promise.resolve(null);
+        return Promise.resolve(JSON.parse(raw));
+      } catch (err) {
+        console.warn(`[SoundGig Android Bridge] ${cmd} failed:`, err);
+        return Promise.resolve(null);
+      }
+    }
+    return Promise.resolve(null);
+  }
+
+  _schedule(when, ctxTime, fn) {
+    if (!when || when <= 0 || !ctxTime || when <= ctxTime + 0.002) {
+      fn();
+      return;
+    }
+    const delayMs = Math.max(0, (when - ctxTime) * 1000);
+    const id = setTimeout(() => {
+      this._scheduledTimers.delete(id);
+      fn();
+    }, delayMs);
+    this._scheduledTimers.add(id);
+  }
+
+  clearScheduled() {
+    for (const id of this._scheduledTimers) {
+      clearTimeout(id);
+    }
+    this._scheduledTimers.clear();
+  }
+
+  noteOn(note, velocity = 95, when = 0, ctxTime = 0) {
+    if (!this.enabled) return;
+    const n = Math.max(0, Math.min(127, Math.round(note)));
+    const v = Math.max(1, Math.min(127, Math.round(velocity)));
+    this._schedule(when, ctxTime, () => {
+      this._invoke("sg_note_on", { note: n, velocity: v });
+    });
+  }
+
+  noteOff(note, when = 0, ctxTime = 0) {
+    if (!this.enabled) return;
+    const n = Math.max(0, Math.min(127, Math.round(note)));
+    this._schedule(when, ctxTime, () => {
+      this._invoke("sg_note_off", { note: n });
+    });
+  }
+
+  sustain(down) {
+    if (!this.enabled) return;
+    this._invoke("sg_sustain", { down: !!down });
+  }
+
+  sostenuto(down) {
+    if (!this.enabled) return;
+    this._invoke("sg_sostenuto", { down: !!down });
+  }
+
+  softPedal(down) {
+    if (!this.enabled) return;
+    this._invoke("sg_soft_pedal", { down: !!down });
+  }
+
+  pitchBend(semitones) {
+    if (!this.enabled) return;
+    this._invoke("sg_pitch_bend", { semitones: Number(semitones) || 0 });
+  }
+
+  modWheel(amount) {
+    if (!this.enabled) return;
+    this._invoke("sg_mod_wheel", { amount: Number(amount) || 0 });
+  }
+
+  expression(amount) {
+    if (!this.enabled) return;
+    this._invoke("sg_expression", { amount: Number(amount) || 1 });
+  }
+
+  filterCutoff(scale) {
+    if (!this.enabled) return;
+    this._invoke("sg_filter_cutoff", { scale: Number(scale) || 1 });
+  }
+
+  panic() {
+    if (!this.enabled) return;
+    this.clearScheduled();
+    this._invoke("sg_panic");
+  }
+
+  playBankNote(inst, note = 60, velocity = 110, gain = 1.0, when = 0, ctxTime = 0) {
+    if (!this.enabled || !inst) return false;
+    const n = Math.max(0, Math.min(127, Math.round(note)));
+    const v = Math.max(1, Math.min(127, Math.round(velocity)));
+    const g = Number.isFinite(gain) ? Math.max(0.05, Math.min(2.2, gain)) : 1.0;
+    this._schedule(when, ctxTime, () => {
+      this._invoke("sg_play_bank_note", {
+        inst: String(inst),
+        note: n,
+        velocity: v,
+        gain: g,
+      });
+    });
+    return true;
+  }
+
+  stopBankNote(note, when = 0, ctxTime = 0) {
+    if (!this.enabled) return;
+    const n = Math.max(0, Math.min(127, Math.round(note)));
+    this._schedule(when, ctxTime, () => {
+      this._invoke("sg_stop_bank_note", { note: n });
+    });
+  }
+
+  stopOneShots() {
+    if (!this.enabled) return;
+    this._invoke("sg_stop_one_shots");
+  }
+
+  setMasterVolumePct(pct) {
+    if (!this.enabled) return;
+    const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+    const norm = clamped / 100;
+    const gain = norm <= 0 ? 0 : Math.pow(norm, 1.35) * 1.45;
+    this._invoke("sg_set_master_volume", { gain });
+  }
+
+  syncDrone(droneEngine) {
+    if (!this.enabled || !droneEngine) return;
+    const active = !!droneEngine.activeKey;
+    const rootNote = DRONE_NOTE_MAP[droneEngine.activeKey] ?? 36;
+    const volume = Math.max(0, Math.min(1, Number(droneEngine.volume ?? 0.45)));
+    const tone = Math.max(0, Math.min(1, Number(droneEngine.tone ?? 0.45)));
+    const brightnessHz = 200 * Math.pow(9500 / 200, tone);
+    this._invoke("sg_set_drone", {
+      enabled: active,
+      rootNote,
+      volume,
+      brightnessHz,
+    });
+  }
+
+  syncPerformance(scaleName, scaleRoot, velCurve) {
+    if (!this.enabled) return;
+    this._invoke("sg_set_performance", {
+      scale: String(scaleName || "chromatic"),
+      scaleRoot: Number(scaleRoot) || 0,
+      velCurve: String(velCurve || "linear"),
+    });
+  }
+
+  _extractVaSpec(prog) {
+    if (!prog || typeof prog !== "object") return null;
+    return {
+      osc1: prog.osc1 || null,
+      osc2: prog.osc2 || null,
+      r1: typeof prog.r1 === "number" ? prog.r1 : null,
+      r2: typeof prog.r2 === "number" ? prog.r2 : null,
+      gain1: typeof prog.gain1 === "number" ? prog.gain1 : null,
+      gain2: typeof prog.gain2 === "number" ? prog.gain2 : null,
+      gain3: typeof prog.gain3 === "number" ? prog.gain3 : null,
+      cutoff: typeof prog.cutoff === "number" ? prog.cutoff : null,
+      q: typeof prog.Q === "number" ? prog.Q : null,
+      attack: typeof prog.attack === "number" ? prog.attack : null,
+      decay: typeof prog.decay === "number" ? prog.decay : null,
+      sustain: typeof prog.sustain === "number" ? prog.sustain : null,
+      release: typeof prog.release === "number" ? prog.release : null,
+      glide: typeof prog.glide === "number" ? prog.glide : null,
+    };
+  }
+
+  _buildBaseLayers(mle, keyLow = 0, keyHigh = 127) {
+    const out = [];
+
+    if (mle.isTritonVaMode && mle.activeTritonVaProg) {
+      const p = mle.activeTritonVaProg;
+      out.push({
+        name: p.name || p.id || "Triton VA",
+        inst: null,
+        vaProgId: p.id || null,
+        vaSpec: this._extractVaSpec(p),
+        enabled: true,
+        mute: false,
+        solo: false,
+        gain: 0.9,
+        pan: 0,
+        oct: 0,
+        keyLow,
+        keyHigh,
+        velLow: 1,
+        velHigh: 127,
+        sustainEnabled: true,
+        fxBypass: false,
+        cutoffHz: p.cutoff || 6000,
+        attackS: p.attack || 0.008,
+        releaseS: p.release || 0.35,
+      });
+      return out;
+    }
+
+    if (mle.isCombiMode && Array.isArray(mle.layers)) {
+      const hasSolo = mle.layers.some((l) => l && l.solo);
+      for (let i = 0; i < mle.layers.length; i++) {
+        const l = mle.layers[i];
+        if (!l || !l.enabled) continue;
+        if (hasSolo && !l.solo) continue;
+        const isBass =
+          i > 0 &&
+          /(bass|sub)/i.test(`${l.name || ""} ${l.inst || ""}`);
+        const isPad = i > 0 && mle.isPadSound?.(l.inst || l.name);
+        const lKeyLow = Math.max(keyLow, l.minNote ?? 0);
+        const lKeyHigh = Math.min(
+          keyHigh,
+          l.maxNote ?? (isBass ? 60 : 127),
+        );
+        if (lKeyLow > lKeyHigh) continue;
+
+        const vaProg = l.vaProg || null;
+        const vaId =
+          vaProg?.id ||
+          (typeof l.inst === "string" && l.inst.startsWith("va:")
+            ? l.inst.slice(3)
+            : null);
+
+        const rawInst =
+          !vaId && l.inst
+            ? typeof mle.resolveBankKey === "function"
+              ? mle.resolveBankKey(l.inst)
+              : l.inst
+            : null;
+
+        out.push({
+          name: l.name || rawInst || vaId || `Layer ${i + 1}`,
+          inst: rawInst,
+          vaProgId: vaId,
+          vaSpec: vaProg ? this._extractVaSpec(vaProg) : null,
+          enabled: true,
+          mute: !!l.muted,
+          solo: !!l.solo,
+          gain: (l.gain ?? 0.85) * (isPad ? 0.68 : 1.0),
+          pan: Number(l.pan) || 0,
+          oct: Math.max(-3, Math.min(3, Math.round(l.oct || 0))),
+          keyLow: lKeyLow,
+          keyHigh: lKeyHigh,
+          velLow: l.minVel ?? 1,
+          velHigh: l.maxVel ?? 127,
+          sustainEnabled: l.sustain !== false,
+          fxBypass: l.fx === "none" || l.fxBypass === true,
+          cutoffHz: 18000,
+          attackS: isPad ? 0.14 : 0.004,
+          releaseS: isPad ? 0.95 : 0.34,
+        });
+      }
+      if (out.length > 0) return out;
+    }
+
+    // Single Program mode
+    const inst = mle.activeSingleInst || "acoustic_grand_piano";
+    const resolved =
+      typeof mle.resolveBankKey === "function"
+        ? mle.resolveBankKey(inst)
+        : inst;
+    out.push({
+      name: resolved,
+      inst: resolved,
+      vaProgId: null,
+      vaSpec: null,
+      enabled: true,
+      mute: false,
+      solo: false,
+      gain: 0.95,
+      pan: 0,
+      oct: 0,
+      keyLow,
+      keyHigh,
+      velLow: 1,
+      velHigh: 127,
+      sustainEnabled: true,
+      fxBypass: false,
+      cutoffHz: 18000,
+      attackS: 0.004,
+      releaseS: 0.34,
+    });
+    return out;
+  }
+
+  queuePatchSync(mle) {
+    if (!this.enabled || !mle) return;
+    this._engineRef = mle;
+    if (this._patchQueued) return;
+    this._patchQueued = true;
+    queueMicrotask(() => {
+      this._patchQueued = false;
+      this.syncPatchNow(mle);
+    });
+  }
+
+  syncPatchNow(mle) {
+    if (!this.enabled || !mle) return;
+    this._engineRef = mle;
+    let layers = [];
+    let name = mle.activeCombi?.name || mle.activeTritonVaProg?.name || mle.activeSingleInst || "SoundGig";
+
+    if (mle.isSplitMode) {
+      const splitPt = Math.max(24, Math.min(108, mle.splitPointMidi || 60));
+      const lower = typeof mle.splitZone === "function" ? mle.splitZone("lower") : null;
+      const upper = typeof mle.splitZone === "function" ? mle.splitZone("upper") : null;
+
+      if (lower && lower.inst && lower.inst !== "current_stack") {
+        const vaId = lower.vaProg?.id || (lower.inst.startsWith("va:") ? lower.inst.slice(3) : null);
+        layers.push({
+          name: lower.name || lower.inst,
+          inst: vaId ? null : lower.inst,
+          vaProgId: vaId,
+          vaSpec: lower.vaProg ? this._extractVaSpec(lower.vaProg) : null,
+          enabled: true,
+          mute: false,
+          solo: false,
+          gain: lower.gain ?? 0.9,
+          pan: lower.pan ?? 0,
+          oct: lower.oct ?? 0,
+          keyLow: 0,
+          keyHigh: splitPt - 1,
+          velLow: 1,
+          velHigh: 127,
+          sustainEnabled: true,
+          fxBypass: false,
+          cutoffHz: 18000,
+          attackS: 0.004,
+          releaseS: 0.32,
+        });
+      } else {
+        layers.push(...this._buildBaseLayers(mle, 0, splitPt - 1));
+      }
+
+      if (upper && upper.inst && upper.inst !== "current_stack") {
+        const vaId = upper.vaProg?.id || (upper.inst.startsWith("va:") ? upper.inst.slice(3) : null);
+        layers.push({
+          name: upper.name || upper.inst,
+          inst: vaId ? null : upper.inst,
+          vaProgId: vaId,
+          vaSpec: upper.vaProg ? this._extractVaSpec(upper.vaProg) : null,
+          enabled: true,
+          mute: false,
+          solo: false,
+          gain: upper.gain ?? 0.9,
+          pan: upper.pan ?? 0,
+          oct: upper.oct ?? 0,
+          keyLow: splitPt,
+          keyHigh: 127,
+          velLow: 1,
+          velHigh: 127,
+          sustainEnabled: true,
+          fxBypass: false,
+          cutoffHz: 18000,
+          attackS: 0.004,
+          releaseS: 0.32,
+        });
+      } else {
+        layers.push(...this._buildBaseLayers(mle, splitPt, 127));
+      }
+      name = `Split @ ${splitPt}`;
+    } else {
+      layers = this._buildBaseLayers(mle, 0, 127);
+    }
+
+    this._invoke("sg_sync_patch", {
+      payload: {
+        name: String(name),
+        layers: layers.slice(0, 8),
+      },
+    });
+  }
+
+  queueFxSync(fxRack) {
+    if (!this.enabled || !fxRack) return;
+    this._fxRackRef = fxRack;
+    if (this._fxQueued) return;
+    this._fxQueued = true;
+    queueMicrotask(() => {
+      this._fxQueued = false;
+      this.syncFxNow(fxRack);
+    });
+  }
+
+  syncFxNow(fxRack) {
+    if (!this.enabled || !fxRack) return;
+    this._fxRackRef = fxRack;
+
+    const num = (v, fallback) =>
+      typeof v === "number" && Number.isFinite(v) ? v : fallback;
+
+    const reverbMix = fxRack.reverb?.enabled
+      ? num(fxRack.reverb.mix ?? fxRack.reverb.wetGain?.gain?.value, 0.28)
+      : fxRack.springReverb?.enabled
+        ? num(fxRack.springReverb.mix, 0.30)
+        : fxRack.gatedReverb?.enabled
+          ? num(fxRack.gatedReverb.mix, 0.32)
+          : 0.0;
+
+    const reverbDecaySec = fxRack.reverb?.enabled
+      ? num(fxRack.reverb.decay, 2.2)
+      : fxRack.springReverb?.enabled
+        ? 1.4
+        : 1.6;
+    const reverbDecayNorm = Math.max(0.15, Math.min(0.95, 0.38 + (reverbDecaySec / 6.5) * 0.55));
+
+    const delayEnabled =
+      fxRack.delay?.enabled || fxRack.slapback?.enabled || fxRack.dubEcho?.enabled;
+    const delayMix = fxRack.delay?.enabled
+      ? num(fxRack.delay.mix ?? fxRack.delay.wetGain?.gain?.value, 0.25)
+      : fxRack.dubEcho?.enabled
+        ? num(fxRack.dubEcho.mix, 0.35)
+        : fxRack.slapback?.enabled
+          ? num(fxRack.slapback.mix, 0.28)
+          : 0.0;
+    const delayMs = fxRack.delay?.enabled
+      ? num(fxRack.delay.timeSec ?? fxRack.delay.delayTime, 0.34) * 1000
+      : fxRack.slapback?.enabled
+        ? 115
+        : fxRack.dubEcho?.enabled
+          ? 375
+          : 340;
+    const delayFeedback = fxRack.delay?.enabled
+      ? num(fxRack.delay.feedback, 0.35)
+      : fxRack.dubEcho?.enabled
+        ? num(fxRack.dubEcho.feedback, 0.55)
+        : 0.25;
+
+    const fxPayload = {
+      drive_amount: fxRack.tube?.enabled
+        ? Math.max(0.1, Math.min(1.0, num(fxRack.tube.drive, 0.35)))
+        : 0.0,
+      tremolo_depth: fxRack.tremolo?.enabled
+        ? Math.max(0.1, Math.min(1.0, num(fxRack.tremolo.depth, 0.45)))
+        : 0.0,
+      tremolo_hz: Math.max(0.5, Math.min(14.0, num(fxRack.tremolo?.rate, 4.5))),
+      chorus_mix: fxRack.chorus?.enabled
+        ? Math.max(0.1, Math.min(1.0, num(fxRack.chorus.mix ?? fxRack.chorus.depth, 0.35)))
+        : fxRack.flanger?.enabled
+          ? 0.38
+          : 0.0,
+      delay_mix: delayEnabled ? Math.max(0, Math.min(0.85, delayMix)) : 0.0,
+      delay_ms: Math.max(40, Math.min(1500, delayMs)),
+      delay_feedback: Math.max(0, Math.min(0.82, delayFeedback)),
+      reverb_mix: Math.max(0, Math.min(0.9, reverbMix)),
+      reverb_decay: reverbDecayNorm,
+      shimmer_mix: fxRack.shimmerReverb?.enabled
+        ? Math.max(0.1, Math.min(0.9, num(fxRack.shimmerReverb.mix ?? fxRack.shimmerReverb.shimmer, 0.42)))
+        : 0.0,
+      stereo_width: fxRack.stereoWidener?.enabled
+        ? Math.max(1.0, Math.min(1.8, 1.0 + num(fxRack.stereoWidener.width, 0.45)))
+        : 1.0,
+      master_gain: 0.92,
+      eq_low_db: num(fxRack.masterEq?.lowFilter?.gain?.value, 0.0),
+      eq_mid_db: num(fxRack.masterEq?.midFilter?.gain?.value, 0.0),
+      eq_high_db: num(fxRack.masterEq?.highFilter?.gain?.value, 0.0),
+      phaser_mix: fxRack.phaser?.enabled
+        ? Math.max(0.1, Math.min(1.0, num(fxRack.phaser.mix ?? fxRack.phaser.depth, 0.45)))
+        : 0.0,
+      rotary_speed: fxRack.rotary?.enabled
+        ? fxRack.rotary.isFast
+          ? 0.85
+          : Math.max(0.15, Math.min(1.0, num(fxRack.rotary.speed, 0.22)))
+        : 0.0,
+      autopan_depth: fxRack.autopan?.enabled
+        ? Math.max(0.1, Math.min(1.0, num(fxRack.autopan.depth, 0.38)))
+        : 0.0,
+      autopan_hz: Math.max(0.2, Math.min(8.0, num(fxRack.autopan?.rate, 1.4))),
+      tape_sat: fxRack.tapeSat?.enabled
+        ? Math.max(0.1, Math.min(1.0, num(fxRack.tapeSat.drive ?? fxRack.tapeSat.amount, 0.35)))
+        : 0.0,
+      lofi_amount: fxRack.vinylLoFi?.enabled
+        ? Math.max(0.1, Math.min(1.0, num(fxRack.vinylLoFi.wow ?? fxRack.vinylLoFi.amount, 0.45)))
+        : fxRack.bitcrusher?.enabled
+          ? 0.4
+          : 0.0,
+      comp_amount: fxRack.compressor?.enabled ? 0.45 : 0.0,
+      formant_mix: fxRack.talkbox?.enabled ? 0.65 : 0.0,
+    };
+
+    this._invoke("sg_sync_fx", { fx: fxPayload });
+  }
+
+  async listDevices() {
+    if (!this.enabled) return null;
+    return await this._invoke("sg_list_devices");
+  }
+
+  async setAudioDevice(device, bufferFrames) {
+    if (!this.enabled) return null;
+    return await this._invoke("sg_set_audio_device", {
+      device: device || null,
+      bufferFrames: Number(bufferFrames) || 0,
+    });
+  }
+
+  async setMidiDevice(port) {
+    if (!this.enabled) return null;
+    return await this._invoke("sg_set_midi_device", { port: port || null });
+  }
+
+  async toggleNativeRecorder() {
+    if (!this.enabled) return null;
+    return await this._invoke("sg_recorder_toggle");
+  }
+
+  onTelemetry(fn) {
+    if (typeof fn === "function") this._telemetryListeners.add(fn);
+    return () => this._telemetryListeners.delete(fn);
+  }
+
+  startTelemetryLoop(mle) {
+    if (!this.enabled || this._pollTimer) return;
+    this._engineRef = mle;
+
+    const tick = async () => {
+      if (this._pollInFlight) return;
+      this._pollInFlight = true;
+      try {
+        const t = await this._invoke("sg_telemetry");
+        if (!t) return;
+        this.telemetry = t;
+
+        // 1. Diff hardware MIDI / engine held-note bitmask -> light up 88-key visual keyboard & Piano Tutor
+        const cur = [
+          t.heldNotesLo >>> 0,
+          t.heldNotesHi >>> 0,
+          t.heldNotes2 >>> 0,
+          t.heldNotes3 >>> 0,
+        ];
+        for (let w = 0; w < 4; w++) {
+          const diff = (cur[w] ^ this._prevHeld[w]) >>> 0;
+          if (diff === 0) continue;
+          for (let b = 0; b < 32; b++) {
+            if ((diff & (1 << b)) !== 0) {
+              const midiNote = w * 32 + b;
+              const isDown = (cur[w] & (1 << b)) !== 0;
+              // Only mirror notes not already tracked as JS-initiated held notes to avoid double hooks
+              const mleRef = this._engineRef;
+              if (mleRef && !mleRef.heldNotes?.has(midiNote)) {
+                try {
+                  mleRef.onNoteChangeCallback?.(midiNote, isDown, isDown ? 96 : 0);
+                } catch (e) {}
+                if (mleRef._noteHooks) {
+                  for (const hook of mleRef._noteHooks) {
+                    try {
+                      hook(midiNote, isDown, isDown ? 96 : 0, 0);
+                    } catch (e) {}
+                  }
+                }
+              }
+            }
+          }
+          this._prevHeld[w] = cur[w];
+        }
+
+        // 2. Mirror hardware Sustain pedal state back to UI sustain LED/button
+        if (t.sustainEvent === 0 || t.sustainEvent === 1) {
+          const down = t.sustainEvent === 1;
+          if (this._engineRef) {
+            this._engineRef.sustainPedalActive = down;
+            try {
+              this._engineRef.onSustainChangeCallback?.(down);
+            } catch (e) {}
+          }
+        }
+
+        // 3. Update HUD MIDI pill & latency pill & memory pill cleanly
+        const midiPill = document.getElementById("hud-midi-pill");
+        if (midiPill) {
+          midiPill.classList.toggle("connected", !!t.midiConnected);
+          midiPill.title = t.midiConnected
+            ? `Native USB MIDI Connected: ${t.midiDevice} (Click to configure)`
+            : "No Hardware MIDI Connected — Click to scan/select MIDI device";
+          if (t.midiActivity) {
+            midiPill.classList.add("activity");
+            setTimeout(() => midiPill.classList.remove("activity"), 120);
+          }
+        }
+
+        const latVal = document.getElementById("hud-latency-val");
+        const latPill = document.getElementById("hud-latency-pill");
+        if (latVal && typeof t.latencyMs === "number") {
+          const ms = t.latencyMs > 0 ? t.latencyMs.toFixed(1) : "2.7";
+          latVal.textContent = `${ms}ms`;
+          latPill?.classList.toggle("latency-warm", t.latencyMs > 18);
+          latPill?.classList.toggle("latency-hot", t.latencyMs > 40);
+          if (latPill) {
+            const engineLabel = getAndroidBridge() ? "Native Rust Oboe" : "Native Rust WASAPI";
+            latPill.title = `${engineLabel}: ${t.audioDevice} · ${ms}ms · DSP ${t.renderUs}µs · ${t.activeVoices}/64 voices (Click for Audio & MIDI Cockpit)`;
+          }
+        }
+
+        const memPill = document.getElementById("hud-mem-logger");
+        if (memPill && typeof t.ramMb === "number") {
+          const used = Math.round(t.ramMb);
+          const budget = Math.round(t.ramBudgetMb || 1024);
+          memPill.textContent = t.loading
+            ? `RAM ${used}MB ⏳`
+            : `RAM ${used}/${budget}MB`;
+          const pct = (used / budget) * 100;
+          const state = pct > 95 ? "error" : pct > 75 ? "warn" : "good";
+          memPill.className = memPill.classList.contains("logger-open")
+            ? `hud-mem-logger logger-open ${state}`
+            : `hud-mem-logger ${state}`;
+        }
+
+        for (const cb of this._telemetryListeners) {
+          try {
+            cb(t);
+          } catch (e) {}
+        }
+      } finally {
+        this._pollInFlight = false;
+      }
+    };
+
+    // Desktop Tauri IPC is async (~30 Hz); Android @JavascriptInterface is synchronous across
+    // the WebView bridge, so poll at 4 Hz (250ms) on Android to keep touch & UI 100% silky-snappy!
+    const pollMs = getAndroidBridge() ? 250 : 33;
+    this._pollTimer = setInterval(tick, pollMs);
+    tick();
+  }
+}
+
+export const rustBridge = new RustNativeBridge();
+if (typeof window !== "undefined") {
+  window.rustBridge = rustBridge;
+}

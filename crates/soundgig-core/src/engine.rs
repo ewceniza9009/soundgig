@@ -1,0 +1,970 @@
+//! Real-time lock-free audio engine (`Engine`) + thread-safe controller (`EngineHandle`).
+
+use crate::arpeggiator::{ArpConfig, ArpEvent, Arpeggiator};
+use crate::dsp::{soft_limit, FxConfig, MasterInsertFx, PingPongDelay, StereoChorus, StereoReverb};
+use crate::looper::LiveLooper;
+use crate::performance::{quantize_note_to_scale, ScaleType, VelocityCurve};
+use crate::recorder::WavRecorderTap;
+use crate::sgig::LoadedBank;
+use crate::tonic_drone::TonicDrone;
+use crate::voice::{allocate_voice, VaPatchConfig, VaWaveform, Voice, MAX_VOICES};
+use rtrb::{Consumer, Producer, RingBuffer};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::Arc;
+
+pub const MAX_LAYERS: usize = 8;
+
+#[derive(Debug, Clone)]
+pub enum LayerSource {
+    None,
+    Bank(Arc<LoadedBank>),
+    Va(VaPatchConfig),
+}
+
+#[derive(Debug, Clone)]
+pub struct LayerConfig {
+    pub name: String,
+    pub enabled: bool,
+    pub mute: bool,
+    pub solo: bool,
+    pub source: LayerSource,
+    pub key_low: u8,
+    pub key_high: u8,
+    pub vel_low: u8,
+    pub vel_high: u8,
+    pub transpose: i8,
+    pub volume: f32,
+    pub pan: f32,
+    pub sustain_enabled: bool,
+    pub fx_bypass: bool,
+    pub cutoff_hz: f32,
+    pub attack_s: f32,
+    pub release_s: f32,
+}
+
+impl Default for LayerConfig {
+    fn default() -> Self {
+        Self {
+            name: "Empty Layer".into(),
+            enabled: false,
+            mute: false,
+            solo: false,
+            source: LayerSource::None,
+            key_low: 0,
+            key_high: 127,
+            vel_low: 1,
+            vel_high: 127,
+            transpose: 0,
+            volume: 0.85,
+            pan: 0.0,
+            sustain_enabled: true,
+            fx_bypass: false,
+            cutoff_hz: 18000.0,
+            attack_s: 0.004,
+            release_s: 0.32,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct PatchState {
+    pub name: String,
+    pub layers: Vec<LayerConfig>,
+    pub fx: FxConfig,
+}
+
+impl Default for PatchState {
+    fn default() -> Self {
+        Self {
+            name: "Init Patch".into(),
+            layers: vec![LayerConfig {
+                name: "Warm Saw Pad".into(),
+                enabled: true,
+                source: LayerSource::Va(VaPatchConfig::from_waveform(VaWaveform::Saw)),
+                cutoff_hz: 3200.0,
+                attack_s: 0.02,
+                release_s: 0.55,
+                ..Default::default()
+            }],
+            fx: FxConfig::default(),
+        }
+    }
+}
+
+pub enum EngineCommand {
+    NoteOn { note: u8, velocity: u8 },
+    NoteOff { note: u8 },
+    SustainPedal { down: bool },
+    SostenutoPedal { down: bool },
+    SoftPedal { down: bool },
+    ModWheel(f32),
+    Expression(f32),
+    FilterCutoffScale(f32),
+    PitchBend { semitones: f32 },
+    SwapPatch(Box<PatchState>),
+    SetFx(FxConfig),
+    SetLayerVolume { layer_idx: usize, volume: f32 },
+    SetLayerMute { layer_idx: usize, mute: bool },
+    SetLayerSolo { layer_idx: usize, solo: bool },
+    SetDrone { enabled: bool, root_note: u8, volume: f32, brightness_hz: f32 },
+    SetPerformance { scale: ScaleType, scale_root: u8, vel_curve: VelocityCurve },
+    SetArp(ArpConfig),
+    LooperRecPlay,
+    LooperStop,
+    LooperClear,
+    LooperSetVolume(f32),
+    StartRecorder {
+        tx: Producer<f32>,
+        active: Arc<AtomicBool>,
+    },
+    StopRecorder,
+    MediaLoad {
+        pcm: Arc<Vec<f32>>,
+        channels: usize,
+        sample_rate: u32,
+    },
+    MediaPlayPause(bool),
+    MediaStop,
+    MediaSeek(usize),
+    MediaSetLoop(bool),
+    MediaSetVolume(f32),
+    TriggerOneShot {
+        bank: Arc<LoadedBank>,
+        note: u8,
+        velocity: u8,
+        gain: f32,
+    },
+    ReleaseOneShot {
+        note: u8,
+    },
+    StopAllOneShots,
+    Panic,
+}
+
+#[derive(Debug, Default)]
+pub struct TelemetryAtomic {
+    pub active_voices: AtomicUsize,
+    pub peak_l_bits: AtomicU32,
+    pub peak_r_bits: AtomicU32,
+    pub last_render_us: AtomicU32,
+    pub looper_state: std::sync::atomic::AtomicU8,
+    pub looper_pos_bits: AtomicU32,
+    pub media_playing: AtomicBool,
+    pub media_pos_frames: AtomicU32,
+    pub media_total_frames: AtomicU32,
+    pub held_notes_lo: AtomicU64,
+    pub held_notes_hi: AtomicU64,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TelemetrySnapshot {
+    pub active_voices: usize,
+    pub peak_l: f32,
+    pub peak_r: f32,
+    pub last_render_us: u32,
+    pub looper_state: u8,
+    pub looper_pos: f32,
+    pub media_playing: bool,
+    pub media_pos_frames: u32,
+    pub media_total_frames: u32,
+    pub held_notes_lo: u64,
+    pub held_notes_hi: u64,
+}
+
+impl TelemetrySnapshot {
+    #[inline]
+    pub fn is_note_held(&self, note: u8) -> bool {
+        if note < 64 {
+            (self.held_notes_lo & (1u64 << note)) != 0
+        } else {
+            (self.held_notes_hi & (1u64 << (note - 64))) != 0
+        }
+    }
+}
+
+impl TelemetryAtomic {
+    pub fn snapshot(&self) -> TelemetrySnapshot {
+        TelemetrySnapshot {
+            active_voices: self.active_voices.load(Ordering::Relaxed),
+            peak_l: f32::from_bits(self.peak_l_bits.load(Ordering::Relaxed)),
+            peak_r: f32::from_bits(self.peak_r_bits.load(Ordering::Relaxed)),
+            last_render_us: self.last_render_us.load(Ordering::Relaxed),
+            looper_state: self.looper_state.load(Ordering::Relaxed),
+            looper_pos: f32::from_bits(self.looper_pos_bits.load(Ordering::Relaxed)),
+            media_playing: self.media_playing.load(Ordering::Relaxed),
+            media_pos_frames: self.media_pos_frames.load(Ordering::Relaxed),
+            media_total_frames: self.media_total_frames.load(Ordering::Relaxed),
+            held_notes_lo: self.held_notes_lo.load(Ordering::Relaxed),
+            held_notes_hi: self.held_notes_hi.load(Ordering::Relaxed),
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct EngineHandle {
+    tx: Arc<std::sync::Mutex<Producer<EngineCommand>>>,
+    pub telemetry: Arc<TelemetryAtomic>,
+}
+
+impl EngineHandle {
+    pub fn send(&self, cmd: EngineCommand) {
+        if let Ok(mut guard) = self.tx.lock() {
+            let _ = guard.push(cmd);
+        }
+    }
+
+    pub fn note_on(&self, note: u8, velocity: u8) {
+        if velocity == 0 {
+            self.note_off(note);
+        } else {
+            self.send(EngineCommand::NoteOn { note, velocity });
+        }
+    }
+
+    pub fn note_off(&self, note: u8) {
+        self.send(EngineCommand::NoteOff { note });
+    }
+
+    pub fn sustain(&self, down: bool) {
+        self.send(EngineCommand::SustainPedal { down });
+    }
+
+    pub fn sostenuto(&self, down: bool) {
+        self.send(EngineCommand::SostenutoPedal { down });
+    }
+
+    pub fn soft_pedal(&self, down: bool) {
+        self.send(EngineCommand::SoftPedal { down });
+    }
+
+    pub fn mod_wheel(&self, amount: f32) {
+        self.send(EngineCommand::ModWheel(amount.clamp(0.0, 1.0)));
+    }
+
+    pub fn expression(&self, amount: f32) {
+        self.send(EngineCommand::Expression(amount.clamp(0.0, 1.0)));
+    }
+
+    pub fn filter_cutoff_scale(&self, scale: f32) {
+        self.send(EngineCommand::FilterCutoffScale(scale.clamp(0.15, 2.0)));
+    }
+
+    pub fn pitch_bend(&self, semitones: f32) {
+        self.send(EngineCommand::PitchBend { semitones });
+    }
+
+    pub fn swap_patch(&self, patch: PatchState) {
+        self.send(EngineCommand::SwapPatch(Box::new(patch)));
+    }
+
+    pub fn set_fx(&self, fx: FxConfig) {
+        self.send(EngineCommand::SetFx(fx));
+    }
+
+    pub fn set_drone(&self, enabled: bool, root_note: u8, volume: f32, brightness_hz: f32) {
+        self.send(EngineCommand::SetDrone {
+            enabled,
+            root_note,
+            volume,
+            brightness_hz,
+        });
+    }
+
+    pub fn set_performance(&self, scale: ScaleType, scale_root: u8, vel_curve: VelocityCurve) {
+        self.send(EngineCommand::SetPerformance {
+            scale,
+            scale_root,
+            vel_curve,
+        });
+    }
+
+    pub fn set_arp(&self, cfg: ArpConfig) {
+        self.send(EngineCommand::SetArp(cfg));
+    }
+
+    pub fn looper_rec_play(&self) {
+        self.send(EngineCommand::LooperRecPlay);
+    }
+
+    pub fn looper_stop(&self) {
+        self.send(EngineCommand::LooperStop);
+    }
+
+    pub fn looper_clear(&self) {
+        self.send(EngineCommand::LooperClear);
+    }
+
+    pub fn looper_volume(&self, vol: f32) {
+        self.send(EngineCommand::LooperSetVolume(vol));
+    }
+
+    pub fn start_recorder(&self, tx: Producer<f32>, active: Arc<AtomicBool>) {
+        self.send(EngineCommand::StartRecorder { tx, active });
+    }
+
+    pub fn stop_recorder(&self) {
+        self.send(EngineCommand::StopRecorder);
+    }
+
+    pub fn media_load(&self, pcm: Arc<Vec<f32>>, channels: usize, sample_rate: u32) {
+        self.send(EngineCommand::MediaLoad {
+            pcm,
+            channels,
+            sample_rate,
+        });
+    }
+
+    pub fn media_play_pause(&self, playing: bool) {
+        self.send(EngineCommand::MediaPlayPause(playing));
+    }
+
+    pub fn media_stop(&self) {
+        self.send(EngineCommand::MediaStop);
+    }
+
+    pub fn media_seek(&self, frame: usize) {
+        self.send(EngineCommand::MediaSeek(frame));
+    }
+
+    pub fn media_set_loop(&self, looping: bool) {
+        self.send(EngineCommand::MediaSetLoop(looping));
+    }
+
+    pub fn media_set_volume(&self, vol: f32) {
+        self.send(EngineCommand::MediaSetVolume(vol));
+    }
+
+    pub fn trigger_one_shot(&self, bank: Arc<LoadedBank>, note: u8, velocity: u8, gain: f32) {
+        self.send(EngineCommand::TriggerOneShot {
+            bank,
+            note,
+            velocity: velocity.max(1).min(127),
+            gain: gain.clamp(0.0, 2.5),
+        });
+    }
+
+    pub fn release_one_shot(&self, note: u8) {
+        self.send(EngineCommand::ReleaseOneShot { note });
+    }
+
+    pub fn stop_all_one_shots(&self) {
+        self.send(EngineCommand::StopAllOneShots);
+    }
+
+    pub fn panic(&self) {
+        self.send(EngineCommand::Panic);
+    }
+}
+
+struct MediaPlayerState {
+    pcm: Option<Arc<Vec<f32>>>,
+    channels: usize,
+    sample_rate: u32,
+    total_frames: usize,
+    pos: f64,
+    playing: bool,
+    looping: bool,
+    volume: f32,
+}
+
+impl Default for MediaPlayerState {
+    fn default() -> Self {
+        Self {
+            pcm: None,
+            channels: 2,
+            sample_rate: 48000,
+            total_frames: 0,
+            pos: 0.0,
+            playing: false,
+            looping: false,
+            volume: 0.85,
+        }
+    }
+}
+
+impl MediaPlayerState {
+    #[inline(always)]
+    fn render_sample(&mut self, engine_sr: f32) -> (f32, f32) {
+        if !self.playing || self.total_frames < 2 {
+            return (0.0, 0.0);
+        }
+        let Some(ref pcm) = self.pcm else {
+            return (0.0, 0.0);
+        };
+        let i0 = self.pos as usize;
+        if i0 >= self.total_frames - 1 {
+            if self.looping {
+                self.pos = 0.0;
+            } else {
+                self.playing = false;
+                self.pos = 0.0;
+                return (0.0, 0.0);
+            }
+        }
+        let i0 = (self.pos as usize).min(self.total_frames.saturating_sub(2));
+        let i1 = i0 + 1;
+        let frac = (self.pos - i0 as f64) as f32;
+        let ch = self.channels.max(1);
+        let (l, r) = if ch == 1 {
+            let s = pcm[i0] + (pcm[i1] - pcm[i0]) * frac;
+            (s * self.volume, s * self.volume)
+        } else {
+            let l0 = pcm[i0 * ch];
+            let r0 = pcm[i0 * ch + 1];
+            let l1 = pcm[i1 * ch];
+            let r1 = pcm[i1 * ch + 1];
+            (
+                (l0 + (l1 - l0) * frac) * self.volume,
+                (r0 + (r1 - r0) * frac) * self.volume,
+            )
+        };
+        self.pos += (self.sample_rate as f64 / engine_sr as f64).max(0.1);
+        (l, r)
+    }
+}
+
+pub struct Engine {
+    sample_rate: f32,
+    rx: Consumer<EngineCommand>,
+    telemetry: Arc<TelemetryAtomic>,
+    voices: [Voice; MAX_VOICES],
+    patch: PatchState,
+    generation: u64,
+    sustain_down: bool,
+    sostenuto_down: bool,
+    soft_pedal_down: bool,
+    mod_wheel: f32,
+    mod_lfo_phase: f32,
+    expression: f32,
+    expression_smooth: f32,
+    filter_cutoff_scale: f32,
+    pitch_bend_semitones: f32,
+    last_va_freq: Option<f32>,
+    scale: ScaleType,
+    scale_root: u8,
+    vel_curve: VelocityCurve,
+    arp: Arpeggiator,
+    arp_events: Vec<ArpEvent>,
+    drone: TonicDrone,
+    looper: LiveLooper,
+    recorder: WavRecorderTap,
+    media: MediaPlayerState,
+    insert_fx: MasterInsertFx,
+    chorus: StereoChorus,
+    delay: PingPongDelay,
+    reverb: StereoReverb,
+    poly_scale: f32,
+}
+
+impl Engine {
+    pub fn new(sample_rate: f32) -> (Self, EngineHandle) {
+        let (tx, rx) = RingBuffer::new(2048);
+        let telemetry = Arc::new(TelemetryAtomic::default());
+        let engine = Self {
+            sample_rate,
+            rx,
+            telemetry: Arc::clone(&telemetry),
+            voices: std::array::from_fn(|_| Voice::default()),
+            patch: PatchState::default(),
+            generation: 1,
+            sustain_down: false,
+            sostenuto_down: false,
+            soft_pedal_down: false,
+            mod_wheel: 0.0,
+            mod_lfo_phase: 0.0,
+            expression: 1.0,
+            expression_smooth: 1.0,
+            filter_cutoff_scale: 1.0,
+            pitch_bend_semitones: 0.0,
+            last_va_freq: None,
+            scale: ScaleType::Chromatic,
+            scale_root: 0,
+            vel_curve: VelocityCurve::Linear,
+            arp: Arpeggiator::new(sample_rate as f64),
+            arp_events: Vec::with_capacity(4),
+            drone: TonicDrone::new(sample_rate),
+            looper: LiveLooper::new(sample_rate),
+            recorder: WavRecorderTap::inactive(),
+            media: MediaPlayerState::default(),
+            insert_fx: MasterInsertFx::new(sample_rate),
+            chorus: StereoChorus::new(sample_rate),
+            delay: PingPongDelay::new(sample_rate),
+            reverb: StereoReverb::new(sample_rate),
+            poly_scale: 0.78,
+        };
+        let handle = EngineHandle {
+            tx: Arc::new(std::sync::Mutex::new(tx)),
+            telemetry,
+        };
+        (engine, handle)
+    }
+
+    /// Real-time audio render callback. Zero heap allocations, zero locks.
+    pub fn render(&mut self, output_interleaved: &mut [f32]) {
+        while let Ok(cmd) = self.rx.pop() {
+            self.handle_command(cmd);
+        }
+
+        let frames = output_interleaved.len() / 2;
+        if self.arp.cfg.enabled {
+            let mut evs = std::mem::take(&mut self.arp_events);
+            self.arp.advance(frames, &mut evs);
+            for ev in evs.drain(..) {
+                match ev {
+                    ArpEvent::NoteOn { note, velocity } => self.trigger_note_on(note, velocity),
+                    ArpEvent::NoteOff { note } => self.trigger_note_off(note),
+                }
+            }
+            self.arp_events = evs;
+        }
+
+        let pb_ratio = 2.0_f64.powf(self.pitch_bend_semitones as f64 / 12.0);
+        let mut fx = self.patch.fx;
+        // Mod Wheel (CC1) adds subtle vibrato + chorus shimmer without overwriting patch preset
+        if self.mod_wheel > 0.01 {
+            fx.chorus_mix = (fx.chorus_mix + self.mod_wheel * 0.35).clamp(0.0, 1.0);
+        }
+        let target_expr = self.expression * if self.soft_pedal_down { 0.72 } else { 1.0 };
+
+        // X:\midikey pcm-processor.js polyphony headroom law: keeps 1-4 notes full and
+        // smoothly scales dense chords/4-layer Combis so voices never clip into soft_limit.
+        let audible_voices = self
+            .voices
+            .iter()
+            .filter(|v| v.active && v.env.level > 0.05)
+            .count();
+        let ref_voices = if self.patch.layers.len() > 1 { 8.0 } else { 4.0 };
+        let scale_ref = if (audible_voices as f32) <= ref_voices {
+            1.0
+        } else {
+            (ref_voices / audible_voices as f32).sqrt()
+        };
+        let target_poly = (0.80 * scale_ref).clamp(0.42, 0.85);
+        self.poly_scale += (target_poly - self.poly_scale) * 0.14;
+        let poly_g = self.poly_scale;
+
+        let mut peak_l = 0.0_f32;
+        let mut peak_r = 0.0_f32;
+        let vib_inc = 5.4 / self.sample_rate.max(8000.0);
+
+        for frame in output_interleaved.chunks_exact_mut(2) {
+            self.expression_smooth += (target_expr - self.expression_smooth) * 0.004;
+            let expr_g = self.expression_smooth;
+            let mod_vib_mul = if self.mod_wheel > 0.01 {
+                self.mod_lfo_phase = (self.mod_lfo_phase + vib_inc) % 1.0;
+                // Up to +/- 28 cents musical vibrato at full mod wheel
+                let vib = (self.mod_lfo_phase * std::f32::consts::TAU).sin() * self.mod_wheel * 0.016;
+                1.0 + vib as f64
+            } else {
+                1.0
+            };
+
+            let (mut sum_l, mut sum_r) = self.drone.render_sample();
+            let mut dry_l = 0.0_f32;
+            let mut dry_r = 0.0_f32;
+
+            for v in &mut self.voices {
+                if v.active {
+                    let (vl, vr) = v.render_sample(pb_ratio, mod_vib_mul);
+                    let sl = vl * poly_g * expr_g;
+                    let sr = vr * poly_g * expr_g;
+                    if v.fx_bypass {
+                        dry_l += sl;
+                        dry_r += sr;
+                    } else {
+                        sum_l += sl;
+                        sum_r += sr;
+                    }
+                }
+            }
+
+            let (il, ir) = self.insert_fx.process(sum_l, sum_r, &fx);
+            let (cl, cr) = self.chorus.process(il + dry_l, ir + dry_r, fx.chorus_mix);
+            let (dl, dr) =
+                self.delay
+                    .process(cl, cr, fx.delay_ms, fx.delay_feedback, fx.delay_mix);
+            let (rl, rr) =
+                self.reverb
+                    .process(dl, dr, fx.reverb_decay, fx.reverb_mix, fx.shimmer_mix);
+            let (loop_l, loop_r) = self.looper.process_sample(rl, rr);
+            let (med_l, med_r) = self.media.render_sample(self.sample_rate);
+
+            let out_l = soft_limit((rl + loop_l) * fx.master_gain + med_l);
+            let out_r = soft_limit((rr + loop_r) * fx.master_gain + med_r);
+
+            frame[0] = out_l;
+            frame[1] = out_r;
+            self.recorder.push_stereo(out_l, out_r);
+
+            peak_l = peak_l.max(out_l.abs());
+            peak_r = peak_r.max(out_r.abs());
+        }
+
+        let mut active_count = 0usize;
+        let mut held_lo = 0u64;
+        let mut held_hi = 0u64;
+        for v in &self.voices {
+            if v.active {
+                active_count += 1;
+                if v.held && (v.layer_idx as usize) < MAX_LAYERS {
+                    if v.midi_note < 64 {
+                        held_lo |= 1u64 << v.midi_note;
+                    } else if v.midi_note < 128 {
+                        held_hi |= 1u64 << (v.midi_note - 64);
+                    }
+                }
+            }
+        }
+        self.telemetry
+            .active_voices
+            .store(active_count, Ordering::Relaxed);
+        self.telemetry
+            .held_notes_lo
+            .store(held_lo, Ordering::Relaxed);
+        self.telemetry
+            .held_notes_hi
+            .store(held_hi, Ordering::Relaxed);
+        self.telemetry
+            .peak_l_bits
+            .store(peak_l.to_bits(), Ordering::Relaxed);
+        self.telemetry
+            .peak_r_bits
+            .store(peak_r.to_bits(), Ordering::Relaxed);
+        self.telemetry
+            .looper_state
+            .store(self.looper.state as u8, Ordering::Relaxed);
+        self.telemetry
+            .looper_pos_bits
+            .store(self.looper.pos_norm().to_bits(), Ordering::Relaxed);
+        self.telemetry
+            .media_playing
+            .store(self.media.playing, Ordering::Relaxed);
+        self.telemetry
+            .media_pos_frames
+            .store(self.media.pos as u32, Ordering::Relaxed);
+        self.telemetry
+            .media_total_frames
+            .store(self.media.total_frames as u32, Ordering::Relaxed);
+    }
+
+    fn handle_command(&mut self, cmd: EngineCommand) {
+        match cmd {
+            EngineCommand::NoteOn { note, velocity } => {
+                if self.arp.cfg.enabled {
+                    self.arp.note_on(note, velocity);
+                } else {
+                    self.trigger_note_on(note, velocity);
+                }
+            }
+            EngineCommand::NoteOff { note } => {
+                if self.arp.cfg.enabled {
+                    if let Some(off_note) = self.arp.note_off(note) {
+                        self.trigger_note_off(off_note);
+                    }
+                } else {
+                    self.trigger_note_off(note);
+                }
+            }
+            EngineCommand::SustainPedal { down } => self.set_sustain(down),
+            EngineCommand::SostenutoPedal { down } => self.set_sostenuto(down),
+            EngineCommand::SoftPedal { down } => {
+                self.soft_pedal_down = down;
+            }
+            EngineCommand::ModWheel(amt) => {
+                self.mod_wheel = amt.clamp(0.0, 1.0);
+            }
+            EngineCommand::Expression(amt) => {
+                self.expression = amt.clamp(0.0, 1.0);
+            }
+            EngineCommand::FilterCutoffScale(scale) => {
+                self.filter_cutoff_scale = scale.clamp(0.15, 2.0);
+            }
+            EngineCommand::PitchBend { semitones } => {
+                self.pitch_bend_semitones = semitones.clamp(-12.0, 12.0);
+            }
+            EngineCommand::SwapPatch(new_patch) => {
+                // Patch Remain: increment generation, old held/pedal notes keep ringing
+                // until released, while new notes immediately use the new patch.
+                self.generation = self.generation.wrapping_add(1);
+                self.patch = *new_patch;
+            }
+            EngineCommand::SetFx(fx) => {
+                self.patch.fx = fx;
+            }
+            EngineCommand::SetLayerVolume { layer_idx, volume } => {
+                if let Some(layer) = self.patch.layers.get_mut(layer_idx) {
+                    layer.volume = volume.clamp(0.0, 1.5);
+                }
+            }
+            EngineCommand::SetLayerMute { layer_idx, mute } => {
+                if let Some(layer) = self.patch.layers.get_mut(layer_idx) {
+                    layer.mute = mute;
+                }
+            }
+            EngineCommand::SetLayerSolo { layer_idx, solo } => {
+                if let Some(layer) = self.patch.layers.get_mut(layer_idx) {
+                    layer.solo = solo;
+                }
+            }
+            EngineCommand::SetDrone {
+                enabled,
+                root_note,
+                volume,
+                brightness_hz,
+            } => {
+                self.drone.configure(enabled, root_note, volume, brightness_hz);
+            }
+            EngineCommand::SetPerformance {
+                scale,
+                scale_root,
+                vel_curve,
+            } => {
+                self.scale = scale;
+                self.scale_root = scale_root;
+                self.vel_curve = vel_curve;
+            }
+            EngineCommand::SetArp(cfg) => {
+                if let Some(off_note) = self.arp.set_config(cfg) {
+                    self.trigger_note_off(off_note);
+                }
+            }
+            EngineCommand::LooperRecPlay => self.looper.trigger_rec_play(),
+            EngineCommand::LooperStop => self.looper.stop(),
+            EngineCommand::LooperClear => self.looper.clear(),
+            EngineCommand::LooperSetVolume(v) => {
+                self.looper.volume = v.clamp(0.0, 1.5);
+            }
+            EngineCommand::StartRecorder { tx, active } => {
+                self.recorder.set_tap(tx, active);
+            }
+            EngineCommand::StopRecorder => {
+                self.recorder.stop();
+            }
+            EngineCommand::MediaLoad {
+                pcm,
+                channels,
+                sample_rate,
+            } => {
+                let ch = channels.max(1);
+                self.media.total_frames = pcm.len() / ch;
+                self.media.pcm = Some(pcm);
+                self.media.channels = ch;
+                self.media.sample_rate = sample_rate.max(8000);
+                self.media.pos = 0.0;
+                self.media.playing = true;
+            }
+            EngineCommand::MediaPlayPause(playing) => {
+                self.media.playing = playing && self.media.total_frames > 1;
+            }
+            EngineCommand::MediaStop => {
+                self.media.playing = false;
+                self.media.pos = 0.0;
+            }
+            EngineCommand::MediaSeek(frame) => {
+                if self.media.total_frames > 0 {
+                    self.media.pos = (frame.min(self.media.total_frames - 1)) as f64;
+                }
+            }
+            EngineCommand::MediaSetLoop(looping) => {
+                self.media.looping = looping;
+            }
+            EngineCommand::MediaSetVolume(v) => {
+                self.media.volume = v.clamp(0.0, 1.5);
+            }
+            EngineCommand::TriggerOneShot {
+                bank,
+                note,
+                velocity,
+                gain,
+            } => {
+                if let Some(sample) = bank.find_sample(note, velocity) {
+                    let has_loop = sample.meta.loop_start.is_some();
+                    let rel_s = if has_loop { 0.55 } else { 0.30 };
+                    let max_hold_s = if has_loop { 2.6 } else { 5.0 };
+                    let v_idx = allocate_voice(&mut self.voices);
+                    self.voices[v_idx].start_pcm(
+                        sample,
+                        note,
+                        note as i32,
+                        velocity,
+                        250,
+                        gain,
+                        0.0,
+                        19000.0,
+                        0.002,
+                        rel_s,
+                        self.sample_rate,
+                        self.generation,
+                    );
+                    self.voices[v_idx].fx_bypass = true;
+                    self.voices[v_idx].auto_release_samples =
+                        (max_hold_s * self.sample_rate.max(8000.0)) as u64;
+                }
+            }
+            EngineCommand::ReleaseOneShot { note } => {
+                for v in &mut self.voices {
+                    if v.active && v.layer_idx == 250 && v.midi_note == note && v.held {
+                        v.held = false;
+                        v.env.release();
+                    }
+                }
+            }
+            EngineCommand::StopAllOneShots => {
+                for v in &mut self.voices {
+                    if v.active && v.layer_idx == 250 {
+                        v.active = false;
+                        v.held = false;
+                        v.sample_pcm = None;
+                    }
+                }
+            }
+            EngineCommand::Panic => {
+                if let Some(off_note) = self.arp.clear() {
+                    self.trigger_note_off(off_note);
+                }
+                self.sustain_down = false;
+                self.sostenuto_down = false;
+                self.soft_pedal_down = false;
+                for v in &mut self.voices {
+                    v.active = false;
+                    v.held = false;
+                    v.pedal_held = false;
+                    v.sostenuto_held = false;
+                    v.pedal_hold_samples = 0;
+                    v.sample_pcm = None;
+                }
+            }
+        }
+    }
+
+    fn trigger_note_on(&mut self, note: u8, velocity: u8) {
+        let q_note = quantize_note_to_scale(note, self.scale_root, self.scale);
+        let q_vel = self.vel_curve.apply(velocity);
+        let any_solo = self.patch.layers.iter().any(|l| l.enabled && l.solo);
+
+        for idx in 0..self.patch.layers.len().min(MAX_LAYERS) {
+            let layer = &self.patch.layers[idx];
+            if !layer.enabled || layer.mute {
+                continue;
+            }
+            if any_solo && !layer.solo {
+                continue;
+            }
+            if q_note < layer.key_low || q_note > layer.key_high {
+                continue;
+            }
+            if q_vel < layer.vel_low || q_vel > layer.vel_high {
+                continue;
+            }
+
+            let played_note = (q_note as i32 + layer.transpose as i32).clamp(0, 127);
+            let soft_cut = if self.soft_pedal_down { 0.78 } else { 1.0 };
+            let eff_cutoff = (layer.cutoff_hz * self.filter_cutoff_scale * soft_cut).clamp(180.0, 20000.0);
+
+            match &layer.source {
+                LayerSource::None => {}
+                LayerSource::Bank(bank) => {
+                    if let Some(sample) = bank.find_sample(played_note as u8, q_vel) {
+                        let v_idx = allocate_voice(&mut self.voices);
+                        self.voices[v_idx].start_pcm(
+                            sample,
+                            note,
+                            played_note,
+                            q_vel,
+                            idx as u8,
+                            layer.volume,
+                            layer.pan,
+                            eff_cutoff,
+                            layer.attack_s,
+                            layer.release_s,
+                            self.sample_rate,
+                            self.generation,
+                        );
+                        self.voices[v_idx].fx_bypass = layer.fx_bypass;
+                    }
+                }
+                LayerSource::Va(cfg) => {
+                    let mut resolved = *cfg;
+                    resolved.cutoff_hz = eff_cutoff;
+                    resolved.attack_s = layer.attack_s;
+                    resolved.release_s = layer.release_s;
+                    let prev_freq = self.last_va_freq;
+                    let target_freq = 440.0 * 2.0_f32.powf((played_note as f32 - 69.0) / 12.0);
+                    self.last_va_freq = Some(target_freq);
+                    let v_idx = allocate_voice(&mut self.voices);
+                    self.voices[v_idx].start_va(
+                        resolved,
+                        note,
+                        played_note,
+                        q_vel,
+                        idx as u8,
+                        layer.volume,
+                        layer.pan,
+                        prev_freq,
+                        self.sample_rate,
+                        self.generation,
+                    );
+                    self.voices[v_idx].fx_bypass = layer.fx_bypass;
+                }
+            }
+        }
+    }
+
+    fn trigger_note_off(&mut self, note: u8) {
+        for v in &mut self.voices {
+            if v.active && v.midi_note == note && v.held {
+                v.held = false;
+                let sustain_ok = self
+                    .patch
+                    .layers
+                    .get(v.layer_idx as usize)
+                    .map(|l| l.sustain_enabled)
+                    .unwrap_or(true);
+                if v.sostenuto_held {
+                    v.pedal_hold_samples = 0;
+                } else if self.sustain_down && sustain_ok && v.generation == self.generation {
+                    v.pedal_held = true;
+                    v.pedal_hold_samples = 0;
+                } else {
+                    v.pedal_held = false;
+                    v.env.release();
+                }
+            }
+        }
+    }
+
+    fn set_sustain(&mut self, down: bool) {
+        self.sustain_down = down;
+        if !down {
+            for v in &mut self.voices {
+                if v.active && !v.held && v.pedal_held {
+                    v.pedal_held = false;
+                    if !v.sostenuto_held {
+                        v.env.release();
+                    }
+                }
+            }
+        }
+    }
+
+    fn set_sostenuto(&mut self, down: bool) {
+        if down && !self.sostenuto_down {
+            // Capture ONLY voices currently held by fingers at the moment CC66 goes down
+            for v in &mut self.voices {
+                if v.active && v.held {
+                    v.sostenuto_held = true;
+                }
+            }
+        } else if !down && self.sostenuto_down {
+            for v in &mut self.voices {
+                if v.sostenuto_held {
+                    v.sostenuto_held = false;
+                    if v.active && !v.held && !v.pedal_held {
+                        v.env.release();
+                    }
+                }
+            }
+        }
+        self.sostenuto_down = down;
+    }
+}

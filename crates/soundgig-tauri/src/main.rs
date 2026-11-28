@@ -1,0 +1,1122 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod audio_io;
+mod bank_cache;
+#[allow(dead_code)]
+mod media_decode;
+mod midi_io;
+#[allow(dead_code)]
+mod settings;
+#[allow(dead_code)]
+mod triton_db;
+
+use audio_io::{list_output_devices, start_audio_output};
+use bank_cache::BankCache;
+use midi_io::MidiManager;
+use serde::{Deserialize, Serialize};
+use settings::AppSettings;
+use soundgig_core::recorder::WavRecordingSession;
+use soundgig_core::{
+    Engine, EngineHandle, FxConfig, LayerConfig, LayerSource, PatchState, ScaleType,
+    VaPatchConfig, VaWaveform, VelocityCurve,
+};
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{mpsc, Arc, Mutex, OnceLock, RwLock};
+use tauri::ipc::Response;
+use tauri::{Manager, State};
+use triton_db::{build_va_config, instrument_trim_gain, resolve_bank_id, TritonDatabase};
+
+// ---------------------------------------------------------------------------
+// Dedicated WASAPI Stream Owner Thread (keeps !Send cpal::Stream strictly local)
+// ---------------------------------------------------------------------------
+
+struct AudioHostInfo {
+    device_name: String,
+    sample_rate: u32,
+    latency_ms: f32,
+    render_us: Arc<AtomicU32>,
+    handle: EngineHandle,
+}
+
+enum AudioHostCmd {
+    Start {
+        device: Option<String>,
+        buffer_frames: u32,
+        reply: mpsc::Sender<Result<AudioHostInfo, String>>,
+    },
+}
+
+struct AudioHostClient {
+    tx: mpsc::Sender<AudioHostCmd>,
+    device_name: String,
+    latency_ms: f32,
+    render_us: Arc<AtomicU32>,
+}
+
+impl AudioHostClient {
+    fn spawn(initial_device: Option<String>, buffer_frames: u32) -> (Self, EngineHandle, u32) {
+        let (tx, rx) = mpsc::channel::<AudioHostCmd>();
+        std::thread::Builder::new()
+            .name("soundgig-wasapi-host".into())
+            .spawn(move || {
+                let mut active_stream: Option<audio_io::AudioOutput> = None;
+                while let Ok(cmd) = rx.recv() {
+                    match cmd {
+                        AudioHostCmd::Start {
+                            device,
+                            buffer_frames,
+                            reply,
+                        } => {
+                            // Drop old WASAPI stream before opening new one
+                            drop(active_stream.take());
+                            let res = start_audio_output(
+                                device.as_deref().filter(|s| !s.is_empty()),
+                                buffer_frames,
+                            )
+                            .map(|(audio, handle)| {
+                                let info = AudioHostInfo {
+                                    device_name: audio.device_name.clone(),
+                                    sample_rate: audio.sample_rate,
+                                    latency_ms: audio.latency_ms,
+                                    render_us: Arc::clone(&audio.render_us),
+                                    handle,
+                                };
+                                active_stream = Some(audio);
+                                info
+                            });
+                            let _ = reply.send(res);
+                        }
+                    }
+                }
+            })
+            .expect("spawn audio host thread");
+
+        let (rtx, rrx) = mpsc::channel();
+        let _ = tx.send(AudioHostCmd::Start {
+            device: initial_device,
+            buffer_frames,
+            reply: rtx,
+        });
+        match rrx.recv().ok().and_then(|r| r.ok()) {
+            Some(info) => (
+                Self {
+                    tx,
+                    device_name: info.device_name,
+                    latency_ms: info.latency_ms,
+                    render_us: info.render_us,
+                },
+                info.handle,
+                info.sample_rate,
+            ),
+            None => {
+                let (_eng, handle) = Engine::new(48000.0);
+                (
+                    Self {
+                        tx,
+                        device_name: "No Audio Device".into(),
+                        latency_ms: 0.0,
+                        render_us: Arc::new(AtomicU32::new(0)),
+                    },
+                    handle,
+                    48000,
+                )
+            }
+        }
+    }
+
+    fn restart(&mut self, device: Option<String>, buffer_frames: u32) -> Result<(EngineHandle, u32), String> {
+        let (rtx, rrx) = mpsc::channel();
+        self.tx
+            .send(AudioHostCmd::Start {
+                device,
+                buffer_frames,
+                reply: rtx,
+            })
+            .map_err(|_| "Audio host thread unavailable".to_string())?;
+        let info = rrx
+            .recv()
+            .map_err(|_| "Audio host thread dropped reply".to_string())??;
+        self.device_name = info.device_name;
+        self.latency_ms = info.latency_ms;
+        self.render_us = info.render_us;
+        Ok((info.handle, info.sample_rate))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Fast Lock-Free Engine Handle State (zero contention on note-on hot path)
+// ---------------------------------------------------------------------------
+
+struct EngineState {
+    handle: RwLock<EngineHandle>,
+}
+
+impl EngineState {
+    #[inline]
+    fn handle(&self) -> EngineHandle {
+        self.handle.read().unwrap().clone()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Full Workstation Backend State
+// ---------------------------------------------------------------------------
+
+struct AppBackend {
+    audio: AudioHostClient,
+    midi: MidiManager,
+    cache: BankCache,
+    triton: TritonDatabase,
+    settings: AppSettings,
+    fx: FxConfig,
+    master_gain: f32,
+    drone_state: (bool, u8, f32, f32),
+    perf_state: (ScaleType, u8, VelocityCurve),
+    last_patch: Option<SyncPatchPayload>,
+    last_cache_version: u64,
+    recorder: Option<(WavRecordingSession, PathBuf)>,
+    sample_rate: u32,
+    buffer_frames: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct VaSpecPayload {
+    osc1: Option<String>,
+    osc2: Option<String>,
+    r1: Option<f32>,
+    r2: Option<f32>,
+    gain1: Option<f32>,
+    gain2: Option<f32>,
+    gain3: Option<f32>,
+    cutoff: Option<f32>,
+    q: Option<f32>,
+    attack: Option<f32>,
+    decay: Option<f32>,
+    sustain: Option<f32>,
+    release: Option<f32>,
+    glide: Option<f32>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SyncLayerPayload {
+    name: String,
+    inst: Option<String>,
+    va_prog_id: Option<String>,
+    va_spec: Option<VaSpecPayload>,
+    #[serde(default = "default_true")]
+    enabled: bool,
+    #[serde(default)]
+    mute: bool,
+    #[serde(default)]
+    solo: bool,
+    #[serde(default = "default_gain")]
+    gain: f32,
+    #[serde(default)]
+    pan: f32,
+    #[serde(default)]
+    oct: i8,
+    #[serde(default)]
+    key_low: u8,
+    #[serde(default = "default_127")]
+    key_high: u8,
+    #[serde(default = "default_1")]
+    vel_low: u8,
+    #[serde(default = "default_127")]
+    vel_high: u8,
+    #[serde(default = "default_true")]
+    sustain_enabled: bool,
+    #[serde(default)]
+    fx_bypass: bool,
+    #[serde(default = "default_cutoff")]
+    cutoff_hz: f32,
+    #[serde(default = "default_attack")]
+    attack_s: f32,
+    #[serde(default = "default_release")]
+    release_s: f32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SyncPatchPayload {
+    name: String,
+    layers: Vec<SyncLayerPayload>,
+}
+
+fn default_true() -> bool {
+    true
+}
+fn default_gain() -> f32 {
+    0.85
+}
+fn default_1() -> u8 {
+    1
+}
+fn default_127() -> u8 {
+    127
+}
+fn default_cutoff() -> f32 {
+    18000.0
+}
+fn default_attack() -> f32 {
+    0.004
+}
+fn default_release() -> f32 {
+    0.32
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TelemetryDto {
+    active_voices: usize,
+    peak_l: f32,
+    peak_r: f32,
+    render_us: u32,
+    latency_ms: f32,
+    sample_rate: u32,
+    buffer_frames: u32,
+    ram_mb: f32,
+    ram_budget_mb: f32,
+    audio_device: String,
+    midi_device: String,
+    midi_connected: bool,
+    midi_activity: bool,
+    held_notes_lo: u32,
+    held_notes_hi: u32,
+    held_notes_2: u32,
+    held_notes_3: u32,
+    sustain_event: i32,
+    program_change: i32,
+    mod_wheel: Option<f32>,
+    pitch_bend: Option<f32>,
+    cc_events: Vec<(u8, u8)>,
+    loading: bool,
+    loaded_banks: usize,
+    total_banks: usize,
+    recording: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DeviceListDto {
+    audio_devices: Vec<String>,
+    current_audio_device: String,
+    buffer_frames: u32,
+    midi_ports: Vec<String>,
+    current_midi_port: String,
+}
+
+fn locate_banks_dir() -> PathBuf {
+    let mut candidates = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("assets").join("banks"));
+            candidates.push(dir.join("banks"));
+            candidates.push(dir.join("..").join("assets").join("banks"));
+            candidates.push(dir.join("..").join("..").join("assets").join("banks"));
+            candidates.push(dir.join("..").join("..").join("..").join("assets").join("banks"));
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("assets").join("banks"));
+        candidates.push(cwd.join("..").join("assets").join("banks"));
+        candidates.push(cwd.join("..").join("..").join("assets").join("banks"));
+    }
+    candidates.push(PathBuf::from(r"d:\soundgig\assets\banks"));
+    for c in &candidates {
+        if c.is_dir() {
+            return c.clone();
+        }
+    }
+    candidates.into_iter().next().unwrap_or_else(|| PathBuf::from("assets/banks"))
+}
+
+fn parse_wave(s: Option<&str>) -> VaWaveform {
+    match s.unwrap_or("sawtooth").to_ascii_lowercase().as_str() {
+        "square" => VaWaveform::Square,
+        "triangle" => VaWaveform::Triangle,
+        "sine" => VaWaveform::Sine,
+        _ => VaWaveform::Saw,
+    }
+}
+
+fn va_from_spec(spec: &VaSpecPayload) -> VaPatchConfig {
+    let osc1 = parse_wave(spec.osc1.as_deref());
+    let osc2 = parse_wave(spec.osc2.as_deref().or(spec.osc1.as_deref()));
+    VaPatchConfig {
+        osc1,
+        osc2,
+        osc3: None,
+        r1: spec.r1.unwrap_or(1.0),
+        r2: spec.r2.unwrap_or(1.005),
+        r3: 0.5,
+        gain1: spec.gain1.unwrap_or(0.5),
+        gain2: spec.gain2.unwrap_or(0.35),
+        gain3: spec.gain3.unwrap_or(0.0),
+        cutoff_hz: spec.cutoff.unwrap_or(3200.0).clamp(120.0, 18000.0),
+        q: spec.q.unwrap_or(1.2).clamp(0.5, 10.0),
+        attack_s: spec.attack.unwrap_or(0.01).clamp(0.002, 4.0),
+        decay_s: spec.decay.unwrap_or(0.35).clamp(0.01, 4.0),
+        sustain: spec.sustain.unwrap_or(0.7).clamp(0.0, 1.0),
+        release_s: spec.release.unwrap_or(0.35).clamp(0.02, 5.0),
+        glide_s: spec.glide.unwrap_or(0.0).clamp(0.0, 0.5),
+        is_percussive: false,
+        sync_slave: false,
+        unison_detune: if osc1 == VaWaveform::Saw { 0.005 } else { 0.0 },
+        filter_env_amt: 0.35,
+        filter_env_decay_s: 0.45,
+        lfo_rate_hz: 4.5,
+        lfo_pitch_depth: 0.0,
+        lfo_filter_depth: 0.0,
+    }
+}
+
+impl AppBackend {
+    fn build_patch_from_payload(&mut self, payload: &SyncPatchPayload) -> PatchState {
+        let available: Vec<&str> = self.cache.entries.iter().map(|e| e.id.as_str()).collect();
+        let mut layers = Vec::with_capacity(payload.layers.len().min(8));
+        let mut needed_banks: Vec<String> = Vec::new();
+
+        for lp in payload.layers.iter().take(8) {
+            // 1. Check explicit Triton VA Program ID first
+            let mut source = LayerSource::None;
+            let mut trim = 1.0_f32;
+            let mut cutoff = lp.cutoff_hz.clamp(120.0, 20000.0);
+            let mut attack = lp.attack_s.clamp(0.001, 4.0);
+            let mut release = lp.release_s.clamp(0.02, 6.0);
+
+            let va_id_opt = lp.va_prog_id.as_deref().or_else(|| {
+                lp.inst
+                    .as_deref()
+                    .and_then(|s| s.strip_prefix("va:"))
+            });
+
+            if let Some(va_id) = va_id_opt {
+                if let Some(prog) = self
+                    .triton
+                    .banks
+                    .values()
+                    .flat_map(|b| b.programs.iter())
+                    .find(|p| p.id.eq_ignore_ascii_case(va_id))
+                {
+                    let va = build_va_config(prog);
+                    cutoff = va.cutoff_hz;
+                    attack = va.attack_s;
+                    release = va.release_s;
+                    trim = 0.85;
+                    source = LayerSource::Va(va);
+                } else if let Some(ref spec) = lp.va_spec {
+                    let va = va_from_spec(spec);
+                    cutoff = va.cutoff_hz;
+                    attack = va.attack_s;
+                    release = va.release_s;
+                    trim = 0.85;
+                    source = LayerSource::Va(va);
+                }
+            } else if let Some(ref spec) = lp.va_spec {
+                let va = va_from_spec(spec);
+                cutoff = va.cutoff_hz;
+                attack = va.attack_s;
+                release = va.release_s;
+                trim = 0.85;
+                source = LayerSource::Va(va);
+            }
+
+            // 2. Otherwise resolve PCM `.sgig` bank
+            if matches!(source, LayerSource::None) {
+                if let Some(inst) = lp.inst.as_deref() {
+                    if let Some(bank_id) = resolve_bank_id(inst, available.iter().copied()) {
+                        trim = instrument_trim_gain(&bank_id);
+                        if let Some(loaded) = self.cache.get_cached(&bank_id) {
+                            source = LayerSource::Bank(loaded);
+                        } else {
+                            needed_banks.push(bank_id);
+                            // Instant warm fallback VA only if the bank isn't in RAM yet (rare <15ms window)
+                            source = LayerSource::Va(VaPatchConfig {
+                                osc1: VaWaveform::Triangle,
+                                osc2: VaWaveform::Sine,
+                                gain1: 0.4,
+                                gain2: 0.25,
+                                cutoff_hz: 4200.0,
+                                attack_s: 0.005,
+                                release_s: 0.35,
+                                ..VaPatchConfig::from_waveform(VaWaveform::Triangle)
+                            });
+                        }
+                    }
+                }
+            }
+
+            layers.push(LayerConfig {
+                name: lp.name.clone(),
+                enabled: lp.enabled,
+                mute: lp.mute,
+                solo: lp.solo,
+                source,
+                key_low: lp.key_low,
+                key_high: lp.key_high,
+                vel_low: lp.vel_low,
+                vel_high: lp.vel_high,
+                transpose: lp.oct.saturating_mul(12),
+                volume: (lp.gain * trim).clamp(0.0, 2.2),
+                pan: lp.pan.clamp(-1.0, 1.0),
+                sustain_enabled: lp.sustain_enabled,
+                fx_bypass: lp.fx_bypass,
+                cutoff_hz: cutoff,
+                attack_s: attack,
+                release_s: release,
+            });
+        }
+
+        for bank_id in needed_banks {
+            self.cache.request_load(&bank_id);
+        }
+
+        let mut fx = self.fx;
+        fx.master_gain = self.master_gain;
+        PatchState {
+            name: payload.name.clone(),
+            layers,
+            fx,
+        }
+    }
+
+    fn apply_current_patch(&mut self, handle: &EngineHandle) {
+        if let Some(payload) = self.last_patch.clone() {
+            let patch = self.build_patch_from_payload(&payload);
+            handle.swap_patch(patch);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Real-Time Note & Expression IPC Commands (Lock-Free Fast Path)
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+fn sg_note_on(note: u8, velocity: u8, eng: State<'_, EngineState>) {
+    eng.handle().note_on(note.min(127), velocity.min(127));
+}
+
+#[tauri::command]
+fn sg_note_off(note: u8, eng: State<'_, EngineState>) {
+    eng.handle().note_off(note.min(127));
+}
+
+#[tauri::command]
+fn sg_sustain(down: bool, eng: State<'_, EngineState>) {
+    eng.handle().sustain(down);
+}
+
+#[tauri::command]
+fn sg_sostenuto(down: bool, eng: State<'_, EngineState>) {
+    eng.handle().sostenuto(down);
+}
+
+#[tauri::command]
+fn sg_soft_pedal(down: bool, eng: State<'_, EngineState>) {
+    eng.handle().soft_pedal(down);
+}
+
+#[tauri::command]
+fn sg_pitch_bend(semitones: f32, eng: State<'_, EngineState>) {
+    eng.handle().pitch_bend(semitones.clamp(-24.0, 24.0));
+}
+
+#[tauri::command]
+fn sg_mod_wheel(amount: f32, eng: State<'_, EngineState>) {
+    eng.handle().mod_wheel(amount.clamp(0.0, 1.0));
+}
+
+#[tauri::command]
+fn sg_expression(amount: f32, eng: State<'_, EngineState>) {
+    eng.handle().expression(amount.clamp(0.0, 1.0));
+}
+
+#[tauri::command]
+fn sg_filter_cutoff(scale: f32, eng: State<'_, EngineState>) {
+    eng.handle().filter_cutoff_scale(scale.clamp(0.15, 2.0));
+}
+
+#[tauri::command]
+fn sg_show_window(window: tauri::WebviewWindow) {
+    let _ = window.maximize();
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+#[tauri::command]
+fn sg_panic(eng: State<'_, EngineState>) {
+    eng.handle().panic();
+}
+
+#[tauri::command]
+fn sg_play_bank_note(
+    inst: String,
+    note: u8,
+    velocity: u8,
+    gain: f32,
+    eng: State<'_, EngineState>,
+    backend: State<'_, Mutex<AppBackend>>,
+) -> Result<(), String> {
+    let handle = eng.handle();
+    let (resolved_opt, cached_opt, bank_path_opt, bank_id_str) = {
+        let b = backend.lock().map_err(|e| e.to_string())?;
+        let available: Vec<&str> = b.cache.entries.iter().map(|e| e.id.as_str()).collect();
+        let resolved = resolve_bank_id(&inst, available.iter().copied());
+        if let Some(ref bid) = resolved {
+            let cached = b.cache.get_cached(bid);
+            let path = b
+                .cache
+                .entries
+                .iter()
+                .find(|e| e.id == *bid)
+                .map(|e| e.path.clone());
+            if cached.is_none() {
+                b.cache.request_load(bid);
+            }
+            (Some(bid.clone()), cached, path, bid.clone())
+        } else {
+            (None, None, None, String::new())
+        }
+    };
+
+    if resolved_opt.is_none() {
+        return Ok(());
+    }
+
+    let eff_gain = (gain * instrument_trim_gain(&bank_id_str)).clamp(0.05, 2.2);
+    if let Some(bank) = cached_opt {
+        handle.trigger_one_shot(bank, note.min(127), velocity.max(1).min(127), eff_gain);
+    } else if let Some(path) = bank_path_opt {
+        // First tap on an uncached SFX/drum bank: load off the UI thread (~5-15ms) and fire immediately
+        std::thread::spawn(move || {
+            if let Ok(loaded) = soundgig_core::load_sgig_file(&path) {
+                handle.trigger_one_shot(
+                    Arc::new(loaded),
+                    note.min(127),
+                    velocity.max(1).min(127),
+                    eff_gain,
+                );
+            }
+        });
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn sg_stop_bank_note(note: u8, eng: State<'_, EngineState>) {
+    eng.handle().release_one_shot(note.min(127));
+}
+
+#[tauri::command]
+fn sg_stop_one_shots(eng: State<'_, EngineState>) {
+    eng.handle().stop_all_one_shots();
+}
+
+// ---------------------------------------------------------------------------
+// Patch, FX, Drone, Performance & Device Management Commands
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+fn sg_sync_patch(
+    payload: SyncPatchPayload,
+    eng: State<'_, EngineState>,
+    backend: State<'_, Mutex<AppBackend>>,
+) -> Result<(), String> {
+    let mut b = backend.lock().map_err(|e| e.to_string())?;
+    let patch = b.build_patch_from_payload(&payload);
+    b.last_patch = Some(payload);
+    b.last_cache_version = b.cache.version();
+    eng.handle().swap_patch(patch);
+    Ok(())
+}
+
+#[tauri::command]
+fn sg_sync_fx(
+    mut fx: FxConfig,
+    eng: State<'_, EngineState>,
+    backend: State<'_, Mutex<AppBackend>>,
+) -> Result<(), String> {
+    let mut b = backend.lock().map_err(|e| e.to_string())?;
+    fx.master_gain = b.master_gain;
+    b.fx = fx;
+    eng.handle().set_fx(fx);
+    Ok(())
+}
+
+#[tauri::command]
+fn sg_set_master_volume(
+    gain: f32,
+    eng: State<'_, EngineState>,
+    backend: State<'_, Mutex<AppBackend>>,
+) -> Result<(), String> {
+    let mut b = backend.lock().map_err(|e| e.to_string())?;
+    b.master_gain = gain.clamp(0.0, 1.8);
+    b.fx.master_gain = b.master_gain;
+    eng.handle().set_fx(b.fx);
+    Ok(())
+}
+
+#[tauri::command]
+fn sg_set_drone(
+    enabled: bool,
+    root_note: u8,
+    volume: f32,
+    brightness_hz: f32,
+    eng: State<'_, EngineState>,
+    backend: State<'_, Mutex<AppBackend>>,
+) -> Result<(), String> {
+    let mut b = backend.lock().map_err(|e| e.to_string())?;
+    let vol = volume.clamp(0.0, 1.0);
+    let bright = brightness_hz.clamp(200.0, 10000.0);
+    b.drone_state = (enabled, root_note, vol, bright);
+    eng.handle().set_drone(enabled, root_note, vol, bright);
+    Ok(())
+}
+
+#[tauri::command]
+fn sg_set_performance(
+    scale: String,
+    scale_root: u8,
+    vel_curve: String,
+    eng: State<'_, EngineState>,
+    backend: State<'_, Mutex<AppBackend>>,
+) -> Result<(), String> {
+    let st = match scale.to_ascii_lowercase().as_str() {
+        "major" => ScaleType::Major,
+        "minor" | "naturalminor" | "natural_minor" => ScaleType::NaturalMinor,
+        "dorian" => ScaleType::Dorian,
+        "mixolydian" => ScaleType::Mixolydian,
+        "pentatonic" | "pentatonicmajor" | "pentatonic_major" => ScaleType::PentatonicMajor,
+        "pentatonicminor" | "pentatonic_minor" => ScaleType::PentatonicMinor,
+        "blues" => ScaleType::Blues,
+        "harmonicminor" | "harmonic_minor" => ScaleType::HarmonicMinor,
+        _ => ScaleType::Chromatic,
+    };
+    let vc = match vel_curve.to_ascii_lowercase().as_str() {
+        "soft" | "easy" => VelocityCurve::Soft,
+        "hard" | "heavy" | "punch" => VelocityCurve::Hard,
+        "fixed" | "fixed100" => VelocityCurve::Fixed100,
+        "exponential" | "exp" => VelocityCurve::Exponential,
+        _ => VelocityCurve::Linear,
+    };
+    let mut b = backend.lock().map_err(|e| e.to_string())?;
+    b.perf_state = (st, scale_root % 12, vc);
+    eng.handle().set_performance(st, scale_root % 12, vc);
+    Ok(())
+}
+
+#[tauri::command]
+fn sg_telemetry(
+    eng: State<'_, EngineState>,
+    backend: State<'_, Mutex<AppBackend>>,
+) -> Result<TelemetryDto, String> {
+    let handle = eng.handle();
+    let snap = handle.telemetry.snapshot();
+    let mut b = backend.lock().map_err(|e| e.to_string())?;
+
+    // If a background .sgig bank just finished loading into RAM, atomically hot-swap it into Engine!
+    let cur_ver = b.cache.version();
+    if cur_ver != b.last_cache_version {
+        b.last_cache_version = cur_ver;
+        b.apply_current_patch(&handle);
+    }
+
+    let audio_device = b.audio.device_name.clone();
+    let latency_ms = b.audio.latency_ms;
+    let render_us = b.audio.render_us.load(Ordering::Relaxed);
+
+    let fb = &b.midi.feedback;
+    let sustain_event = fb.sustain_event.swap(-1, Ordering::Relaxed);
+    let program_change = fb.program_change.swap(-1, Ordering::Relaxed);
+    let mod_bits = fb.mod_wheel_bits.swap(u32::MAX, Ordering::Relaxed);
+    let pb_bits = fb.pitch_bend_bits.swap(u32::MAX, Ordering::Relaxed);
+    let cc_events = fb.drain_ccs();
+    let midi_activity = b.midi.activity_pulse.swap(false, Ordering::Relaxed);
+    let midi_connected = !b.midi.available_ports.is_empty()
+        && b.midi.connected_name != "No MIDI Device"
+        && b.midi.connected_name != "MIDI Init Failed";
+
+    let lo = snap.held_notes_lo;
+    let hi = snap.held_notes_hi;
+    let (loaded_ids, loading_ids) = b.cache.status_snapshot();
+
+    Ok(TelemetryDto {
+        active_voices: snap.active_voices,
+        peak_l: snap.peak_l,
+        peak_r: snap.peak_r,
+        render_us,
+        latency_ms,
+        sample_rate: b.sample_rate,
+        buffer_frames: b.buffer_frames,
+        ram_mb: b.cache.total_ram_mb(),
+        ram_budget_mb: 1024.0,
+        audio_device,
+        midi_device: b.midi.connected_name.clone(),
+        midi_connected,
+        midi_activity,
+        held_notes_lo: (lo & 0xFFFF_FFFF) as u32,
+        held_notes_hi: (lo >> 32) as u32,
+        held_notes_2: (hi & 0xFFFF_FFFF) as u32,
+        held_notes_3: (hi >> 32) as u32,
+        sustain_event,
+        program_change,
+        mod_wheel: if mod_bits != u32::MAX {
+            Some(f32::from_bits(mod_bits))
+        } else {
+            None
+        },
+        pitch_bend: if pb_bits != u32::MAX {
+            Some(f32::from_bits(pb_bits))
+        } else {
+            None
+        },
+        cc_events,
+        loading: !loading_ids.is_empty(),
+        loaded_banks: loaded_ids.len(),
+        total_banks: b.cache.entries.len(),
+        recording: b.recorder.is_some(),
+    })
+}
+
+#[tauri::command]
+fn sg_list_devices(backend: State<'_, Mutex<AppBackend>>) -> Result<DeviceListDto, String> {
+    let b = backend.lock().map_err(|e| e.to_string())?;
+    let audio_devices = list_output_devices();
+    let current_audio_device = b.audio.device_name.clone();
+    let midi_ports = MidiManager::list_ports();
+    Ok(DeviceListDto {
+        audio_devices,
+        current_audio_device,
+        buffer_frames: b.buffer_frames,
+        midi_ports,
+        current_midi_port: b.midi.connected_name.clone(),
+    })
+}
+
+#[tauri::command]
+fn sg_set_audio_device(
+    device: Option<String>,
+    buffer_frames: u32,
+    eng: State<'_, EngineState>,
+    backend: State<'_, Mutex<AppBackend>>,
+) -> Result<DeviceListDto, String> {
+    let mut b = backend.lock().map_err(|e| e.to_string())?;
+    let (new_handle, new_sr) = b.audio.restart(device, buffer_frames)?;
+    let actual_name = b.audio.device_name.clone();
+    b.sample_rate = new_sr;
+    b.buffer_frames = buffer_frames;
+    b.settings.selected_output = Some(actual_name.clone());
+    b.settings.buffer_frames = buffer_frames;
+    b.settings.save();
+
+    // Swap fast lock-free handle
+    {
+        let mut w = eng.handle.write().map_err(|e| e.to_string())?;
+        *w = new_handle.clone();
+    }
+
+    // Re-attach MIDI input + restore active patch, FX, drone, and performance curves
+    let midi_pref = b.settings.selected_midi.clone();
+    b.midi = MidiManager::connect(midi_pref.as_deref(), new_handle.clone());
+    b.apply_current_patch(&new_handle);
+    new_handle.set_fx(b.fx);
+    let (de, dr, dv, db) = b.drone_state;
+    new_handle.set_drone(de, dr, dv, db);
+    let (sc, sr, vc) = b.perf_state;
+    new_handle.set_performance(sc, sr, vc);
+
+    Ok(DeviceListDto {
+        audio_devices: list_output_devices(),
+        current_audio_device: actual_name,
+        buffer_frames,
+        midi_ports: MidiManager::list_ports(),
+        current_midi_port: b.midi.connected_name.clone(),
+    })
+}
+
+#[tauri::command]
+fn sg_set_midi_device(
+    port: Option<String>,
+    eng: State<'_, EngineState>,
+    backend: State<'_, Mutex<AppBackend>>,
+) -> Result<String, String> {
+    let mut b = backend.lock().map_err(|e| e.to_string())?;
+    let pref = port.as_deref().filter(|s| !s.is_empty());
+    b.midi = MidiManager::connect(pref, eng.handle());
+    b.settings.selected_midi = Some(b.midi.connected_name.clone());
+    b.settings.save();
+    Ok(b.midi.connected_name.clone())
+}
+
+#[tauri::command]
+async fn sg_recorder_toggle(
+    eng: State<'_, EngineState>,
+    backend: State<'_, Mutex<AppBackend>>,
+) -> Result<Option<String>, String> {
+    let is_recording = {
+        let b = backend.lock().map_err(|e| e.to_string())?;
+        b.recorder.is_some()
+    };
+
+    if is_recording {
+        eng.handle().stop_recorder();
+        let finished_path = {
+            let mut b = backend.lock().map_err(|e| e.to_string())?;
+            b.recorder.take().map(|(session, path)| {
+                session.stop();
+                path.to_string_lossy().to_string()
+            })
+        };
+        return Ok(finished_path);
+    }
+
+    let path = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Save Lossless Master WAV Recording")
+            .set_file_name("SoundGig_Session.wav")
+            .add_filter("WAV Audio (16-bit Stereo)", &["wav"])
+            .save_file()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    let Some(save_path) = path else {
+        return Ok(None);
+    };
+
+    let mut b = backend.lock().map_err(|e| e.to_string())?;
+    let (session, tx, active) = WavRecordingSession::start(&save_path, b.sample_rate)?;
+    eng.handle().start_recorder(tx, active);
+    b.recorder = Some((session, save_path.clone()));
+    Ok(Some(save_path.to_string_lossy().to_string()))
+}
+
+// ---------------------------------------------------------------------------
+// Preserved Media Player & Vault Commands (100% X:\midikey parity)
+// ---------------------------------------------------------------------------
+
+fn allowed_media_dirs() -> &'static Mutex<HashSet<PathBuf>> {
+    static DIRS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
+    DIRS.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+fn canonical_key(path: &Path) -> Option<PathBuf> {
+    std::fs::canonicalize(path)
+        .ok()
+        .map(|p| p.to_string_lossy().to_lowercase().into())
+}
+
+#[tauri::command]
+async fn pick_media() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let files = rfd::FileDialog::new()
+            .set_title("Add media to playlist")
+            .add_filter(
+                "Audio & Video",
+                &[
+                    "mp3", "mp4", "m4a", "aac", "wav", "ogg", "oga", "flac", "opus", "webm",
+                    "aiff", "wma", "mov", "m4v", "mp2",
+                ],
+            )
+            .add_filter("All files", &["*"])
+            .pick_files();
+        match files {
+            Some(f) => {
+                let paths: Vec<PathBuf> = f.into_iter().collect();
+                if let Ok(mut dirs) = allowed_media_dirs().lock() {
+                    for p in &paths {
+                        if let Some(parent) = p.parent() {
+                            if let Some(key) = canonical_key(parent) {
+                                dirs.insert(key);
+                            }
+                        }
+                    }
+                }
+                Ok(paths
+                    .into_iter()
+                    .map(|p| p.to_string_lossy().to_string())
+                    .collect())
+            }
+            None => Ok(Vec::new()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+const MEDIA_EXTENSIONS: &[&str] = &[
+    "mp3", "mp2", "wav", "aif", "aiff", "flac", "ogg", "oga", "opus", "m4a", "aac", "mp4", "m4v",
+    "mov", "webm", "wma",
+];
+
+fn is_safe_media_path(path: &str) -> bool {
+    if path.is_empty() || path.len() > 4096 {
+        return false;
+    }
+    if path.bytes().any(|b| b < 0x20 || b == 0x7f) {
+        return false;
+    }
+    if path.split(['/', '\\']).any(|seg| seg == "..") {
+        return false;
+    }
+    match Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+    {
+        Some(ext) => MEDIA_EXTENSIONS.contains(&ext.as_str()),
+        None => false,
+    }
+}
+
+fn is_within_picked_dirs(path: &Path) -> bool {
+    let Some(key) = canonical_key(path) else {
+        return false;
+    };
+    let Ok(dirs) = allowed_media_dirs().lock() else {
+        return false;
+    };
+    let mut parent = PathBuf::from(&key);
+    loop {
+        if dirs.contains(&parent) {
+            return true;
+        }
+        if !parent.pop() {
+            return false;
+        }
+    }
+}
+
+#[tauri::command]
+fn read_media(path: String) -> Result<Response, String> {
+    if !is_safe_media_path(&path) {
+        return Err("read_media rejected: unsupported media path".into());
+    }
+    let p = Path::new(&path);
+    if !is_within_picked_dirs(p) {
+        return Err("read_media rejected: path not selected via picker".into());
+    }
+    std::fs::read(p)
+        .map(Response::new)
+        .map_err(|e| format!("{e}"))
+}
+
+#[tauri::command]
+fn load_persistent_trial_vault() -> Result<Option<String>, String> {
+    Ok(None)
+}
+
+#[tauri::command]
+fn save_persistent_trial_vault(_payload: String) -> Result<(), String> {
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Application Bootstrap
+// ---------------------------------------------------------------------------
+
+fn main() {
+    let _ = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
+        .try_init();
+
+    let settings = AppSettings::load();
+    let banks_dir = locate_banks_dir();
+    log::info!("SoundGig Studio banks dir: {}", banks_dir.display());
+    let cache = BankCache::scan(&banks_dir);
+    let triton = TritonDatabase::load_embedded();
+
+    // Pre-warm flagship Concert Grand, FM Piano, and Warm Pad in background threads immediately
+    // so first keypress has < 1ms response and zero disk latency.
+    for warm_id in [
+        "sf_acoustic_grand_piano",
+        "abletunes_fm_piano",
+        "sf_roland_sc55_warm_pad",
+        "sf_electric_piano_1",
+    ] {
+        cache.request_load(warm_id);
+    }
+
+    let (audio, handle, sample_rate) =
+        AudioHostClient::spawn(settings.selected_output.clone(), settings.buffer_frames);
+
+    let midi = MidiManager::connect(settings.selected_midi.as_deref(), handle.clone());
+    let buffer_frames = settings.buffer_frames;
+    let fx = FxConfig::default();
+
+    let engine_state = EngineState {
+        handle: RwLock::new(handle),
+    };
+
+    let backend_state = Mutex::new(AppBackend {
+        audio,
+        midi,
+        cache,
+        triton,
+        settings,
+        fx,
+        master_gain: 0.92,
+        drone_state: (false, 48, 0.45, 950.0),
+        perf_state: (ScaleType::Chromatic, 0, VelocityCurve::Linear),
+        last_patch: None,
+        last_cache_version: 0,
+        recorder: None,
+        sample_rate,
+        buffer_frames,
+    });
+
+    tauri::Builder::default()
+        .setup(|app| {
+            // Safety fallback: ensure the main window always becomes visible even if JS fails early.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(1200));
+                if let Some(win) = handle.get_webview_window("main") {
+                    if !win.is_visible().unwrap_or(true) {
+                        let _ = win.maximize();
+                        let _ = win.show();
+                        let _ = win.set_focus();
+                    }
+                }
+            });
+            Ok(())
+        })
+        .manage(engine_state)
+        .manage(backend_state)
+        .invoke_handler(tauri::generate_handler![
+            sg_show_window,
+            sg_note_on,
+            sg_note_off,
+            sg_sustain,
+            sg_sostenuto,
+            sg_soft_pedal,
+            sg_pitch_bend,
+            sg_mod_wheel,
+            sg_expression,
+            sg_filter_cutoff,
+            sg_panic,
+            sg_play_bank_note,
+            sg_stop_bank_note,
+            sg_stop_one_shots,
+            sg_sync_patch,
+            sg_sync_fx,
+            sg_set_master_volume,
+            sg_set_drone,
+            sg_set_performance,
+            sg_telemetry,
+            sg_list_devices,
+            sg_set_audio_device,
+            sg_set_midi_device,
+            sg_recorder_toggle,
+            pick_media,
+            read_media,
+            load_persistent_trial_vault,
+            save_persistent_trial_vault,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running SoundGig Studio");
+}

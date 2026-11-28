@@ -1,0 +1,44 @@
+# Rust build artifacts
+/target/
+**/target/
+Cargo.lock
+
+# Node / Vite frontend
+/studio/node_modules/
+/studio/dist/
+**/.vite/
+
+# Pre-packed binary sample banks & generated Android assets (published via GitHub Releases)
+/assets/banks/*.sgig
+/android/app/src/main/assets/banks/
+/android/app/src/main/assets/studio/
+/android/app/src/main/jniLibs/
+
+# Android Gradle & CMake caches
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/.cxx/
+/android/local.properties
+*.iml
+
+# Release bundles & portable distributions
+/dist-windows/
+/dist-apk/
+/dist-release/
+*.apk
+*.exe
+*.7z
+*.zip
+*.log
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

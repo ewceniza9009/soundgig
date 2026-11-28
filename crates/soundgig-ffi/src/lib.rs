@@ -1,0 +1,1028 @@
+//! C-ABI FFI bridge for `soundgig-core` (used by Android Oboe/AAudio & JNI).
+//! Shares full `triton_db` program/combi/VA/bank resolution with Windows SoundGig Studio.
+
+#[allow(dead_code)]
+mod triton_db;
+
+use serde::Deserialize;
+use soundgig_core::{
+    load_sgig_file, ArpConfig, ArpDivision, ArpPattern, Engine, EngineHandle, FxConfig,
+    LayerConfig, LayerSource, LoadedBank, PatchState, ScaleType, VaPatchConfig, VaWaveform,
+    VelocityCurve,
+};
+use std::collections::{HashMap, HashSet};
+use std::ffi::CStr;
+use std::os::raw::c_char;
+use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use triton_db::{build_va_config, instrument_trim_gain, resolve_bank_id, TritonDatabase};
+
+struct CachedBank {
+    bank: Arc<LoadedBank>,
+    bytes: usize,
+    last_used: u64,
+}
+
+pub struct SgEngine {
+    engine: Engine,
+    handle: EngineHandle,
+    cache: Mutex<HashMap<String, CachedBank>>,
+    available_banks: Mutex<Vec<String>>,
+    deferred_drops: Mutex<Vec<Arc<LoadedBank>>>,
+    triton: TritonDatabase,
+    fx: Mutex<FxConfig>,
+    master_gain: Mutex<f32>,
+    tick: Mutex<u64>,
+    ram_bytes: AtomicUsize,
+    max_ram_bytes: usize,
+}
+
+#[derive(Deserialize)]
+struct FfiLayerSpec {
+    name: String,
+    enabled: bool,
+    mute: bool,
+    solo: bool,
+    bank_id: Option<String>,
+    va_waveform: Option<u8>,
+    key_low: u8,
+    key_high: u8,
+    transpose: i8,
+    volume: f32,
+    pan: f32,
+    sustain_enabled: bool,
+    #[serde(default)]
+    fx_bypass: bool,
+    cutoff_hz: f32,
+    attack_s: f32,
+    release_s: f32,
+}
+
+#[derive(Deserialize)]
+struct FfiPatchSpec {
+    name: String,
+    layers: Vec<FfiLayerSpec>,
+    fx: FxConfig,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StudioVaSpec {
+    osc1: Option<String>,
+    osc2: Option<String>,
+    r1: Option<f32>,
+    r2: Option<f32>,
+    gain1: Option<f32>,
+    gain2: Option<f32>,
+    gain3: Option<f32>,
+    cutoff: Option<f32>,
+    q: Option<f32>,
+    attack: Option<f32>,
+    decay: Option<f32>,
+    sustain: Option<f32>,
+    release: Option<f32>,
+    glide: Option<f32>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StudioLayerPayload {
+    name: String,
+    inst: Option<String>,
+    va_prog_id: Option<String>,
+    va_spec: Option<StudioVaSpec>,
+    #[serde(default = "d_true")]
+    enabled: bool,
+    #[serde(default)]
+    mute: bool,
+    #[serde(default)]
+    solo: bool,
+    #[serde(default = "d_gain")]
+    gain: f32,
+    #[serde(default)]
+    pan: f32,
+    #[serde(default)]
+    oct: i8,
+    #[serde(default)]
+    key_low: u8,
+    #[serde(default = "d_127")]
+    key_high: u8,
+    #[serde(default = "d_1")]
+    vel_low: u8,
+    #[serde(default = "d_127")]
+    vel_high: u8,
+    #[serde(default = "d_true")]
+    sustain_enabled: bool,
+    #[serde(default)]
+    fx_bypass: bool,
+    #[serde(default = "d_cutoff")]
+    cutoff_hz: f32,
+    #[serde(default = "d_attack")]
+    attack_s: f32,
+    #[serde(default = "d_release")]
+    release_s: f32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StudioPatchPayload {
+    name: String,
+    layers: Vec<StudioLayerPayload>,
+}
+
+fn d_true() -> bool { true }
+fn d_gain() -> f32 { 0.85 }
+fn d_1() -> u8 { 1 }
+fn d_127() -> u8 { 127 }
+fn d_cutoff() -> f32 { 18000.0 }
+fn d_attack() -> f32 { 0.004 }
+fn d_release() -> f32 { 0.32 }
+
+fn parse_wave(s: Option<&str>) -> VaWaveform {
+    match s.unwrap_or("sawtooth").to_ascii_lowercase().as_str() {
+        "square" => VaWaveform::Square,
+        "triangle" => VaWaveform::Triangle,
+        "sine" => VaWaveform::Sine,
+        _ => VaWaveform::Saw,
+    }
+}
+
+fn va_from_spec(spec: &StudioVaSpec) -> VaPatchConfig {
+    let osc1 = parse_wave(spec.osc1.as_deref());
+    let osc2 = parse_wave(spec.osc2.as_deref().or(spec.osc1.as_deref()));
+    VaPatchConfig {
+        osc1,
+        osc2,
+        osc3: None,
+        r1: spec.r1.unwrap_or(1.0),
+        r2: spec.r2.unwrap_or(1.005),
+        r3: 0.5,
+        gain1: spec.gain1.unwrap_or(0.5),
+        gain2: spec.gain2.unwrap_or(0.35),
+        gain3: spec.gain3.unwrap_or(0.0),
+        cutoff_hz: spec.cutoff.unwrap_or(3200.0).clamp(120.0, 18000.0),
+        q: spec.q.unwrap_or(1.2).clamp(0.5, 10.0),
+        attack_s: spec.attack.unwrap_or(0.01).clamp(0.002, 4.0),
+        decay_s: spec.decay.unwrap_or(0.35).clamp(0.01, 4.0),
+        sustain: spec.sustain.unwrap_or(0.7).clamp(0.0, 1.0),
+        release_s: spec.release.unwrap_or(0.35).clamp(0.02, 5.0),
+        glide_s: spec.glide.unwrap_or(0.0).clamp(0.0, 0.5),
+        is_percussive: false,
+        sync_slave: false,
+        unison_detune: if osc1 == VaWaveform::Saw { 0.005 } else { 0.0 },
+        filter_env_amt: 0.35,
+        filter_env_decay_s: 0.45,
+        lfo_rate_hz: 4.5,
+        lfo_pitch_depth: 0.0,
+        lfo_filter_depth: 0.0,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn soundgig_engine_create(sample_rate: f32) -> *mut SgEngine {
+    let (engine, handle) = Engine::new(sample_rate.max(8000.0));
+    let boxed = Box::new(SgEngine {
+        engine,
+        handle,
+        cache: Mutex::new(HashMap::new()),
+        available_banks: Mutex::new(Vec::new()),
+        deferred_drops: Mutex::new(Vec::new()),
+        triton: TritonDatabase::load_embedded(),
+        fx: Mutex::new(FxConfig::default()),
+        master_gain: Mutex::new(0.92),
+        tick: Mutex::new(1),
+        ram_bytes: AtomicUsize::new(0),
+        max_ram_bytes: 1024 * 1024 * 1024, // 1 GB native Rust LRU cache (not bound by JVM heap)
+    });
+    Box::into_raw(boxed)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_engine_destroy(ptr: *mut SgEngine) {
+    if !ptr.is_null() {
+        drop(Box::from_raw(ptr));
+    }
+}
+
+/// Called directly from Oboe's real-time `onAudioReady` thread. Zero locks/allocs.
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_engine_render(
+    ptr: *mut SgEngine,
+    out_interleaved: *mut f32,
+    frames: u32,
+) {
+    if ptr.is_null() || out_interleaved.is_null() || frames == 0 {
+        return;
+    }
+    let sg = &mut *ptr;
+    let slice = std::slice::from_raw_parts_mut(out_interleaved, frames as usize * 2);
+    sg.engine.render(slice);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_note_on(ptr: *mut SgEngine, note: u8, velocity: u8) {
+    if !ptr.is_null() {
+        (*ptr).handle.note_on(note, velocity);
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_note_off(ptr: *mut SgEngine, note: u8) {
+    if !ptr.is_null() {
+        (*ptr).handle.note_off(note);
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_sustain(ptr: *mut SgEngine, down: bool) {
+    if !ptr.is_null() {
+        (*ptr).handle.sustain(down);
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_sostenuto(ptr: *mut SgEngine, down: bool) {
+    if !ptr.is_null() {
+        (*ptr).handle.sostenuto(down);
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_soft_pedal(ptr: *mut SgEngine, down: bool) {
+    if !ptr.is_null() {
+        (*ptr).handle.soft_pedal(down);
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_mod_wheel(ptr: *mut SgEngine, amount: f32) {
+    if !ptr.is_null() {
+        (*ptr).handle.mod_wheel(amount);
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_expression(ptr: *mut SgEngine, amount: f32) {
+    if !ptr.is_null() {
+        (*ptr).handle.expression(amount);
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_filter_cutoff_scale(ptr: *mut SgEngine, scale: f32) {
+    if !ptr.is_null() {
+        (*ptr).handle.filter_cutoff_scale(scale);
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_pitch_bend(ptr: *mut SgEngine, semitones: f32) {
+    if !ptr.is_null() {
+        (*ptr).handle.pitch_bend(semitones);
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_panic(ptr: *mut SgEngine) {
+    if !ptr.is_null() {
+        (*ptr).handle.panic();
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_set_master_volume(ptr: *mut SgEngine, gain: f32) {
+    if ptr.is_null() {
+        return;
+    }
+    let sg = &*ptr;
+    let g = gain.clamp(0.0, 1.8);
+    if let Ok(mut mg) = sg.master_gain.lock() {
+        *mg = g;
+    }
+    if let Ok(mut fx) = sg.fx.lock() {
+        fx.master_gain = g;
+        sg.handle.set_fx(*fx);
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_set_fx(
+    ptr: *mut SgEngine,
+    drive_amount: f32,
+    tremolo_depth: f32,
+    tremolo_hz: f32,
+    chorus_mix: f32,
+    delay_mix: f32,
+    delay_ms: f32,
+    delay_feedback: f32,
+    reverb_mix: f32,
+    reverb_decay: f32,
+    stereo_width: f32,
+    master_gain: f32,
+) {
+    if ptr.is_null() {
+        return;
+    }
+    let cfg = FxConfig {
+        drive_amount,
+        tremolo_depth,
+        tremolo_hz,
+        chorus_mix,
+        delay_mix,
+        delay_ms,
+        delay_feedback,
+        reverb_mix,
+        reverb_decay,
+        shimmer_mix: 0.0,
+        stereo_width,
+        master_gain,
+        ..FxConfig::default()
+    };
+    if let Ok(mut fx) = (*ptr).fx.lock() {
+        *fx = cfg;
+    }
+    (*ptr).handle.set_fx(cfg);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_set_fx_json(
+    ptr: *mut SgEngine,
+    fx_json: *const c_char,
+) -> bool {
+    if ptr.is_null() || fx_json.is_null() {
+        return false;
+    }
+    let Ok(json_str) = CStr::from_ptr(fx_json).to_str() else {
+        return false;
+    };
+    let Ok(mut cfg) = serde_json::from_str::<FxConfig>(json_str) else {
+        return false;
+    };
+    let sg = &*ptr;
+    if let Ok(mg) = sg.master_gain.lock() {
+        cfg.master_gain = *mg;
+    }
+    if let Ok(mut fx) = sg.fx.lock() {
+        *fx = cfg;
+    }
+    sg.handle.set_fx(cfg);
+    true
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_set_drone(
+    ptr: *mut SgEngine,
+    enabled: bool,
+    root_note: u8,
+    volume: f32,
+    brightness_hz: f32,
+) {
+    if !ptr.is_null() {
+        (*ptr)
+            .handle
+            .set_drone(enabled, root_note, volume, brightness_hz);
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_set_performance(
+    ptr: *mut SgEngine,
+    scale_idx: u8,
+    scale_root: u8,
+    vel_curve_idx: u8,
+) {
+    if ptr.is_null() {
+        return;
+    }
+    let scale = ScaleType::ALL
+        .get(scale_idx as usize)
+        .copied()
+        .unwrap_or(ScaleType::Chromatic);
+    let vel_curve = VelocityCurve::ALL
+        .get(vel_curve_idx as usize)
+        .copied()
+        .unwrap_or(VelocityCurve::Linear);
+    (*ptr).handle.set_performance(scale, scale_root, vel_curve);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_set_arp(
+    ptr: *mut SgEngine,
+    enabled: bool,
+    latch: bool,
+    pattern_idx: u8,
+    division_idx: u8,
+    bpm: f32,
+    octaves: u8,
+    gate: f32,
+) {
+    if ptr.is_null() {
+        return;
+    }
+    let pattern = ArpPattern::ALL
+        .get(pattern_idx as usize)
+        .copied()
+        .unwrap_or(ArpPattern::Up);
+    let division = ArpDivision::ALL
+        .get(division_idx as usize)
+        .copied()
+        .unwrap_or(ArpDivision::Eighth);
+    (*ptr).handle.set_arp(ArpConfig {
+        enabled,
+        latch,
+        pattern,
+        division,
+        bpm,
+        octaves,
+        gate,
+    });
+}
+
+fn get_available_bank_ids(sg: &SgEngine, dir_path: &Path) -> Vec<String> {
+    if let Ok(list) = sg.available_banks.lock() {
+        if !list.is_empty() {
+            return list.clone();
+        }
+    }
+    let mut ids = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(dir_path) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.extension().and_then(|s| s.to_str()) == Some("sgig") {
+                if let Some(stem) = p.file_stem().and_then(|s| s.to_str()) {
+                    ids.push(stem.to_string());
+                }
+            }
+        }
+    }
+    ids
+}
+
+/// Register the full list of available `.sgig` bank IDs (newline or comma separated) once at boot
+/// so patch switches never call `read_dir` and lazy on-demand asset extraction can resolve any bank.
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_register_available_banks(
+    ptr: *mut SgEngine,
+    csv: *const c_char,
+) {
+    if ptr.is_null() || csv.is_null() {
+        return;
+    }
+    let Ok(s) = CStr::from_ptr(csv).to_str() else {
+        return;
+    };
+    let ids: Vec<String> = s
+        .split([',', '\n'])
+        .map(|x| x.trim().trim_end_matches(".sgig").to_string())
+        .filter(|x| !x.is_empty())
+        .collect();
+    if let Ok(mut list) = (*ptr).available_banks.lock() {
+        *list = ids;
+    }
+}
+
+/// Resolve all `.sgig` bank IDs required by a Studio patch payload into `out_buf` (comma-separated).
+/// Returns number of bytes written (excluding NUL).
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_resolve_patch_banks(
+    ptr: *mut SgEngine,
+    payload_json: *const c_char,
+    out_buf: *mut u8,
+    out_cap: usize,
+) -> usize {
+    if ptr.is_null() || payload_json.is_null() || out_buf.is_null() || out_cap == 0 {
+        return 0;
+    }
+    let sg = &*ptr;
+    let Ok(json_str) = CStr::from_ptr(payload_json).to_str() else {
+        return 0;
+    };
+    let Ok(payload) = serde_json::from_str::<StudioPatchPayload>(json_str) else {
+        return 0;
+    };
+    let available = sg
+        .available_banks
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    let mut found = Vec::new();
+    let mut seen = HashSet::new();
+    for lp in payload.layers.iter().take(8) {
+        let va_id_opt = lp
+            .va_prog_id
+            .as_deref()
+            .or_else(|| lp.inst.as_deref().and_then(|s| s.strip_prefix("va:")));
+        if va_id_opt.is_none() && lp.va_spec.is_none() {
+            if let Some(inst) = lp.inst.as_deref() {
+                if let Some(bid) = resolve_bank_id(inst, available.iter().map(|s| s.as_str())) {
+                    if seen.insert(bid.clone()) {
+                        found.push(bid);
+                    }
+                }
+            }
+        }
+    }
+    let joined = found.join(",");
+    let bytes = joined.as_bytes();
+    let n = bytes.len().min(out_cap.saturating_sub(1));
+    std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, n);
+    *out_buf.add(n) = 0;
+    n
+}
+
+/// Resolve a single instrument/SFX/drum alias to its `.sgig` bank ID into `out_buf`.
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_resolve_bank_for_inst(
+    ptr: *mut SgEngine,
+    inst: *const c_char,
+    out_buf: *mut u8,
+    out_cap: usize,
+) -> usize {
+    if ptr.is_null() || inst.is_null() || out_buf.is_null() || out_cap == 0 {
+        return 0;
+    }
+    let sg = &*ptr;
+    let Ok(inst_str) = CStr::from_ptr(inst).to_str() else {
+        return 0;
+    };
+    let available = sg
+        .available_banks
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    let Some(bid) = resolve_bank_id(inst_str, available.iter().map(|s| s.as_str())) else {
+        return 0;
+    };
+    let bytes = bid.as_bytes();
+    let n = bytes.len().min(out_cap.saturating_sub(1));
+    std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, n);
+    *out_buf.add(n) = 0;
+    n
+}
+
+/// Sync full SoundGig Studio UI patch payload (matches Windows Tauri `sg_sync_patch`).
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_sync_studio_patch(
+    ptr: *mut SgEngine,
+    payload_json: *const c_char,
+    banks_dir: *const c_char,
+) -> bool {
+    if ptr.is_null() || payload_json.is_null() || banks_dir.is_null() {
+        return false;
+    }
+    let sg = &*ptr;
+    // Safely free any banks evicted on a previous swap here on the IO thread (never on the RT audio thread!)
+    if let Ok(mut drops) = sg.deferred_drops.lock() {
+        drops.clear();
+    }
+    let Ok(json_str) = CStr::from_ptr(payload_json).to_str() else {
+        return false;
+    };
+    let Ok(dir_str) = CStr::from_ptr(banks_dir).to_str() else {
+        return false;
+    };
+    let Ok(payload) = serde_json::from_str::<StudioPatchPayload>(json_str) else {
+        return false;
+    };
+
+    let dir_path = Path::new(dir_str);
+    let available = get_available_bank_ids(sg, dir_path);
+
+    let mut active_ids = HashSet::new();
+    let mut resolved_ids: Vec<Option<String>> = Vec::with_capacity(payload.layers.len());
+    for lp in payload.layers.iter().take(8) {
+        let va_id_opt = lp
+            .va_prog_id
+            .as_deref()
+            .or_else(|| lp.inst.as_deref().and_then(|s| s.strip_prefix("va:")));
+        if va_id_opt.is_none() && lp.va_spec.is_none() {
+            if let Some(inst) = lp.inst.as_deref() {
+                if let Some(bid) = resolve_bank_id(inst, available.iter().map(|s| s.as_str())) {
+                    active_ids.insert(bid.clone());
+                    resolved_ids.push(Some(bid));
+                    continue;
+                }
+            }
+        }
+        resolved_ids.push(None);
+    }
+
+    let mut layers = Vec::with_capacity(payload.layers.len().min(8));
+    for (idx, lp) in payload.layers.iter().take(8).enumerate() {
+        let mut source = LayerSource::None;
+        let mut trim = 1.0_f32;
+        let mut cutoff = lp.cutoff_hz.clamp(120.0, 20000.0);
+        let mut attack = lp.attack_s.clamp(0.001, 4.0);
+        let mut release = lp.release_s.clamp(0.02, 6.0);
+
+        let va_id_opt = lp
+            .va_prog_id
+            .as_deref()
+            .or_else(|| lp.inst.as_deref().and_then(|s| s.strip_prefix("va:")));
+
+        if let Some(va_id) = va_id_opt {
+            if let Some(prog) = sg
+                .triton
+                .banks
+                .values()
+                .flat_map(|b| b.programs.iter())
+                .find(|p| p.id.eq_ignore_ascii_case(va_id))
+            {
+                let va = build_va_config(prog);
+                cutoff = va.cutoff_hz;
+                attack = va.attack_s;
+                release = va.release_s;
+                trim = 0.85;
+                source = LayerSource::Va(va);
+            } else if let Some(ref spec) = lp.va_spec {
+                let va = va_from_spec(spec);
+                cutoff = va.cutoff_hz;
+                attack = va.attack_s;
+                release = va.release_s;
+                trim = 0.85;
+                source = LayerSource::Va(va);
+            }
+        } else if let Some(ref spec) = lp.va_spec {
+            let va = va_from_spec(spec);
+            cutoff = va.cutoff_hz;
+            attack = va.attack_s;
+            release = va.release_s;
+            trim = 0.85;
+            source = LayerSource::Va(va);
+        }
+
+        if matches!(source, LayerSource::None) {
+            if let Some(ref bank_id) = resolved_ids[idx] {
+                trim = instrument_trim_gain(bank_id);
+                if let Some(loaded) = load_or_cache_bank(sg, bank_id, dir_path, &active_ids) {
+                    source = LayerSource::Bank(loaded);
+                }
+            }
+        }
+
+        layers.push(LayerConfig {
+            name: lp.name.clone(),
+            enabled: lp.enabled,
+            mute: lp.mute,
+            solo: lp.solo,
+            source,
+            key_low: lp.key_low,
+            key_high: lp.key_high,
+            vel_low: lp.vel_low,
+            vel_high: lp.vel_high,
+            transpose: lp.oct.saturating_mul(12),
+            volume: (lp.gain * trim).clamp(0.0, 2.2),
+            pan: lp.pan.clamp(-1.0, 1.0),
+            sustain_enabled: lp.sustain_enabled,
+            fx_bypass: lp.fx_bypass,
+            cutoff_hz: cutoff,
+            attack_s: attack,
+            release_s: release,
+        });
+    }
+
+    let mut fx = sg.fx.lock().map(|g| *g).unwrap_or_default();
+    if let Ok(mg) = sg.master_gain.lock() {
+        fx.master_gain = *mg;
+    }
+    sg.handle.swap_patch(PatchState {
+        name: payload.name,
+        layers,
+        fx,
+    });
+    true
+}
+
+/// Trigger one-shot SFX / Sax / Drum / Percussion `.sgig` bank note (with auto-release safety).
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_play_bank_note(
+    ptr: *mut SgEngine,
+    inst: *const c_char,
+    note: u8,
+    velocity: u8,
+    gain: f32,
+    banks_dir: *const c_char,
+) -> bool {
+    if ptr.is_null() || inst.is_null() || banks_dir.is_null() {
+        return false;
+    }
+    let sg = &*ptr;
+    let Ok(inst_str) = CStr::from_ptr(inst).to_str() else {
+        return false;
+    };
+    let Ok(dir_str) = CStr::from_ptr(banks_dir).to_str() else {
+        return false;
+    };
+    let dir_path = Path::new(dir_str);
+    let available = get_available_bank_ids(sg, dir_path);
+    let Some(bank_id) = resolve_bank_id(inst_str, available.iter().map(|s| s.as_str())) else {
+        return false;
+    };
+    let mut keep = HashSet::new();
+    keep.insert(bank_id.clone());
+    let Some(bank) = load_or_cache_bank(sg, &bank_id, dir_path, &keep) else {
+        return false;
+    };
+    let eff_gain = (gain * instrument_trim_gain(&bank_id)).clamp(0.05, 2.2);
+    sg.handle
+        .trigger_one_shot(bank, note.min(127), velocity.max(1).min(127), eff_gain);
+    true
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_stop_bank_note(ptr: *mut SgEngine, note: u8) {
+    if !ptr.is_null() {
+        (*ptr).handle.release_one_shot(note.min(127));
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_stop_one_shots(ptr: *mut SgEngine) {
+    if !ptr.is_null() {
+        (*ptr).handle.stop_all_one_shots();
+    }
+}
+
+/// Legacy direct patch swap (kept for backward compatibility).
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_swap_patch_json(
+    ptr: *mut SgEngine,
+    patch_json: *const c_char,
+    banks_dir: *const c_char,
+) -> bool {
+    if ptr.is_null() || patch_json.is_null() || banks_dir.is_null() {
+        return false;
+    }
+    let sg = &*ptr;
+    let Ok(json_str) = CStr::from_ptr(patch_json).to_str() else {
+        return false;
+    };
+    let Ok(dir_str) = CStr::from_ptr(banks_dir).to_str() else {
+        return false;
+    };
+    let Ok(spec) = serde_json::from_str::<FfiPatchSpec>(json_str) else {
+        return false;
+    };
+
+    let dir_path = Path::new(dir_str);
+    let active_ids: HashSet<String> = spec
+        .layers
+        .iter()
+        .filter_map(|l| l.bank_id.clone())
+        .collect();
+
+    let mut core_layers = Vec::with_capacity(spec.layers.len());
+    for l in spec.layers {
+        let source = if let Some(ref bank_id) = l.bank_id {
+            if let Some(bank) = load_or_cache_bank(sg, bank_id, dir_path, &active_ids) {
+                LayerSource::Bank(bank)
+            } else {
+                LayerSource::None
+            }
+        } else if let Some(wf_idx) = l.va_waveform {
+            let wf = match wf_idx {
+                1 => VaWaveform::Square,
+                2 => VaWaveform::Triangle,
+                3 => VaWaveform::Sine,
+                _ => VaWaveform::Saw,
+            };
+            LayerSource::Va(VaPatchConfig::from_waveform(wf))
+        } else {
+            LayerSource::None
+        };
+
+        core_layers.push(LayerConfig {
+            name: l.name,
+            enabled: l.enabled,
+            mute: l.mute,
+            solo: l.solo,
+            source,
+            key_low: l.key_low,
+            key_high: l.key_high,
+            vel_low: 1,
+            vel_high: 127,
+            transpose: l.transpose,
+            volume: l.volume,
+            pan: l.pan,
+            sustain_enabled: l.sustain_enabled,
+            fx_bypass: l.fx_bypass,
+            cutoff_hz: l.cutoff_hz,
+            attack_s: l.attack_s,
+            release_s: l.release_s,
+        });
+    }
+
+    sg.handle.swap_patch(PatchState {
+        name: spec.name,
+        layers: core_layers,
+        fx: spec.fx,
+    });
+    true
+}
+
+fn load_or_cache_bank(
+    sg: &SgEngine,
+    bank_id: &str,
+    dir_path: &Path,
+    active_ids: &HashSet<String>,
+) -> Option<Arc<LoadedBank>> {
+    let now = {
+        let mut t = sg.tick.lock().ok()?;
+        *t += 1;
+        *t
+    };
+
+    if let Ok(mut map) = sg.cache.lock() {
+        if let Some(entry) = map.get_mut(bank_id) {
+            entry.last_used = now;
+            return Some(Arc::clone(&entry.bank));
+        }
+    }
+
+    let file_path = dir_path.join(format!("{bank_id}.sgig"));
+    let loaded = load_sgig_file(&file_path).ok()?;
+    let bytes: usize = loaded
+        .samples
+        .iter()
+        .map(|s| s.pcm.len() * std::mem::size_of::<f32>())
+        .sum();
+    let arc = Arc::new(loaded);
+
+    if let Ok(mut map) = sg.cache.lock() {
+        map.insert(
+            bank_id.to_string(),
+            CachedBank {
+                bank: Arc::clone(&arc),
+                bytes,
+                last_used: now,
+            },
+        );
+        loop {
+            let total: usize = map.values().map(|v| v.bytes).sum();
+            if total <= sg.max_ram_bytes {
+                sg.ram_bytes.store(total, Ordering::Relaxed);
+                break;
+            }
+            let victim = map
+                .iter()
+                .filter(|(k, _)| !active_ids.contains(*k) && *k != bank_id)
+                .min_by_key(|(_, v)| v.last_used)
+                .map(|(k, _)| k.clone());
+            if let Some(k) = victim {
+                if let Some(removed) = map.remove(&k) {
+                    if let Ok(mut drops) = sg.deferred_drops.lock() {
+                        drops.push(removed.bank);
+                    }
+                }
+            } else {
+                sg.ram_bytes.store(total, Ordering::Relaxed);
+                break;
+            }
+        }
+    }
+
+    Some(arc)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_get_telemetry(
+    ptr: *mut SgEngine,
+    out_voices: *mut u32,
+    out_peak_l: *mut f32,
+    out_peak_r: *mut f32,
+) {
+    if ptr.is_null() {
+        return;
+    }
+    let snap = (*ptr).handle.telemetry.snapshot();
+    if !out_voices.is_null() {
+        *out_voices = snap.active_voices as u32;
+    }
+    if !out_peak_l.is_null() {
+        *out_peak_l = snap.peak_l;
+    }
+    if !out_peak_r.is_null() {
+        *out_peak_r = snap.peak_r;
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_get_telemetry_ex(
+    ptr: *mut SgEngine,
+    out_voices: *mut u32,
+    out_peak_l: *mut f32,
+    out_peak_r: *mut f32,
+    out_ram_mb: *mut f32,
+    out_loaded_banks: *mut u32,
+    out_held_lo: *mut u64,
+    out_held_hi: *mut u64,
+) {
+    if ptr.is_null() {
+        return;
+    }
+    let sg = &*ptr;
+    let snap = sg.handle.telemetry.snapshot();
+    if !out_voices.is_null() {
+        *out_voices = snap.active_voices as u32;
+    }
+    if !out_peak_l.is_null() {
+        *out_peak_l = snap.peak_l;
+    }
+    if !out_peak_r.is_null() {
+        *out_peak_r = snap.peak_r;
+    }
+    if !out_ram_mb.is_null() {
+        *out_ram_mb = sg.ram_bytes.load(Ordering::Relaxed) as f32 / (1024.0 * 1024.0);
+    }
+    if !out_loaded_banks.is_null() {
+        *out_loaded_banks = sg.cache.lock().map(|m| m.len() as u32).unwrap_or(0);
+    }
+    if !out_held_lo.is_null() {
+        *out_held_lo = snap.held_notes_lo;
+    }
+    if !out_held_hi.is_null() {
+        *out_held_hi = snap.held_notes_hi;
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_looper_rec_play(ptr: *mut SgEngine) {
+    if !ptr.is_null() {
+        (*ptr).handle.looper_rec_play();
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_looper_stop(ptr: *mut SgEngine) {
+    if !ptr.is_null() {
+        (*ptr).handle.looper_stop();
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_looper_clear(ptr: *mut SgEngine) {
+    if !ptr.is_null() {
+        (*ptr).handle.looper_clear();
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_looper_volume(ptr: *mut SgEngine, volume: f32) {
+    if !ptr.is_null() {
+        (*ptr).handle.looper_volume(volume);
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_looper_state(ptr: *mut SgEngine) -> u8 {
+    if ptr.is_null() {
+        0
+    } else {
+        (*ptr).handle.telemetry.snapshot().looper_state
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::CString;
+
+    #[test]
+    fn ffi_engine_lifecycle_fx_json_and_midi_ccs() {
+        unsafe {
+            let eng = soundgig_engine_create(48000.0);
+            assert!(!eng.is_null());
+
+            let fx_json = CString::new(
+                r#"{"shimmer_mix":0.55,"rotary_speed":0.4,"reverb_mix":0.32,"master_gain":0.9}"#,
+            )
+            .unwrap();
+            assert!(soundgig_set_fx_json(eng, fx_json.as_ptr()));
+
+            soundgig_mod_wheel(eng, 0.4);
+            soundgig_expression(eng, 0.85);
+            soundgig_soft_pedal(eng, false);
+            soundgig_note_on(eng, 60, 110);
+            soundgig_sostenuto(eng, true);
+            soundgig_note_off(eng, 60);
+
+            let mut out = vec![0.0_f32; 512 * 2];
+            soundgig_engine_render(eng, out.as_mut_ptr(), 512);
+            assert!(out.iter().all(|s| s.is_finite()));
+
+            let mut voices = 0u32;
+            let mut pl = 0.0f32;
+            let mut pr = 0.0f32;
+            soundgig_get_telemetry(eng, &mut voices, &mut pl, &mut pr);
+            assert_eq!(voices, 1);
+
+            soundgig_panic(eng);
+            soundgig_engine_render(eng, out.as_mut_ptr(), 256);
+            soundgig_get_telemetry(eng, &mut voices, &mut pl, &mut pr);
+            assert_eq!(voices, 0);
+
+            soundgig_engine_destroy(eng);
+        }
+    }
+}

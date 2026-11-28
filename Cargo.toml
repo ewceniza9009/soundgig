@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/soundgig-core",
+    "crates/soundgig-packer",
+    "crates/soundgig-desktop",
+    "crates/soundgig-ffi",
+    "crates/soundgig-tauri",
+]
+
+[workspace.package]
+version = "2.1.0"
+edition = "2021"
+license = "MIT"
