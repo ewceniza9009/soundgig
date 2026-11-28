@@ -953,6 +953,68 @@ export class VirtualKeyboardUI {
     this._onWindow(window, "touchcancel", handleTouchRelease, {
       passive: false,
     });
+
+    // Keyboard accessibility (Enter / Space) for focusable .piano-key[tabindex="0"] buttons
+    track.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const keyEl = e.target?.closest?.(".piano-key[data-midi]");
+      if (!keyEl) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+
+      const midi = parseInt(keyEl.dataset.midi, 10);
+      if (Number.isNaN(midi)) return;
+      const snappedMidi = scaleLock.isLocked
+        ? scaleLock.snapToScale(midi)
+        : midi;
+      if (snappedMidi === null) return;
+
+      const touchKey = `kbd_${midi}`;
+      if (this.activeTouches.has(touchKey)) return;
+
+      const vel = Math.max(1, Math.min(127, qwertyKeyboard.velocity || 100));
+      const notes = qwertyKeyboard.generateSmartVoicing(
+        snappedMidi,
+        qwertyKeyboard.chordMode,
+      );
+      this.activeTouches.set(touchKey, {
+        midi,
+        snappedMidi,
+        rect: keyEl.getBoundingClientRect(),
+        chordNotes: notes,
+        lastGlissandoTime: performance.now(),
+      });
+      notes.forEach((n) => {
+        this.setKeyVisualState(n, true, vel);
+        if (arpeggiator.enabled) {
+          arpeggiator.handleNoteOn(n, vel);
+        } else {
+          multiLayerEngine.noteOn(n, vel);
+        }
+      });
+    });
+
+    track.addEventListener("keyup", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const keyEl = e.target?.closest?.(".piano-key[data-midi]");
+      if (!keyEl) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const midi = parseInt(keyEl.dataset.midi, 10);
+      if (!Number.isNaN(midi)) {
+        triggerPointerRelease(`kbd_${midi}`);
+      }
+    });
+
+    track.addEventListener("focusout", (e) => {
+      const keyEl = e.target?.closest?.(".piano-key[data-midi]");
+      if (!keyEl) return;
+      const midi = parseInt(keyEl.dataset.midi, 10);
+      if (!Number.isNaN(midi)) {
+        triggerPointerRelease(`kbd_${midi}`);
+      }
+    });
   }
 
   bindWheels() {

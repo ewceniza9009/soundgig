@@ -570,7 +570,11 @@ class MidiKeyEliteApp {
       if (loader) loader.remove();
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          rustBridge._invoke("sg_show_window");
+          Promise.resolve(rustBridge._invoke("sg_show_window")).finally(() => {
+            requestAnimationFrame(() => {
+              window.dispatchEvent(new Event("resize"));
+            });
+          });
         });
       });
     } else {

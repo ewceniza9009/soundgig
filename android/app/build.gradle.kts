@@ -13,8 +13,8 @@ android {
         applicationId = "com.soundgig.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22200
-        versionName = "2.2.2"
+        versionCode = 22300
+        versionName = "2.2.3"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{mpsc, Arc};
 use std::thread::JoinHandle;
 
 pub struct WavRecorderTap {
@@ -52,12 +52,14 @@ impl WavRecorderTap {
 
 pub struct WavRecordingSession {
     active: Arc<AtomicBool>,
+    rx_swap_tx: mpsc::Sender<Consumer<f32>>,
     join: Option<JoinHandle<()>>,
 }
 
 impl WavRecordingSession {
     pub fn start(path: &Path, sample_rate: u32) -> Result<(Self, Producer<f32>, Arc<AtomicBool>), String> {
         let (tx, mut rx): (Producer<f32>, Consumer<f32>) = RingBuffer::new(131072);
+        let (rx_swap_tx, rx_swap_rx) = mpsc::channel::<Consumer<f32>>();
         let file = File::create(path).map_err(|e| format!("create wav: {e}"))?;
         let mut writer = BufWriter::new(file);
         write_wav_header(&mut writer, sample_rate, 0).map_err(|e| e.to_string())?;
@@ -67,13 +69,21 @@ impl WavRecordingSession {
 
         let join = std::thread::spawn(move || {
             let mut data_bytes: u32 = 0;
-            while active_bg.load(Ordering::Acquire) || rx.slots() > 0 {
+            loop {
                 let mut wrote_any = false;
                 while let Ok(sample) = rx.pop() {
                     let s16 = (sample.clamp(-1.0, 1.0) * 32767.0) as i16;
                     let _ = writer.write_all(&s16.to_le_bytes());
                     data_bytes = data_bytes.saturating_add(2);
                     wrote_any = true;
+                }
+                // Seamlessly switch to a replacement audio-engine tap (e.g. after audio device switch)
+                if let Ok(new_rx) = rx_swap_rx.try_recv() {
+                    rx = new_rx;
+                    continue;
+                }
+                if !active_bg.load(Ordering::Acquire) && rx.slots() == 0 {
+                    break;
                 }
                 if !wrote_any {
                     std::thread::sleep(std::time::Duration::from_millis(10));
@@ -90,11 +100,20 @@ impl WavRecordingSession {
         Ok((
             Self {
                 active: Arc::clone(&active),
+                rx_swap_tx,
                 join: Some(join),
             },
             tx,
             active,
         ))
+    }
+
+    /// Re-attaches this active WAV session to a newly created `EngineHandle` (e.g. across
+    /// audio output device restarts) without dropping or truncating the in-progress recording.
+    pub fn reattach_tap(&self) -> (Producer<f32>, Arc<AtomicBool>) {
+        let (tx, rx): (Producer<f32>, Consumer<f32>) = RingBuffer::new(131072);
+        let _ = self.rx_swap_tx.send(rx);
+        (tx, Arc::clone(&self.active))
     }
 
     pub fn stop(mut self) {

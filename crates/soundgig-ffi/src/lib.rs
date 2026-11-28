@@ -266,6 +266,9 @@ pub unsafe extern "C" fn soundgig_engine_destroy(ptr: *mut SgEngine) {
     }
 }
 
+const MAX_RENDER_FRAMES: u32 = 16384;
+const MAX_ZERO_FILL_FRAMES: u32 = 262_144;
+
 /// Called directly from Oboe's real-time `onAudioReady` thread. Zero locks/allocs.
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_engine_render(
@@ -276,9 +279,12 @@ pub unsafe extern "C" fn soundgig_engine_render(
     if out_interleaved.is_null() || frames == 0 {
         return;
     }
-    if frames > 16384 {
-        let clamped = std::slice::from_raw_parts_mut(out_interleaved, 16384 * 2);
-        clamped.fill(0.0);
+    if frames > MAX_RENDER_FRAMES {
+        let safe_frames = frames.min(MAX_ZERO_FILL_FRAMES) as usize;
+        if let Some(samples) = safe_frames.checked_mul(2) {
+            let zeroed = std::slice::from_raw_parts_mut(out_interleaved, samples);
+            zeroed.fill(0.0);
+        }
         return;
     }
     let slice = std::slice::from_raw_parts_mut(out_interleaved, frames as usize * 2);
@@ -891,25 +897,27 @@ pub unsafe extern "C" fn soundgig_swap_patch_json(
             mute: l.mute,
             solo: l.solo,
             source,
-            key_low: l.key_low,
-            key_high: l.key_high,
+            key_low: l.key_low.min(127),
+            key_high: l.key_high.min(127),
             vel_low: 1,
             vel_high: 127,
-            transpose: l.transpose,
-            volume: l.volume,
-            pan: l.pan,
+            transpose: l.transpose.clamp(-48, 48),
+            volume: finite_clamp(l.volume, 0.0, 2.0, 1.0),
+            pan: finite_clamp(l.pan, -1.0, 1.0, 0.0),
             sustain_enabled: l.sustain_enabled,
             fx_bypass: l.fx_bypass,
-            cutoff_hz: l.cutoff_hz,
-            attack_s: l.attack_s,
-            release_s: l.release_s,
+            cutoff_hz: finite_clamp(l.cutoff_hz, 80.0, 20_000.0, 18_000.0),
+            attack_s: finite_clamp(l.attack_s, 0.0005, 8.0, 0.005),
+            release_s: finite_clamp(l.release_s, 0.01, 12.0, 0.35),
         });
     }
 
+    let mut fx = spec.fx;
+    sanitize_fx(&mut fx);
     sg.handle.swap_patch(PatchState {
         name: spec.name,
         layers: core_layers,
-        fx: spec.fx,
+        fx,
     });
     true
 }
@@ -1327,8 +1335,27 @@ mod tests {
             let mut big = vec![0.75_f32; 16385 * 2];
             soundgig_engine_render(eng, big.as_mut_ptr(), 16385);
             assert!(
-                big[..16384 * 2].iter().all(|&s| s == 0.0),
-                "Oversized frame request must zero-fill output buffer before returning"
+                big.iter().all(|&s| s == 0.0),
+                "Oversized frame request must zero-fill the entire output buffer including tail"
+            );
+
+            // Legacy soundgig_swap_patch_json must clamp extreme/invalid layer floats & FX
+            let legacy_json = std::ffi::CString::new(
+                r#"{"name":"ExtremeLegacy","layers":[{"name":"L1","enabled":true,"mute":false,"solo":false,"sustain_enabled":true,"va_waveform":0,"volume":99999.0,"pan":-999.0,"cutoff_hz":-50.0,"attack_s":-2.0,"release_s":9999.0,"key_low":0,"key_high":255,"transpose":120}],"fx":{"reverb_mix":50.0,"reverb_decay":99.0,"master_gain":500.0,"delay_feedback":99.0}}"#,
+            )
+            .unwrap();
+            let empty_dir = std::ffi::CString::new("").unwrap();
+            assert!(soundgig_swap_patch_json(
+                eng,
+                legacy_json.as_ptr(),
+                empty_dir.as_ptr()
+            ));
+            soundgig_note_on(eng, 64, 110);
+            let mut legacy_buf = vec![0.0_f32; 256 * 2];
+            soundgig_engine_render(eng, legacy_buf.as_mut_ptr(), 256);
+            assert!(
+                legacy_buf.iter().all(|s| s.is_finite()),
+                "Legacy swap_patch_json failed to clamp out-of-range layer/FX floats"
             );
             soundgig_engine_destroy(eng);
         }

@@ -1,6 +1,6 @@
 {
-  "name": "WILSONIX MIDIKEY Workstation",
-  "short_name": "WILSONIX",
+  "name": "SoundGig Studio",
+  "short_name": "SoundGig",
   "description": "Ableton Live Performance Synthesizer & DAW for Desktop and Android",
   "start_url": "/",
   "display": "standalone",

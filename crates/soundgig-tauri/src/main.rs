@@ -554,11 +554,18 @@ fn sg_filter_cutoff(scale: f32, eng: State<'_, EngineState>) {
     eng.handle().filter_cutoff_scale(scale.clamp(0.15, 2.0));
 }
 
+fn show_and_maximize(window: &tauri::WebviewWindow) {
+    // On Windows WebView2, calling maximize() while hidden leaves the inner
+    // WebView2 controller stuck at the initial 1440x900 bounds inside a maximized
+    // frame. Show FIRST so WM_SIZE resizes WebView2 edge-to-edge on maximize.
+    let _ = window.show();
+    let _ = window.maximize();
+    let _ = window.set_focus();
+}
+
 #[tauri::command]
 fn sg_show_window(window: tauri::WebviewWindow) {
-    let _ = window.maximize();
-    let _ = window.show();
-    let _ = window.set_focus();
+    show_and_maximize(&window);
 }
 
 #[tauri::command]
@@ -803,6 +810,30 @@ fn sanitize_buffer_frames(buffer_frames: u32) -> u32 {
     }
 }
 
+fn restore_engine_state_to_handle(
+    handle: &EngineHandle,
+    patch: Option<PatchState>,
+    mut fx: FxConfig,
+    master_gain: f32,
+    drone_state: (bool, u8, f32, f32),
+    perf_state: (ScaleType, u8, VelocityCurve),
+    recorder: Option<&WavRecordingSession>,
+) {
+    if let Some(p) = patch {
+        handle.swap_patch(p);
+    }
+    fx.master_gain = master_gain.clamp(0.0, 1.8);
+    handle.set_fx(fx);
+    let (de, dr, dv, db) = drone_state;
+    handle.set_drone(de, dr, dv, db);
+    let (sc, sr, vc) = perf_state;
+    handle.set_performance(sc, sr, vc);
+    if let Some(session) = recorder {
+        let (tx, active) = session.reattach_tap();
+        handle.start_recorder(tx, active);
+    }
+}
+
 #[tauri::command]
 fn sg_set_audio_device(
     device: Option<String>,
@@ -826,20 +857,27 @@ fn sg_set_audio_device(
         *w = new_handle.clone();
     }
 
-    // Re-attach MIDI input + restore active patch, FX, drone, and performance curves
+    // Re-attach MIDI input + restore active patch, FX, master gain, drone, perf, and active WAV recorder
     let midi_pref = b.settings.selected_midi.clone();
     b.midi = MidiManager::connect(midi_pref.as_deref(), new_handle.clone());
-    b.apply_current_patch(&new_handle);
-    new_handle.set_fx(b.fx);
-    let (de, dr, dv, db) = b.drone_state;
-    new_handle.set_drone(de, dr, dv, db);
-    let (sc, sr, vc) = b.perf_state;
-    new_handle.set_performance(sc, sr, vc);
+    let patch = b
+        .last_patch
+        .clone()
+        .map(|payload| b.build_patch_from_payload(&payload));
+    restore_engine_state_to_handle(
+        &new_handle,
+        patch,
+        b.fx,
+        b.master_gain,
+        b.drone_state,
+        b.perf_state,
+        b.recorder.as_ref().map(|(s, _)| s),
+    );
 
     Ok(DeviceListDto {
         audio_devices: list_output_devices(),
         current_audio_device: actual_name,
-        buffer_frames,
+        buffer_frames: safe_buffer_frames,
         midi_ports: MidiManager::list_ports(),
         current_midi_port: b.midi.connected_name.clone(),
     })
@@ -1100,9 +1138,7 @@ fn main() {
                 std::thread::sleep(std::time::Duration::from_millis(1200));
                 if let Some(win) = handle.get_webview_window("main") {
                     if !win.is_visible().unwrap_or(true) {
-                        let _ = win.maximize();
-                        let _ = win.show();
-                        let _ = win.set_focus();
+                        show_and_maximize(&win);
                     }
                 }
             });
@@ -1191,5 +1227,87 @@ mod security_tests {
         assert!(err.contains("not explicitly selected"));
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn device_switch_preserves_patch_fx_and_wav_recording_across_handle_swap() {
+        let wav_path = std::env::temp_dir().join(format!(
+            "soundgig_dev_switch_rec_{}.wav",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&wav_path);
+
+        let (mut eng1, h1) = Engine::new(48000.0);
+        let (session, tx1, active1) = WavRecordingSession::start(&wav_path, 48000).unwrap();
+        h1.start_recorder(tx1, active1);
+
+        let patch = PatchState {
+            name: "DeviceSwitchTest".into(),
+            layers: vec![LayerConfig {
+                name: "Saw".into(),
+                enabled: true,
+                mute: false,
+                solo: false,
+                source: LayerSource::Va(VaPatchConfig::from_waveform(VaWaveform::Saw)),
+                key_low: 0,
+                key_high: 127,
+                vel_low: 1,
+                vel_high: 127,
+                transpose: 0,
+                volume: 0.9,
+                pan: 0.0,
+                sustain_enabled: true,
+                fx_bypass: false,
+                cutoff_hz: 8000.0,
+                attack_s: 0.002,
+                release_s: 0.2,
+            }],
+            fx: FxConfig::default(),
+        };
+        h1.swap_patch(patch.clone());
+        h1.note_on(60, 110);
+        let mut buf1 = vec![0.0_f32; 512 * 2];
+        eng1.render(&mut buf1);
+        assert!(
+            buf1.iter().any(|s| s.abs() > 0.001),
+            "Engine 1 should render audible samples before device switch"
+        );
+
+        // Simulate audio device switch creating a fresh Engine + EngineHandle
+        let (mut eng2, h2) = Engine::new(48000.0);
+        restore_engine_state_to_handle(
+            &h2,
+            Some(patch),
+            FxConfig::default(),
+            0.92,
+            (false, 48, 0.45, 950.0),
+            (ScaleType::Chromatic, 0, VelocityCurve::Linear),
+            Some(&session),
+        );
+        // Trigger a note on the new engine without manually re-attaching patch or recorder
+        h2.note_on(67, 110);
+        let mut buf2 = vec![0.0_f32; 512 * 2];
+        eng2.render(&mut buf2);
+        assert!(
+            buf2.iter().any(|s| s.abs() > 0.001),
+            "Engine 2 should render audible samples immediately after restore_engine_state_to_handle"
+        );
+
+        // Give writer thread a brief tick to drain eng1 -> eng2 taps, then stop cleanly
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        h2.stop_recorder();
+        session.stop();
+
+        let bytes = std::fs::read(&wav_path).expect("WAV file must exist after device switch");
+        let _ = std::fs::remove_file(&wav_path);
+        assert!(bytes.len() > 44, "WAV file must contain PCM audio payload");
+        assert_eq!(&bytes[0..4], b"RIFF");
+        assert_eq!(&bytes[8..12], b"WAVE");
+        // Expected 1024 stereo frames * 4 bytes/frame = 4096 bytes of PCM (+ 44-byte header)
+        let data_size = u32::from_le_bytes([bytes[40], bytes[41], bytes[42], bytes[43]]);
+        assert!(
+            data_size >= 4096,
+            "WAV must preserve PCM audio from both engines across handle swap (got {data_size} bytes)"
+        );
     }
 }
