@@ -25,6 +25,7 @@
 /dist-windows/
 /dist-apk/
 /dist-release/
+/dist-release-*/
 *.apk
 *.exe
 *.7z
