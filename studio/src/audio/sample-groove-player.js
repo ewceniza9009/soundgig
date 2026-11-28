@@ -66,6 +66,14 @@ export const GROOVE_TRACKS = [
   },
 ];
 
+const NATIVE_GROOVE_KITS = {
+  house_90s: { kit: "bank_mth_tr909", kick: 36, snare: 39, hatC: 42, hatO: 46, bass: "juno_80s_synthbass" },
+  lofi_neosoul: { kit: "bank_mth_room88", kick: 36, snare: 37, hatC: 42, hatO: 46, bass: "sf_roland_sc55_finger_bass" },
+  worship_ballad: { kit: "bank_rx7_drums", kick: 36, snare: 37, hatC: 42, hatO: 46, bass: "sf_synth_bass_1" },
+  funk_groove: { kit: "bank_mth_std1", kick: 36, snare: 38, hatC: 42, hatO: 46, bass: "sf_slap_bass_1" },
+  trap_808: { kit: "bank_mth_electronic", kick: 36, snare: 39, hatC: 42, hatO: 46, bass: "animal_heavy_sub_bass" },
+};
+
 export class SampleGroovePlayer {
   constructor() {
     this.isPlaying = false;
@@ -89,7 +97,31 @@ export class SampleGroovePlayer {
     this.loadingTracks = new Set();
   }
 
+  _isNative() {
+    return (
+      typeof window !== "undefined" &&
+      Boolean(window.__SOUNDGIG_NATIVE__ && window.rustBridge?.enabled)
+    );
+  }
+
+  _nowSec() {
+    if (this._isNative()) {
+      return performance.now() / 1000;
+    }
+    return audioCore.ctx ? audioCore.ctx.currentTime : performance.now() / 1000;
+  }
+
+  _nativeKit() {
+    const track = GROOVE_TRACKS[this.activeTrackIndex];
+    return NATIVE_GROOVE_KITS[track?.id] || NATIVE_GROOVE_KITS.house_90s;
+  }
+
   init() {
+    if (this._isNative()) {
+      const track = GROOVE_TRACKS[this.activeTrackIndex];
+      if (track) this.bpm = track.bpm;
+      return;
+    }
     if (this.gainNode) return;
     const ctx = audioCore.ctx;
     if (!ctx) return;
@@ -142,11 +174,10 @@ export class SampleGroovePlayer {
 
     this.isPlaying = true;
     this.currentStep = 0;
-    const ctx = audioCore.ctx;
-    this.nextStepTime = ctx.currentTime + 0.05;
+    this.nextStepTime = this._nowSec() + 0.03;
 
     const track = GROOVE_TRACKS[this.activeTrackIndex];
-    if (track.sampleUrl) {
+    if (track.sampleUrl && !this._isNative()) {
       this.startTrackLoop(track, this.nextStepTime);
     }
 
@@ -201,6 +232,12 @@ export class SampleGroovePlayer {
     this.isPlaying = false;
     clearTimeout(this.timerId);
     this.stopActiveLoopSource();
+    if (this._isNative()) {
+      try {
+        window.rustBridge.clearScheduled?.();
+        window.rustBridge.stopOneShots?.();
+      } catch (e) {}
+    }
     this.currentStep = 0;
     if (this.onStateChange) this.onStateChange();
     if (this.onStepChange) this.onStepChange(0);
@@ -216,15 +253,15 @@ export class SampleGroovePlayer {
 
   scheduleLoop() {
     if (!this.isPlaying) return;
-    const ctx = audioCore.ctx;
-    if (!ctx) return;
+    if (!this._isNative() && !audioCore.ctx) return;
 
-    if (this.nextStepTime < ctx.currentTime - 0.2) {
-      this.nextStepTime = ctx.currentTime;
+    const now = this._nowSec();
+    if (this.nextStepTime < now - 0.2) {
+      this.nextStepTime = now;
     }
 
     let safety = 0;
-    while (this.nextStepTime < ctx.currentTime + this.scheduleAheadSec && safety < 16) {
+    while (this.nextStepTime < now + this.scheduleAheadSec && safety < 16) {
       this.scheduleStep(this.currentStep, this.nextStepTime);
       this.advanceStep();
       safety++;
@@ -261,8 +298,7 @@ export class SampleGroovePlayer {
     }
 
     // Notify UI (scheduled on animation frame / timeout)
-    const ctx = audioCore.ctx;
-    const delayMs = Math.max(0, (time - ctx.currentTime) * 1000);
+    const delayMs = Math.max(0, (time - this._nowSec()) * 1000);
     setTimeout(() => {
       if (this.isPlaying && this.onStepChange) {
         this.onStepChange(step);
@@ -271,10 +307,16 @@ export class SampleGroovePlayer {
   }
 
   // =========================================================================
-  // DRUM SYNTHESIZERS (Accurate Analog Modeling for Jam Tracks)
+  // DRUM SYNTHESIZERS (Native Studio .sgig Banks on Android/Windows; WebAudio fallback in Browser)
   // =========================================================================
 
   synthKick(time, punch = 150, sub = 42, decay = 0.35, gainVal = 0.9) {
+    if (this._isNative()) {
+      const kit = this._nativeKit();
+      const vol = Math.max(0.05, Math.min(2.0, gainVal * this.volume * 1.45));
+      window.rustBridge.playBankNote(kit.kit, kit.kick, 122, vol, time, this._nowSec());
+      return;
+    }
     const ctx = audioCore.ctx;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
@@ -294,6 +336,12 @@ export class SampleGroovePlayer {
   }
 
   synthSnare(time, toneFreq = 190, decay = 0.22, gainVal = 0.7) {
+    if (this._isNative()) {
+      const kit = this._nativeKit();
+      const vol = Math.max(0.05, Math.min(2.0, gainVal * this.volume * 1.4));
+      window.rustBridge.playBankNote(kit.kit, kit.snare, 118, vol, time, this._nowSec());
+      return;
+    }
     const ctx = audioCore.ctx;
 
     // Body
@@ -332,6 +380,13 @@ export class SampleGroovePlayer {
   }
 
   synthHat(time, closed = true, gainVal = 0.45) {
+    if (this._isNative()) {
+      const kit = this._nativeKit();
+      const note = closed ? kit.hatC : kit.hatO;
+      const vol = Math.max(0.05, Math.min(1.8, gainVal * this.volume * 1.35));
+      window.rustBridge.playBankNote(kit.kit, note, 108, vol, time, this._nowSec());
+      return;
+    }
     const ctx = audioCore.ctx;
     const dur = closed ? 0.05 : 0.28;
     const buf = this.getNoiseBuffer(dur);
@@ -386,6 +441,14 @@ export class SampleGroovePlayer {
   }
 
   synthBassTone(time, noteMidi, dur = 0.25, gainVal = 0.65) {
+    if (this._isNative()) {
+      const kit = this._nativeKit();
+      const now = this._nowSec();
+      const vol = Math.max(0.05, Math.min(1.8, gainVal * this.volume * 1.25));
+      window.rustBridge.playBankNote(kit.bass, noteMidi, 114, vol, time, now);
+      window.rustBridge.stopBankNote(noteMidi, time + Math.max(0.12, dur), now);
+      return;
+    }
     const ctx = audioCore.ctx;
     const freq = 440 * Math.pow(2, (noteMidi - 69) / 12);
 
@@ -516,6 +579,17 @@ export class SampleGroovePlayer {
   }
 
   playSampleLoopPattern(track, step, time) {
+    // 100% Native Rust playback: re-trigger the authentic 4-bar 7.43s loop on step 0 of every 64-step cycle
+    if (this._isNative()) {
+      if (track.id === "synthesizer_you" && step === 0) {
+        const now = this._nowSec();
+        const vol = Math.max(0.05, Math.min(2.0, this.volume * 1.4));
+        window.rustBridge.stopBankNote(56, time, now);
+        window.rustBridge.playBankNote("sample_synthesizer_you", 56, 122, vol, time, now);
+      }
+      return;
+    }
+
     const buf = this.sampleBuffers.get(track.id) || (track.id === "synthesizer_you" ? this.syGrooveBuffer : null);
     if (!buf && !this.loadingTracks.has(track.id)) {
       this.loadTrackSample(track);
@@ -563,6 +637,7 @@ export class SampleGroovePlayer {
   }
 
   async loadTrackSample(track) {
+    if (this._isNative()) return;
     if (!track || !track.sampleUrl) return;
     if (this.sampleBuffers.has(track.id) || this.loadingTracks.has(track.id)) return;
     this.loadingTracks.add(track.id);

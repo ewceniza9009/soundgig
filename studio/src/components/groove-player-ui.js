@@ -46,8 +46,46 @@ export const DRUM_KITS = [
   { id: "mth_kicksnare", label: "K&S" },
   { id: "mth_chaos", label: "CHAOS" },
   { id: "mth_cm64", label: "CM-64" },
-  { id: "dsp", label: "DSP (old)" },
+  { id: "dsp", label: "STUDIO" },
 ];
+
+// Dedicated studio acoustic single-hit banks for "STUDIO" (dsp) kit and broken/missing MTH drum keys
+const STUDIO_DRUM_MAP = {
+  36: { inst: "sf_drum_kick_r", note: 60 },
+  37: { inst: "rx7_drums", note: 37 },
+  38: { inst: "sf_drum_snare_r", note: 60 },
+  39: { inst: "percussion_clap", note: 60 },
+  42: { inst: "sf_drum_hhclosed_r", note: 60 },
+  44: { inst: "rx7_drums", note: 44 },
+  46: { inst: "sf_drum_hhopen_r", note: 60 },
+  45: { inst: "rx7_drums", note: 45 },
+  47: { inst: "rx7_drums", note: 47 },
+  48: { inst: "rx7_drums", note: 48 },
+  50: { inst: "rx7_drums", note: 50 },
+  49: { inst: "sf_drum_crash_r", note: 60 },
+  51: { inst: "sf_drum_ride_r", note: 60 },
+  56: { inst: "percussion_cowbell", note: 60 },
+};
+
+// Keys in bank_mth_* kits that are 18ms truncated glitches or absent from reduced kits
+const MTH_BROKEN_KEYS = new Set([44, 45]);
+const MTH_TR909_BROKEN_KEYS = new Set([44, 45, 48, 50]);
+const MTH_REDUCED_MISSING_KEYS = new Set([42, 44, 45, 46, 47, 49, 50, 51]);
+
+// Long ambient/riser SFX (> 3.5s) where a second tap should toggle stop instead of stacking
+const LONG_TOGGLE_SFX_MS = {
+  thunder_storm: 30000,
+  sf_thunder_storm: 30000,
+  sf_lightning_bolt: 6000,
+  lightning_bolt: 6000,
+  dj_siren_r: 8000,
+  fx_ghost_r: 8000,
+  fx_mystic_r: 8000,
+  fx_static_r: 6000,
+  animal_fx_riser_1: 15000,
+  animal_fx_downlifter_1: 8400,
+  animal_fx_impact_1: 7300,
+};
 
 const GM_DRUM_PADS = [
   { key: 36, name: "Kick" },
@@ -68,32 +106,32 @@ const GM_DRUM_PADS = [
 
 const PERC_FAMILIES = {
   latin: [
-    { key: 63, name: "Conga Open" },
-    { key: 64, name: "Conga Low" },
-    { key: 60, name: "Bongo Hi" },
-    { key: 61, name: "Bongo Low" },
-    { key: 65, name: "Timbale Hi" },
-    { key: 66, name: "Timbale Low" },
-    { key: 67, name: "Agogo Hi" },
-    { key: 68, name: "Agogo Low" },
-    { key: 56, name: "Cowbell" },
-    { key: 69, name: "Cabasa" },
-    { key: 70, name: "Maracas" },
-    { key: 82, name: "Shaker" },
-    { key: 75, name: "Claves" },
-    { key: 58, name: "Vibraslap" },
+    { inst: "percussion_conga", key: 60, name: "Conga Open" },
+    { inst: "rx7_drums", key: 64, name: "Conga Low" },
+    { inst: "percussion_bongo", key: 60, name: "Bongo Hi" },
+    { inst: "rx7_drums", key: 61, name: "Bongo Low" },
+    { inst: "percussion_timbales", key: 60, name: "Timbale Hi" },
+    { inst: "rx7_drums", key: 66, name: "Timbale Low" },
+    { inst: "rx7_drums", key: 67, name: "Agogo Hi" },
+    { inst: "rx7_drums", key: 68, name: "Agogo Low" },
+    { inst: "percussion_cowbell", key: 60, name: "Cowbell" },
+    { inst: "rx7_drums", key: 69, name: "Cabasa" },
+    { inst: "percussion_tambourine", key: 60, name: "Tambourine" },
+    { inst: "percussion_shaker", key: 60, name: "Shaker" },
+    { inst: "rx7_drums", key: 75, name: "Claves" },
+    { inst: "rx7_drums", key: 58, name: "Vibraslap" },
   ],
   world: [
-    { key: 71, name: "Whistle Short" },
-    { key: 72, name: "Whistle Long" },
-    { key: 73, name: "Guiro Short" },
-    { key: 74, name: "Guiro Long" },
-    { key: 78, name: "Cuica Mute" },
-    { key: 79, name: "Cuica Open" },
-    { key: 84, name: "Bell Tree" },
-    { key: 86, name: "Surdo Mute" },
-    { key: 87, name: "Surdo Open" },
-    { key: 85, name: "Castanets" },
+    { inst: "percussion_whistle", key: 60, name: "Whistle Short" },
+    { inst: "rx7_drums", key: 72, name: "Whistle Long" },
+    { inst: "rx7_drums", key: 73, name: "Guiro Short" },
+    { inst: "rx7_drums", key: 74, name: "Guiro Long" },
+    { inst: "mth_std1", key: 78, name: "Cuica Mute" },
+    { inst: "rx7_drums", key: 79, name: "Cuica Open" },
+    { inst: "rx7_drums", key: 84, name: "Bell Tree" },
+    { inst: "mth_std1", key: 86, name: "Surdo Mute" },
+    { inst: "mth_std1", key: 87, name: "Surdo Open" },
+    { inst: "percussion_triangle", key: 60, name: "Triangle" },
   ],
   orchestra: [
     { inst: "rx7_timpani", key: 63, name: "Timpani" },
@@ -822,6 +860,18 @@ export class GroovePlayerUI {
           name: "Real Vinyl Scratch",
           desc: "REAL turntable needle scrub",
         },
+        {
+          id: "fx_edm_riser",
+          icon: "🚀",
+          name: "EDM Festival Riser",
+          desc: "Studio 15s tension build sweep for live drops",
+        },
+        {
+          id: "fx_downlifter",
+          icon: "☄️",
+          name: "Cinematic Downlifter",
+          desc: "Massive studio impact & sub-sweeping drop tail",
+        },
       ],
       weird: [
         {
@@ -1114,20 +1164,43 @@ export class GroovePlayerUI {
     this.triggerSfx(sfxId);
   }
 
+  _isNative() {
+    return (
+      typeof window !== "undefined" &&
+      Boolean(window.__SOUNDGIG_NATIVE__ && window.rustBridge?.enabled)
+    );
+  }
+
+  _playNativeOrDsp(instId, midi, vel, gain, dspFallback) {
+    if (this._isNative()) {
+      window.rustBridge.playBankNote(instId, midi, vel, gain);
+      return;
+    }
+    if (typeof dspFallback === "function") {
+      dspFallback();
+    }
+  }
+
   toggleRealSample(instId, midi, vel, gain) {
-    if (typeof window !== "undefined" && window.__SOUNDGIG_NATIVE__ && window.rustBridge) {
-      if (!this._nativeSfxActive) this._nativeSfxActive = new Map();
-      if (this._nativeSfxActive.has(instId)) {
-        clearTimeout(this._nativeSfxActive.get(instId));
-        this._nativeSfxActive.delete(instId);
-        window.rustBridge.stopOneShots();
+    if (this._isNative()) {
+      const longMs = LONG_TOGGLE_SFX_MS[instId] || 0;
+      if (longMs > 0) {
+        if (!this._nativeSfxActive) this._nativeSfxActive = new Map();
+        if (this._nativeSfxActive.has(instId)) {
+          clearTimeout(this._nativeSfxActive.get(instId));
+          this._nativeSfxActive.delete(instId);
+          window.rustBridge.stopOneShots();
+          return;
+        }
+        window.rustBridge.playBankNote(instId, midi, vel, gain);
+        const t = setTimeout(() => {
+          this._nativeSfxActive?.delete(instId);
+        }, longMs);
+        this._nativeSfxActive.set(instId, t);
         return;
       }
+      // Short punchy one-shots always re-trigger immediately on every tap
       window.rustBridge.playBankNote(instId, midi, vel, gain);
-      const t = setTimeout(() => {
-        this._nativeSfxActive?.delete(instId);
-      }, 4500);
-      this._nativeSfxActive.set(instId, t);
       return;
     }
     const pcm = multiLayerEngine.pcmEngine;
@@ -1175,8 +1248,10 @@ export class GroovePlayerUI {
 
   triggerSfx(sfxId) {
     audioCore.ensureRunning();
-    if (!this.sfxGen) this.initSfx();
-    if (!this.sfxGen) return;
+    if (!this._isNative()) {
+      if (!this.sfxGen) this.initSfx();
+      if (!this.sfxGen) return;
+    }
 
     if (sfxId.startsWith("sy_")) {
       synthesizerYouEngine.trigger(sfxId, 115, 1.0);
@@ -1188,9 +1263,29 @@ export class GroovePlayerUI {
       const lastUnderscore = sfxId.lastIndexOf("_");
       const kitId = sfxId.substring(5, lastUnderscore);
       const note = parseInt(sfxId.substring(lastUnderscore + 1), 10);
+
+      // In native Rust mode, route "dsp" (STUDIO) and any truncated/missing MTH drum keys
+      // to verified full-length studio drum samples so EVERY kit & pad hits loud and clean.
+      if (this._isNative()) {
+        const useStudioFallback =
+          kitId === "dsp" ||
+          (kitId === "mth_tr909" && MTH_TR909_BROKEN_KEYS.has(note)) ||
+          ((kitId === "mth_kicksnare" || kitId === "mth_orchestra") &&
+            MTH_REDUCED_MISSING_KEYS.has(note)) ||
+          (kitId.startsWith("mth_") && MTH_BROKEN_KEYS.has(note));
+
+        if (useStudioFallback) {
+          const hit = STUDIO_DRUM_MAP[note] || { inst: "rx7_drums", note };
+          window.rustBridge.playBankNote(hit.inst, hit.note, 120, 1.3);
+        } else {
+          window.rustBridge.playBankNote(kitId, note, 120, 1.3);
+        }
+        return;
+      }
+
       const pcm = multiLayerEngine.pcmEngine;
       let played = false;
-      if (pcm) {
+      if (pcm && kitId !== "dsp") {
         try {
           const v = pcm.playNote(kitId, note, 118, 1.25);
           if (v) played = true;
@@ -1212,6 +1307,10 @@ export class GroovePlayerUI {
       const lastUnderscore = sfxId.lastIndexOf("_");
       const inst = sfxId.substring(5, lastUnderscore);
       const note = parseInt(sfxId.substring(lastUnderscore + 1), 10);
+      if (this._isNative()) {
+        window.rustBridge.playBankNote(inst, note, 120, 1.3);
+        return;
+      }
       const pcm = multiLayerEngine.pcmEngine;
       let played = false;
       if (pcm) {
@@ -1234,231 +1333,334 @@ export class GroovePlayerUI {
     switch (sfxId) {
       // 1. Concert & Crowd (REAL recorded stadium applause & concert crowd)
       case "applause_clapping":
-        multiLayerEngine.pcmEngine?.playNote("applause", 60, 115, 1.2);
+        multiLayerEngine.pcmEngine?.playNote("applause", 60, 115, 1.25);
         break;
       case "applause_roar":
-        multiLayerEngine.pcmEngine?.playNote("applause", 48, 125, 1.3);
+        multiLayerEngine.pcmEngine?.playNote("applause", 48, 125, 1.35);
         break;
       case "applause_cheers":
-        multiLayerEngine.pcmEngine?.playNote("applause", 72, 115, 1.2);
+        multiLayerEngine.pcmEngine?.playNote("dj_cheer_r", 60, 122, 1.35);
+        multiLayerEngine.pcmEngine?.playNote("applause", 66, 105, 0.9);
         break;
       case "applause_ovation":
-        multiLayerEngine.pcmEngine?.playNote("applause", 65, 120, 1.3);
+        multiLayerEngine.pcmEngine?.playNote("applause", 62, 125, 1.35);
+        multiLayerEngine.pcmEngine?.playNote("dj_cheer_r", 62, 118, 1.2);
         break;
 
       // 2. Human Vox & Choir (REAL multi-sampled human choirs & vocal air)
       case "m1_ooh_ahh":
-        multiLayerEngine.pcmEngine?.playNote("voice_oohs", 60, 105, 1.1);
-        multiLayerEngine.pcmEngine?.playNote("choir_aahs", 60, 95, 0.9);
+        multiLayerEngine.pcmEngine?.playNote("korg_choir_aahs", 60, 115, 1.25);
+        multiLayerEngine.pcmEngine?.playNote("voice_oohs", 60, 100, 0.9);
         break;
       case "choir_aahs":
-        multiLayerEngine.pcmEngine?.playNote("choir_aahs", 60, 110, 1.2);
+        multiLayerEngine.pcmEngine?.playNote("choir_aahs", 60, 115, 1.25);
         break;
       case "voice_oohs":
-        multiLayerEngine.pcmEngine?.playNote("voice_oohs", 64, 110, 1.2);
+        multiLayerEngine.pcmEngine?.playNote("sc55_angelic_choir", 64, 115, 1.25);
         break;
       case "vox_breath":
-        multiLayerEngine.pcmEngine?.playNote("breath_noise", 60, 105, 1.2);
+        multiLayerEngine.pcmEngine?.playNote("breath_noise", 60, 112, 1.25);
         break;
       case "vox_hey":
-        this.toggleRealSample("vox_hey_r", 60, 118, 1.3);
+        this.toggleRealSample("vox_hey_r", 60, 120, 1.35);
         break;
       case "vox_yeah":
-        this.toggleRealSample("vox_yeah_r", 62, 118, 1.3);
+        this.toggleRealSample("vox_yeah_r", 60, 120, 1.35);
         break;
       case "vox_sigh":
-        this.toggleRealSample("vox_sigh_r", 60, 110, 1.3);
+        this.toggleRealSample("vox_sigh_r", 60, 115, 1.35);
         break;
       case "vox_beatbox_kick":
-        this.sfxGen.triggerBeatbox("kick", 110, 1.0);
+        this._playNativeOrDsp("bank_mth_electronic", 36, 124, 1.4, () =>
+          this.sfxGen.triggerBeatbox("kick", 110, 1.0),
+        );
         break;
       case "vox_beatbox_snare":
-        this.sfxGen.triggerBeatbox("snare", 100, 1.0);
+        if (this._isNative()) {
+          window.rustBridge.playBankNote("percussion_clap", 60, 122, 1.35);
+          window.rustBridge.playBankNote("breath_noise", 64, 95, 0.75);
+        } else {
+          this.sfxGen.triggerBeatbox("snare", 100, 1.0);
+        }
         break;
       case "vox_beatbox_hat":
-        this.sfxGen.triggerBeatbox("hat", 90, 1.0);
+        if (this._isNative()) {
+          window.rustBridge.playBankNote("sf_drum_hhclosed_r", 64, 118, 1.3);
+        } else {
+          this.sfxGen.triggerBeatbox("hat", 90, 1.0);
+        }
         break;
 
       // 3. Real Nature Field Recordings
       case "nature_ocean":
-        multiLayerEngine.pcmEngine?.playNote("seashore", 60, 115, 1.3);
+        multiLayerEngine.pcmEngine?.playNote("seashore", 60, 118, 1.35);
         break;
       case "nature_birds":
-        multiLayerEngine.pcmEngine?.playNote("bird_tweet", 60, 110, 1.2);
-        multiLayerEngine.pcmEngine?.playNote("bird_tweet", 72, 95, 1.0);
+        multiLayerEngine.pcmEngine?.playNote("bird_tweet", 60, 115, 1.25);
+        multiLayerEngine.pcmEngine?.playNote("bird_tweet", 67, 100, 1.0);
         break;
       case "nature_thunder":
-        this.toggleRealSample("thunder_clap", 60, 125, 1.5);
-        this.toggleRealSample("lightning_bolt", 72, 95, 0.9);
+        // Use loud real sf_lightning_bolt (peak 0.90) + animal_fx_impact_1 instead of quiet -35dB thunder_clap
+        this.toggleRealSample("sf_lightning_bolt", 60, 126, 1.5);
+        if (this._isNative()) {
+          window.rustBridge.playBankNote("animal_fx_impact_1", 55, 120, 1.2);
+        }
         break;
       case "nature_thunderstorm":
-        this.toggleRealSample("thunder_storm", 60, 120, 1.5);
+        this.toggleRealSample("thunder_storm", 60, 122, 1.55);
         break;
       case "nature_rain":
-        this.sfxGen.triggerRain(4.5, 95, 1.0);
+        if (this._isNative()) {
+          this.toggleRealSample("thunder_storm", 67, 105, 1.35);
+        } else {
+          this.sfxGen.triggerRain(4.5, 95, 1.0);
+        }
         break;
       case "nature_wind":
-        this.sfxGen.triggerWind(4.5, 90, 1.0);
+        if (this._isNative()) {
+          window.rustBridge.playBankNote("seashore", 52, 110, 1.3);
+          window.rustBridge.playBankNote("breath_noise", 54, 105, 1.05);
+        } else {
+          this.sfxGen.triggerWind(4.5, 90, 1.0);
+        }
         break;
 
       // 4. Percussion families (LATIN/WORLD/ORCHESTRA/SYNTH)
       case "perc_latin":
-        multiLayerEngine.pcmEngine?.playNote("conga_low", 64, 125, 1.3);
-        multiLayerEngine.pcmEngine?.playNote("cowbell", 56, 120, 1.2);
+        multiLayerEngine.pcmEngine?.playNote("percussion_conga", 60, 125, 1.35);
+        multiLayerEngine.pcmEngine?.playNote("percussion_cowbell", 60, 120, 1.2);
         break;
       case "perc_world":
-        multiLayerEngine.pcmEngine?.playNote("bird_tweet", 72, 110, 1.2);
+        multiLayerEngine.pcmEngine?.playNote("percussion_whistle", 60, 115, 1.25);
         break;
       case "perc_orchestra":
-        multiLayerEngine.pcmEngine?.playNote("orchestra_timpani", 63, 125, 1.3);
+        multiLayerEngine.pcmEngine?.playNote("orchestra_timpani", 63, 125, 1.35);
         break;
       case "perc_synth":
-        this.sfxGen.trigger808Kick(120, 1.25);
+        this._playNativeOrDsp("bank_mth_electronic", 36, 124, 1.4, () =>
+          this.sfxGen.trigger808Kick(120, 1.25),
+        );
         break;
 
       // 4a. Electronic & 808 Percussion Pads (Synth Family)
       case "percussion_taiko":
-        multiLayerEngine.pcmEngine?.playNote("taiko_drum", 60, 125, 1.3) ||
-          this.sfxGen.triggerAcousticTom("low", 120, 1.25);
+        this._playNativeOrDsp("taiko_drum", 60, 125, 1.4, () =>
+          multiLayerEngine.pcmEngine?.playNote("taiko_drum", 60, 125, 1.3) ||
+            this.sfxGen.triggerAcousticTom("low", 120, 1.25),
+        );
         break;
       case "percussion_synthdrum":
-        this.sfxGen.triggerAnalogSynthDrum(118, 1.25);
+        this._playNativeOrDsp("sf_synth_drum", 60, 122, 1.35, () =>
+          this.sfxGen.triggerAnalogSynthDrum(118, 1.25),
+        );
         break;
       case "tr808_kick":
-        this.sfxGen.trigger808Kick(120, 1.25);
+        this._playNativeOrDsp("bank_mth_electronic", 36, 125, 1.45, () =>
+          this.sfxGen.trigger808Kick(120, 1.25),
+        );
         break;
       case "tr808_snare":
-        this.sfxGen.trigger808Snare(118, 1.2);
+        this._playNativeOrDsp("bank_mth_electronic", 38, 122, 1.35, () =>
+          this.sfxGen.trigger808Snare(118, 1.2),
+        );
         break;
       case "tr808_hat_c":
-        this.sfxGen.trigger808Hat(true, 110, 1.15);
+        this._playNativeOrDsp("bank_mth_tr909", 42, 118, 1.3, () =>
+          this.sfxGen.trigger808Hat(true, 110, 1.15),
+        );
         break;
       case "tr808_hat_o":
-        this.sfxGen.trigger808Hat(false, 115, 1.2);
+        this._playNativeOrDsp("bank_mth_tr909", 46, 120, 1.35, () =>
+          this.sfxGen.trigger808Hat(false, 115, 1.2),
+        );
         break;
       case "percussion_conga_hi":
-        this.sfxGen.triggerConga(true, 118, 1.25);
+        this._playNativeOrDsp("percussion_conga", 62, 122, 1.35, () =>
+          this.sfxGen.triggerConga(true, 118, 1.25),
+        );
         break;
       case "percussion_shaker":
-        this.sfxGen.triggerShaker(115, 1.2);
+        this._playNativeOrDsp("percussion_shaker", 60, 120, 1.35, () =>
+          this.sfxGen.triggerShaker(115, 1.2),
+        );
         break;
 
-      // 4b. REAL Acoustic Drum Kit, Chimes, Cowbell & Congas (0.00ms Zero Latency DSP)
+      // 4b. REAL Acoustic Drum Kit, Chimes, Cowbell & Congas
       case "drum_kick":
-        this.sfxGen.triggerAcousticKick(118, 1.25);
+        this._playNativeOrDsp("sf_drum_kick_r", 60, 122, 1.35, () =>
+          this.sfxGen.triggerAcousticKick(118, 1.25),
+        );
         break;
       case "drum_snare":
-        this.sfxGen.triggerAcousticSnare(112, 1.2);
+        this._playNativeOrDsp("sf_drum_snare_r", 60, 120, 1.35, () =>
+          this.sfxGen.triggerAcousticSnare(112, 1.2),
+        );
         break;
       case "drum_hhclosed":
-        this.sfxGen.triggerAcousticHiHat(true, 108, 1.15);
+        this._playNativeOrDsp("sf_drum_hhclosed_r", 60, 115, 1.25, () =>
+          this.sfxGen.triggerAcousticHiHat(true, 108, 1.15),
+        );
         break;
       case "drum_hhopen":
-        this.sfxGen.triggerAcousticHiHat(false, 112, 1.2);
+        this._playNativeOrDsp("sf_drum_hhopen_r", 60, 118, 1.3, () =>
+          this.sfxGen.triggerAcousticHiHat(false, 112, 1.2),
+        );
         break;
       case "drum_tom_hi":
-        this.sfxGen.triggerAcousticTom("high", 110, 1.2);
+        this._playNativeOrDsp("rx7_drums", 50, 118, 1.3, () =>
+          this.sfxGen.triggerAcousticTom("high", 110, 1.2),
+        );
         break;
       case "drum_tom_low":
-        this.sfxGen.triggerAcousticTom("low", 115, 1.25);
+        this._playNativeOrDsp("rx7_drums", 45, 120, 1.35, () =>
+          this.sfxGen.triggerAcousticTom("low", 115, 1.25),
+        );
         break;
       case "drum_crash":
-        this.sfxGen.triggerAcousticCrash(115, 1.25);
+        this._playNativeOrDsp("sf_drum_crash_r", 60, 120, 1.35, () =>
+          this.sfxGen.triggerAcousticCrash(115, 1.25),
+        );
         break;
       case "drum_ride":
-        this.sfxGen.triggerAcousticRide(108, 1.2);
+        this._playNativeOrDsp("sf_drum_ride_r", 60, 115, 1.25, () =>
+          this.sfxGen.triggerAcousticRide(108, 1.2),
+        );
         break;
       case "drum_cowbell":
-        this.sfxGen.triggerCowbell(118, 1.25);
+        this._playNativeOrDsp("percussion_cowbell", 60, 120, 1.3, () =>
+          this.sfxGen.triggerCowbell(118, 1.25),
+        );
         break;
       case "drum_chimes":
-        this.sfxGen.triggerWindChimes(110, 1.3);
+        this._playNativeOrDsp("rx7_drums", 84, 118, 1.35, () =>
+          this.sfxGen.triggerWindChimes(110, 1.3),
+        );
         break;
       case "drum_conga_hi":
-        this.sfxGen.triggerConga(true, 112, 1.2);
+        this._playNativeOrDsp("percussion_conga", 62, 120, 1.3, () =>
+          this.sfxGen.triggerConga(true, 112, 1.2),
+        );
         break;
       case "drum_conga_low":
-        this.sfxGen.triggerConga(false, 115, 1.25);
+        this._playNativeOrDsp("rx7_drums", 64, 122, 1.35, () =>
+          this.sfxGen.triggerConga(false, 115, 1.25),
+        );
         break;
       case "drum_synth_analog":
-        this.sfxGen.triggerAnalogSynthDrum(115, 1.25);
+        this._playNativeOrDsp("sf_synth_drum", 60, 120, 1.35, () =>
+          this.sfxGen.triggerAnalogSynthDrum(115, 1.25),
+        );
         break;
       case "drum_tambourine":
-        this.sfxGen.triggerTambourine(108, 1.15);
+        this._playNativeOrDsp("percussion_tambourine", 60, 118, 1.3, () =>
+          this.sfxGen.triggerTambourine(108, 1.15),
+        );
         break;
 
-      // 5. DJ & Cinematic
+      // 5. DJ & Cinematic (Upgraded with massive studio impacts, risers, downlifters & real turntable FX)
       case "fx_subboom":
-        multiLayerEngine.pcmEngine?.playNote("gunshot", 48, 125, 1.4);
-        this.sfxGen.triggerSubBoom(110, 1.0);
+        if (this._isNative()) {
+          this.toggleRealSample("animal_fx_impact_1", 60, 127, 1.5);
+        } else {
+          multiLayerEngine.pcmEngine?.playNote("gunshot", 48, 125, 1.4);
+          this.sfxGen.triggerSubBoom(110, 1.0);
+        }
         break;
       case "fx_scratch":
-        this.sfxGen.triggerVinylScratch(105, 1.0);
+        this._playNativeOrDsp("dj_scratch_r", 64, 122, 1.35, () =>
+          this.sfxGen.triggerVinylScratch(105, 1.0),
+        );
         break;
       case "fx_tapestop":
-        this.sfxGen.triggerTapeStop(100, 1.0);
+        // Authentic studio tape-stop drop from sample_synthesizer_you (MIDI 55)
+        this._playNativeOrDsp("sample_synthesizer_you", 55, 124, 1.4, () =>
+          this.sfxGen.triggerTapeStop(100, 1.0),
+        );
         break;
       case "fx_airhorn":
-        this.sfxGen.triggerReggaeAirhorn(100, 1.0);
+        if (this._isNative()) {
+          window.rustBridge.playBankNote("dj_partyhorn_r", 55, 125, 1.4);
+          window.rustBridge.playBankNote("juno_brass_stab", 60, 115, 1.05);
+        } else {
+          this.sfxGen.triggerReggaeAirhorn(100, 1.0);
+        }
         break;
       case "fx_siren":
-        this.toggleRealSample("dj_siren_r", 60, 122, 1.3);
+        this.toggleRealSample("dj_siren_r", 60, 122, 1.35);
         break;
       case "fx_whistle":
-        this.toggleRealSample("dj_whistle_r", 60, 115, 1.25);
+        this.toggleRealSample("dj_whistle_r", 60, 118, 1.3);
         break;
       case "fx_cheer":
-        this.toggleRealSample("dj_cheer_r", 60, 125, 1.3);
+        this.toggleRealSample("dj_cheer_r", 60, 125, 1.35);
         break;
       case "fx_boom":
-        this.toggleRealSample("fx_boom_r", 48, 125, 1.5);
+        this.toggleRealSample("fx_boom_r", 54, 126, 1.5);
         break;
       case "fx_partyhorn":
-        this.toggleRealSample("dj_partyhorn_r", 60, 118, 1.25);
+        this.toggleRealSample("dj_partyhorn_r", 60, 122, 1.3);
         break;
       case "fx_scratchreal":
-        this.toggleRealSample("dj_scratch_r", 60, 118, 1.3);
+        this.toggleRealSample("dj_scratch_r", 60, 122, 1.35);
+        break;
+      case "fx_edm_riser":
+        this.toggleRealSample("animal_fx_riser_1", 60, 125, 1.45);
+        break;
+      case "fx_downlifter":
+        this.toggleRealSample("animal_fx_downlifter_1", 60, 125, 1.45);
         break;
 
       // 6. Weird Sci-Fi
       case "fx_laser":
-        this.sfxGen.triggerLaserZap(100, 1.0);
+        this._playNativeOrDsp("fx_laser_r", 67, 124, 1.35, () =>
+          this.sfxGen.triggerLaserZap(100, 1.0),
+        );
         break;
       case "fx_alien":
-        this.sfxGen.triggerAlienDrone(48, 95, 1.0);
+        if (this._isNative()) {
+          window.rustBridge.playBankNote("fx_ufo_r", 52, 122, 1.35);
+          window.rustBridge.playBankNote("sf_roland_space_voice", 48, 110, 1.05);
+        } else {
+          this.sfxGen.triggerAlienDrone(48, 95, 1.0);
+        }
         break;
       case "fx_bionic":
-        this.sfxGen.triggerBionicGlitch(100, 1.0);
+        if (this._isNative()) {
+          window.rustBridge.playBankNote("fx_robot_r", 65, 122, 1.35);
+          window.rustBridge.playBankNote("fx_laser_r", 53, 110, 1.0);
+        } else {
+          this.sfxGen.triggerBionicGlitch(100, 1.0);
+        }
         break;
       case "fx_heartbeat":
-        this.toggleRealSample("fx_heartbeat_r", 60, 122, 1.3);
+        this.toggleRealSample("fx_heartbeat_r", 60, 124, 1.35);
         break;
       case "fx_sonar":
-        this.toggleRealSample("fx_sonar_r", 60, 118, 1.25);
+        this.toggleRealSample("fx_sonar_r", 60, 120, 1.3);
         break;
       case "fx_ufo":
-        this.toggleRealSample("fx_ufo_r", 60, 122, 1.3);
+        this.toggleRealSample("fx_ufo_r", 60, 122, 1.35);
         break;
       case "fx_static":
-        this.toggleRealSample("fx_static_r", 60, 118, 1.25);
+        this.toggleRealSample("fx_static_r", 60, 118, 1.3);
         break;
       case "fx_ghost":
-        this.toggleRealSample("fx_ghost_r", 60, 112, 1.2);
+        this.toggleRealSample("fx_ghost_r", 60, 118, 1.3);
         break;
       case "fx_robot":
-        this.toggleRealSample("fx_robot_r", 60, 118, 1.25);
+        this.toggleRealSample("fx_robot_r", 60, 122, 1.35);
         break;
       case "fx_zombie":
-        this.toggleRealSample("fx_zombie_r", 60, 112, 1.2);
+        this.toggleRealSample("fx_zombie_r", 60, 118, 1.3);
         break;
       case "fx_mystic":
-        this.toggleRealSample("fx_mystic_r", 60, 118, 1.25);
+        this.toggleRealSample("fx_mystic_r", 60, 120, 1.3);
         break;
       case "fx_laserreal":
-        this.toggleRealSample("fx_laser_r", 60, 118, 1.25);
+        this.toggleRealSample("fx_laser_r", 60, 122, 1.35);
         break;
 
-      // 7. Genuine Saxophone Effects (Authentic Studio Acoustic Soundfonts)
+      // 7. Genuine Saxophone Effects (Authentic Studio Roland SC-55 / Korg X5D Acoustic Sax Banks)
       case "sax_genuine_solo":
       case "sax_solo": {
         const pcm = multiLayerEngine.pcmEngine;
@@ -1472,10 +1674,10 @@ export class GroovePlayerUI {
             else this._scheduleSfxNote(fire, startMs);
           };
           playPhraseNote("breath_noise", 60, 80, 0.4, 0, 120);
-          playPhraseNote("alto_sax", 65, 110, 1.25, 0, 135);
-          playPhraseNote("alto_sax", 67, 115, 1.25, 140, 145);
-          playPhraseNote("alto_sax", 70, 118, 1.25, 290, 165);
-          playPhraseNote("alto_sax", 72, 125, 1.35, 460, 420);
+          playPhraseNote("korg_alto_sax", 65, 112, 1.3, 0, 135);
+          playPhraseNote("korg_alto_sax", 67, 116, 1.3, 140, 145);
+          playPhraseNote("korg_alto_sax", 70, 120, 1.3, 290, 165);
+          playPhraseNote("korg_alto_sax", 72, 126, 1.4, 460, 440);
         }
         break;
       }
@@ -1490,12 +1692,12 @@ export class GroovePlayerUI {
             if (startMs <= 0) fire();
             else this._scheduleSfxNote(fire, startMs);
           };
-          playPhraseNote("breath_noise", 60, 90, 0.5, 0, 130);
-          playPhraseNote("tenor_sax", 62, 105, 1.2, 0, 145);
-          playPhraseNote("tenor_sax", 65, 110, 1.2, 150, 145);
-          playPhraseNote("tenor_sax", 69, 115, 1.25, 300, 155);
-          playPhraseNote("tenor_sax", 67, 108, 1.15, 460, 165);
-          playPhraseNote("tenor_sax", 65, 115, 1.25, 630, 450);
+          playPhraseNote("breath_noise", 60, 88, 0.45, 0, 130);
+          playPhraseNote("sc55_breathy_sax", 62, 108, 1.3, 0, 145);
+          playPhraseNote("sc55_breathy_sax", 65, 112, 1.3, 150, 145);
+          playPhraseNote("sc55_breathy_sax", 69, 118, 1.35, 300, 155);
+          playPhraseNote("sc55_breathy_sax", 67, 110, 1.25, 460, 165);
+          playPhraseNote("sc55_breathy_sax", 65, 118, 1.35, 630, 480);
         }
         break;
       }
@@ -1510,10 +1712,10 @@ export class GroovePlayerUI {
             if (startMs <= 0) fire();
             else this._scheduleSfxNote(fire, startMs);
           };
-          playPhraseNote("tenor_sax", 58, 115, 1.25, 0, 115);
-          playPhraseNote("tenor_sax", 60, 118, 1.25, 120, 135);
-          playPhraseNote("tenor_sax", 63, 122, 1.25, 260, 155);
-          playPhraseNote("tenor_sax", 65, 125, 1.3, 420, 400);
+          playPhraseNote("sf_x5d_the_saxman", 58, 118, 1.3, 0, 115);
+          playPhraseNote("sf_x5d_the_saxman", 60, 120, 1.3, 120, 135);
+          playPhraseNote("sf_x5d_the_saxman", 63, 124, 1.3, 260, 155);
+          playPhraseNote("sf_x5d_the_saxman", 65, 126, 1.4, 420, 420);
         }
         break;
       }
@@ -1521,15 +1723,15 @@ export class GroovePlayerUI {
         const pcm = multiLayerEngine.pcmEngine;
         if (pcm) {
           const stabNotes = [
-            ["alto_sax", 65, 125, 1.2],
-            ["alto_sax", 69, 125, 1.2],
-            ["alto_sax", 72, 127, 1.3],
-            ["brass_section", 53, 120, 0.85],
-            ["brass_section", 65, 120, 0.85],
+            ["korg_alto_sax", 65, 125, 1.25],
+            ["korg_alto_sax", 69, 125, 1.25],
+            ["korg_alto_sax", 72, 127, 1.35],
+            ["korg_brass_section", 53, 122, 0.95],
+            ["korg_brass_section", 65, 122, 0.95],
           ];
           stabNotes.forEach(([inst, note, vel, gain]) => {
             pcm.playNote(inst, note, vel, gain);
-            this._scheduleSfxNote(() => pcm.stopNote(inst, note), 240);
+            this._scheduleSfxNote(() => pcm.stopNote(inst, note), 260);
           });
         }
         break;
@@ -1537,33 +1739,18 @@ export class GroovePlayerUI {
       case "sax_fall": {
         const pcm = multiLayerEngine.pcmEngine;
         if (pcm) {
-          const playPhraseNote = (inst, note, vel, gain, startMs, durMs) => {
-            const fire = () => {
-              pcm.playNote(inst, note, vel, gain);
-              this._scheduleSfxNote(() => pcm.stopNote(inst, note), durMs);
-            };
-            if (startMs <= 0) fire();
-            else this._scheduleSfxNote(fire, startMs);
-          };
-          playPhraseNote("alto_sax", 76, 125, 1.3, 0, 75);
-          playPhraseNote("alto_sax", 74, 115, 1.1, 80, 75);
-          playPhraseNote("alto_sax", 72, 105, 0.9, 160, 75);
-          playPhraseNote("alto_sax", 69, 90, 0.7, 240, 75);
-          playPhraseNote("alto_sax", 65, 75, 0.5, 320, 180);
+          pcm.playNote("sc55_sax_fall", 72, 125, 1.4);
+          this._scheduleSfxNote(() => pcm.stopNote("sc55_sax_fall", 72), 650);
         }
         break;
       }
       case "sax_scoop": {
         const pcm = multiLayerEngine.pcmEngine;
         if (pcm) {
-          pcm.playNote("breath_noise", 60, 90, 0.5);
+          pcm.playNote("breath_noise", 60, 85, 0.45);
           this._scheduleSfxNote(() => pcm.stopNote("breath_noise", 60), 100);
-          pcm.playNote("alto_sax", 64, 95, 0.9);
-          this._scheduleSfxNote(() => pcm.stopNote("alto_sax", 64), 68);
-          this._scheduleSfxNote(() => {
-            pcm.playNote("alto_sax", 65, 125, 1.3);
-            this._scheduleSfxNote(() => pcm.stopNote("alto_sax", 65), 380);
-          }, 70);
+          pcm.playNote("sc55_scoop_sax", 65, 125, 1.4);
+          this._scheduleSfxNote(() => pcm.stopNote("sc55_scoop_sax", 65), 620);
         }
         break;
       }

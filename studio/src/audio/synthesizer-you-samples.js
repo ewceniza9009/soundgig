@@ -180,6 +180,33 @@ export const SYNTHESIZER_YOU_EFFECTS = [
   },
 ];
 
+// Exact verified MIDI key mapping inside packed `sample_synthesizer_you.sgig`
+export const SY_NATIVE_MIDI_MAP = {
+  sy_bass_c2: 36,
+  sy_bass_riff: 37,
+  sy_gated_snare_1: 38,
+  sy_gated_snare_2: 39,
+  sy_kick_punch: 40,
+  sy_vox_slap_1: 41,
+  sy_vox_slap_10: 42,
+  sy_vox_slap_2: 43,
+  sy_vox_slap_3: 44,
+  sy_vox_slap_4: 45,
+  sy_vox_slap_5: 46,
+  sy_vox_slap_6: 47,
+  sy_vox_slap_7: 48,
+  sy_vox_slap_8: 49,
+  sy_vox_slap_9: 50,
+  sy_surf_pluck_c4: 51,
+  sy_surf_spring: 52,
+  sy_chorus_swell: 53,
+  sy_riser_sweep: 54,
+  sy_tape_drop: 55,
+  sy_groove: 56,
+  sy_drum_loop: 57,
+  sy_synth_loop: 58,
+};
+
 class SynthesizerYouSampleEngine {
   constructor() {
     this.buffers = new Map();
@@ -187,7 +214,15 @@ class SynthesizerYouSampleEngine {
     this.activeSources = new Set();
   }
 
+  _isNative() {
+    return (
+      typeof window !== "undefined" &&
+      Boolean(window.__SOUNDGIG_NATIVE__ && window.rustBridge?.enabled)
+    );
+  }
+
   async loadSample(id) {
+    if (this._isNative()) return null;
     if (this.buffers.has(id)) return this.buffers.get(id);
     if (this.loadingPromises.has(id)) return this.loadingPromises.get(id);
 
@@ -217,6 +252,8 @@ class SynthesizerYouSampleEngine {
   }
 
   preload() {
+    // Native Rust loads `sample_synthesizer_you.sgig` directly on demand with zero WebAudio decode
+    if (this._isNative()) return;
     // Non-blocking idle preload in background after page is fully responsive
     if (typeof requestIdleCallback !== "undefined") {
       requestIdleCallback(() => {
@@ -234,6 +271,23 @@ class SynthesizerYouSampleEngine {
     destNode = null,
     pitchMidi = 60,
   ) {
+    // 100% Native Rust path (Android Oboe / Windows WASAPI): play packed `sample_synthesizer_you.sgig`
+    if (this._isNative()) {
+      const midi = SY_NATIVE_MIDI_MAP[id];
+      if (typeof midi === "number") {
+        const itemDef = SYNTHESIZER_YOU_EFFECTS.find((x) => x.id === id);
+        const baseGain = itemDef ? itemDef.gain : 1.15;
+        window.rustBridge.playBankNote(
+          "sample_synthesizer_you",
+          midi,
+          Math.max(1, Math.min(127, Math.round(velocity))),
+          Math.min(2.2, baseGain * customGain * 1.1),
+        );
+        return { native: true, midi };
+      }
+      return null;
+    }
+
     const ctx = audioCore.ctx;
     if (!ctx) return;
     audioCore.ensureRunning();
@@ -287,6 +341,12 @@ class SynthesizerYouSampleEngine {
   }
 
   stopAll() {
+    if (this._isNative()) {
+      try {
+        window.rustBridge.stopOneShots();
+      } catch (e) {}
+      return;
+    }
     const ctx = audioCore.ctx;
     const now = ctx ? ctx.currentTime : 0;
     this.activeSources.forEach((voice) => {

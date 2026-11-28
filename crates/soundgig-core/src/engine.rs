@@ -881,7 +881,13 @@ impl Engine {
                 if let Some(sample) = bank.find_sample(note, velocity) {
                     let has_loop = sample.meta.loop_start.is_some();
                     let rel_s = if has_loop { 0.55 } else { 0.30 };
-                    let max_hold_s = if has_loop { 2.6 } else { 5.0 };
+                    let sample_dur_s =
+                        sample.meta.frames as f32 / sample.meta.sample_rate.max(8000) as f32;
+                    let max_hold_s = if has_loop {
+                        2.6
+                    } else {
+                        (sample_dur_s + 0.15).clamp(0.5, 32.0)
+                    };
                     let v_idx = allocate_voice(&mut self.voices);
                     let displaced = self.voices[v_idx].start_pcm(
                         sample,
