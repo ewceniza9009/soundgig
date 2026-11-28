@@ -757,14 +757,31 @@ export class AudioCore {
   setSpaceSend(amount) {
     if (!this.fxRack) return;
     const norm = Math.max(0, Math.min(1, amount));
-    if (this.fxRack.reverb && typeof this.fxRack.reverb.setMix === "function") {
-      this.fxRack.reverb.setMix(norm * 0.85);
+    if (this.fxRack.reverb) {
+      if (typeof this.fxRack.reverb.setBypass === "function") {
+        this.fxRack.reverb.setBypass(norm <= 0.01);
+      }
+      this.fxRack.reverb.enabled = norm > 0.01;
+      if (typeof this.fxRack.reverb.setMix === "function") {
+        this.fxRack.reverb.setMix(norm * 0.85);
+      }
+      this.fxRack.reverb.mix = norm * 0.85;
     }
-    if (this.fxRack.shimmerReverb && typeof this.fxRack.shimmerReverb.setMix === "function") {
-      this.fxRack.shimmerReverb.setMix(norm * 0.70);
+    if (this.fxRack.shimmerReverb) {
+      const shimmerOn = norm > 0.40;
+      if (typeof this.fxRack.shimmerReverb.setBypass === "function") {
+        this.fxRack.shimmerReverb.setBypass(!shimmerOn);
+      }
+      this.fxRack.shimmerReverb.enabled = shimmerOn;
+      const sm = shimmerOn ? (norm - 0.40) / 0.60 * 0.72 : 0.0;
+      if (typeof this.fxRack.shimmerReverb.setMix === "function") {
+        this.fxRack.shimmerReverb.setMix(sm);
+      }
+      this.fxRack.shimmerReverb.mix = sm;
     }
-    if (this.fxRack.delay && typeof this.fxRack.delay.setMix === "function") {
+    if (this.fxRack.delay && this.fxRack.delay.enabled && typeof this.fxRack.delay.setMix === "function") {
       this.fxRack.delay.setMix(norm * 0.45);
+      this.fxRack.delay.mix = norm * 0.45;
     }
     if (rustBridge.enabled) {
       rustBridge.queueFxSync(this.fxRack);

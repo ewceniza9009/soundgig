@@ -272,7 +272,10 @@ Java_com_soundgig_app_NativeAudio_expression(JNIEnv*, jobject, jfloat amount) {
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_filterCutoffScale(JNIEnv*, jobject, jfloat scale) {
-    soundgig_filter_cutoff_scale(gOboe.engine(), scale);
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_filter_cutoff_scale(eng, scale);
+    }
 }
 
 JNIEXPORT void JNICALL

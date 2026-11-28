@@ -336,7 +336,7 @@ export class MediaPlayerUI {
     if (mediaPlayer.isTauri) {
       try {
         const paths = await mediaPlayer._invoke("pick_media");
-        if (paths.length) {
+        if (Array.isArray(paths) && paths.length) {
           await mediaPlayer.addPaths(paths);
           if (mediaPlayer.currentIndex < 0) {
             this._selectTrack(
@@ -344,11 +344,11 @@ export class MediaPlayerUI {
                 .id,
             );
           }
+          return;
         }
       } catch (err) {
-        console.error("pick_media failed:", err);
+        console.warn("pick_media unavailable, falling back to file input:", err);
       }
-      return;
     }
     this.fileInput.value = "";
     this.fileInput.onchange = async () => {

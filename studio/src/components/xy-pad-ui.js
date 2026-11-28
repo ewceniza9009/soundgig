@@ -34,7 +34,7 @@ export class XyPadUI {
           </div>
         </div>
 
-        <div class="xy-touch-surface" id="xy-surface">
+        <div class="xy-touch-surface" id="xy-surface" style="touch-action:none;">
           <div class="xy-grid-bg"></div>
           <div class="xy-crosshair-x" id="xy-cross-x"></div>
           <div class="xy-crosshair-y" id="xy-cross-y"></div>
@@ -122,6 +122,48 @@ export class XyPadUI {
     surface.addEventListener("pointercancel", this._onPointerUp);
     window.addEventListener("pointerup", this._onPointerUp);
 
+    // Explicit non-passive touch listeners so Android WebView never steals X/Y drags
+    // and supports simultaneous multi-touch (left hand Kaoss X/Y + right hand piano chords)
+    let activeTouchId = null;
+    this._onTouchStart = (e) => {
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      const t = e.changedTouches[0];
+      if (!t) return;
+      activeTouchId = t.identifier;
+      this.isDragging = true;
+      setFromPoint(t.clientX, t.clientY);
+    };
+    this._onTouchMove = (e) => {
+      if (activeTouchId === null) return;
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === activeTouchId) {
+          setFromPoint(t.clientX, t.clientY);
+          break;
+        }
+      }
+    };
+    this._onTouchEnd = (e) => {
+      if (activeTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeTouchId) {
+          activeTouchId = null;
+          this.isDragging = false;
+          if (!this.isHolding) {
+            this.reset(true);
+          }
+          break;
+        }
+      }
+    };
+    surface.addEventListener("touchstart", this._onTouchStart, { passive: false });
+    surface.addEventListener("touchmove", this._onTouchMove, { passive: false });
+    surface.addEventListener("touchend", this._onTouchEnd, { passive: false });
+    surface.addEventListener("touchcancel", this._onTouchEnd, { passive: false });
+
     holdBtn?.addEventListener("click", this._onHoldClick);
     resetBtn?.addEventListener("click", this._onResetClick);
   }
@@ -134,6 +176,10 @@ export class XyPadUI {
       this._surface.removeEventListener("pointermove", this._onPointerMove);
       this._surface.removeEventListener("pointerup", this._onPointerUp);
       this._surface.removeEventListener("pointercancel", this._onPointerUp);
+      this._surface.removeEventListener("touchstart", this._onTouchStart);
+      this._surface.removeEventListener("touchmove", this._onTouchMove);
+      this._surface.removeEventListener("touchend", this._onTouchEnd);
+      this._surface.removeEventListener("touchcancel", this._onTouchEnd);
     }
     this._holdBtn?.removeEventListener("click", this._onHoldClick);
     this._resetBtn?.removeEventListener("click", this._onResetClick);

@@ -1,12 +1,14 @@
 package com.soundgig.app
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -14,6 +16,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -36,6 +39,31 @@ class MainActivity : ComponentActivity() {
     // Latest-wins patch coalescing: rapid taps through presets skip stale intermediate loads
     private val pendingPatchJson = AtomicReference<String?>(null)
     private val patchWorkerScheduled = AtomicBoolean(false)
+
+    // Native Android file picker bridge for WebView <input type="file"> (Media Player audio/video & .mkgig)
+    private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    private val fileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val cb = pendingFileCallback
+        pendingFileCallback = null
+        if (cb == null) return@registerForActivityResult
+        if (result.resultCode != RESULT_OK || result.data == null) {
+            cb.onReceiveValue(null)
+            return@registerForActivityResult
+        }
+        val data = result.data!!
+        val uris = mutableListOf<Uri>()
+        val clip = data.clipData
+        if (clip != null) {
+            for (i in 0 until clip.itemCount) {
+                clip.getItemAt(i)?.uri?.let { uris.add(it) }
+            }
+        } else {
+            data.data?.let { uris.add(it) }
+        }
+        cb.onReceiveValue(if (uris.isNotEmpty()) uris.toTypedArray() else null)
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,7 +108,42 @@ class MainActivity : ComponentActivity() {
                 displayZoomControls = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             }
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    pendingFileCallback?.onReceiveValue(null)
+                    pendingFileCallback = filePathCallback
+                    return try {
+                        val accept = fileChooserParams?.acceptTypes?.filter { it.isNotBlank() } ?: emptyList()
+                        val wantsMedia = accept.any {
+                            it.contains("audio", ignoreCase = true) ||
+                                it.contains("video", ignoreCase = true) ||
+                                it.contains(".mp3", ignoreCase = true) ||
+                                it.contains(".wav", ignoreCase = true) ||
+                                it.contains(".flac", ignoreCase = true)
+                        }
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            if (wantsMedia) {
+                                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*", "application/ogg"))
+                            }
+                            if (fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE || wantsMedia) {
+                                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                            }
+                        }
+                        fileChooserLauncher.launch(intent)
+                        true
+                    } catch (e: Exception) {
+                        pendingFileCallback?.onReceiveValue(null)
+                        pendingFileCallback = null
+                        false
+                    }
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(
                     view: WebView,
@@ -204,6 +267,11 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun modWheel(amount: Float) {
             NativeAudio.modWheel(amount)
+        }
+
+        @JavascriptInterface
+        fun filterCutoff(scale: Float) {
+            NativeAudio.filterCutoffScale(scale)
         }
 
         @JavascriptInterface

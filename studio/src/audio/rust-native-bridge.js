@@ -187,7 +187,14 @@ class RustNativeBridge {
 
   filterCutoff(scale) {
     if (!this.enabled) return;
-    this._invoke("sg_filter_cutoff", { scale: Number(scale) || 1 });
+    const sc = Number(scale);
+    const val = Number.isFinite(sc) ? sc : 1.0;
+    const android = getAndroidBridge();
+    if (android && typeof android.filterCutoff === "function") {
+      android.filterCutoff(val);
+      return;
+    }
+    this._invoke("sg_filter_cutoff", { scale: val });
   }
 
   panic() {

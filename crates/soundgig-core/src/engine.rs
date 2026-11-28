@@ -1,7 +1,7 @@
 //! Real-time lock-free audio engine (`Engine`) + thread-safe controller (`EngineHandle`).
 
 use crate::arpeggiator::{ArpConfig, ArpEvent, Arpeggiator};
-use crate::dsp::{soft_limit, FxConfig, MasterInsertFx, PingPongDelay, StereoChorus, StereoReverb};
+use crate::dsp::{soft_limit, FxConfig, MasterInsertFx, PingPongDelay, StereoChorus, StereoReverb, SvfFilter};
 use crate::looper::LiveLooper;
 use crate::performance::{quantize_note_to_scale, ScaleType, VelocityCurve};
 use crate::recorder::WavRecorderTap;
@@ -453,6 +453,9 @@ pub struct Engine {
     chorus: StereoChorus,
     delay: PingPongDelay,
     reverb: StereoReverb,
+    kaoss_lp_l: SvfFilter,
+    kaoss_lp_r: SvfFilter,
+    kaoss_cutoff_smooth: f32,
     poly_scale: f32,
 }
 
@@ -490,6 +493,9 @@ impl Engine {
             chorus: StereoChorus::new(sample_rate),
             delay: PingPongDelay::new(sample_rate),
             reverb: StereoReverb::new(sample_rate),
+            kaoss_lp_l: SvfFilter::default(),
+            kaoss_lp_r: SvfFilter::default(),
+            kaoss_cutoff_smooth: 18000.0,
             poly_scale: 0.78,
         };
         let handle = EngineHandle {
@@ -547,6 +553,20 @@ impl Engine {
         let mut peak_r = 0.0_f32;
         let vib_inc = 5.4 / self.sample_rate.max(8000.0);
 
+        // Real-time Kaoss X/Y Master Filter (180 Hz .. 18 kHz, transparent bypass >= 17.2 kHz)
+        let target_kaoss_hz = (self.filter_cutoff_scale * 18000.0).clamp(180.0, 18000.0);
+        self.kaoss_cutoff_smooth += (target_kaoss_hz - self.kaoss_cutoff_smooth) * 0.35;
+        let kaoss_active = self.kaoss_cutoff_smooth < 17200.0;
+        if kaoss_active {
+            // Musical synth resonance rises gently during mid/low Kaoss sweeps
+            let sweep_norm = ((self.kaoss_cutoff_smooth - 180.0) / 17020.0).clamp(0.0, 1.0);
+            let kaoss_q = 0.85 + (1.0 - sweep_norm) * 1.45;
+            self.kaoss_lp_l
+                .set_params(self.kaoss_cutoff_smooth, kaoss_q, self.sample_rate);
+            self.kaoss_lp_r
+                .set_params(self.kaoss_cutoff_smooth, kaoss_q, self.sample_rate);
+        }
+
         let fast_interp = audible_voices > 16;
         for frame in output_interleaved.chunks_exact_mut(2) {
             self.expression_smooth += (target_expr - self.expression_smooth) * 0.004;
@@ -577,6 +597,11 @@ impl Engine {
                         sum_r += sr;
                     }
                 }
+            }
+
+            if kaoss_active {
+                sum_l = self.kaoss_lp_l.process_lp(sum_l);
+                sum_r = self.kaoss_lp_r.process_lp(sum_r);
             }
 
             let (il, ir) = self.insert_fx.process(sum_l, sum_r, &fx);
@@ -678,7 +703,7 @@ impl Engine {
                 self.expression = amt.clamp(0.0, 1.0);
             }
             EngineCommand::FilterCutoffScale(scale) => {
-                self.filter_cutoff_scale = scale.clamp(0.15, 2.0);
+                self.filter_cutoff_scale = scale.clamp(0.01, 2.0);
             }
             EngineCommand::PitchBend { semitones } => {
                 self.pitch_bend_semitones = semitones.clamp(-12.0, 12.0);
