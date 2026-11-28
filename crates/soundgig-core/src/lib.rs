@@ -610,7 +610,8 @@ mod tests {
             resample_linear_interleaved(&pcm_44k, 2, 44_100, 48_000).expect("resample 44.1->48");
         assert_eq!(resampled.len(), 480 * 2);
         assert!(resampled.iter().all(|s| s.is_finite()));
-        assert!(resample_linear_interleaved(&pcm_44k, 2, 4_000, 48_000).is_err());
+        assert!(resample_linear_interleaved(&pcm_44k, 2, 4_000, 48_000).is_ok());
+        assert!(resample_linear_interleaved(&pcm_44k, 2, 3_999, 48_000).is_err());
 
         let _ = std::fs::remove_dir_all(&dir);
     }

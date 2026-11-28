@@ -4522,16 +4522,18 @@ select.midi-out-select[multiple] option:disabled {
 
 .drumkit-pill-btn,
 .perc-pill-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 16px;
-  padding: 4px 8px;
-  font-size: 11px;
-  font-weight: 600;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
   color: #cbd5e1;
-  min-width: 64px;
+  min-width: 68px;
+  min-height: 32px;
   text-align: center;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
@@ -4539,16 +4541,161 @@ select.midi-out-select[multiple] option:disabled {
 
 .drumkit-pill-btn.active,
 .perc-pill-btn.active {
-  background: rgba(99, 102, 241, 0.4);
-  border-color: rgba(99, 102, 241, 0.6);
-  color: #6366f1;
+  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  border-color: #a5b4fc;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.45);
 }
 
 .drumkit-pill-btn:hover:not(.active),
 .perc-pill-btn:hover:not(.active) {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.4);
-  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #f8fafc;
+}
+
+/* Tactile MPC-Style Tablet Drum Pad Grid */
+.sfx-pads-container.drum-mpc-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 2px 4px 8px 2px;
+}
+
+@media (max-width: 900px) {
+  .sfx-pads-container.drum-mpc-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.drum-mpc-pad {
+  --pad-accent: #38bdf8;
+  --pad-bg: rgba(56, 189, 248, 0.09);
+  min-height: 82px;
+  padding: 8px 8px 7px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-top: 3px solid var(--pad-accent);
+  background: linear-gradient(180deg, var(--pad-bg) 0%, #131824 68%, #0f141e 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  text-align: left;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.drum-mpc-pad:hover {
+  border-color: var(--pad-accent);
+  background: linear-gradient(180deg, var(--pad-bg) 0%, #1b2335 100%);
+}
+
+.drum-mpc-pad:active,
+.drum-mpc-pad.firing {
+  transform: scale(0.95);
+  border-color: var(--pad-accent) !important;
+  background: var(--pad-accent) !important;
+  box-shadow: 0 0 20px var(--pad-accent), inset 0 0 10px rgba(255, 255, 255, 0.7) !important;
+}
+
+.drum-mpc-pad.firing .drum-pad-title,
+.drum-mpc-pad.firing .drum-pad-tag,
+.drum-mpc-pad.firing .drum-pad-midi,
+.drum-mpc-pad.firing .drum-pad-foot {
+  color: #07101c !important;
+}
+
+.drum-mpc-pad.firing .drum-pad-led {
+  background: #ffffff;
+  box-shadow: 0 0 8px #ffffff;
+}
+
+.drum-group-kick {
+  --pad-accent: #f97316;
+  --pad-bg: rgba(249, 115, 22, 0.16);
+}
+.drum-group-snare {
+  --pad-accent: #38bdf8;
+  --pad-bg: rgba(56, 189, 248, 0.15);
+}
+.drum-group-hat {
+  --pad-accent: #10b981;
+  --pad-bg: rgba(16, 185, 129, 0.15);
+}
+.drum-group-tom {
+  --pad-accent: #a855f7;
+  --pad-bg: rgba(168, 85, 247, 0.15);
+}
+.drum-group-cymbal {
+  --pad-accent: #facc15;
+  --pad-bg: rgba(250, 204, 21, 0.15);
+}
+.drum-group-perc {
+  --pad-accent: #ec4899;
+  --pad-bg: rgba(236, 72, 153, 0.15);
+}
+
+.drum-pad-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.drum-pad-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pad-accent);
+  box-shadow: 0 0 6px var(--pad-accent);
+  flex-shrink: 0;
+}
+
+.drum-pad-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--pad-accent);
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drum-pad-midi {
+  margin-left: auto;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  font-weight: 700;
+  color: rgba(203, 213, 225, 0.55);
+}
+
+.drum-pad-center {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+
+.drum-pad-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.drum-pad-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+}
+
+.drum-pad-foot {
+  font-size: 9px;
+  font-weight: 600;
+  color: rgba(148, 163, 184, 0.75);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .groove-transport-btn,
@@ -4581,9 +4728,9 @@ select.midi-out-select[multiple] option:disabled {
 
 .sfx-pad-card {
   background: linear-gradient(180deg, #1e2430 0%, #151a24 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 5px;
-  padding: 6px 3px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 8px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -4591,7 +4738,7 @@ select.midi-out-select[multiple] option:disabled {
   text-align: center;
   cursor: pointer;
   user-select: none;
-  min-height: 46px;
+  min-height: 60px;
   transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.08s ease;
   position: relative;
 }
@@ -4628,10 +4775,10 @@ select.midi-out-select[multiple] option:disabled {
 }
 
 .sfx-pad-name {
-  font-size: 0.64rem;
+  font-size: 0.72rem;
   font-weight: 800;
   color: #f8fafc;
-  margin-bottom: 0;
+  margin-bottom: 1px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

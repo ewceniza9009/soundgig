@@ -218,7 +218,7 @@ mod tests {
 
         let mut rate3 = None;
         let mut ch3 = None;
-        assert!(validate_decoded_packet_spec(&mut rate3, &mut ch3, 4_000, 2, "low.wav").is_err());
+        assert!(validate_decoded_packet_spec(&mut rate3, &mut ch3, 2_000, 2, "low.wav").is_err());
         assert!(
             validate_decoded_packet_spec(&mut rate3, &mut ch3, 500_000, 2, "high.wav").is_err()
         );

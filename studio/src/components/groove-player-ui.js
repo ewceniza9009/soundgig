@@ -68,9 +68,9 @@ const STUDIO_DRUM_MAP = {
   56: { inst: "percussion_cowbell", note: 60 },
 };
 
-// Keys in bank_mth_* kits that are 18ms truncated glitches or absent from reduced kits
+// Keys in bank_mth_* kits that are 18–28ms truncated glitches or absent from reduced kits
 const MTH_BROKEN_KEYS = new Set([44, 45]);
-const MTH_TR909_BROKEN_KEYS = new Set([44, 45, 48, 50]);
+const MTH_TR909_BROKEN_KEYS = new Set([44, 45, 47, 48, 50, 56]);
 const MTH_REDUCED_MISSING_KEYS = new Set([42, 44, 45, 46, 47, 49, 50, 51]);
 
 // Long ambient/riser SFX (> 3.5s) where a second tap should toggle stop instead of stacking
@@ -89,20 +89,20 @@ const LONG_TOGGLE_SFX_MS = {
 };
 
 const GM_DRUM_PADS = [
-  { key: 36, name: "Kick" },
-  { key: 37, name: "Rim Shot" },
-  { key: 38, name: "Snare" },
-  { key: 39, name: "Hand Clap" },
-  { key: 42, name: "Closed Hat" },
-  { key: 44, name: "Pedal Hat" },
-  { key: 46, name: "Open Hat" },
-  { key: 45, name: "Low Tom" },
-  { key: 47, name: "Mid Tom" },
-  { key: 48, name: "Hi-Mid Tom" },
-  { key: 50, name: "High Tom" },
-  { key: 49, name: "Crash" },
-  { key: 51, name: "Ride" },
-  { key: 56, name: "Cowbell" },
+  { key: 36, name: "Kick", short: "KICK", group: "kick", icon: "🥁", tag: "BASS" },
+  { key: 38, name: "Snare", short: "SNARE", group: "snare", icon: "💥", tag: "BACKBEAT" },
+  { key: 37, name: "Rim Shot", short: "RIM", group: "snare", icon: "🪵", tag: "SIDE STICK" },
+  { key: 39, name: "Hand Clap", short: "CLAP", group: "snare", icon: "👏", tag: "CLAP" },
+  { key: 42, name: "Closed Hat", short: "CL HAT", group: "hat", icon: "🥢", tag: "TIGHT" },
+  { key: 44, name: "Pedal Hat", short: "PD HAT", group: "hat", icon: "🦶", tag: "FOOT" },
+  { key: 46, name: "Open Hat", short: "OP HAT", group: "hat", icon: "✨", tag: "OPEN" },
+  { key: 56, name: "Cowbell", short: "COWBELL", group: "perc", icon: "🔔", tag: "PERC" },
+  { key: 50, name: "High Tom", short: "HI TOM", group: "tom", icon: "🪘", tag: "TOM 1" },
+  { key: 48, name: "Hi-Mid Tom", short: "MID HI", group: "tom", icon: "🪘", tag: "TOM 2" },
+  { key: 47, name: "Mid Tom", short: "MID TOM", group: "tom", icon: "🪘", tag: "TOM 3" },
+  { key: 45, name: "Low Tom", short: "FLR TOM", group: "tom", icon: "🪘", tag: "FLOOR" },
+  { key: 49, name: "Crash", short: "CRASH", group: "cymbal", icon: "⚡", tag: "CYMBAL" },
+  { key: 51, name: "Ride", short: "RIDE", group: "cymbal", icon: "🌟", tag: "BELL/BOW" },
 ];
 
 const PERC_FAMILIES = {
@@ -426,7 +426,7 @@ export class GroovePlayerUI {
             }
 
             <!-- SFX Trigger Pads Grid -->
-            <div class="sfx-pads-container" id="sfx-pads-container">
+            <div class="sfx-pads-container ${this.activeSfxCategory === "drums" ? "drum-mpc-grid" : ""}" id="sfx-pads-container">
               ${this.renderSfxPads()}
             </div>
           </div>
@@ -443,19 +443,24 @@ export class GroovePlayerUI {
     const isDrumsCategory = this.activeSfxCategory === "drums";
     const isPercussionCategory = this.activeSfxCategory === "percussion";
 
-    // Drum kit pads (GM map) - shown for drums category
+    // Drum kit pads (GM map) - MPC-style tactile color-coded tablet pad grid
+    const activeKitLabel =
+      DRUM_KITS.find((k) => k.id === this.activeDrumKit)?.label ||
+      this.activeDrumKit;
     const drumPads = GM_DRUM_PADS.map((pad) => {
-      const kitSamples = MULTISAMPLE_BANKS[this.activeDrumKit]?.samples || [];
-      const hasSample = kitSamples.some((s) => s.m === pad.key);
       const sfxId = `dkit_${this.activeDrumKit}_${pad.key}`;
       return `
-    <div class="sfx-pad-card" data-sfx-id="${escapeAttr(sfxId)}">
-      <span class="sfx-pad-icon">🥁</span>
-      <div class="sfx-pad-info">
-        <div class="sfx-pad-name">${escapeHtml(pad.name)} (${escapeHtml(pad.key)})</div>
-        <div class="sfx-pad-desc">${hasSample ? "Studio sample" : "Acoustic GM drum"}</div>
+    <div class="sfx-pad-card drum-mpc-pad drum-group-${escapeAttr(pad.group)}" data-sfx-id="${escapeAttr(sfxId)}" role="button" tabindex="0" aria-label="${escapeAttr(pad.name)} (${escapeAttr(activeKitLabel)})">
+      <div class="drum-pad-top">
+        <span class="drum-pad-led" aria-hidden="true"></span>
+        <span class="drum-pad-tag">${escapeHtml(pad.tag)}</span>
+        <span class="drum-pad-midi">M${escapeHtml(pad.key)}</span>
       </div>
-      <button class="sfx-trigger-btn" data-sfx-id="${escapeAttr(sfxId)}">TRIGGER</button>
+      <div class="drum-pad-center">
+        <span class="drum-pad-icon" aria-hidden="true">${escapeHtml(pad.icon)}</span>
+        <div class="drum-pad-title">${escapeHtml(pad.name)}</div>
+      </div>
+      <div class="drum-pad-foot">${escapeHtml(activeKitLabel)}</div>
     </div>
 `;
     }).join("");

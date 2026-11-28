@@ -315,7 +315,8 @@ fn t2_bank_header_validation_property_fuzz() {
         let expect_valid = !mismatch_count
             && !mismatch_len
             && (1..=2).contains(&channels)
-            && (8_000..=384_000).contains(&sample_rate)
+            && (soundgig_core::MIN_SAMPLE_RATE..=soundgig_core::MAX_SAMPLE_RATE)
+                .contains(&sample_rate)
             && loop_end.unwrap() > loop_start.unwrap()
             && loop_end.unwrap() <= frames;
 

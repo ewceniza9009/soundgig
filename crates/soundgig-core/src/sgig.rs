@@ -14,7 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub const SGIG_MAGIC: &[u8; 8] = b"SGIG0001";
-pub const MIN_SAMPLE_RATE: u32 = 8_000;
+/// Vintage drum ROM samples (e.g. TR-909 / Room kits) legitimately use down to 4 kHz.
+pub const MIN_SAMPLE_RATE: u32 = 4_000;
 pub const MAX_SAMPLE_RATE: u32 = 384_000;
 pub const CANONICAL_BANK_SAMPLE_RATE: u32 = 48_000;
 pub const MAX_HEADER_BYTES: usize = 16 * 1024 * 1024;

@@ -259,12 +259,12 @@ fn pf3_unified_sample_rate_roundtrip_44k_48k_and_unsupported() {
     let dir = temp_test_dir("pf3_host_samplerate");
     let wav_44k = dir.join("tone_44100.wav");
     let wav_48k = dir.join("tone_48000.wav");
-    let wav_bad = dir.join("tone_4000.wav");
+    let wav_bad = dir.join("tone_2000.wav");
     let target_hz = 440.0_f32;
 
     write_pcm16_wav(&wav_44k, 44_100, 2, 4_410, target_hz); // 100 ms @ 44.1 kHz
     write_pcm16_wav(&wav_48k, 48_000, 2, 4_800, target_hz); // 100 ms @ 48.0 kHz
-    write_pcm16_wav(&wav_bad, 4_000, 1, 400, target_hz); // unsupported rate (< 8000 Hz)
+    write_pcm16_wav(&wav_bad, 2_000, 1, 200, target_hz); // unsupported rate (< 4000 Hz)
 
     // 1. Decode 44.1 kHz WAV -> import into BankCache -> verify canonical 48 kHz resample & pitch
     let track_44k = decode_audio_file(&wav_44k).expect("decode 44.1 kHz WAV");

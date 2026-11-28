@@ -590,9 +590,9 @@ mod tests {
         assert_eq!(reloaded_44.samples[0].meta.sample_rate, 48_000);
         assert_eq!(reloaded_44.samples[0].meta.frames, 480);
 
-        // Unsupported sample rates (< 8000 or > 384000) must be rejected explicitly
-        let err_low = cache.import_pcm_as_bank("Too Low", Arc::new(vec![0.1; 64]), 1, 4_000, 60);
-        assert!(err_low.is_err(), "4 kHz import must be rejected");
+        // Unsupported sample rates (< 4000 or > 384000) must be rejected explicitly
+        let err_low = cache.import_pcm_as_bank("Too Low", Arc::new(vec![0.1; 64]), 1, 2_000, 60);
+        assert!(err_low.is_err(), "2 kHz import must be rejected");
         let err_high =
             cache.import_pcm_as_bank("Too High", Arc::new(vec![0.1; 64]), 1, 500_000, 60);
         assert!(err_high.is_err(), "500 kHz import must be rejected");
