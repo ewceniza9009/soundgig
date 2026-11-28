@@ -26,6 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Linux ALSA headers for soundgig-host desktop-io
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: llvm-tools-preview
@@ -111,6 +114,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Linux ALSA headers for soundgig-host desktop-io
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
@@ -136,6 +142,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Linux ALSA headers for soundgig-host desktop-io
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
 
       - uses: dtolnay/rust-toolchain@stable
 
