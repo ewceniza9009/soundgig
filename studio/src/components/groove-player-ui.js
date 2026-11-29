@@ -1718,11 +1718,11 @@ export class GroovePlayerUI {
             else this._scheduleSfxNote(fire, startMs);
           };
           playPhraseNote("breath_noise", 60, 88, 0.45, 0, 130);
-          playPhraseNote("sc55_breathy_sax", 62, 108, 1.3, 0, 145);
-          playPhraseNote("sc55_breathy_sax", 65, 112, 1.3, 150, 145);
-          playPhraseNote("sc55_breathy_sax", 69, 118, 1.35, 300, 155);
-          playPhraseNote("sc55_breathy_sax", 67, 110, 1.25, 460, 165);
-          playPhraseNote("sc55_breathy_sax", 65, 118, 1.35, 630, 480);
+          playPhraseNote("sf_tenor_sax", 62, 108, 1.3, 0, 145);
+          playPhraseNote("sf_tenor_sax", 65, 112, 1.3, 150, 145);
+          playPhraseNote("sf_tenor_sax", 69, 118, 1.35, 300, 155);
+          playPhraseNote("sf_tenor_sax", 67, 110, 1.25, 460, 165);
+          playPhraseNote("sf_tenor_sax", 65, 118, 1.35, 630, 480);
         }
         break;
       }
@@ -1737,10 +1737,10 @@ export class GroovePlayerUI {
             if (startMs <= 0) fire();
             else this._scheduleSfxNote(fire, startMs);
           };
-          playPhraseNote("sf_x5d_the_saxman", 58, 118, 1.3, 0, 115);
-          playPhraseNote("sf_x5d_the_saxman", 60, 120, 1.3, 120, 135);
-          playPhraseNote("sf_x5d_the_saxman", 63, 124, 1.3, 260, 155);
-          playPhraseNote("sf_x5d_the_saxman", 65, 126, 1.4, 420, 420);
+          playPhraseNote("sf_tenor_sax", 58, 118, 1.3, 0, 115);
+          playPhraseNote("sf_tenor_sax", 60, 120, 1.3, 120, 135);
+          playPhraseNote("sf_tenor_sax", 63, 124, 1.3, 260, 155);
+          playPhraseNote("sf_tenor_sax", 65, 126, 1.4, 420, 420);
         }
         break;
       }
@@ -1748,9 +1748,9 @@ export class GroovePlayerUI {
         const pcm = multiLayerEngine.pcmEngine;
         if (pcm) {
           const stabNotes = [
-            ["korg_alto_sax", 65, 125, 1.25],
-            ["korg_alto_sax", 69, 125, 1.25],
-            ["korg_alto_sax", 72, 127, 1.35],
+            ["sf_alto_sax", 65, 125, 1.25],
+            ["sf_alto_sax", 69, 125, 1.25],
+            ["sf_alto_sax", 72, 127, 1.35],
             ["korg_brass_section", 53, 122, 0.95],
             ["korg_brass_section", 65, 122, 0.95],
           ];
@@ -1764,8 +1764,13 @@ export class GroovePlayerUI {
       case "sax_fall": {
         const pcm = multiLayerEngine.pcmEngine;
         if (pcm) {
-          pcm.playNote("sc55_sax_fall", 72, 125, 1.4);
-          this._scheduleSfxNote(() => pcm.stopNote("sc55_sax_fall", 72), 650);
+          const notes = [74, 72, 70, 67];
+          notes.forEach((n, idx) => {
+            this._scheduleSfxNote(() => {
+              pcm.playNote("sf_alto_sax", n, 122 - idx * 8, 1.35);
+              this._scheduleSfxNote(() => pcm.stopNote("sf_alto_sax", n), 130);
+            }, idx * 85);
+          });
         }
         break;
       }
@@ -1774,8 +1779,12 @@ export class GroovePlayerUI {
         if (pcm) {
           pcm.playNote("breath_noise", 60, 85, 0.45);
           this._scheduleSfxNote(() => pcm.stopNote("breath_noise", 60), 100);
-          pcm.playNote("sc55_scoop_sax", 65, 125, 1.4);
-          this._scheduleSfxNote(() => pcm.stopNote("sc55_scoop_sax", 65), 620);
+          pcm.playNote("sf_alto_sax", 63, 112, 1.2);
+          this._scheduleSfxNote(() => pcm.stopNote("sf_alto_sax", 63), 90);
+          this._scheduleSfxNote(() => {
+            pcm.playNote("sf_alto_sax", 65, 125, 1.4);
+            this._scheduleSfxNote(() => pcm.stopNote("sf_alto_sax", 65), 520);
+          }, 80);
         }
         break;
       }

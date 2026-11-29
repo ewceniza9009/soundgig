@@ -1410,6 +1410,7 @@ fn resolve_bank_id_inner(inst: &str, all: &[&str]) -> Option<String> {
         ("jns_hammond", "sf_drawbar_organ"),
         ("juno_organ_80s", "sf_rock_organ"),
         // Mallets / Bells / Vibes / Kalimba
+        ("kalimba", "sf_acoustic_kalimba"),
         ("kalimba", "juno_kalimba_lofi"),
         ("juno_kalimba_lofi", "sf_x5d_lunar_bells"),
         ("eos_vibes", "sf_vibraphone"),
@@ -1418,13 +1419,13 @@ fn resolve_bank_id_inner(inst: &str, all: &[&str]) -> Option<String> {
         ("juno_vibes_dream", "sf_x5d_java_bells"),
         ("juno_vibes_harp", "sf_x5d_warm_koto"),
         ("wind_chimes", "sf_x5d_ice_bells"),
-        // Saxes & Winds
-        ("sax_genuine_solo", "sc55_breathy_sax"),
-        ("sax_sensual", "sc55_tenor_sax"),
-        ("sax_blues_growl", "sf_x5d_the_saxman"),
-        ("sax_funk_stab", "sc55_funk_stab"),
-        ("sax_fall", "sc55_sax_fall"),
-        ("sax_scoop", "sc55_scoop_sax"),
+        // Saxes & Winds (always use smooth 88/76-key multisampled sf_* saxes, never choppy 7-sample sc55_* rips)
+        ("sax_genuine_solo", "sf_alto_sax"),
+        ("sax_sensual", "sf_tenor_sax"),
+        ("sax_blues_growl", "sf_tenor_sax"),
+        ("sax_funk_stab", "sf_alto_sax"),
+        ("sax_fall", "sf_alto_sax"),
+        ("sax_scoop", "sf_alto_sax"),
         ("jns_shakuhachi", "sf_roland_u20_shakuhachi"),
         // Guitars & Basses
         ("eos_jazz_guitar", "sf_electric_guitar_clean"),
@@ -1530,6 +1531,7 @@ fn resolve_bank_id_inner(inst: &str, all: &[&str]) -> Option<String> {
         ("fx_subboom", "animal_fx_impact_1"),
         ("sub_boom", "animal_fx_impact_1"),
         ("m1_fretless", "sf_acoustic_bass"),
+        ("m1_kalimba", "sf_acoustic_kalimba"),
         ("m1_kalimba", "juno_kalimba_lofi"),
         ("m1_ooh_ahh", "korg_choir_aahs"),
         ("m1_pan_flute", "sf_flute"),
