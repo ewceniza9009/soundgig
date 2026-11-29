@@ -11,20 +11,20 @@
 
 ---
 
-## 🎯 The Goal: A Rig That Cannot Fail You on Stage
+## 🎯 The Goal: One Rig, Ready for Every Stage
 
-SoundGig Studio is not a plugin host, a DAW, or a content subscription. It is a **complete keyboard rig in one offline app**, built for the player who walks into a gig with a Windows laptop or an Android tablet, plugs in a controller, and needs to be ready to play in seconds.
+SoundGig Studio is a **complete keyboard rig in one offline app** — built for the player who walks in with a Windows laptop or Android tablet, plugs in a controller, and starts playing in seconds.
 
-Most live keyboard setups fail at the edges: a plugin server that loads the wrong preset, a laptop that can't run the software, an audio interface swap that kills the take, a patch change that stutters, or a subscription that lapses before the show. SoundGig removes those edges by owning the entire path — from the MIDI wire to the speaker — on both Windows and Android.
+A single native engine owns the whole path from hardware MIDI to the speaker. That focus keeps startup instant, patch changes fast, and performance steady under stage pressure.
 
 We optimize for, in order:
 
-1. **Never stumble mid-set.** The audio render and hardware MIDI callback paths are proven zero-allocation with an automated custom-allocator audit ([docs/rt-audit.md](docs/rt-audit.md)) that includes a self-test so the proof cannot pass silently. Voice stealing, patch swaps, looper, media deck, one-shots, recorder reattach and MIDI hotplug are all covered at 0 allocations / 0 deallocations / 0 reallocations.
-2. **Play where the gig is.** The same `soundgig-core` engine and the same lossless `.sgig` banks run on Windows 10/11 (WASAPI) and Android 8+ ARM64 (Oboe AAudio). Hardware USB/OTG MIDI feeds the audio callback directly — no WebView in the audio path, no extra latency budget, no platform lock-in.
-3. **Ready on downbeat, offline.** No plugin scan, no venue Wi-Fi, no sample download at the gig. Cached patches switch in **< 2 ms**, and switching output devices while recording preserves the take with a deterministic lock-free reattach handshake.
-4. **A whole rig, not one sound.** 342 banks, a 3-oscillator VA synth, 4-timbre combis, dual-zone splits, a full studio FX rack, grooves, drum pads, tonic drone, looper, chord matrix, WAV recording and an 88-key multitouch keyboard — with no third-party dependencies to buy, install or configure.
+1. **Steady under pressure.** The audio render and hardware MIDI callback paths are proven zero-allocation with an automated custom-allocator audit ([docs/rt-audit.md](docs/rt-audit.md)) whose self-test keeps the proof honest. Voice stealing, patch swaps, looper, media deck, one-shots, recorder reattach and MIDI hotplug are all covered at 0 allocations / 0 deallocations / 0 reallocations.
+2. **At home on any stage.** The same `soundgig-core` engine and the same lossless `.sgig` banks run on Windows 10/11 (WASAPI) and Android 8+ ARM64 (Oboe AAudio). Hardware USB/OTG MIDI feeds the audio callback directly through the native path.
+3. **Ready on downbeat.** Sounds and entitlement live locally, so the rig is ready the moment it opens. Cached patches switch in **< 2 ms**, and switching output devices while recording preserves the take with a deterministic lock-free reattach handshake.
+4. **A whole rig in one app.** 342 banks, a 3-oscillator VA synth, 4-timbre combis, dual-zone splits, a full studio FX rack, grooves, drum pads, tonic drone, looper, chord matrix, WAV recording and an 88-key multitouch keyboard.
 
-**What this deliberately is not:** a VST/AU host, a songwriting DAW, or a monthly sound library. That is the trade that makes the list above possible: because SoundGig owns every stage of the signal path, it can make reliability guarantees a plugin host cannot.
+**One idea behind it all:** keep the instrument self-contained so the player can stay inside the performance.
 
 ### What That Looks Like in Practice:
 
