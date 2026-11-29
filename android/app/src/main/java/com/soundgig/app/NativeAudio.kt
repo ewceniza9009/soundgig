@@ -100,9 +100,13 @@ object NativeAudio {
         if (bankId.isBlank()) return false
         val fileName = if (bankId.endsWith(".sgig")) bankId else "$bankId.sgig"
         val lock = bankLocks.computeIfAbsent(fileName) { Any() }
+        val apkUpdatedAt = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+        }.getOrDefault(0L)
         synchronized(lock) {
             val outFile = File(dir, fileName)
-            if (!force && outFile.exists() && outFile.length() > 32 && hasValidSgigMagic(outFile)) {
+            val isFresh = apkUpdatedAt <= 0L || outFile.lastModified() >= apkUpdatedAt
+            if (!force && isFresh && outFile.exists() && outFile.length() > 32 && hasValidSgigMagic(outFile)) {
                 return true
             }
             return runCatching {
