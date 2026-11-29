@@ -1424,7 +1424,7 @@ fn resolve_bank_id_inner(inst: &str, all: &[&str]) -> Option<String> {
         ("sax_sensual", "sf_tenor_sax"),
         ("sax_blues_growl", "sf_tenor_sax"),
         ("sax_funk_stab", "sf_alto_sax"),
-        ("sax_fall", "sf_alto_sax"),
+        ("sax_fall", "sf_soprano_sax"),
         ("sax_scoop", "sf_alto_sax"),
         ("jns_shakuhachi", "sf_roland_u20_shakuhachi"),
         // Guitars & Basses

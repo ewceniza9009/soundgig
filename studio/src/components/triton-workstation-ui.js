@@ -990,7 +990,21 @@ export class TritonWorkstationUI {
       this.applyUserBankProgram(prog);
     } else {
       const resolved = resolveTritonProgram(prog);
-      if (resolved && resolved.type === "pcm") {
+      if (prog.instId === "sax_funk_stab") {
+        // Real Funk Horn Section: 88-key Alto Sax + Brass Section punch
+        multiLayerEngine.isCombiMode = true;
+        multiLayerEngine.isSynthMode = false;
+        multiLayerEngine.isTritonVaMode = false;
+        multiLayerEngine.layers = [
+          { id: 0, name: "Funk Lead Alto Sax", inst: "alto_sax", fx: "clean", gain: 0.95, pan: -0.06, oct: 0, minVel: 1, maxVel: 127, enabled: true },
+          { id: 1, name: "Tight Funk Brass", inst: "brass_section", fx: "clean", gain: 0.62, pan: 0.06, oct: 0, minVel: 1, maxVel: 127, enabled: true },
+          { id: 2, name: "Layer 3", inst: "tenor_sax", fx: "clean", gain: 0.45, pan: 0, oct: -1, minVel: 1, maxVel: 127, enabled: false },
+          { id: 3, name: "Layer 4", inst: "electric_piano_1", fx: "clean", gain: 0.35, pan: 0, oct: 0, minVel: 1, maxVel: 127, enabled: false },
+        ];
+        multiLayerEngine.init();
+        multiLayerEngine.syncLayerFx();
+        multiLayerEngine.notifyLayerChange();
+      } else if (resolved && resolved.type === "pcm") {
         multiLayerEngine.setSingleInstrument(resolved.instKey);
       } else if (resolved && resolved.type === "va") {
         multiLayerEngine.setTritonVaProgram(prog);
@@ -1121,6 +1135,62 @@ export class TritonWorkstationUI {
     fx.masterEq?.setLowGain(0);
     fx.masterEq?.setMidGain(0);
     fx.masterEq?.setHighGain(0);
+
+    // Tailored character shaping for the 6 Genuine Saxophone varieties
+    if (prog.instId === "sax_genuine_solo") {
+      fx.reverb?.setBypass(false);
+      fx.reverb?.setMix(0.24);
+      fx.reverb?.setDecay(2.2);
+      fx.masterEq?.setMidGain(1.2);
+      fx.masterEq?.setHighGain(1.6);
+      return;
+    } else if (prog.instId === "sax_sensual") {
+      fx.chorus?.setBypass(false);
+      fx.chorus?.setMix(0.32);
+      fx.chorus?.setRate(0.7);
+      fx.reverb?.setBypass(false);
+      fx.reverb?.setMix(0.30);
+      fx.reverb?.setDecay(2.8);
+      fx.masterEq?.setLowGain(2.4);
+      fx.masterEq?.setHighGain(-1.5);
+      return;
+    } else if (prog.instId === "sax_blues_growl") {
+      fx.tube?.setBypass(false);
+      fx.tube?.setDrive(0.32);
+      fx.tube?.setMix(0.40);
+      fx.reverb?.setBypass(false);
+      fx.reverb?.setMix(0.16);
+      fx.reverb?.setDecay(1.4);
+      fx.masterEq?.setMidGain(3.0);
+      fx.masterEq?.setHighGain(0.8);
+      return;
+    } else if (prog.instId === "sax_funk_stab") {
+      fx.reverb?.setBypass(false);
+      fx.reverb?.setMix(0.14);
+      fx.reverb?.setDecay(1.2);
+      fx.masterEq?.setMidGain(1.5);
+      fx.masterEq?.setHighGain(2.4);
+      return;
+    } else if (prog.instId === "sax_fall") {
+      fx.chorus?.setBypass(false);
+      fx.chorus?.setMix(0.22);
+      fx.chorus?.setRate(0.9);
+      fx.reverb?.setBypass(false);
+      fx.reverb?.setMix(0.28);
+      fx.reverb?.setDecay(2.6);
+      fx.masterEq?.setHighGain(2.0);
+      return;
+    } else if (prog.instId === "sax_scoop") {
+      fx.tube?.setBypass(false);
+      fx.tube?.setDrive(0.16);
+      fx.tube?.setMix(0.22);
+      fx.reverb?.setBypass(false);
+      fx.reverb?.setMix(0.20);
+      fx.reverb?.setDecay(1.7);
+      fx.masterEq?.setLowGain(2.0);
+      fx.masterEq?.setHighGain(-0.8);
+      return;
+    }
 
     const has = (s) => ifx.includes(s) || mfx.includes(s) || name.includes(s);
     const isPureSinePreset = name.includes("sine") || (prog.osc1 === "sine" && prog.osc2 === "sine");
