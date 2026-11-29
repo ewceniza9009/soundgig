@@ -27,7 +27,7 @@ SoundGig Studio pairs a unified live-workstation UI with a single zero-allocatio
 |    - `MediaGrantRegistry` (per-file canonical path grants, 256 MiB cap)              |
 |                                                                                      |
 |  Android (`crates/soundgig-ffi` + `android/app/src/main/cpp/oboe_engine.cpp`):       |
-|    - 36-symbol C-ABI (`libsoundgig_ffi.so`), `MAX_SUPPORTED_FRAMES = 16_384`         |
+|    - 38-symbol C-ABI (`libsoundgig_ffi.so`), `MAX_SUPPORTED_FRAMES = 16_384`         |
 |    - `SoundGigOboe` (`AAudio` Exclusive, `Usage::Game`, `3x` burst on <=128 frames)  |
 |    - `MidiInputManager` -> direct JNI note dispatch (0 ms WebView overhead)          |
 |    - Lazy on-demand `.sgig` extraction + latest-wins patch coalescing                |
@@ -72,7 +72,7 @@ SoundGig Studio pairs a unified live-workstation UI with a single zero-allocatio
 
 - **`crates/soundgig-core`**: Platform-independent real-time DSP engine (`Engine`, `EngineHandle`, `Voice`, `dsp`, `sgig`, `arpeggiator`, `looper`, `tonic_drone`, `performance`, `recorder`). Defines shared boundary constants `MAX_SUPPORTED_FRAMES = 16_384` and `MAX_LAYERS = 8`.
 - **`crates/soundgig-host`**: Desktop host services (`audio_io` WASAPI, `midi_io` `midir` Running Status + hotplug, `bank_cache` LRU `i16` `.sgig` cache & strict import validation, `media_decode` with mid-file sample-rate/channel change rejection, `triton_db` strict bank resolution with zero arbitrary fallback, `settings`).
-- **`crates/soundgig-ffi`**: C-ABI dynamic library (`libsoundgig_ffi.so`, 36 exported `extern "C"` symbols) consumed by `android/app/src/main/cpp/oboe_engine.cpp`. Enforces `finite_clamp` / `sanitize_fx` on all untrusted inputs and SeqCst Dekker quiesce between render and destroy.
+- **`crates/soundgig-ffi`**: C-ABI dynamic library (`libsoundgig_ffi.so`, 38 exported `extern "C"` symbols) consumed by `android/app/src/main/cpp/oboe_engine.cpp`. Enforces `finite_clamp` / `sanitize_fx` on all untrusted inputs and SeqCst Dekker quiesce between render and destroy.
 - **`crates/soundgig-tauri`**: Windows desktop shell hosting the Vite `studio/dist` bundle, Tauri v2 IPC commands, `EngineSnapshot` device-switch recovery, and per-file `MediaGrantRegistry`.
 - **`crates/soundgig-packer`**: Offline `.sgig` bank authoring/packing CLI using the same strict `.sgig` header/payload invariants as `soundgig-core`.
 - **`crates/soundgig-desktop`**: Standalone native desktop harness and shared chord/demo databases.

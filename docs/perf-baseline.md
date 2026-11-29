@@ -81,7 +81,7 @@ Validated across the complete embedded Triton database (**823 programs** + **64 
 All three import/playback layers (`soundgig-core::sgig`, `soundgig-host::media_decode`, `soundgig-host::bank_cache`) enforce one canonical sample-rate contract:
 
 - **Canonical bank sample rate:** `48,000 Hz` (`CANONICAL_BANK_SAMPLE_RATE`).
-- **Accepted input range:** `8,000..=384,000 Hz`; inputs outside this range or files with mid-stream rate/channel changes fail explicitly with typed errors.
+- **Accepted input range:** `4,000..=384,000 Hz` (4 kHz vintage drum ROMs are intentionally supported); inputs outside this range or files with mid-stream rate/channel changes fail explicitly with typed errors.
 - **Round-trip verification:** 44.1 kHz WAV imports deterministically resample to 48 kHz with verified fundamental pitch preservation (`±4 Hz` at 440 Hz); 48 kHz WAV imports pass through losslessly; both 44.1 kHz and 48 kHz `.sgig` banks play back pitch-accurately on a 48 kHz engine.
 
 ```powershell

@@ -9,7 +9,7 @@ This document is the authoritative C-ABI audit table for `crates/soundgig-ffi/sr
 | `MAX_SUPPORTED_FRAMES` | `16_384` | `soundgig-core`, `soundgig-ffi` (`soundgig_max_supported_frames()`), `soundgig-host`, `soundgig-tauri`, `android/app/src/main/cpp/oboe_engine.cpp` |
 | `MAX_LAYERS` | `8` | `soundgig-core`, `soundgig-ffi` (`soundgig_sync_studio_patch`, `soundgig_swap_patch_json`) |
 | `MAX_FFI_JSON_BYTES` | `524_288` (512 KiB) | Bounded C-string cap for JSON/CSV payloads in `soundgig-ffi` |
-| `MIN_SAMPLE_RATE` / `MAX_SAMPLE_RATE` | `8_000` .. `384_000` Hz | `soundgig-core`, `soundgig-ffi` (`soundgig_engine_create`) |
+| `MIN_SAMPLE_RATE` / `MAX_SAMPLE_RATE` | `4_000` .. `384_000` Hz | `soundgig-core`, `soundgig-ffi` (`soundgig_engine_create`) |
 
 ## Float & Range Sanitization Rule
 

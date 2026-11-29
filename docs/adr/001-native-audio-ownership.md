@@ -48,7 +48,7 @@ Browser-based WebAudio synthesis (`AudioWorklet`, `decodeAudioData()`) suffers f
   - Adding a new engine subsystem forces updating `EngineSnapshot` cleanly rather than silently drifting a positional argument list.
 - **Trade-offs:**
   - Control threads must periodically invoke `drain_garbage()` so the `2,304`-item deferral budget is never exhausted (`TelemetrySnapshot::rt_gc_drops` monitors this safety valve).
-  - Android `oboe_engine.cpp` must maintain parity with the 36-symbol C-ABI in `soundgig-ffi`.
+  - Android `oboe_engine.cpp` must maintain parity with the 38-symbol C-ABI in `soundgig-ffi`.
 
 ---
 

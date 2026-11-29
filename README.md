@@ -1,7 +1,7 @@
 # SOUNDGIG STUDIO 🎹⚡
 
-> **Native Rust Ultra-Low-Latency Live Performance Workstation, Lossless `.sgig` Rompler & Hybrid Synthesizer**
-> _Engineered for high-pressure live stage gigs, touring keyboardists, worship teams, bands, and session players. Powered by a single zero-allocation Rust DSP core across **Windows (WASAPI + Tauri v2)** and **Android Tablets/Phones (Google Oboe AAudio)** with zero JavaScript audio overhead._
+> **The self-contained live keys workstation for Windows and Android — one offline app, one proven-reliable engine, an entire rig ready on downbeat.**
+> _Native Rust audio from the USB MIDI wire to the speaker: 342 lossless `.sgig` banks, a hybrid synthesizer, combis, splits, FX, grooves, looper and recording — with zero JavaScript audio DSP in native mode and an automated audit proving the real-time threads never allocate._
 
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0)
 [![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0)
@@ -11,12 +11,22 @@
 
 ---
 
-## 🎯 The Vision: A Concert-Grade Native Workstation Without the $3,000 Rig
+## 🎯 The Goal: A Rig That Cannot Fail You on Stage
 
-Traditional live keyboard rigs are heavy, fragile, and expensive—either a 45-lb hardware workstation or a bloated DAW host with multi-minute sample load stalls and recurring subscriptions.
+SoundGig Studio is not a plugin host, a DAW, or a content subscription. It is a **complete keyboard rig in one offline app**, built for the player who walks into a gig with a Windows laptop or an Android tablet, plugs in a controller, and needs to be ready to play in seconds.
 
-### The SoundGig Studio Architecture:
-**The complete workstation UI paired with a 100% native Rust real-time audio, `.sgig` sample, DSP, and hardware USB MIDI engine—running identically on a Windows laptop or an Android tablet.**
+Most live keyboard setups fail at the edges: a plugin server that loads the wrong preset, a laptop that can't run the software, an audio interface swap that kills the take, a patch change that stutters, or a subscription that lapses before the show. SoundGig removes those edges by owning the entire path — from the MIDI wire to the speaker — on both Windows and Android.
+
+We optimize for, in order:
+
+1. **Never stumble mid-set.** The audio render and hardware MIDI callback paths are proven zero-allocation with an automated custom-allocator audit ([docs/rt-audit.md](docs/rt-audit.md)) that includes a self-test so the proof cannot pass silently. Voice stealing, patch swaps, looper, media deck, one-shots, recorder reattach and MIDI hotplug are all covered at 0 allocations / 0 deallocations / 0 reallocations.
+2. **Play where the gig is.** The same `soundgig-core` engine and the same lossless `.sgig` banks run on Windows 10/11 (WASAPI) and Android 8+ ARM64 (Oboe AAudio). Hardware USB/OTG MIDI feeds the audio callback directly — no WebView in the audio path, no extra latency budget, no platform lock-in.
+3. **Ready on downbeat, offline.** No plugin scan, no venue Wi-Fi, no sample download at the gig. Cached patches switch in **< 2 ms**, and switching output devices while recording preserves the take with a deterministic lock-free reattach handshake.
+4. **A whole rig, not one sound.** 342 banks, a 3-oscillator VA synth, 4-timbre combis, dual-zone splits, a full studio FX rack, grooves, drum pads, tonic drone, looper, chord matrix, WAV recording and an 88-key multitouch keyboard — with no third-party dependencies to buy, install or configure.
+
+**What this deliberately is not:** a VST/AU host, a songwriting DAW, or a monthly sound library. That is the trade that makes the list above possible: because SoundGig owns every stage of the signal path, it can make reliability guarantees a plugin host cannot.
+
+### What That Looks Like in Practice:
 
 - ⚡ **Zero JavaScript Audio & Zero Decode Freeze** — WebAudio synthesis and `decodeAudioData()` are bypassed completely. Every note, chord, sustain pedal, pitch bend, mod wheel, combi stack, FX chain, Tonic Drone, and one-shot SFX runs in compiled native Rust (`soundgig-core`).
 - 🎹 **342 Lossless 16-Bit `.sgig` Sample Banks** — Pre-decoded multi-velocity Concert Grand, Abletunes FM DX7 & Studio Upright pianos, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, 16 Drum Kits (RX7, TR-909, MTH), Genuine Saxophones, Choirs, Brass, Strings, EDM leads, and Studio SFX—switching cached patches in **< 2 ms**.
@@ -57,7 +67,7 @@ A major production-hardening release across the native Rust DSP core, Windows Ta
 
 ### 🔒 Security, Reproducible Builds & Engineering Docs
 - **Hardened WebView Sandbox** — Strict CSP, `withGlobalTauri: false`, explicit native command allow-lists on Windows and Android, per-file media grant revocation, and static XSS guards.
-- **Reproducible `--locked` Builds & Full Test Coverage** — Tracked `Cargo.lock`, exact local/CI gate parity (`cargo fmt`, `clippy -D warnings`, Rust + Vitest + Android Gradle lint/unit suites, golden audio and seeded property/fuzz tests), and architecture/runbook docs ([docs/architecture.md](docs/architecture.md), [docs/runbook.md](docs/runbook.md)).
+- **Reproducible `--locked` Builds & Guarded Test Coverage** — Tracked `Cargo.lock`, exact local/CI gate parity (`cargo fmt`, `clippy -D warnings`, Rust + Vitest + Android Gradle lint/unit suites, golden audio and seeded property/fuzz tests), and architecture/runbook docs ([docs/architecture.md](docs/architecture.md), [docs/runbook.md](docs/runbook.md)).
 
 ---
 
