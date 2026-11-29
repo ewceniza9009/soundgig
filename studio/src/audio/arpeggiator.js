@@ -187,21 +187,20 @@ export class Arpeggiator {
   }
 
   start() {
-    this.stop();
+    this.stop(false);
     if (this.currentSequence.length === 0) return;
 
-    const ctx = audioCore.init();
-    if (!ctx) return;
-
-    this.nextNoteTime = Math.max(ctx.currentTime + 0.03, this.nextNoteTime || ctx.currentTime);
+    const now = audioCore.now();
+    this.nextNoteTime = Math.max(now + 0.01, this.nextNoteTime || now);
     if (!this._refill) {
       this._refill = () => this.scheduleAhead();
     }
     noteScheduler.addRefill(this._refill);
+    this.scheduleAhead();
     noteScheduler.start();
   }
 
-  stop() {
+  stop(clearHeld = true) {
     if (this._refill) {
       noteScheduler.removeRefill(this._refill);
       this._refill = null;
@@ -219,15 +218,17 @@ export class Arpeggiator {
       }
     }
     this.activeArpNotes.clear();
-    this.heldNotes.clear();
-    this.currentSequence = [];
-    this.seqIndex = 0;
+    if (clearHeld) {
+      this.heldNotes.clear();
+      this.currentSequence = [];
+      this.seqIndex = 0;
+    }
   }
 
   /**
    * Re-fill the lookahead queue with upcoming arp steps. Called once by start()
    * and then once per scheduler tick, so steps are placed up to
-   * scheduleAheadSec away on the Web Audio clock rather than fired "now" —
+   * scheduleAheadSec away on the audio clock rather than fired "now" —
    * main-thread jank can no longer shift the audible time of each step.
    */
   scheduleAhead() {
@@ -235,10 +236,8 @@ export class Arpeggiator {
       return;
     }
 
-    const ctx = audioCore.ctx;
-    if (!ctx) return;
-
-    const horizon = ctx.currentTime + noteScheduler.scheduleAheadSec;
+    const now = audioCore.now();
+    const horizon = now + noteScheduler.scheduleAheadSec;
     const secondsPerBeat = 60.0 / this.bpm;
     let safety = 0;
 
@@ -273,7 +272,7 @@ export class Arpeggiator {
         this.activeArpNotes.set(midi, when + noteDuration);
 
         // Visual callback aligned to the moment the note audibly lands
-        const delayMs = Math.max(0, (when - ctx.currentTime) * 1000);
+        const delayMs = Math.max(0, (when - now) * 1000);
         const visTimer = setTimeout(() => {
           if (this.enabled && this.onNoteTriggerCallback) {
             try { this.onNoteTriggerCallback(midi, true, vel); } catch (e) {}

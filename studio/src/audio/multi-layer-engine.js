@@ -5554,7 +5554,7 @@ export class MultiLayerEngine {
         midiNote,
         velocity,
         when,
-        audioCore.ctx ? audioCore.ctx.currentTime : 0,
+        audioCore.now(),
       );
       return;
     }
@@ -5826,7 +5826,7 @@ export class MultiLayerEngine {
       rustBridge.noteOff(
         midiNote,
         when,
-        audioCore.ctx ? audioCore.ctx.currentTime : 0,
+        audioCore.now(),
       );
       return;
     }
