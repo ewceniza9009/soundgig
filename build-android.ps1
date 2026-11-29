@@ -71,11 +71,10 @@ Copy-Item (Join-Path $root "target\aarch64-linux-android\release\libsoundgig_ffi
 
 Write-Host "3/4 Syncing .sgig banks..." -ForegroundColor Cyan
 $androidBanksDir = Join-Path $androidDir "app\src\main\assets\banks"
-$sourceBanksGlob = Join-Path $root "assets\banks\*.sgig"
+$sourceBanksDir = Join-Path $root "assets\banks"
 New-Item -ItemType Directory -Force -Path $androidBanksDir | Out-Null
-if ((Get-ChildItem $androidBanksDir -Filter *.sgig -ErrorAction SilentlyContinue).Count -lt 342) {
-    Copy-Item $sourceBanksGlob $androidBanksDir -Force
-}
+robocopy $sourceBanksDir $androidBanksDir *.sgig /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+if ($LASTEXITCODE -ge 8) { throw "robocopy .sgig banks failed" }
 
 Write-Host "4/4 Building Signed Release APK..." -ForegroundColor Cyan
 Push-Location $androidDir
