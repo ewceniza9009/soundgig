@@ -1,0 +1,179 @@
+// SoundGig Studio — v1 wire/interchange contract.
+//
+// This is a Protocol Buffers (proto3) schema. It describes data only; it does
+// not change the running app and adds no build dependency by itself. Future
+// native Tauri/JNI/FFI code can generate Rust, Kotlin, or JS types from it
+// with `protoc` + language plugins (e.g. prost, protoc-gen-kotlinpb).
+//
+// Status: schema-only contract for the v2.3.1 maintenance line.
+// Compatibility rule: inside v1, only ADD new fields with new tag numbers.
+// Never change an existing field's number or type.
+
+syntax = "proto3";
+
+package soundgig.v1;
+
+option java_package = "com.soundgig.proto";
+option java_multiple_files = true;
+
+// ---------------------------------------------------------------------------
+// Entitlement / offline licensing
+// ---------------------------------------------------------------------------
+
+enum FeatureId {
+  FEATURE_ID_UNSPECIFIED = 0;
+  COMBI_4_TIMBRE = 1;
+  SPLIT_ZONES = 2;
+  RIG_PERSISTENCE = 3;
+  WAV_RECORDER = 4;
+  MEDIA_PLAYER = 5;
+  CUSTOM_BANK_IMPORT = 6;
+}
+
+enum Tier {
+  TIER_UNSPECIFIED = 0;
+  FREE = 1;
+  TRIAL = 2;
+  STAGE_LITE = 3;
+  PRO_ALL = 4;
+}
+
+// Provider-issued, Ed25519-signed `.sglic` payload.
+// `signature` covers the serialized bytes of this message with `signature`
+// left empty. Verification is native-only; the WebView never signs or decides.
+message License {
+  string schema = 1;              // e.g. "soundgig-license-v1"
+  string license_id = 2;
+  string machine_hash = 3;        // native Machine Code / ANDROID_ID HMAC
+  Tier tier = 4;
+  repeated FeatureId features = 5;
+  int64 not_before_unix = 6;
+  int64 expiry_unix = 7;          // 0 = perpetual
+  string issuer_key_id = 8;
+  bytes signature = 9;            // Ed25519, 64 raw bytes
+  string note = 10;               // optional provider/free/friend note
+}
+
+// Resolved native entitlement after signature, binding and term checks.
+message Entitlement {
+  Tier tier = 1;
+  repeated FeatureId features = 2;
+  int64 not_before_unix = 3;
+  int64 expiry_unix = 4;          // 0 = perpetual
+  int64 monotonic_anchor_unix = 5; // native clock anchor, blocks rollback
+  bool tampered = 6;
+  string reason = 7;
+}
+
+// ---------------------------------------------------------------------------
+// Native engine state snapshot (device-switch / rig replay)
+// ---------------------------------------------------------------------------
+
+message PatchLayer {
+  string bank_id = 1;
+  string program_id = 2;
+  float volume = 3;
+  float pan = 4;
+  int32 octave = 5;
+  int32 transpose = 6;
+  uint32 velocity_low = 7;
+  uint32 velocity_high = 8;
+  uint32 key_low = 9;
+  uint32 key_high = 10;
+  bool mute = 11;
+  bool solo = 12;
+  bool sustain = 13;
+}
+
+message FxState {
+  bool reverb_bypass = 1;
+  float reverb_mix = 2;
+  bool delay_bypass = 3;
+  float delay_mix = 4;
+  bool chorus_bypass = 5;
+  float chorus_mix = 6;
+  bool phaser_bypass = 7;
+  float phaser_mix = 8;
+  bool tube_bypass = 9;
+  float tube_drive = 10;
+  float master_gain = 11;
+}
+
+message PerformanceState {
+  string scale_root = 1;
+  string scale_type = 2;
+  string velocity_curve = 3;
+  int32 transpose = 4;
+  bool scale_lock = 5;
+}
+
+message ArpeggiatorState {
+  bool enabled = 1;
+  int32 bpm = 2;
+  int32 pattern = 3;
+  repeated uint32 held_notes = 4;
+}
+
+message LooperState {
+  float volume = 1;
+  bool recording = 2;
+  bool playing = 3;
+  uint32 position_ms = 4;
+}
+
+message MediaDeckState {
+  string track_id = 1;
+  uint32 position_ms = 2;
+  bool playing = 3;
+  float gain = 4;
+}
+
+message SplitZones {
+  int32 split_key = 1;
+  string lower_bank_id = 2;
+  string upper_bank_id = 3;
+  bool enabled = 4;
+}
+
+message RecorderTapState {
+  bool attached = 1;
+  string output_path = 2;
+  uint64 frames_written = 3;
+}
+
+// One versioned snapshot; safe to persist or hand to a future native bridge.
+message EngineSnapshot {
+  uint32 schema_version = 1;
+  string current_bank_id = 2;
+  repeated PatchLayer layers = 3;
+  repeated PatchLayer one_shot_banks = 4;
+  FxState fx = 5;
+  PerformanceState performance = 6;
+  ArpeggiatorState arpeggiator = 7;
+  LooperState looper = 8;
+  MediaDeckState media_deck = 9;
+  SplitZones split = 10;
+  RecorderTapState recorder = 11;
+  double native_clock_seconds = 12; // monotonic audioCore.now() clock
+}
+
+// ---------------------------------------------------------------------------
+// Live MIDI and telemetry events
+// ---------------------------------------------------------------------------
+
+message MidiEvent {
+  uint64 timestamp_us = 1;       // monotonic native clock
+  string port_id = 2;
+  uint32 status = 3;             // includes running status
+  uint32 channel = 4;
+  bytes data = 5;
+}
+
+message TelemetrySnapshot {
+  double native_clock_seconds = 1;
+  uint32 audio_frames = 2;
+  float cpu_load = 3;
+  uint64 rt_allocations = 4;     // must stay 0 in the RT path
+  uint64 deferred_drops = 5;
+  string device_id = 6;
+}

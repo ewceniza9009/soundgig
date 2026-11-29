@@ -3,11 +3,11 @@
 > **The self-contained live keys workstation for Windows and Android — one offline app, one proven-reliable engine, an entire rig ready on downbeat.**
 > _Native Rust audio from the USB MIDI wire to the speaker: 342 lossless `.sgig` banks, a hybrid synthesizer, combis, splits, FX, grooves, looper and recording — with zero JavaScript audio DSP in native mode and an automated audit proving the real-time threads never allocate._
 
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.1)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.1)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.3.0](https://img.shields.io/badge/Version-v2.3.0-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0)
+[![Version: v2.3.1](https://img.shields.io/badge/Version-v2.3.1-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.1)
 
 ---
 
@@ -38,19 +38,36 @@ We optimize for, in order:
 
 ---
 
-## 🚀 Official Production Downloads (`v2.3.0`)
+## 🚀 Official Production Downloads (`v2.3.1`)
 
 | Package / Distribution | Target Platform | Architecture | Notes | Download |
 | :--- | :--- | :---: | :--- | :---: |
-| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + all 342 lossless `.sgig` banks (extract & double-click) | [⬇️ v2.3.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.3.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0) |
-| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later) | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI + Oboe AAudio + all 342 lossless `.sgig` banks | [⬇️ v2.3.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.0) |
+| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + all 342 lossless `.sgig` banks (extract & double-click) | [⬇️ v2.3.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.1) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.3.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.1) |
+| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later) | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI + Oboe AAudio + all 342 lossless `.sgig` banks | [⬇️ v2.3.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.1) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 342 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
 ---
 
-## 🆕 What's New in `v2.3.0`
+## 🆕 What's New in `v2.3.1`
+
+Maintenance/bugfix release on top of `v2.3.0`. No new instruments, FX, or licensing changes.
+
+### 🎹 Playability & Timing
+- **Arpeggiator keeps held notes** — Starting or restarting the arpeggiator no longer clears the keys you are holding; releasing the keys still stops it cleanly.
+- **Monotonic native audio clock** — Arpeggio scheduling and native note-on/off timings now use `audioCore.now()` (`performance.now()` in native mode) instead of `AudioContext.currentTime`, avoiding backwards clock jumps, missed steps, or silence when Web Audio is suspended. Covered by a new Vitest regression test.
+
+### 📦 Android Build & Release CI
+- **Reliable `.sgig` bank sync** — Android builds now copy all current `.sgig` banks with `robocopy` instead of relying on a hard-coded 342-file count, so new or updated banks always reach the APK.
+- **Release workflow SDK setup** — Android SDK/NDK packages are passed to `setup-android@v3` as a single-line string, fixing multi-line YAML input handling in the release workflow.
+
+### 🧩 Developer Contracts
+- Added a versioned Protocol Buffers schema at [`proto/soundgig/v1/soundgig.proto`](proto/soundgig/v1/soundgig.proto) describing entitlement, engine snapshots, MIDI events, and telemetry as a language-neutral interchange contract. It is schema-only; no runtime dependency or app behavior change.
+
+> **Android update note:** `v2.3.1` is signed with a new provider release keystore. If you installed the debug-signed `v2.3.0` APK, uninstall it before installing `v2.3.1`.
+
+## 🆕 What's New in `v2.3.0` (previous release)
 
 A major production-hardening release across the native Rust DSP core, Windows Tauri host, Android Oboe runtime, and Studio UI:
 
