@@ -207,7 +207,7 @@ impl std::error::Error for SgigError {
     }
 }
 
-/// Validate a sample rate against the single SoundGig engine/bank policy (`8,000..=384,000 Hz`).
+/// Validate a sample rate against the single SoundGig engine/bank policy (`4,000..=384,000 Hz`).
 pub fn validate_sample_rate(sample_rate: u32, path: &Path, sample: &str) -> Result<u32, SgigError> {
     if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&sample_rate) {
         return Err(SgigError::UnsupportedSampleRate {
