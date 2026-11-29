@@ -4571,6 +4571,8 @@ export class MultiLayerEngine {
       m1_bottle_bell: "vibraphone",
       m1_kalimba: "kalimba",
       kalimba: "kalimba",
+      juno_kalimba_lofi: "kalimba",
+      x5d_east_africa: "kalimba",
       m1_12string: "acoustic_guitar_steel",
       m1_koto: "harpsichord",
       m1_bell_ring: "vibraphone",
