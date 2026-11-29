@@ -16,37 +16,37 @@ import { HD_SOUNDBANKS } from "../audio/soundbanks.js";
 const M1_INST = {
   ooh_ahh: "choir_aahs",
   choir: "choir_aahs",
-  universe: "roland_sc55_warm_pad",
+  universe: "string_ensemble_1",
   piano16: "acoustic_grand_piano",
   brass1: "brass_section",
   guitar1: "acoustic_guitar_steel",
-  bottle_bell: "x5d_ice_bells",
-  fretless: "sc55_fretless_bass",
+  bottle_bell: "vibraphone",
+  fretless: "acoustic_bass",
   symphonic: "string_ensemble_1",
   strings: "string_ensemble_1",
-  pan_flute: "roland_u20_shakuhachi",
-  drums1: "real_drum_kit",
+  pan_flute: "flute",
+  drums1: "synth_bass_1",
   epiano: "electric_piano_2",
   trumpet: "trumpet",
-  nimbus: "roland_space_voice",
+  nimbus: "string_ensemble_1",
   dist_guitar: "distortion_guitar",
   vibes: "vibraphone",
-  pick_bass: "roland_sc55_finger_bass",
+  pick_bass: "slap_bass_1",
   flute: "flute",
-  dream_pad: "roland_sc55_warm_pad",
+  dream_pad: "string_ensemble_1",
   magic_piano: "acoustic_grand_piano",
-  string12: "x5d_12_string",
+  string12: "acoustic_guitar_steel",
   kalimba: "kalimba",
   abass: "acoustic_bass",
-  koto: "x5d_warm_koto",
-  bell_ring: "x5d_lunar_bells",
+  koto: "harpsichord",
+  bell_ring: "vibraphone",
   synth_bass1: "synth_bass_1",
-  slapbass: "slap_bass_1",
-  solo_synth: "x5d_analog_king",
-  organ2: "korg_techno_organ",
-  magician: "roland_d50_fantasia",
+  slapbass: "synth_bass_1",
+  solo_synth: "brass_section",
+  organ2: "drawbar_organ",
+  magician: "string_ensemble_1",
   lore: "alto_sax",
-  freshair: "abletunes_fm_piano",
+  freshair: "electric_piano_1",
 };
 
 // Mirror of applyTritonProgram(): trait of a genuine VA oscillator program
@@ -124,20 +124,12 @@ export function resolvePcmByProgram(prog) {
   if (prog.id === "A036") return "acoustic_grand_piano";
   if (name.includes("distortion") || name.includes("*dist") || prog.id === "A042") return "distortion_guitar";
   if (name.includes("feedback") || name.includes("overdrive") || prog.id === "A037") return "overdriven_guitar";
-  if (name.includes("12-str") || name.includes("12 str") || name.includes("12str")) return "x5d_12_string";
   if (name.includes("nylon") || (isGuitar && cat.includes("acoustic")) || prog.id === "B007") return "acoustic_guitar_nylon";
   if (isGuitar) return "electric_guitar_clean";
-  if (isBass || cat.includes("bass")) {
-    if (name.includes("fretless")) return "sc55_fretless_bass";
-    if (name.includes("slap")) return "slap_bass_1";
-    if (name.includes("acoustic") || name.includes("upright") || name.includes("double")) return "acoustic_bass";
-    if (name.includes("finger") || name.includes("pick")) return "roland_sc55_finger_bass";
-    return "synth_bass_1";
-  }
+  if (isBass || cat.includes("bass")) return "synth_bass_1";
 
   // Trombone & Brass
   if (name.includes("trombone") || prog.id === "A030") return "trombone";
-  if (name.includes("muted") && name.includes("trumpet")) return "muted_trumpet";
   if (name.includes("trumpet")) return "trumpet";
   if (cat.includes("brass") || name.includes("brass") || name.includes("horn")) return "brass_section";
 
@@ -180,14 +172,8 @@ export function resolvePcmByProgram(prog) {
   if (cat.includes("choir") || cat.includes("vocal") || name.includes("choir") || name.includes("voice") || name.includes("vox") || name.includes("ooh") || name.includes("ahh")) return "choir_aahs";
   if (cat.includes("strings") || cat.includes("pad") || name.includes("chair of light") || prog.id === "A000") return "string_ensemble_1";
 
-  // Miscellaneous & World / Ethnic / Mallets
+  // Miscellaneous
   if (name.includes("kalimba") || cat.includes("kalimba") || name.includes("mbira")) return "kalimba";
-  if (name.includes("koto")) return "x5d_warm_koto";
-  if (name.includes("sitar")) return "jns_sitar";
-  if (name.includes("accord")) return "x5d_accordeon";
-  if (name.includes("pizz")) return "x5d_pizzo";
-  if (name.includes("steel drum")) return "steel_drums";
-  if (name.includes("harpsichord")) return "harpsichord";
   if (cat.includes("percussion") || cat.includes("drum")) return "tr808_kit";
   return "acoustic_grand_piano";
 }

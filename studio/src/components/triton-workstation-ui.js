@@ -1784,7 +1784,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "bottle_bell") {
       // ★ 05 Bottle Bell: Blowing over glass bottle chime
-      multiLayerEngine.setSingleInstrument("x5d_ice_bells");
+      multiLayerEngine.setSingleInstrument("vibraphone");
       if (fx) {
         fx.delay.setBypass(false);
         fx.delay.setMix(0.28);
@@ -1796,7 +1796,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "fretless") {
       // ★ 06 Fretless: Singing fretless bass with expressive chorus mwah
-      multiLayerEngine.setSingleInstrument("sc55_fretless_bass");
+      multiLayerEngine.setSingleInstrument("acoustic_bass");
       if (fx) {
         fx.chorus.setBypass(false);
         fx.chorus.setMix(0.42);
@@ -1820,7 +1820,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "pan_flute") {
       // ★ 08 Pan Flute: Breathy Andean pan pipes with echo
-      multiLayerEngine.setSingleInstrument("roland_u20_shakuhachi");
+      multiLayerEngine.setSingleInstrument("flute");
       if (fx) {
         fx.delay.setBypass(false);
         fx.delay.setMix(0.30);
@@ -1833,7 +1833,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "drums1") {
       // ★ 09 Drums #1: 16-bit gated drum kit
-      multiLayerEngine.setSingleInstrument("real_drum_kit");
+      multiLayerEngine.setSingleInstrument("synth_bass_1");
       if (fx) {
         fx.reverb.setBypass(false);
         fx.reverb.setMix(0.15);
@@ -1861,7 +1861,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "nimbus") {
       // ★ 13 Nimbus: Deep celestial cloud pad with shimmer
-      multiLayerEngine.setSingleInstrument("roland_space_voice");
+      multiLayerEngine.setSingleInstrument("string_ensemble_1");
       if (fx) {
         fx.phaser.setBypass(false);
         fx.phaser.setMix(0.35);
@@ -1898,7 +1898,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "pick_bass") {
       // ★ 16 Pick Bass: Punchy rock picked electric bass
-      multiLayerEngine.setSingleInstrument("roland_sc55_finger_bass");
+      multiLayerEngine.setSingleInstrument("slap_bass_1");
       if (fx) {
         fx.tube.setBypass(false);
         fx.tube.setDrive(0.20);
@@ -1919,7 +1919,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "dream_pad") {
       // ★ 20 Dream Pad: Lush warm analog pad with slow chorus swell
-      multiLayerEngine.setSingleInstrument("roland_sc55_warm_pad");
+      multiLayerEngine.setSingleInstrument("string_ensemble_1");
       if (fx) {
         fx.phaser.setBypass(false);
         fx.phaser.setRate(0.22);
@@ -1951,7 +1951,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "string12") {
       // ★ 24 12-String: Shimmering doubled 12-string acoustic guitar
-      multiLayerEngine.setSingleInstrument("x5d_12_string");
+      multiLayerEngine.setSingleInstrument("acoustic_guitar_steel");
       if (fx) {
         fx.chorus.setBypass(false);
         fx.chorus.setMix(0.52);
@@ -1987,7 +1987,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "koto") {
       // ★ 34 Koto Trem: Japanese plucked zither with rapid tremolo
-      multiLayerEngine.setSingleInstrument("x5d_warm_koto");
+      multiLayerEngine.setSingleInstrument("harpsichord");
       if (fx) {
         fx.tremolo.setBypass(false);
         fx.tremolo.setRate(8.0);
@@ -1999,7 +1999,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "bell_ring") {
       // ★ 35 Bell Ring: Shimmering metallic bell chime ring
-      multiLayerEngine.setSingleInstrument("x5d_lunar_bells");
+      multiLayerEngine.setSingleInstrument("vibraphone");
       if (fx) {
         fx.flanger.setBypass(false);
         fx.flanger.setMix(0.38);
@@ -2009,8 +2009,8 @@ export class TritonWorkstationUI {
         fx.reverb.setMix(0.35);
         fx.reverb.setDecay(3.5);
       }
-    } else if (mType === "synth_bass1") {
-      // ★ 36 Synth Bass 1: Punchy analog synth bass
+    } else if (mType === "synth_bass1" || mType === "slapbass") {
+      // ★ 36 Synth Bass 1 / Slap Bass: Punchy analog synth bass
       multiLayerEngine.setSingleInstrument("synth_bass_1");
       if (fx) {
         fx.tube.setBypass(true);
@@ -2020,20 +2020,9 @@ export class TritonWorkstationUI {
         fx.masterEq.setLowGain(2.5);
         fx.masterEq.setHighGain(1.0);
       }
-    } else if (mType === "slapbass") {
-      // ★ Slap Bass: Funky slapped electric bass
-      multiLayerEngine.setSingleInstrument("slap_bass_1");
-      if (fx) {
-        fx.tube.setBypass(true);
-        fx.reverb.setBypass(false);
-        fx.reverb.setMix(0.12);
-        fx.reverb.setDecay(1.0);
-        fx.masterEq.setLowGain(2.5);
-        fx.masterEq.setHighGain(1.5);
-      }
     } else if (mType === "solo_synth") {
       // ★ 38 Solo Synth: Singing analog lead synth with delay
-      multiLayerEngine.setSingleInstrument("x5d_analog_king");
+      multiLayerEngine.setSingleInstrument("brass_section");
       if (fx) {
         fx.delay.setBypass(false);
         fx.delay.setMix(0.28);
@@ -2045,7 +2034,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "organ2") {
       // ★ 39 Pop (Organ 2): Robin S "Show Me Love" Organ Bass
-      multiLayerEngine.setSingleInstrument("korg_techno_organ");
+      multiLayerEngine.setSingleInstrument("drawbar_organ");
       if (fx) {
         fx.tube.setBypass(false);
         fx.tube.setDrive(0.22);
