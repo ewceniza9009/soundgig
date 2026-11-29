@@ -1641,7 +1641,24 @@ export class GroovePlayerUI {
         }
         break;
       case "fx_heartbeat":
-        this.toggleRealSample("fx_heartbeat_r", 60, 124, 1.35);
+        if (this._isNative()) {
+          // sf_fx_heartbeat_r is 32 Hz sub-bass (inaudible on mobile speakers);
+          // play a realistic 2-beat "LUB-DUB" pitched into audible low-end + warm taiko body.
+          const pulse = (offsetMs) => {
+            setTimeout(() => {
+              window.rustBridge.playBankNote("fx_heartbeat_r", 74, 127, 1.8);
+              window.rustBridge.playBankNote("taiko_drum", 40, 108, 0.95);
+            }, offsetMs);
+            setTimeout(() => {
+              window.rustBridge.playBankNote("fx_heartbeat_r", 71, 124, 1.55);
+              window.rustBridge.playBankNote("taiko_drum", 38, 92, 0.78);
+            }, offsetMs + 220);
+          };
+          pulse(0);
+          pulse(880);
+        } else {
+          this.toggleRealSample("fx_heartbeat_r", 72, 124, 1.5);
+        }
         break;
       case "fx_sonar":
         this.toggleRealSample("fx_sonar_r", 60, 120, 1.3);
