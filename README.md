@@ -22,13 +22,14 @@ What it gives you:
 1. **Sounds that are there when you are.** 342 lossless `.sgig` banks and entitlement live locally in packaged builds, so the core rig is available without an online service.
 2. **A core made for steady playing.** The native engine is built around bounded, pre-allocated paths for synthesis, samples, effects, MIDI, and recording. Automated allocator audits are documented in [RT audit](docs/rt-audit.md).
 3. **One familiar rig on the machines you carry.** The same engine and bank format are used on Windows 10/11 (WASAPI) and Android 8+ ARM64 devices (Oboe AAudio), with native USB/OTG MIDI where supported.
-4. **A workstation that keeps the performance in view.** Sounds, rigs, layers, master volume, recording, and note recovery stay in one interface instead of being scattered across separate tools.
-5. **Room to make the part your own.** VA synth, 4-timbre combis, splits, FX, grooves, drum pads, drone, looper, chord matrix, WAV recording, and an 88-key multitouch keyboard give you ways to shape the sound without leaving the app.
-6. **Recovery when the set needs it.** Panic and note-release controls are built into the performance surface, and recording is designed to continue across supported output-device changes.
+4. **The controls you reach for stay close.** Sounds, rigs, layers, master volume, recording, Panic, and note release live in one workstation instead of being scattered across separate tools.
+5. **More depth when you want it.** Synth, combis, splits, FX, grooves, drone, looper, chord matrix, and recording give you room to grow without leaving the app. We are continuing to improve how you find and move between these tools, so the app can feel smaller than its feature list.
 
-**Why it matters:** the value is not just the number of features. It is the feeling of having your rig already set up — the sounds you reach for, the controls where you expect them, and fewer things between you and the next downbeat. Implementation details and test evidence live in [perf baseline](docs/perf-baseline.md), [RT audit](docs/rt-audit.md), [audio-path matrix](docs/audio-path-matrix.md), and [accessibility audit](docs/accessibility-audit.md).
+**Why it matters:** there is a lot under the hood, but you do not have to think about all of it while playing. The aim is that the sounds you reach for are there, the controls feel familiar, and fewer things stand between you and the next downbeat. Implementation details and test evidence live in [perf baseline](docs/perf-baseline.md), [RT audit](docs/rt-audit.md), [audio-path matrix](docs/audio-path-matrix.md), and [accessibility audit](docs/accessibility-audit.md).
 
-### What That Looks Like in Practice:
+### A Closer Look
+
+The details below are there when you want them — you do not need to read the whole catalog to start playing.
 
 - ⚡ **Native Rust Audio in Packaged Builds** — Windows and Android native builds route note synthesis, instrument samples, and supported DSP through `soundgig-core`. Browser-only builds use the Web Audio fallback; native-mode UI and control logic still run in JavaScript.
 - 🎹 **342 Lossless 16-Bit `.sgig` Sample Banks** — Multi-velocity Concert Grand, Abletunes FM DX7 & Studio Upright pianos, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, 16 Drum Kits (RX7, TR-909, MTH), Genuine Saxophones, Choirs, Brass, Strings, EDM leads, and Studio SFX.
