@@ -38,4 +38,17 @@ describe("MediaPlayerEngine", () => {
     expect(player.playlist.map((t) => t.id)).toEqual(["c", "a"]);
     expect(player.currentIndex).toBe(1);
   });
+
+  it("defaults the media deck to a boosted gain and clamps user values", () => {
+    expect(player.volume).toBeGreaterThan(1);
+
+    player.setVolume(5);
+    expect(player.volume).toBeLessThanOrEqual(2);
+
+    player.setVolume(-1);
+    expect(player.volume).toBe(0);
+
+    player.setVolume(1.5);
+    expect(player.volume).toBeCloseTo(1.5);
+  });
 });

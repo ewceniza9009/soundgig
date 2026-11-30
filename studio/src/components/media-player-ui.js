@@ -149,8 +149,8 @@ export class MediaPlayerUI {
                   </select>
                   <div class="media-vol-wrap">
                     <span class="media-vol-icon">${SVG_VOLUME}</span>
-                    <input type="range" class="media-volume" id="media-volume" min="0" max="100" value="100" title="Volume" />
-                    <span class="media-vol-text" id="media-vol-text">100%</span>
+                    <input type="range" class="media-volume" id="media-volume" min="0" max="200" value="175" title="Media deck volume (175% default boost, 200% max)" />
+                    <span class="media-vol-text" id="media-vol-text">175%</span>
                   </div>
                 </div>
               </div>
@@ -189,6 +189,7 @@ export class MediaPlayerUI {
     this.meterR = this.container.querySelector("#media-meter-r");
 
     this._bind();
+    this._syncVolumeControl();
     this._drawStaticWave();
     // Event-driven rAF: render initial time readout once and only spin rAF while playing.
     if (this._raf) {
@@ -407,6 +408,7 @@ export class MediaPlayerUI {
     if (!this.els) return;
     this.renderPlaylist();
     this._renderNowPlaying();
+    this._syncVolumeControl();
     this._drawStaticWave();
     this._syncTimeReadout();
     this._updatePlayButtonState();
@@ -459,6 +461,18 @@ export class MediaPlayerUI {
         this._lastTimeTotal = "0:00";
         timeTotal.textContent = "0:00";
       }
+    }
+  }
+
+  _syncVolumeControl() {
+    if (!this.els) return;
+    const pct = Math.round((mediaPlayer.volume || 0) * 100);
+    const text = `${pct}%`;
+    if (this.els.volume && Number(this.els.volume.value) !== pct) {
+      this.els.volume.value = String(pct);
+    }
+    if (this.els.volText && this.els.volText.textContent !== text) {
+      this.els.volText.textContent = text;
     }
   }
 
