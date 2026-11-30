@@ -61,8 +61,27 @@ powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
 
 Report the exact commands and results. "Tests passed" means the applicable gates above, not a local subset.
 
-## Working style
+## Working protocol — inherited habits
 
-- Small, evidence-first, sequential changes. One concern per PR; link gate results and test names in the PR.
-- Preserve existing behavior unless the owner asked for a change; add a regression test for every bug fix.
-- When the owner reports an audio symptom, capture control-plane state and reproduce before touching DSP.
+Apply these habits on every task, including small fixes. They mirror section 10 of `docs/LLM_PROJECT_GUIDE.md`.
+
+1. **Orient before editing.** Read `docs/LLM_PROJECT_GUIDE.md`, this file, the controlling plan when present, and the relevant docs; then check `git status` and the six version sources before touching code.
+2. **Evidence before code.** For audio symptoms, reproduce and capture state first (patch identity, metadata, FX chip state, FX OFF/RESET/RECALL/PANIC results, device/Oboe log, APK hash). Instrument control-plane boundaries only — never add per-sample logging or allocation to the render path.
+3. **Classify the change.** RT/DSP/FFI, control-plane/state sync, UI/accessibility, or docs/release — then apply that class's rules.
+4. **Small, single-concern changes.** One concern per PR; add a regression test with every bug fix and name the test in the PR; preserve existing behavior unless explicitly asked; no unrelated cleanup or refactors.
+5. **Verify with exact gates, then report them.** Run the applicable commands above and report exact commands and results. Never claim success from a subset or from memory.
+6. **Respect hard guardrails.** No gain mapping / shared 2.2 gain, limiter, or soft-clip changes; no RT allocation, locks, or logging; no secrets printed, committed, or uploaded; `untracked/` stays local; no version bumps or asset publishing without explicit request.
+7. **Tool discipline.** Prefer dedicated tools over shell; parallelize independent reads; background long builds and wait for completion instead of polling; verify after every action with a fresh read, status, or snapshot instead of assuming success.
+8. **Honest communication.** Flag blocked work, state assumptions, ask when ambiguous, and never claim completion before verification.
+
+## Workflow — end-to-end order of operations
+
+Follow this sequence for every task; it mirrors the working protocol in `docs/LLM_PROJECT_GUIDE.md` §10.
+
+1. **Orient.** Read `docs/LLM_PROJECT_GUIDE.md`, this file, the controlling plan when present, and the docs for the touched area. Check `git status` and the six version sources.
+2. **Classify and confirm rules.** Decide RT/DSP/FFI vs control-plane vs UI/accessibility vs docs/release; restate the hard rules that apply before writing code.
+3. **Plan the smallest correct change.** For bug fixes: identify the reproduction and the regression test first. For audio symptoms: run the evidence protocol (A/B matrix, control-plane instrumentation) before proposing code.
+4. **Implement.** One concern only. Add or update the regression test alongside the fix. Keep `untracked/` and secrets out of the change.
+5. **Verify.** Run the applicable gates above exactly; use `build-windows.ps1` when release-relevant and clean-clone reproduction when local state could be hiding a problem.
+6. **Report.** PR description states what changed, why, the evidence, and remaining risks, and names the tests run with their results.
+7. **Close the loop.** If project facts changed, update `docs/LLM_PROJECT_GUIDE.md`, the controlling plan, and the local `untracked/INDEX.md` in the same effort — the knowledge base must never go stale.

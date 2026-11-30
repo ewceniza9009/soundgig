@@ -254,9 +254,64 @@ If `untracked/` is missing, use this guide plus committed docs and say so; do no
 7. **Tool discipline.** Prefer dedicated tools over shell; parallelize independent reads; background long builds and wait for completion instead of polling; verify after every action.
 8. **Honest communication.** Flag blocked work, state assumptions, ask when ambiguous, and never claim completion before verification.
 
+### End-to-end workflow
+
+This is the order of operations behind those habits; `AGENTS.md` mirrors it.
+
+1. **Orient** — read this guide, the auto-loaded entry file, the controlling plan when present, and the docs for the touched area; check `git status` and the six version sources.
+2. **Classify and confirm rules** — decide RT/DSP/FFI vs control-plane vs UI/accessibility vs docs/release; restate the hard rules that apply before writing code.
+3. **Plan the smallest correct change** — bug fixes start from a reproduction and a regression test; audio symptoms start from the evidence protocol (A/B matrix, control-plane instrumentation).
+4. **Implement** — one concern only; add or update the regression test alongside the fix; keep `untracked/` and secrets out of the change.
+5. **Verify** — run the applicable gates exactly; use `build-windows.ps1` when release-relevant and clean-clone reproduction when local state could be hiding a problem.
+6. **Report** — state what changed, why, the evidence, remaining risks, and the exact tests run with results.
+7. **Close the loop** — if project facts changed, update this guide, the controlling plan, and the local `untracked/INDEX.md` in the same effort; the knowledge base must never go stale.
+
 ---
 
-## 11. Quick file reference
+## 11. Code-level details and gotchas
+
+Facts below were verified directly in source. Line numbers are approximate anchors, not contracts.
+
+### Android bridge contract (`MainActivity.kt`)
+
+- WebView content is trusted only from `https://appassets.androidplatform.net/assets/studio/`; `..`, `\`, and NUL in URLs are rejected.
+- Every bridge call must pass: trusted origin **and** bridge active **and** command in `ALLOWED_COMMANDS` (27 commands) **and** args size cap.
+- Payload caps: patch JSON `262_144` chars, bridge args `+1_024`, FX JSON `65_536`, instrument name `128`. `clampFinite()` mirrors the Rust `finite_clamp` rule (non-finite → fallback).
+- Patch loads run on a single-thread `ioExec` with latest-wins coalescing (`pendingPatchJson`); FX sync is a separate direct JNI path with no shared transaction.
+- Entitlement features gate patch capabilities: `Combi4Timbre` for >1 layer, `SplitZones` for split bounds, `CustomBankImport` for custom instruments.
+- **Asymmetry to remember:** the JS allow-list includes `sg_set_performance` and `sg_recorder_toggle`, but Android's `ALLOWED_COMMANDS` does not. Verify before relying on either command on Android.
+
+### JS↔native command surface (`studio/src/audio/rust-native-bridge.js`)
+
+- `ALLOWED_NATIVE_COMMANDS` gates every `_invoke()`; unknown commands are blocked with a console warning and return `null`. Bridge exceptions are swallowed — callers cannot assume success.
+- `sg_sync_patch` (≈ line 549) sends patch name + layers only; `sg_sync_fx` (≈ line 734) is separate; devices/telemetry use `sg_list_devices`, `sg_set_audio_device`, `sg_set_midi_device`, `sg_telemetry`.
+
+### CI shape (`.github/workflows/ci.yml`)
+
+- Triggers: push to `main` and all pull requests.
+- Jobs: Studio JS tests + Vite build (Node 22); Rust fmt/clippy/tests for `soundgig-core`, `soundgig-ffi`, `soundgig-packer` on Ubuntu; a security job (npm audit high, RustSec audit, `Cargo.lock` must be tracked, forbids keystores/`untracked/` in the git index and private-key text outside `SECURITY.md`/the workflow itself); and a Windows full-workspace job that builds `studio` first, then fmt/clippy/tests.
+- `release-windows.yml` triggers on `v*` tags and `workflow_dispatch`; it always runs a companion Android APK job, so tagging runs Android CI even for a Windows-only release. `nightly.yml` exists for scheduled heavy runs.
+
+### Studio test inventory (`studio/tests/`, 19 files)
+
+| Group | Tests |
+|---|---|
+| FX / patch state | `fx-rack-snapshot`, `fx-preset-switch-cleanup`, `fx-patch-memory`, `fx-patch-memory-ui` |
+| Regression fixes | `demo-visual-timer-cleanup`, `master-volume`, `looper-sustain-and-replay`, `arpeggiator` |
+| Engines | `media-player-engine`, `groove-sfx-native`, `rust-native-bridge` |
+| Security / licensing | `security-csp-xss`, `licensing-security` |
+| Docs / consistency / structure | `docs-and-version-consistency`, `version`, `branding-migration`, `no-orphaned-modules` |
+| Accessibility / performance | `a11y-shortcuts-dedup`, `pf1-hud-perf` |
+
+### Crate module map
+
+- `soundgig-core/src`: `engine.rs`, `voice.rs`, `dsp.rs`, `sgig.rs`, `arpeggiator.rs`, `looper.rs`, `tonic_drone.rs`, `performance.rs`, `recorder.rs`, `lib.rs`.
+- `soundgig-host/src`: `audio_io.rs`, `midi_io.rs`, `bank_cache.rs`, `media_decode.rs`, `triton_db.rs`, `settings.rs`, `licensing.rs`, `lib.rs`.
+- `soundgig-tauri/src`: `main.rs`, `licensing.rs`. `soundgig-desktop/src`: `main.rs`, `chord_banks.rs`, `demo_db.rs`, `ui_widgets.rs`. `soundgig-packer/src`: `main.rs`.
+
+---
+
+## 12. Quick file reference
 
 | Need | File |
 |---|---|
