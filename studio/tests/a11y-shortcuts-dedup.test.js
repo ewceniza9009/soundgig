@@ -406,6 +406,49 @@ describe("A-1: VirtualKeyboardUI & GigHudUI static ARIA and keyboard coverage gu
     expect(hudSrc).toContain('if (e.key === "Escape")');
   });
 
+  it("keeps Triton sound selection keyboard-operable and announces selected sounds and panic", () => {
+    const tritonSrc = fs.readFileSync(
+      path.join(STUDIO_ROOT, "src/components/triton-workstation-ui.js"),
+      "utf8",
+    );
+    const keyboardSrc = fs.readFileSync(
+      path.join(STUDIO_ROOT, "src/components/virtual-keyboard.js"),
+      "utf8",
+    );
+
+    expect(tritonSrc).toContain('document.createElement("button")');
+    expect(tritonSrc).toContain('type="button" class="triton-prog-cell');
+    expect(tritonSrc).toContain(
+      'tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}"',
+    );
+    expect(tritonSrc).toContain(
+      'candidate.setAttribute("tabindex", candidate === cell ? "0" : "-1")',
+    );
+    expect(tritonSrc).toContain('case "ArrowLeft":');
+    expect(tritonSrc).toContain('case "ArrowRight":');
+    expect(tritonSrc).toContain('case "ArrowUp":');
+    expect(tritonSrc).toContain('case "ArrowDown":');
+    expect(tritonSrc).toContain('case "Home":');
+    expect(tritonSrc).toContain('case "End":');
+    expect(tritonSrc).toContain('if (e.key === "Enter")');
+    expect(tritonSrc).toContain('if (e.key === " ")');
+    expect(tritonSrc).toContain("if (!e.repeat) cell.click()");
+    expect(tritonSrc).toContain("this._pendingSpaceProgramCell = cell");
+    expect(tritonSrc).toContain("programs[0]?.id");
+    expect(tritonSrc).toContain('setAttribute("aria-pressed", isActive ? "true" : "false")');
+    expect(tritonSrc).toContain("announceStatus(`Sound selected: ${prog.name}`)");
+    const tritonCss = fs.readFileSync(
+      path.join(STUDIO_ROOT, "src/css/triton.css"),
+      "utf8",
+    );
+    expect(tritonCss).toContain(".triton-prog-cell:focus-visible");
+    expect(tritonCss).toContain("grid-auto-rows: 48px");
+    const panicCallback = keyboardSrc.match(
+      /multiLayerEngine\.onPanicCallback = \(\) => \{([\s\S]*?)\n    \};/,
+    );
+    expect(panicCallback?.[1]).toContain('announceStatus("All notes released")');
+  });
+
   it("confirms A-2 accessibility audit report exists with required sections", () => {
     const auditPath = path.join(REPO_ROOT, "docs/accessibility-audit.md");
     expect(fs.existsSync(auditPath)).toBe(true);

@@ -1,14 +1,18 @@
 # SoundGig Studio — Architecture & Signal-Flow Map
 
-SoundGig Studio pairs a unified live-workstation UI with a single zero-allocation native Rust audio, `.sgig` sample, DSP, and hardware MIDI core across **Windows (Tauri v2 + WASAPI)** and **Android (WebView + Google Oboe AAudio)**.
+Packaged Windows and Android builds pair the workstation UI with the native
+Rust audio engine and platform-specific MIDI/output hosts. Browser-only mode
+uses the Web Audio fallback and does not run the audio engine in Rust. See the
+[audio-path matrix](./audio-path-matrix.md) for synthesis, samples, effects,
+MIDI, and output by platform.
 
 ---
 
-## 1. End-to-End Signal Flow
+## 1. Native Packaged-Build Signal Flow
 
 ```text
 +--------------------------------------------------------------------------------------+
-|                        STUDIO WORKSTATION UI (Vite ES6 + CSS3)                       |
+|             STUDIO WORKSTATION UI (Vite ES6 + CSS3; JavaScript controls)              |
 |  Gig HUD | MAIN (Triton) | STAGE (4-Timbre) | SPLIT | FX | CHORDS | GROOVES | DEMO   |
 |         88-Key Multi-Touch Keyboard + Kaoss X/Y + Pitch/Mod Wheels + Media Deck      |
 +------------------------------------------+-------------------------------------------+
@@ -29,7 +33,7 @@ SoundGig Studio pairs a unified live-workstation UI with a single zero-allocatio
 |  Android (`crates/soundgig-ffi` + `android/app/src/main/cpp/oboe_engine.cpp`):       |
 |    - 38-symbol C-ABI (`libsoundgig_ffi.so`), `MAX_SUPPORTED_FRAMES = 16_384`         |
 |    - `SoundGigOboe` (`AAudio` Exclusive, `Usage::Game`, `3x` burst on <=128 frames)  |
-|    - `MidiInputManager` -> direct JNI note dispatch (0 ms WebView overhead)          |
+|    - `MidiInputManager` -> direct JNI note dispatch to the native engine             |
 |    - Lazy on-demand `.sgig` extraction + latest-wins patch coalescing                |
 +------------------------------------------+-------------------------------------------+
                                            |
@@ -53,16 +57,22 @@ SoundGig Studio pairs a unified live-workstation UI with a single zero-allocatio
                        WASAPI Output (Windows) / Oboe AAudio (Android)
 ```
 
+Browser-only mode instead routes Web Audio PCM/synth nodes and the JavaScript
+effects rack to `AudioContext.destination`; Web MIDI is available where the
+browser supports it and permission is granted. The optional Android output
+bridge is a separate Web Audio proof of concept, not the normal native Rust
+output path.
+
 ---
 
 ## 2. Thread & Ownership Model
 
 | Thread / Execution Context | Owner | Responsibilities | Synchronization & RT Rules |
 |---|---|---|---|
-| **UI / WebView Main Thread** | Vite ES6 (`studio/src/`) | DOM rendering, event-driven HUD updates, keyboard/touch input, preset browsing | Zero JS audio DSP in native mode; cached DOM refs & diffed `textContent` updates (see [perf-baseline.md](./perf-baseline.md)). |
+| **UI / WebView Main Thread** | Vite ES6 (`studio/src/`) | DOM rendering, event-driven HUD updates, keyboard/touch input, preset browsing, and native control dispatch | Native packaged builds bypass JS note synthesis; browser-only builds use Web Audio. Cached DOM refs and diffed updates are checked by the PF-1 Vitest invariants (see [perf-baseline.md](./perf-baseline.md)). |
 | **Native Control / IPC Thread(s)** | Tauri command pool (Windows) / `ioExec` & `sfxExec` (Android) | Patch & FX JSON validation, `.sgig` bank loading, media file decoding, telemetry polling | Pushes `EngineCommand` into `rtrb` SPSC ring; reclaims retired heap objects off-RT via `EngineHandle::drain_garbage()`. |
 | **WASAPI Host Thread** (`soundgig-wasapi-host`) | `AudioHostClient` (`soundgig-tauri`) | Owns `!Send` `cpal::Stream`; handles device teardown & reopen | Receives `AudioHostCmd::Start` over `mpsc`; never touches UI locks; `EngineSnapshot::restore()` replays state onto the new `EngineHandle`. |
-| **Real-Time Audio Callback Thread** | `cpal` WASAPI callback (Windows) / Oboe `onAudioReady` (Android) | Executes `Engine::render(&mut out)` / `soundgig_engine_render` | **Zero heap allocations, zero deallocations, zero blocking locks, zero syscalls.** Retired `Box<PatchState>`, `Arc<LoadedBank>`, `Arc<Vec<i16>>`, `Arc<Vec<f32>>`, and `WavRecorderTap` handles are pushed to `DeferredDrop` and freed off-RT. |
+| **Real-Time Audio Callback Thread** | `cpal` WASAPI callback (Windows) / Oboe `onAudioReady` (Android) | Executes `Engine::render(&mut out)` / `soundgig_engine_render` | The allocation audit asserts zero heap activity for its covered render workloads. Deferred-drop handling keeps retired owners off the RT path; see [rt-audit.md](./rt-audit.md) for audited cases and limits. |
 | **Hardware MIDI Callback Thread** | `midir` callback (`soundgig-host`) / `MidiInputManager` (Android) | Parses Running Status byte streams and dispatches note/CC/aftertouch/PC events | Dedicated SPSC MIDI ring + lock-free `[AtomicU16; 128]` CC table; zero mutexes, zero `Arc` drops, zero `drain_garbage()` on callback thread. |
 | **WAV Writer Thread** (`soundgig-wav-writer`) | `WavRecordingSession` (`soundgig-core`) | Drains `rtrb::Consumer<f32>` to 16-bit stereo PCM WAV on disk | Supports deterministic `reattach_tap()` + `wait_for_reattach()` acknowledgement across audio device switches with zero sample loss. |
 
@@ -79,9 +89,9 @@ SoundGig Studio pairs a unified live-workstation UI with a single zero-allocatio
 
 ---
 
-## 4. Zero-Allocation & Boundary Verification
+## 4. Allocation-Audit & Boundary Evidence
 
-- **Real-Time Allocation Audit**: Verified at **0 allocs / 0 deallocs / 0 reallocs** across render, patch remain swaps, >64 voice stealing, arpeggiator, looper, media deck, one-shots, WAV recorder reattach, and MIDI hotplug via `RtAuditAllocator` — see [rt-audit.md](./rt-audit.md).
+- **Real-Time Allocation Audit**: Test-only allocator assertions report **0 allocs / 0 deallocs / 0 reallocs** for the listed render and MIDI workloads. These tests are not measurements of physical WASAPI/Oboe callback execution or every production path; see [rt-audit.md](./rt-audit.md) for scope.
 - **C-ABI & FFI Invariants**: All 38 exported `extern "C"` symbols, pointer/length bounds, and float sanitization rules — see [ffi-invariants.md](./ffi-invariants.md).
 - **Architectural Decision Records**:
   - [ADR-001: Native Audio Ownership & Deterministic Reattach](./adr/001-native-audio-ownership.md)

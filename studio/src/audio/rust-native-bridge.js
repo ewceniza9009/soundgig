@@ -1,12 +1,12 @@
 /**
- * SoundGig Native Rust Audio & MIDI Bridge (Tauri v2)
+ * SoundGig Native Rust Audio & MIDI Bridge (Tauri v2 and Android)
  *
- * When running inside SoundGig Studio Desktop (Tauri v2), ALL audio synthesis,
+ * In native SoundGig Studio builds, audio synthesis,
  * .sgig lossless sample playback, studio DSP FX, Tonic Drone, Master WAV recording,
- * and USB hardware MIDI run 100% in native Rust (`soundgig-core` + WASAPI + `midir`).
+ * and USB hardware MIDI use the Rust core and platform-native host.
  *
- * The WebView handles UI rendering only — zero JS audio decoding, zero AudioWorklet
- * overhead, and 0ms WebView latency on USB MIDI input.
+ * The WebView handles UI rendering and control dispatch. Browser-only builds use
+ * the separate Web Audio fallback and do not enable this bridge.
  */
 
 const DRONE_NOTE_MAP = {

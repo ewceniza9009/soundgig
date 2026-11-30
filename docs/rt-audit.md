@@ -1,6 +1,9 @@
 # SoundGig Real-Time Allocation & Lock-Freedom Audit (C-7)
 
-This document records the automated real-time safety proof for SoundGig Studio's audio render thread (`soundgig-core::Engine::render`) and hardware MIDI callback hot path (`soundgig-host::midi_io`).
+This document records automated allocator assertions for selected SoundGig
+Studio real-time render and MIDI workloads. The tests instrument their guarded
+test threads; they do not execute against physical WASAPI/Oboe callbacks or
+prove that every production path is allocation-free.
 
 ## Instrumentation Design
 
@@ -30,6 +33,10 @@ Whenever the guarded thread calls `alloc`, `dealloc`, or `realloc`, lock-free `A
 - Pre-allocated `overflow_gc` spill buffer: `256` items (`Vec::with_capacity(256)`).
 - Total RT deferral headroom before the bounded-memory safety valve: `2,304` retired heap owners.
 - Safety-valve counter: `TelemetrySnapshot::rt_gc_drops` (asserted `== 0` in all RT tests).
+
+The zero-activity results apply to the sequences above, at the exercised input
+sizes and test conditions. They do not measure callback latency, lock freedom
+for every path, or behavior on Windows/Android hardware.
 
 ## Verification Commands
 

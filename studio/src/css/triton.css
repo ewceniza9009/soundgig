@@ -536,6 +536,7 @@
 }
 
 .triton-prog-cell {
+  appearance: none;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -546,6 +547,9 @@
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: var(--radius-sm);
   padding: 0 8px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
@@ -567,6 +571,22 @@
   background: linear-gradient(90deg, rgba(255, 118, 77, 0.3) 0%, rgba(26, 32, 46, 0.95) 100%) !important;
   border-color: var(--accent-amber) !important;
   box-shadow: 0 0 14px var(--accent-amber-glow), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+}
+
+.triton-prog-cell:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 1px;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .touchview-program-grid {
+    grid-auto-rows: 48px;
+  }
+
+  .triton-prog-cell {
+    height: 48px;
+    min-height: 48px;
+  }
 }
 
 .prog-bank-code {

@@ -11,6 +11,7 @@ import { synthEngine } from "../audio/synth-engine.js";
 import { audioCore } from "../audio/audio-core.js";
 import { multiLayerEngine, COMBI_PRESETS } from "../audio/multi-layer-engine.js";
 import { HD_SOUNDBANKS } from "../audio/soundbanks.js";
+import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 
 export class TritonWorkstationUI {
@@ -73,6 +74,8 @@ export class TritonWorkstationUI {
     }
 
     this.activeProg = initialProg;
+    this.focusedProgramId = initialProg.id;
+    this._pendingSpaceProgramCell = null;
     this._persistSelection();
     this.searchQuery = "";
 
@@ -156,6 +159,7 @@ export class TritonWorkstationUI {
       this.container.querySelectorAll(".triton-prog-cell").forEach(c => {
         const match = c.getAttribute("data-prog-id") === progId;
         c.classList.toggle("active", match);
+        c.setAttribute("aria-pressed", match ? "true" : "false");
       });
     }
   }
@@ -197,6 +201,7 @@ export class TritonWorkstationUI {
     if (this.container) {
       this.container.querySelectorAll(".triton-prog-cell").forEach(c => {
         c.classList.remove("active");
+        c.setAttribute("aria-pressed", "false");
       });
     }
   }
@@ -410,12 +415,12 @@ export class TritonWorkstationUI {
         ${programs
           .map(
             p => `
-          <div class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}">
+          <button type="button" class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}" tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(p.name)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
             <span class="prog-bank-code">${escapeHtml(this.activeBankId.replace("_", " "))}</span>
             <span class="prog-num">${escapeHtml(p.num)}</span>
             <span class="prog-name-label">${escapeHtml(p.name)}</span>
             <span class="prog-star">★</span>
-          </div>
+          </button>
         `
           )
           .join("")}
@@ -761,9 +766,13 @@ export class TritonWorkstationUI {
   }
 
   _createProgramCell(p, bankCode) {
-    const cell = document.createElement("div");
+    const cell = document.createElement("button");
+    cell.type = "button";
     cell.className = `triton-prog-cell${this.isGridCellActive(p) ? " active" : ""}`;
     cell.dataset.progId = p.id;
+    cell.setAttribute("tabindex", p.id === this.focusedProgramId ? "0" : "-1");
+    cell.setAttribute("aria-label", `Program ${p.num}: ${p.name}`);
+    cell.setAttribute("aria-pressed", this.isGridCellActive(p) ? "true" : "false");
 
     const codeEl = document.createElement("span");
     codeEl.className = "prog-bank-code";
@@ -786,6 +795,24 @@ export class TritonWorkstationUI {
     return cell;
   }
 
+  _setProgramGridFocus(grid, cell, shouldFocus = false) {
+    if (!grid || !cell || !grid.contains(cell)) return;
+
+    this.focusedProgramId = cell.getAttribute("data-prog-id");
+    grid.querySelectorAll(".triton-prog-cell").forEach(candidate => {
+      candidate.setAttribute("tabindex", candidate === cell ? "0" : "-1");
+    });
+    if (shouldFocus) cell.focus();
+  }
+
+  _getProgramGridColumnCount(grid) {
+    const template =
+      typeof window !== "undefined"
+        ? window.getComputedStyle?.(grid)?.gridTemplateColumns
+        : "";
+    return template ? template.trim().split(/\s+/).length : 4;
+  }
+
   /**
    * Keyed DOM reconciliation for the TouchView program grid.
    * Reuses existing cell elements by `prog.id` and only patches changed text/active state,
@@ -794,6 +821,14 @@ export class TritonWorkstationUI {
   _syncProgramGrid(programs) {
     const grid = this.container?.querySelector(".touchview-program-grid");
     if (!grid) return;
+
+    const focusedProgram = programs.find(
+      p => p.id === this.focusedProgramId,
+    );
+    const activeProgram = programs.find(p => p.id === this.activeProg?.id);
+    const focusId =
+      focusedProgram?.id ?? activeProgram?.id ?? programs[0]?.id ?? null;
+    this.focusedProgramId = focusId;
 
     if (!this._gridCellCache) {
       this._gridCellCache = new Map();
@@ -821,6 +856,8 @@ export class TritonWorkstationUI {
       } else {
         const isActive = this.isGridCellActive(p);
         cell.classList.toggle("active", isActive);
+        cell.setAttribute("aria-label", `Program ${p.num}: ${p.name}`);
+        cell.setAttribute("aria-pressed", isActive ? "true" : "false");
         if (cell._parts?.codeEl && cell._parts.codeEl.textContent !== bankCode) {
           cell._parts.codeEl.textContent = bankCode;
         }
@@ -833,6 +870,7 @@ export class TritonWorkstationUI {
           cell._parts.nameEl.textContent = nameText;
         }
       }
+      cell.setAttribute("tabindex", p.id === focusId ? "0" : "-1");
       desired.push(cell);
     }
 
@@ -858,16 +896,13 @@ export class TritonWorkstationUI {
     if (!grid || grid.dataset.delegatedBound === "1") return;
     grid.dataset.delegatedBound = "1";
 
-    let lastTap = 0;
     grid.addEventListener("click", (e) => {
-      const cell = e.target.closest(".triton-prog-cell");
+      const cell = e.target.closest?.(".triton-prog-cell");
       if (!cell || !grid.contains(cell)) return;
       e.preventDefault();
       e.stopPropagation();
 
-      const now = performance.now();
-      if (now - lastTap < 80) return;
-      lastTap = now;
+      this._setProgramGridFocus(grid, cell);
 
       const progId = cell.getAttribute("data-prog-id");
       if (!progId) return;
@@ -882,6 +917,7 @@ export class TritonWorkstationUI {
           try {
             multiLayerEngine.setCombiPreset(progId);
             this.updateLcdAndGridHighlight(progId, cp.name, "BANK: COMBI", `CATEGORY: ${(cp.category || "COMBI").toUpperCase()}`);
+            announceStatus(`Sound selected: ${cp.name}`);
           } finally {
             setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
           }
@@ -910,10 +946,82 @@ export class TritonWorkstationUI {
             `BANK: ${this.activeBankId.replace("_", " ")} ${prog.num || ""}`,
             `CATEGORY: ${(prog.category || "").toUpperCase()}`
           );
+          announceStatus(`Sound selected: ${prog.name}`);
         } finally {
           setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
         }
       }
+    });
+    grid.addEventListener("focusin", e => {
+      const cell = e.target.closest?.(".triton-prog-cell");
+      if (!cell || !grid.contains(cell)) return;
+      this._setProgramGridFocus(grid, cell);
+    });
+    grid.addEventListener("keyup", e => {
+      if (e.key !== " ") return;
+      const cell = e.target.closest?.(".triton-prog-cell");
+      if (!cell || this._pendingSpaceProgramCell !== cell) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this._pendingSpaceProgramCell = null;
+      cell.click();
+    });
+    grid.addEventListener("focusout", e => {
+      if (this._pendingSpaceProgramCell === e.target) {
+        this._pendingSpaceProgramCell = null;
+      }
+    });
+    grid.addEventListener("keydown", e => {
+      const cell = e.target.closest?.(".triton-prog-cell");
+      if (!cell || !grid.contains(cell)) return;
+
+      if (e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) cell.click();
+        return;
+      }
+      if (e.key === " ") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) this._pendingSpaceProgramCell = cell;
+        return;
+      }
+
+      const cells = Array.from(grid.querySelectorAll(".triton-prog-cell"));
+      const index = cells.indexOf(cell);
+      if (index < 0 || cells.length === 0) return;
+
+      let nextIndex;
+      switch (e.key) {
+        case "ArrowLeft":
+          nextIndex = Math.max(0, index - 1);
+          break;
+        case "ArrowRight":
+          nextIndex = Math.min(cells.length - 1, index + 1);
+          break;
+        case "ArrowUp":
+          nextIndex = Math.max(0, index - this._getProgramGridColumnCount(grid));
+          break;
+        case "ArrowDown":
+          nextIndex = Math.min(
+            cells.length - 1,
+            index + this._getProgramGridColumnCount(grid),
+          );
+          break;
+        case "Home":
+          nextIndex = 0;
+          break;
+        case "End":
+          nextIndex = cells.length - 1;
+          break;
+        default:
+          return;
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+      this._setProgramGridFocus(grid, cells[nextIndex], true);
     });
   }
 

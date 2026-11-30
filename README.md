@@ -1,7 +1,7 @@
 # SOUNDGIG STUDIO 🎹⚡
 
-> **The self-contained live keys workstation for Windows and Android — one offline app, one proven-reliable engine, an entire rig ready on downbeat.**
-> _Native Rust audio from the USB MIDI wire to the speaker: 342 lossless `.sgig` banks, a hybrid synthesizer, combis, splits, FX, grooves, looper and recording — with zero JavaScript audio DSP in native mode and an automated audit proving the real-time threads never allocate._
+> **The live keys workstation for Windows and Android — one offline native app, an entire rig ready on downbeat.**
+> _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android). Browser-only mode uses the Web Audio fallback; see the [audio-path matrix](docs/audio-path-matrix.md)._
 
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2)
 [![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2)
@@ -15,22 +15,22 @@
 
 SoundGig Studio is a **complete keyboard rig in one offline app** — built for the player who walks in with a Windows laptop or Android tablet, plugs in a controller, and starts playing in seconds.
 
-A single native engine owns the whole path from hardware MIDI to the speaker. That focus keeps startup instant, patch changes fast, and performance steady under stage pressure.
+Packaged native builds route synthesis and instrument samples through `soundgig-core`, with platform-specific MIDI and audio hosts. Browser-only mode uses the JavaScript/Web Audio engines instead.
 
 We optimize for, in order:
 
-1. **Steady under pressure.** The audio render and hardware MIDI callback paths are proven zero-allocation with an automated custom-allocator audit ([docs/rt-audit.md](docs/rt-audit.md)) whose self-test keeps the proof honest. Voice stealing, patch swaps, looper, media deck, one-shots, recorder reattach and MIDI hotplug are all covered at 0 allocations / 0 deallocations / 0 reallocations.
-2. **At home on any stage.** The same `soundgig-core` engine and the same lossless `.sgig` banks run on Windows 10/11 (WASAPI) and Android 8+ ARM64 (Oboe AAudio). Hardware USB/OTG MIDI feeds the audio callback directly through the native path.
-3. **Ready on downbeat.** Sounds and entitlement live locally, so the rig is ready the moment it opens. Cached patches switch in **< 2 ms**, and switching output devices while recording preserves the take with a deterministic lock-free reattach handshake.
+1. **Steady under pressure.** Automated custom-allocator tests ([docs/rt-audit.md](docs/rt-audit.md)) assert zero allocations, deallocations, and reallocations for the documented native render and MIDI test workloads. The tests do not establish device latency or behavior for every runtime path.
+2. **At home on any stage.** The same `soundgig-core` engine and lossless `.sgig` banks are used by Windows 10/11 (WASAPI) and Android 8+ ARM64 tablets and phones (Oboe AAudio). Hardware USB/OTG MIDI uses each platform's native input path.
+3. **Ready on downbeat.** Sounds and entitlement live locally in packaged builds. Cached patches use the native bank cache; this repository does not establish a universal patch-switch timing.
 4. **A whole rig in one app.** 342 banks, a 3-oscillator VA synth, 4-timbre combis, dual-zone splits, a full studio FX rack, grooves, drum pads, tonic drone, looper, chord matrix, WAV recording and an 88-key multitouch keyboard.
 
 **One idea behind it all:** keep the instrument self-contained so the player can stay inside the performance.
 
 ### What That Looks Like in Practice:
 
-- ⚡ **Zero JavaScript Audio & Zero Decode Freeze** — WebAudio synthesis and `decodeAudioData()` are bypassed completely. Every note, chord, sustain pedal, pitch bend, mod wheel, combi stack, FX chain, Tonic Drone, and one-shot SFX runs in compiled native Rust (`soundgig-core`).
-- 🎹 **342 Lossless 16-Bit `.sgig` Sample Banks** — Pre-decoded multi-velocity Concert Grand, Abletunes FM DX7 & Studio Upright pianos, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, 16 Drum Kits (RX7, TR-909, MTH), Genuine Saxophones, Choirs, Brass, Strings, EDM leads, and Studio SFX—switching cached patches in **< 2 ms**.
-- 🔌 **0 ms WebView Overhead on USB MIDI** — Hardware USB/OTG MIDI controllers connect directly to native Rust (`midir` on Windows, `MidiInputManager -> JNI` on Android) and feed the audio callback directly while lock-free bitmask telemetry lights up the on-screen 88-key keyboard and Piano Tutor in real time.
+- ⚡ **Native Rust Audio in Packaged Builds** — Windows and Android native builds route note synthesis, instrument samples, and supported DSP through `soundgig-core`. Browser-only builds use the Web Audio fallback; native-mode UI and control logic still run in JavaScript.
+- 🎹 **342 Lossless 16-Bit `.sgig` Sample Banks** — Multi-velocity Concert Grand, Abletunes FM DX7 & Studio Upright pianos, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, 16 Drum Kits (RX7, TR-909, MTH), Genuine Saxophones, Choirs, Brass, Strings, EDM leads, and Studio SFX.
+- 🔌 **Native USB/OTG MIDI Routing** — Hardware controllers use `midir` on Windows and `MidiInputManager -> JNI` on Android. The repository does not claim zero input latency; native telemetry also updates the on-screen keyboard.
 - 🎚️ **Tactile Stage Mixing & 4-Timbre Combis** — Real-time faders for Concert Grand, Warm Ambient Pad, Shimmer Strings, and Sub Bass with 8 Scene Snapshots per combi and per-layer FX bypass routing.
 - 🧘 **Native Continuous Tonic Drone Pad** — Dedicated ambient drone engine persisting smoothly across patch changes with live key & brightness tone control.
 - 🖥️ **Instant Dark Maximized Startup** — Launches cleanly into full-screen maximized desktop mode (Windows) or immersive edge-to-edge landscape mode (Android) with zero white-flash startup flicker.
@@ -42,9 +42,9 @@ We optimize for, in order:
 
 | Package / Distribution | Target Platform | Architecture | Notes | Download |
 | :--- | :--- | :---: | :--- | :---: |
-| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + all 342 lossless `.sgig` banks (extract & double-click) | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2) |
+| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2) |
 | **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2) |
-| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later) | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI + Oboe AAudio + all 342 lossless `.sgig` banks | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2) |
+| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 342 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -118,7 +118,7 @@ A major production-hardening release across the native Rust DSP core, Windows Ta
 - **9 Live Soundboard Categories**: Genuine Sax, Synth You FX, Concert Crowd, Human Vox, Nature Sounds, Percussions, 16 Drum Kits (`RX7 1987`, `TR-909`, `MTH Std/Power/Jazz/Brush/Orch/Elec`), DJ & Cinematic, and Weird Sci-Fi.
 
 ### 💾 5. Stage Performance Suite
-- **32 Stage Rig Snapshots**: 4 Banks (A–D) × 8 Slots (1–8) with `F1`–`F8` instant recall and `.mkgig` JSON import/export.
+- **32 Stage Rig Snapshots**: 4 Banks (A–D) × 8 Slots (1–8) with `F1`–`F8` recall and `.mkgig` JSON import/export.
 - **12-Pad Chord Harmony Matrix & Clip Looper**: 11 chord banks (Basic, Ambient Ballad, Neo-Soul, Gospel, 90s R&B, Jazz Fusion, Pop, City Pop, Lo-Fi, Bossa, Synthwave) + Scale Lock & Velocity Curves.
 - **Demo Station & Interactive Piano Tutor**: 20 built-in interactive song clips with visual key roll.
 - **Backing Track Media Player**: Built-in audio/video deck supporting MP3, WAV, FLAC, OGG, M4A, AAC, and MP4 playlists.
@@ -133,8 +133,10 @@ Press `?` (`Shift+/`) or click the `?` button in the top HUD at any time to open
 ### Piano QWERTY Play
 | Shortcut | Action |
 | :--- | :--- |
-| `Q–P / Z–/` | Play white keys (Melody layout) or `A–'` (DAW layout) |
-| `2 3 5 6 7 9 0` | Play black keys (accidentals) |
+| `Melody: Q–P / Z–/ / [ ]` | Play white keys |
+| `Melody: 2 3 5 6 7 9 0 = / S D G H J L ;` | Play black keys |
+| `DAW: A–' / Z–/` | Play white keys |
+| `DAW: W E T Y U O P [ ]` | Play black keys |
 | `Space` | Hold Damper / Sustain pedal (when no button is focused) |
 | `- / Shift+=` | Shift QWERTY octave down / up |
 | `` ` (Backquote) `` | Cycle Smart Chord voicing (Off, 7th, 9th, Dim) |
@@ -166,6 +168,11 @@ Press `?` (`Shift+/`) or click the `?` button in the top HUD at any time to open
 
 ## 🏗️ Architectural Overview & Signal Flow
 
+Packaged Windows and Android builds use the native Rust engine and platform
+audio hosts. Browser-only mode uses JavaScript audio engines and Web Audio. The
+platform-specific synthesis, sample, effects, MIDI, and output paths are
+summarized in the [audio-path matrix](docs/audio-path-matrix.md).
+
 ```
 +---------------------------------------------------------------------------------------+
 |                                   SOUNDGIG STUDIO                                     |
@@ -176,7 +183,7 @@ Press `?` (`Shift+/`) or click the `?` button in the top HUD at any time to open
 |   MAIN (Triton) | STAGE (4-Timbre Combi) | SPLIT | FX RACK | CHORDS | GROOVES | DEMO  |
 |                88-Key Multi-Touch Keyboard + Kaoss X/Y + Pitch/Mod Wheels             |
 +---------------------------------------------------------------------------------------+
-|                      THIN IPC / JNI BRIDGE (Zero JS Audio DSP)                        |
+|                THIN IPC / JNI BRIDGE (native packaged builds)                        |
 |   Windows: Tauri v2 IPC (Lock-Free EngineHandle)  |  Android: @JavascriptInterface    |
 +---------------------------------------------------------------------------------------+
 |                     NATIVE RUST AUDIO CORE (`crates/soundgig-core`)                   |

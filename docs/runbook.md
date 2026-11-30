@@ -166,7 +166,21 @@ If a release exhibits a P0/P1 regression (audio glitches, crash on startup, corr
 
 ---
 
-## 6. Platform Troubleshooting
+## 6. Audio Paths and Platform Troubleshooting
+
+Sound routing depends on how the app is launched:
+
+- Packaged Windows desktop uses the native Rust engine and WASAPI output.
+- Packaged Android apps use the native Rust engine and Oboe/AAudio output on
+  both tablets and phones.
+- Browser-only launches use the Web Audio fallback. Check whether the Tauri or
+  Android native bridge is present before applying native-host troubleshooting.
+- The Android Web Audio output bridge is an opt-in proof of concept and is not
+  the standard native Rust audio output path; it should not be used to diagnose
+  a normal native build.
+
+See the [audio-path matrix](./audio-path-matrix.md) for the corresponding
+synthesis, samples, effects, MIDI, and output routes.
 
 ### Windows (WASAPI & Tauri v2)
 
@@ -188,6 +202,7 @@ If a release exhibits a P0/P1 regression (audio glitches, crash on startup, corr
 | App evicted when switching away briefly | Aggressive OEM LMK (Low Memory Killer) | `MainActivity` trims the `i16` `.sgig` cache safely on `onTrimMemory` / `onStop`; banks re-extract lazily on demand without restarting audio. |
 | `Android NDK not found` during `build-android.ps1` | `ANDROID_NDK_HOME` not set or NDK `27.0.12077973` missing | Install NDK `27.0.12077973` via Android SDK Manager and export `ANDROID_NDK_HOME`. |
 | USB-OTG MIDI controller not detected | Charge-only cable or Android USB MIDI permission not granted | Use a data-capable OTG adapter; reconnect the keyboard and accept the Android USB MIDI prompt (`MidiInputManager`). |
+| Android tablet has no audio or MIDI | Tablet is running browser-only mode, the native audio stream did not start, or USB permissions were not granted | Use the packaged Android app for the native Oboe path; check startup/audio logs, confirm output volume and tablet USB-host support, then reconnect the controller and grant USB MIDI access. |
 
 ---
 
