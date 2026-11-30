@@ -207,6 +207,10 @@ export class VirtualKeyboardUI {
     this._onWindow(window, "soundgig-keys-visual", (e) => {
       const { notes, pressed, velocity } = e.detail || {};
       if (!Array.isArray(notes)) return;
+      if (notes.length === 0 && !pressed) {
+        this.clearAllKeyVisuals();
+        return;
+      }
       notes.forEach((m) =>
         this.setKeyVisualState(m, !!pressed, velocity || 95),
       );
@@ -1370,11 +1374,7 @@ export class VirtualKeyboardUI {
       // Reset keyboard touch & mouse memory
       this.activeTouches.clear();
       this.activeMouseChord = null;
-      this.keyStates.fill(0);
-      for (const el of this.keyElements.values()) {
-        el.classList.remove("active");
-        el.setAttribute("aria-pressed", "false");
-      }
+      this.clearAllKeyVisuals();
 
       // Reset on-screen sustain button visual and latch state
       qwertyKeyboard.sustainLatched = false;
@@ -1387,11 +1387,7 @@ export class VirtualKeyboardUI {
     window.addEventListener("soundgig:panic", () => {
       this.activeTouches.clear();
       this.activeMouseChord = null;
-      this.keyStates.fill(0);
-      for (const el of this.keyElements.values()) {
-        el.classList.remove("active");
-        el.setAttribute("aria-pressed", "false");
-      }
+      this.clearAllKeyVisuals();
       qwertyKeyboard.sustainLatched = false;
       this.updateHudState();
     });
@@ -1628,6 +1624,14 @@ export class VirtualKeyboardUI {
           if (labelEl.style.display !== "none") labelEl.style.display = "none";
         }
       }
+    }
+  }
+
+  clearAllKeyVisuals() {
+    this.keyStates.fill(0);
+    for (const el of this.keyElements.values()) {
+      el.classList.remove("active");
+      el.setAttribute("aria-pressed", "false");
     }
   }
 
