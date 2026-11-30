@@ -24,7 +24,7 @@ jobs:
     name: Coverage Baselines & >5-Point Drop Guard (T-1)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Linux ALSA headers for soundgig-host desktop-io
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
@@ -112,7 +112,7 @@ jobs:
     env:
       SOUNDGIG_FUZZ_ITERS: "10000"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Linux ALSA headers for soundgig-host desktop-io
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
@@ -141,7 +141,7 @@ jobs:
     name: Performance Budget Benchmark Report (T-5 & PF-2)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Linux ALSA headers for soundgig-host desktop-io
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
