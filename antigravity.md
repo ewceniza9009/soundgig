@@ -1,4 +1,4 @@
-# SoundGig Studio — Claude Code entry point
+# SoundGig Studio — Google Antigravity entry point
 
 Before any implementation, bug fix, refactor, investigation, or release work, read `docs/LLM_PROJECT_GUIDE.md` in full. It is the canonical project knowledge base for every agent and tool, not just this one.
 

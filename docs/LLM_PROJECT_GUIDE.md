@@ -9,6 +9,7 @@ This is the accumulated, cross-tool knowledge base for this repository. It is in
 | OpenCode, Codex, Cursor, Aider, most agents | `AGENTS.md` (repo root) |
 | Claude Code | `CLAUDE.md` (repo root) |
 | GitHub Copilot | `.github/copilot-instructions.md` |
+| Google Antigravity | `antigravity.md` (repo root) |
 | OpenCode implementation tasks | `.opencode/skills/soundgig-implementation/SKILL.md` |
 
 Document hierarchy, highest authority first:
