@@ -200,7 +200,7 @@ jobs:
           $allFourAssets = @(
             (Get-Item $stagedInstaller),
             (Get-Item $portableArchive),
-            (Get-Item $apk.FullName),
+            (Get-Item $stagedApk),
             (Get-Item $checksumPath)
           )
           if ($allFourAssets.Count -ne 4) {
