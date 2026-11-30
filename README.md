@@ -3,11 +3,11 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.4)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.4)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.3.3](https://img.shields.io/badge/Version-v2.3.3-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
+[![Version: v2.3.4](https://img.shields.io/badge/Version-v2.3.4-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.4)
 
 ---
 
@@ -41,13 +41,13 @@ The details below are there when you want them — you do not need to read the w
 
 ---
 
-## 🚀 Official Production Downloads (`v2.3.3`)
+## 🚀 Official Production Downloads (`v2.3.4`)
 
 | Package / Distribution | Target Platform | Architecture | Notes | Download |
 | :--- | :--- | :---: | :--- | :---: |
-| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.3.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.3.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3) |
-| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.3.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3) |
+| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.3.4 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.4) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.3.4 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.4) |
+| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.3.4 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.4) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 342 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -58,7 +58,23 @@ The details below are there when you want them — you do not need to read the w
 Expand a version to see what changed.
 
 <details open>
-<summary>🆕 v2.3.3 — current release</summary>
+<summary>🆕 v2.3.4 — current release</summary>
+
+Workflow and FX memory update on top of `v2.3.3`. No gain, limiter, signing, or shipped-asset changes.
+
+### 🎹 Playability & FX Workflow
+- **Demo ghost-key fix** — stale visual playback timers are cancelled when demo songs switch (PR #18).
+- **Deterministic FX switching** — preset and program switches invalidate stale async requests and clear FX state predictably (PR #19).
+- **Per-patch FX memory** — each sound has stable FX identity, FX ON/OFF, RESET, SAVE PATCH FX, and RECALL (PR #20).
+
+### 🚀 Release Engineering
+- CI and Android workflows now run on stacked pull requests, so follow-on PRs get the same gates as PRs targeting `main` (PR #20).
+- Android version code is `20304`; app build is 12.
+
+</details>
+
+<details>
+<summary>🆕 v2.3.3</summary>
 
 Maintenance, output-level, and release-engineering update on top of `v2.3.2`. No new instruments, FX, or licensing changes.
 
