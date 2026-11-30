@@ -407,6 +407,29 @@ export class FxRackManager {
     }, 25);
   }
 
+  // Batched, non-destructive state update used by per-patch FX memory restore.
+  // It still owns the generation and the short mute/unmute pair. If it overlaps
+  // an in-flight applyPreset(), the stale preset is invalidated here and this
+  // transaction is responsible for restoring gain at the end.
+  beginFxStateUpdate() {
+    this._presetRequestId += 1;
+    this.muteOutput();
+    this._bootstrapping = true;
+    this._bypassBatch = true;
+    this._bypassBatchQueue = [];
+  }
+
+  endFxStateUpdate() {
+    this._bootstrapping = false;
+    this._bypassBatch = false;
+    this._flushBypassBatch();
+    if (rustBridge.enabled) rustBridge.queueFxSync(this);
+    this._unmuteTimer = setTimeout(() => {
+      this._unmuteTimer = null;
+      this.unmuteOutput();
+    }, 25);
+  }
+
   async applyPreset(presetName) {
     const requestId = ++this._presetRequestId;
     // Smooth quick dip to clear old FX tails before building new preset
