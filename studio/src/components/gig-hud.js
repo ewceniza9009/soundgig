@@ -34,6 +34,7 @@ import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { latencyMeter, runLoopbackBench } from "../audio/latency-meter.js";
 import { LoggerUI } from "./logger-ui.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
+import { getDeviceConfig } from "../audio/device-capabilities.js";
 import { nativeAudioCockpit } from "./native-audio-cockpit.js";
 import {
   setTextIfChanged,
@@ -890,6 +891,9 @@ export class GigHudUI {
     const currentBankSlots = registrationManager.banks[curBank] || [];
     const curTheme = multiLayerEngine.settings?.theme;
     const isLight = curTheme ? curTheme === "light" : this.sunlightMode;
+    const shortcutsHelpButton = getDeviceConfig().isAndroid
+      ? ""
+      : '<button class="ws-tab-btn shortcuts-help-btn" id="btn-hud-shortcuts" aria-label="Keyboard Shortcuts" aria-haspopup="dialog" title="Keyboard Shortcuts (?)">?</button>';
 
     this.container.innerHTML = `
       <div class="gig-hud-wrapper">
@@ -974,7 +978,7 @@ export class GigHudUI {
                 ${isLayerActive || arpeggiator.enabled || multiLayerEngine.isPadDuckingEnabled ? `<span class="tools-active-dot" aria-hidden="true"></span>` : ""}
               </button>
 
-              <button class="ws-tab-btn shortcuts-help-btn" id="btn-hud-shortcuts" aria-label="Keyboard Shortcuts" aria-haspopup="dialog" title="Keyboard Shortcuts (?)">?</button>
+              ${shortcutsHelpButton}
 
               <button class="ws-tab-btn fullscreen-btn" id="btn-toggle-fullscreen" aria-label="Toggle Fullscreen" aria-pressed="false" title="Toggle Fullscreen">⛶</button>
             </div>

@@ -41,7 +41,7 @@ fn sanitize_fx(cfg: &mut FxConfig) {
     cfg.reverb_decay = finite_clamp(cfg.reverb_decay, 0.1, 0.96, 0.72);
     cfg.shimmer_mix = finite_clamp(cfg.shimmer_mix, 0.0, 1.0, 0.0);
     cfg.stereo_width = finite_clamp(cfg.stereo_width, 0.0, 2.0, 1.0);
-    cfg.master_gain = finite_clamp(cfg.master_gain, 0.0, 1.8, 0.92);
+    cfg.master_gain = finite_clamp(cfg.master_gain, 0.0, 2.2, 0.92);
     cfg.eq_low_db = finite_clamp(cfg.eq_low_db, -15.0, 15.0, 0.0);
     cfg.eq_mid_db = finite_clamp(cfg.eq_mid_db, -15.0, 15.0, 0.0);
     cfg.eq_high_db = finite_clamp(cfg.eq_high_db, -15.0, 15.0, 0.0);
@@ -449,7 +449,7 @@ pub unsafe extern "C" fn soundgig_set_master_volume(ptr: *mut SgEngine, gain: f3
         return;
     }
     let sg = &*ptr;
-    let g = finite_clamp(gain, 0.0, 1.8, 0.92);
+    let g = finite_clamp(gain, 0.0, 2.2, 0.92);
     if let Ok(mut mg) = sg.master_gain.lock() {
         *mg = g;
     }

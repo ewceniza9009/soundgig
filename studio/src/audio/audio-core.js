@@ -719,9 +719,9 @@ export class AudioCore {
     // Perceptual audio taper: human hearing is logarithmic, so a flat linear
     // mapping makes mid-slider travel sound faint. The cubic bump lifts the
     // middle while preserving headroom at the top. With busPad=0.85 this gives
-    // ~0.74x at 50%, ~1.30x at 80% (default), and ~1.70x at 100% before the
+    // ~1.21x at 50%, ~1.57x at 80% (default), and ~1.87x at 100% before the
     // downstream limiter/soft-clip stages.
-    const v = Math.max(0, Math.min(2.2, 2.0 * x + 2.4 * x * Math.pow(1 - x, 2)));
+    const v = Math.max(0, Math.min(2.2, 1.1 * (2.0 * x + 2.4 * x * Math.pow(1 - x, 2))));
     this.masterGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
   }
 

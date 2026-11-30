@@ -302,7 +302,7 @@ class RustNativeBridge {
     if (!this.enabled) return;
     const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
     const norm = clamped / 100;
-    const gain = norm <= 0 ? 0 : Math.pow(norm, 1.35) * 1.45;
+    const gain = 1.1 * (2.0 * norm + 2.4 * norm * Math.pow(1 - norm, 2));
     this._invoke("sg_set_master_volume", { gain });
   }
 
