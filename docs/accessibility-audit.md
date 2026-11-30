@@ -10,7 +10,7 @@
 
 **Review scope:** Source and automated-test inspection, plus prepared manual verification matrices. NVDA, TalkBack, Windows packaged-build behavior, and Android phone/tablet behavior have **not** been manually completed yet.
 
-**Standards considered:** WCAG 2.1/2.2 AA, including Keyboard Operability (2.1.1), No Keyboard Trap (2.1.2), Focus Visible (2.4.7), Focus Not Obscured (2.4.11), Name/Role/Value (4.1.2), Status Messages (4.1.3), contrast (1.4.3), Target Size (2.5.8), Dragging Movements (2.5.7), and 48 dp touch targets.
+**Standards considered:** WCAG 2.1 AA, plus selected WCAG 2.2 AA criteria: Keyboard Operability (2.1.1), No Keyboard Trap (2.1.2), Focus Visible (2.4.7), Focus Not Obscured (2.4.11), Name/Role/Value (4.1.2), Status Messages (4.1.3), contrast (1.4.3), Target Size (2.5.8), Dragging Movements (2.5.7), and 48 dp touch targets.
 
 ---
 
@@ -130,7 +130,7 @@ Checklist:
 
 Do this in both dark and sunlight modes. If no measurement tool is available, record visual judgment honestly as manual observation, not as a computed contrast ratio.
 
-| Check | Dark Studio mode | Sunlight Light mode | Notes |
+| Check | Dark Studio Mode | Sunlight Light Mode | Notes |
 |---|---|---|---|
 | Primary HUD text readability | Not run | Not run | Record manual observation or computed ratio. |
 | Selected/unselected state contrast | Not run | Not run | Include rig slots and tool states. |
