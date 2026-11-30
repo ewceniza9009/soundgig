@@ -3,11 +3,11 @@
 > **The live keys workstation for Windows and Android — one offline native app, an entire rig ready on downbeat.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android). Browser-only mode uses the Web Audio fallback; see the [audio-path matrix](docs/audio-path-matrix.md)._
 
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.3.2](https://img.shields.io/badge/Version-v2.3.2-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2)
+[![Version: v2.3.3](https://img.shields.io/badge/Version-v2.3.3-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
 
 ---
 
@@ -38,19 +38,19 @@ We optimize for, in order:
 
 ---
 
-## 🚀 Official Production Downloads (`v2.3.2`)
+## 🚀 Official Production Downloads (`v2.3.3`)
 
 | Package / Distribution | Target Platform | Architecture | Notes | Download |
 | :--- | :--- | :---: | :--- | :---: |
-| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2) |
-| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.2) |
+| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3) |
+| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 342 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
 ---
 
-## 🆕 What's New in `v2.3.2`
+## 🆕 What's New in `v2.3.3`
 
 Maintenance/bugfix release on top of `v2.3.1`. No new instruments, FX, or licensing changes.
 
@@ -60,9 +60,9 @@ Maintenance/bugfix release on top of `v2.3.1`. No new instruments, FX, or licens
 ### 🔊 Output Level
 - **Higher usable master output** — Increased Web Audio master bus headroom and adjusted the perceptual master-volume taper so patches are fuller and more audible through real output speakers at normal slider settings, while keeping downstream limiter/soft-clip protection.
 
-> **Android update note:** `v2.3.2` remains signed with the provider release keystore introduced in `v2.3.1`. If you installed the debug-signed `v2.3.0` APK, uninstall it before installing `v2.3.1`/`v2.3.2`.
+> **Android update note:** `v2.3.3` remains signed with the provider release keystore introduced in `v2.3.1`. If you installed the debug-signed `v2.3.0` APK, uninstall it before installing `v2.3.1+`.
 
-## 🆕 What's New in `v2.3.1` (previous release)
+## 🆕 What's New in `v2.3.3` (previous release)
 
 Maintenance/bugfix release on top of `v2.3.0`. No new instruments, FX, or licensing changes.
 
@@ -77,7 +77,7 @@ Maintenance/bugfix release on top of `v2.3.0`. No new instruments, FX, or licens
 ### 🧩 Developer Contracts
 - Added a versioned Protocol Buffers schema at [`proto/soundgig/v1/soundgig.proto`](proto/soundgig/v1/soundgig.proto) describing entitlement, engine snapshots, MIDI events, and telemetry as a language-neutral interchange contract. It is schema-only; no runtime dependency or app behavior change.
 
-## 🆕 What's New in `v2.3.0` (previous release)
+## 🆕 What's New in `v2.3.3` (previous release)
 
 A major production-hardening release across the native Rust DSP core, Windows Tauri host, Android Oboe runtime, and Studio UI:
 
