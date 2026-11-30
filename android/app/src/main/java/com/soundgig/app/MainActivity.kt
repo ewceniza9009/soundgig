@@ -533,7 +533,7 @@ class MainActivity : ComponentActivity() {
                     "null"
                 }
                 "sg_set_master_volume" -> {
-                    NativeAudio.setMasterVolume(clampFinite(args.optDouble("gain", 0.92).toFloat(), 0f, 2.0f, 0.92f))
+                    NativeAudio.setMasterVolume(clampFinite(args.optDouble("gain", 0.92).toFloat(), 0f, NativeAudio.MAX_MASTER_GAIN, 0.92f))
                     "null"
                 }
                 "sg_set_drone" -> {

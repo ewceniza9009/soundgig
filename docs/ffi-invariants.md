@@ -33,7 +33,7 @@ Every floating-point input entering `soundgig-ffi` (directly or deserialized fro
 | 12 | `soundgig_filter_cutoff_scale` | `ptr == null` = no-op | N/A | `finite_clamp(0.05..=4.0, 1.0)` | Control / MIDI thread |
 | 13 | `soundgig_pitch_bend` | `ptr == null` = no-op | N/A | `finite_clamp(-24.0..=24.0, 0.0)` | Control / MIDI thread |
 | 14 | `soundgig_panic` | `ptr == null` = no-op | N/A | N/A | Control thread |
-| 15 | `soundgig_set_master_volume` | `ptr == null` = no-op | N/A | `finite_clamp(0.0..=1.8, 0.92)` | Control thread (`master_gain` + `fx` mutexes) |
+| 15 | `soundgig_set_master_volume` | `ptr == null` = no-op | N/A | `finite_clamp(0.0..=2.2, 0.92)` | Control thread (`master_gain` + `fx` mutexes) |
 | 16 | `soundgig_set_fx` | `ptr == null` = no-op | N/A | All 11 floats passed through `sanitize_fx`; syncs `master_gain` | Control thread |
 | 17 | `soundgig_set_fx_json` | Null `ptr`/`fx_json` -> `false` | `cstr_bounded(..., MAX_FFI_JSON_BYTES)`, UTF-8 validated | Malformed JSON -> `false`; valid JSON sanitized via `sanitize_fx` | Control thread |
 | 18 | `soundgig_set_drone` | `ptr == null` = no-op | `root_note.min(127)` | `volume` (`0..=1.5`, `0.45`), `brightness_hz` (`120..=18000`, `950`) | Control thread |

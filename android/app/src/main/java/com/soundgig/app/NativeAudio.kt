@@ -6,6 +6,9 @@ import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
 
 object NativeAudio {
+    // Shared ceiling with the Web Audio bus and the Tauri/WASAPI host.
+    const val MAX_MASTER_GAIN = 2.2f
+
     private val bankLocks = ConcurrentHashMap<String, Any>()
     private val SGIG_MAGIC = byteArrayOf('S'.code.toByte(), 'G'.code.toByte(), 'I'.code.toByte(), 'G'.code.toByte(), '0'.code.toByte(), '0'.code.toByte(), '0'.code.toByte(), '1'.code.toByte())
 

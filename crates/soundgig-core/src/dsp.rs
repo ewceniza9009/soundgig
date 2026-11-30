@@ -12,6 +12,9 @@
 
 use std::f32::consts::{PI, TAU};
 
+/// Shared master-gain ceiling for every SoundGig host (Web Audio, WASAPI, Oboe).
+pub const MAX_MASTER_GAIN: f32 = 2.2;
+
 /// 4-point Catmull-Rom cubic Hermite interpolation.
 #[inline(always)]
 pub fn catmull_rom(y0: f32, y1: f32, y2: f32, y3: f32, t: f32) -> f32 {

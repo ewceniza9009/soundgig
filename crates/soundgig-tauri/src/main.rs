@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use soundgig_core::recorder::WavRecordingSession;
 use soundgig_core::{
     sanitize_host_buffer_frames, ArpConfig, Engine, EngineHandle, FxConfig, LayerConfig,
-    LayerSource, PatchState, ScaleType, VaPatchConfig, VaWaveform, VelocityCurve,
+    LayerSource, PatchState, ScaleType, VaPatchConfig, VaWaveform, VelocityCurve, MAX_MASTER_GAIN,
 };
 use soundgig_host::audio_io::{self, list_output_devices, start_audio_output};
 use soundgig_host::bank_cache::BankCache;
@@ -23,6 +23,15 @@ use tauri::ipc::Response;
 use tauri::{Manager, State};
 
 mod licensing;
+
+#[inline]
+fn clamp_master_gain(gain: f32) -> f32 {
+    if gain.is_finite() {
+        gain.clamp(0.0, MAX_MASTER_GAIN)
+    } else {
+        0.92
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Dedicated WASAPI Stream Owner Thread (keeps !Send cpal::Stream strictly local)
@@ -344,11 +353,7 @@ impl EngineSnapshot {
             }
         }
         let mut fx = self.fx;
-        fx.master_gain = if self.master_gain.is_finite() {
-            self.master_gain.clamp(0.0, 1.8)
-        } else {
-            0.92
-        };
+        fx.master_gain = clamp_master_gain(self.master_gain);
         handle.set_fx(fx);
         handle.set_drone(
             self.drone.enabled,
@@ -751,7 +756,7 @@ impl AppBackend {
         self.current_bank = primary_bank;
 
         let mut fx = self.fx;
-        fx.master_gain = self.master_gain;
+        fx.master_gain = clamp_master_gain(self.master_gain);
         PatchState {
             name: payload.name.clone(),
             layers,
@@ -950,7 +955,7 @@ fn sg_set_master_volume(
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<(), String> {
     let mut b = backend.lock().map_err(|e| e.to_string())?;
-    b.master_gain = gain.clamp(0.0, 1.8);
+    b.master_gain = clamp_master_gain(gain);
     b.fx.master_gain = b.master_gain;
     eng.handle().set_fx(b.fx);
     Ok(())

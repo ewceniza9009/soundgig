@@ -8,6 +8,7 @@ import { SpatialEngine } from "./spatial-engine.js";
 import { OutputBridge } from "./output-bridge.js";
 import { buildSoftClipCurve } from "./effects/soft-clip.js";
 import { downloadBlob } from "../utils/download-blob.js";
+import { DEFAULT_MASTER_VOLUME_PCT, masterGainFromNorm } from "./master-volume.js";
 import { rustBridge } from "./rust-native-bridge.js";
 
 export const LATENCY_PROFILES = {
@@ -93,9 +94,9 @@ export class AudioCore {
 
     this.sampleRate = this.ctx.sampleRate;
 
-    // Master bus: perceptual audio taper maps 0-100% to 0-1.8x gain; defaults to 80% (1.53x)
+    // Master bus: shared perceptual taper maps 0-100% to 0-2.2x gain.
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = 1.53;
+    this.masterGain.gain.value = masterGainFromNorm(DEFAULT_MASTER_VOLUME_PCT / 100);
 
     // Fast Peak Analyser for meters & oscilloscope
     this.analyser = this.ctx.createAnalyser();
@@ -715,13 +716,7 @@ export class AudioCore {
 
   setMasterVolume(val) {
     if (!this.masterGain || !this.ctx) return;
-    const x = Math.max(0, Math.min(1.0, Number(val) || 0));
-    // Perceptual audio taper: human hearing is logarithmic, so a flat linear
-    // mapping makes mid-slider travel sound faint. The cubic bump lifts the
-    // middle while preserving headroom at the top. With busPad=0.85 this gives
-    // ~1.21x at 50%, ~1.57x at 80% (default), and ~1.87x at 100% before the
-    // downstream limiter/soft-clip stages.
-    const v = Math.max(0, Math.min(2.2, 1.1 * (2.0 * x + 2.4 * x * Math.pow(1 - x, 2))));
+    const v = masterGainFromNorm(val);
     this.masterGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
   }
 

@@ -9,6 +9,8 @@
  * the separate Web Audio fallback and do not enable this bridge.
  */
 
+import { masterGainFromPercent } from "./master-volume.js";
+
 const DRONE_NOTE_MAP = {
   C: 36,
   "C#": 37,
@@ -301,8 +303,7 @@ class RustNativeBridge {
   setMasterVolumePct(pct) {
     if (!this.enabled) return;
     const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
-    const norm = clamped / 100;
-    const gain = 1.1 * (2.0 * norm + 2.4 * norm * Math.pow(1 - norm, 2));
+    const gain = masterGainFromPercent(clamped);
     this._invoke("sg_set_master_volume", { gain });
   }
 

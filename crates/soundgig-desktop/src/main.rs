@@ -8,6 +8,7 @@ use eframe::egui::{self, Color32, Key, RichText, Stroke, Vec2};
 use soundgig_core::{
     recorder::WavRecordingSession, ArpConfig, ArpDivision, ArpPattern, EngineHandle, FxConfig,
     LayerConfig, LayerSource, PatchState, ScaleType, VaPatchConfig, VaWaveform, VelocityCurve,
+    MAX_MASTER_GAIN,
 };
 use soundgig_host::audio_io::{list_output_devices, start_audio_output, AudioOutput};
 use soundgig_host::bank_cache::{self, BankCache};
@@ -34,6 +35,39 @@ const LAYER_COLORS: [Color32; 8] = [
     Color32::from_rgb(251, 191, 36),  // warm gold
     Color32::from_rgb(45, 212, 191),  // muted teal
 ];
+
+// Same ceiling and taper as the Studio Web Audio bus, Tauri/WASAPI host,
+// and Android/Oboe host. Sliders stay in 0-100% and store the boosted gain.
+const DEFAULT_MASTER_VOLUME_NORM: f32 = 0.8;
+
+#[inline]
+fn master_gain_from_norm(norm: f32) -> f32 {
+    let x = if norm.is_finite() {
+        norm.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let gain = 1.1 * (2.0 * x + 2.4 * x * (1.0 - x).powi(2));
+    gain.clamp(0.0, MAX_MASTER_GAIN)
+}
+
+fn master_norm_from_gain(gain: f32) -> f32 {
+    let target = if gain.is_finite() {
+        gain.clamp(0.0, MAX_MASTER_GAIN)
+    } else {
+        master_gain_from_norm(DEFAULT_MASTER_VOLUME_NORM)
+    };
+    let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
+    for _ in 0..24 {
+        let mid = (lo + hi) * 0.5;
+        if master_gain_from_norm(mid) < target {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    (lo + hi) * 0.5
+}
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 enum UiLayerSource {
@@ -605,7 +639,7 @@ impl SoundGigApp {
         match target {
             MidiLearnTarget::MasterVolume => {
                 if let Some(patch) = self.setlist.get_mut(self.active_patch) {
-                    patch.fx.master_gain = (norm * 1.5).clamp(0.0, 1.5);
+                    patch.fx.master_gain = master_gain_from_norm(norm);
                     if let Some(ref eng) = self.engine {
                         eng.set_fx(patch.fx);
                     }
@@ -1422,20 +1456,21 @@ impl eframe::App for SoundGigApp {
                                 .strong()
                                 .color(pal.text_muted),
                         );
+                        let mut master_norm = master_norm_from_gain(patch.fx.master_gain);
                         ui.scope(|ui| {
                             ui.spacing_mut().slider_width = 74.0;
                             let r = ui.add(
-                                egui::Slider::new(&mut patch.fx.master_gain, 0.0..=1.5)
-                                    .show_value(false),
+                                egui::Slider::new(&mut master_norm, 0.0..=1.0).show_value(false),
                             );
                             if r.changed() {
+                                patch.fx.master_gain = master_gain_from_norm(master_norm);
                                 if let Some(ref eng) = self.engine {
                                     eng.set_fx(patch.fx);
                                 }
                             }
                         });
                         ui.label(
-                            RichText::new(format!("{:.0}%", patch.fx.master_gain * 100.0))
+                            RichText::new(format!("{:.0}%", master_norm * 100.0))
                                 .monospace()
                                 .size(10.0)
                                 .color(pal.text_primary),
@@ -2900,15 +2935,17 @@ impl eframe::App for SoundGigApp {
                                         .color(pal.text_muted),
                                 );
                                 ui.add_space(6.0);
+                                let mut master_norm = master_norm_from_gain(patch.fx.master_gain);
                                 ui.horizontal(|ui| {
                                     ui.add_space(16.0);
                                     if vertical_fader(
                                         ui,
-                                        &mut patch.fx.master_gain,
-                                        0.0..=1.5,
+                                        &mut master_norm,
+                                        0.0..=1.0,
                                         pal.accent,
                                         154.0,
                                     ) {
+                                        patch.fx.master_gain = master_gain_from_norm(master_norm);
                                         if let Some(ref eng) = self.engine {
                                             eng.set_fx(patch.fx);
                                         }
@@ -2917,7 +2954,7 @@ impl eframe::App for SoundGigApp {
                                 });
                                 ui.add_space(4.0);
                                 ui.label(
-                                    RichText::new(format!("{:.0}%", patch.fx.master_gain * 100.0))
+                                    RichText::new(format!("{:.0}%", master_norm * 100.0))
                                         .monospace()
                                         .size(12.0)
                                         .strong()
@@ -4335,15 +4372,20 @@ impl SoundGigApp {
                                     pal.blue,
                                     "",
                                 );
-                                changed |= rotary_knob(
+                                let mut master_norm = master_norm_from_gain(fx.master_gain);
+                                let master_changed = rotary_knob(
                                     ui,
                                     "Master",
-                                    &mut fx.master_gain,
-                                    0.0..=1.5,
-                                    0.92,
+                                    &mut master_norm,
+                                    0.0..=1.0,
+                                    DEFAULT_MASTER_VOLUME_NORM,
                                     pal.green,
                                     "",
                                 );
+                                if master_changed {
+                                    fx.master_gain = master_gain_from_norm(master_norm);
+                                }
+                                changed |= master_changed;
                             });
                         });
                     });
