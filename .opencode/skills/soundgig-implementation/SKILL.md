@@ -1,0 +1,119 @@
+---
+name: SoundGig Implementation Contract
+description: Use for ANY implementation, bug fix, refactor, release preparation, or audio investigation in the SoundGig Studio repository. Enforces the owner-confirmed direction, hard audio/release guardrails, verification gates, and evidence-first workflow.
+---
+
+# SoundGig Studio — implementation contract
+
+Use this skill at the start of every implementation task in this repository, including small fixes. It is an implementation workflow layered on the canonical knowledge base `docs/LLM_PROJECT_GUIDE.md`, which must be read first. It complements the root `AGENTS.md`, which is always loaded into every session.
+
+**Path convention:** every repository path below is relative to the repository root, not to this skill's directory. Paths written as `references/...` are relative to this skill's directory.
+
+## 0. Orientation — do this before editing
+
+1. Read `docs/LLM_PROJECT_GUIDE.md` in full. It is the single source of truth for accumulated project knowledge; this skill is only the implementation workflow, not a replacement for the guide.
+2. Read `AGENTS.md` (auto-loaded). It carries the never-violate rules and the active baseline.
+3. Read `untracked/plans/261130_OpenCode_Improvement_Plan.md` if it exists. The owner confirmed this is the controlling direction: batches `B1` → `B5` in order, plus cross-cutting `N-1`. Do not silently reorder or bypass it.
+4. If the task touches FX, noise, patches, or Android audio, read `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` and `references/audio-symptom-evidence.md`. If `untracked/` does not exist (fresh clone), use the committed docs in section 6 and state the limitation.
+5. Confirm git state and target version from `Cargo.toml`, `studio/package.json`, `studio/src/version.js`, `crates/soundgig-tauri/tauri.conf.json`, `android/app/build.gradle.kts`, and `README.md`. Version drift is release-blocking and is checked by `studio/tests/docs-and-version-consistency.test.js`.
+
+## 1. Classify the change, then apply its rules
+
+| Class | Typical files | Rules |
+|---|---|---|
+| **RT / DSP / FFI** | `crates/soundgig-core/src/**`, `crates/soundgig-ffi/src/**`, `android/app/src/main/cpp/oboe_engine.cpp`, WASAPI callback | Zero heap allocation, zero locks, no logging on the audio/MIDI callback. Preserve SPSC rings, `finite_clamp` / `sanitize_fx`, `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`, deferred-drop reclamation, and the 38-symbol C-ABI. Run the RT/FFI gates in section 3. |
+| **Control plane / state sync** | `studio/src/audio/rust-native-bridge.js`, `studio/src/audio/fx-rack-manager.js`, `android/.../MainActivity.kt`, `NativeAudio.kt`, `crates/soundgig-tauri/src/**` | JS is the control plane; packaged audio is rendered natively. Keep patch and FX commands explicit, sequenced, and observable. Never ignore native boolean results or silently swallowed bridge errors. Add regression tests for ordering/state transitions. |
+| **UI / workflow / accessibility** | `studio/src/components/**`, `studio/src/css/**`, `studio/tests/**` | Follow the selected direction: **A + B-lite — Stage HUD with active-rig chip**; secondary controls stay in the drawer. Preserve keyboard/touch parity, NVDA/TalkBack labels, and `pf1-hud-perf` invariants. |
+| **Docs / release / infra** | `docs/**`, `.github/workflows/**`, `build-*.ps1`, `README.md` | Docs are source evidence, not claims. Update all six version sources together. Never commit keystores, `.env`, or signing values. Do not publish assets without an explicit owner request. |
+
+## 2. Implementation rules
+
+- One concern per PR. Do not fold unrelated cleanup, formatting, or "while I'm here" fixes into an implementation PR.
+- Behavior first, refactor second. Add or update a regression test with every bug fix and name the exact test in the PR description.
+- Preserve existing contracts unless the owner explicitly asked to change them.
+- Never change gain mapping / shared "2.2 gain", limiter or soft-clip, signing material, or published release assets without explicit approval.
+- Do not implement `N-1` noise ideas by intuition. Follow section 4.
+- Keep `untracked/` local-only: read it for direction, never delete it, never make clean-clone builds depend on it.
+
+## 3. Verification gates — run before claiming done
+
+From the repository root, in this order:
+
+```powershell
+cd studio
+npm ci
+npm test
+npm run build
+npm audit --audit-level=high
+cd ..
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace --jobs 2
+cargo test --locked -p soundgig-host --all-features --jobs 2
+git diff --check
+```
+
+Additional gates when relevant:
+
+```powershell
+# RT / DSP / FFI changes
+cargo test --locked -p soundgig-core --test rt_alloc_audit
+cargo test --locked -p soundgig-host --all-features --test rt_midi_hotplug_audit
+
+# Security / docs / HUD invariants
+cd studio
+npx vitest run tests/security-csp-xss.test.js tests/docs-and-version-consistency.test.js tests/pf1-hud-perf.test.js
+cd ..
+
+# Android native + JVM changes (NDK 27.0.12077973)
+cargo build --release --locked -p soundgig-ffi --target aarch64-linux-android
+.\android\gradlew.bat -p android lint test --no-daemon
+
+# Full Windows packaging — runs the preflight gate again
+powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
+```
+
+CI parity is documented in `docs/runbook.md`; clean-clone reproduction is in its section 3. Report exact commands and results, not just "tests passed".
+
+## 4. Audio-symptom protocol (`N-1` and any future audio report)
+
+1. **Capture evidence before code.** Use `references/audio-symptom-evidence.md` as the template: exact patch/program/combi identity, raw `ifx`/`mfx`/`name`/`category`, FX chip state, FX OFF/RESET/RECALL/PANIC results, drone/looper/media/groove state, device model/OS/Oboe log line, APK hash, and the exact action sequence.
+2. **Instrument control-plane boundaries first** — JS FX/patch payload construction, Android bridge results, FFI parse, and engine command sequence. Never add per-sample logging or allocation to the render path.
+3. **Interpret against the ranked hypotheses** in the investigation doc: stale native FX config/DSP state, patch/FX ordering gaps, FX-memory key collision, metadata-driven LoFi, a real Radio Static one-shot, then non-FX continuous sources.
+4. **Build an evidence-led implementation plan and get owner approval before changing DSP.** Do not touch gain, limiter, or soft-clip to "solve" noise.
+
+Current status: the investigation is complete and read-only; implementation is explicitly deferred to the next session.
+
+## 5. Release protocol
+
+- Version must match in all six places (section 0 and `docs/runbook.md` §4.1); run the doc/version consistency test.
+- v2.3.4 is published **Windows-only**: NSIS setup, portable `.7z`, `SHA256SUMS`, release notes. The Android APK was built for owner testing but intentionally skipped for publication. Never add Android assets to this release without an explicit request.
+- Generate checksums only after final assets are built; confirm each asset is `< 2 GiB` and re-hash to verify.
+- Never print, commit, or upload signing material. `untracked/.env` and keystore values stay local.
+- After a release, clean only generated/ignored bloat (`target`, `android/app/build`, duplicate APKs, stale `dist-windows` stages). Preserve `untracked/`, plans/docs, and the one verified signed APK.
+
+## 6. Reference map
+
+| Need | File |
+|---|---|
+| **Canonical knowledge base (read first)** | `docs/LLM_PROJECT_GUIDE.md` |
+| Always-on rules / baseline | `AGENTS.md` |
+| Owner direction / batch status | `untracked/plans/261130_OpenCode_Improvement_Plan.md` |
+| Static-noise investigation | `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` |
+| Noise evidence template | `references/audio-symptom-evidence.md` (this skill) |
+| Architecture / signal flow | `docs/architecture.md`, `docs/audio-path-matrix.md` |
+| FFI invariants | `docs/ffi-invariants.md` |
+| Gates / release / rollback | `docs/runbook.md` |
+| Real-time allocation scope | `docs/rt-audit.md` |
+| Performance evidence | `docs/perf-baseline.md` |
+| Local document index | `untracked/INDEX.md` |
+
+## 7. Definition of done
+
+- [ ] Orientation performed; controlling plan and relevant docs read.
+- [ ] Change classified and applicable hard rules respected.
+- [ ] Regression test added/updated for behavior changes.
+- [ ] All applicable gates from section 3 run and reported with exact commands.
+- [ ] Version consistency maintained if version files were touched.
+- [ ] No secrets, signing material, or private local state committed.
+- [ ] PR describes what changed, why, evidence, and remaining risks.

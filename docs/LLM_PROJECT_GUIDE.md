@@ -1,0 +1,275 @@
+# SoundGig Studio — canonical project guide for LLMs and agents
+
+**READ THIS FIRST — before any implementation, bug fix, refactor, investigation, or release work.**
+
+This is the accumulated, cross-tool knowledge base for this repository. It is intentionally committed so every agent (OpenCode, Codex, Claude Code, Copilot, Cursor, or anything else) inherits the same context. Auto-loaded entry files point here:
+
+| Tool / agent | Auto-loaded entry point |
+|---|---|
+| OpenCode, Codex, Cursor, Aider, most agents | `AGENTS.md` (repo root) |
+| Claude Code | `CLAUDE.md` (repo root) |
+| GitHub Copilot | `.github/copilot-instructions.md` |
+| OpenCode implementation tasks | `.opencode/skills/soundgig-implementation/SKILL.md` |
+
+Document hierarchy, highest authority first:
+
+1. **Owner's explicit instruction in the current session.**
+2. This guide (committed, shared, accumulates what we learned).
+3. `AGENTS.md` (auto-loaded non-negotiable rules).
+4. Local-only `untracked/plans/261130_OpenCode_Improvement_Plan.md` when present (owner-confirmed direction).
+5. The implementation skill and its references (workflow, not truth).
+6. Source code and checked-in docs (`docs/`) — when a doc and code disagree, investigate before changing either.
+
+`untracked/` is gitignored and will not exist in a fresh clone. Never depend on it for builds and never commit it.
+
+---
+
+## 1. Project identity and current state
+
+- Product: **SoundGig Studio** — workstation UI over a native Rust audio engine.
+- Active baseline: **v2.3.4**, commit `fab04791c0f13783f58cbfdde03af7e74fd8a822`; PRs #18 → #19 → #20 → #21 merged in that order.
+- Runtime metadata: `APP_VERSION = "2.3.4"`, `BUILD_NUMBER = 12`, `BUILD_DATE = "2026-11-30"` (`studio/src/version.js`); Android `versionCode = 20304`.
+- Public release: `v2.3.4` is **Windows-only** (NSIS setup + portable `.7z` + `SHA256SUMS` + release notes). The signed Android test APK was built locally but deliberately **not** attached.
+- Open owner issue: **N-1** — patch-specific "old speaker static / crackle" still audible on Android. Read-only investigation is complete; implementation is deferred until an evidence-led plan is approved.
+- Owner-confirmed direction: `B1` → `B5` in order from the improvement plan; `B2` is blocked on manual NVDA/TalkBack evidence; `B3`–`B5` pending. `N-1` is tracked separately and must not bypass that order.
+
+### Version sources — all six must move together
+
+Checked by `studio/tests/docs-and-version-consistency.test.js`:
+
+1. `Cargo.toml` — `[workspace.package] version`
+2. `studio/package.json` — `version`
+3. `studio/src/version.js` — `APP_VERSION`, `BUILD_NUMBER`, `BUILD_DATE`
+4. `crates/soundgig-tauri/tauri.conf.json` — `version`
+5. `android/app/build.gradle.kts` — `versionName` and monotonic `versionCode`
+6. `README.md` — version badge and Official Production Downloads heading
+
+Version drift is a release-blocking bug. Never bump versions or publish assets without an explicit owner request.
+
+---
+
+## 2. Repository map
+
+### Native Rust workspace
+
+| Crate | Responsibility |
+|---|---|
+| `crates/soundgig-core` | Platform-independent real-time DSP: `Engine`, `EngineHandle`, voices/VA synth, `dsp` FX, `sgig`, arpeggiator, looper, tonic drone, recorder, performance state. Defines `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`. |
+| `crates/soundgig-host` | Desktop host services: WASAPI audio I/O, `midir` USB MIDI with Running Status + hotplug, LRU `i16` `.sgig` bank cache, strict Triton DB resolution, media decode, per-file media grants, settings/licensing. |
+| `crates/soundgig-ffi` | 38-symbol C-ABI (`libsoundgig_ffi.so`) consumed by Android: strict bounds, UTF-8/JSON caps, float sanitization, SeqCst Dekker quiesce between render and destroy. |
+| `crates/soundgig-tauri` | Windows Tauri v2 shell: IPC allow-list, `EngineState`, `EngineSnapshot` device-switch recovery, media grant registry, bundled `studio/dist`. |
+| `crates/soundgig-packer` | Offline `.sgig` bank authoring/packing CLI using the same strict header/payload invariants as core. |
+| `crates/soundgig-desktop` | Standalone native harness plus shared chord/demo databases. |
+
+### Frontend and platform shells
+
+- `studio/` — Vite ES6 + CSS3 workstation UI. Entry: `studio/src/app.js`. Key areas:
+  - `studio/src/audio/` — `audio-core.js`, `multi-layer-engine.js`, `rust-native-bridge.js`, `fx-rack-manager.js`, `fx-rack-snapshot.js`, `native-pcm-engine.js`, PCM/sample engines, output bridge.
+  - `studio/src/components/` — HUD, Triton workstation, FX rack, multi-layer UI, grooves, demo station, keyboard, media player.
+  - `studio/src/storage/fx-patch-memory.js` — per-patch FX snapshots in localStorage.
+  - `studio/tests/` — Vitest suites including security, docs/version consistency, and `pf1-hud-perf`.
+- `android/app/src/main/java/com/soundgig/app/` — `MainActivity.kt` (`@JavascriptInterface`, JNI commands), `NativeAudio.kt`.
+- `android/app/src/main/cpp/oboe_engine.cpp` — Oboe/AAudio stream, cached patch/FX JSON, bank extraction, native render bridge.
+- `assets/` — source banks, manifests, and Triton program JSON (e.g. `assets/triton_programs.json`). Generated `.sgig` banks under `assets/banks/` are gitignored.
+- `docs/` — architecture, audio-path matrix, FFI invariants, runbook, RT audit, perf baseline, accessibility audit, ADRs, and this guide.
+- `build-windows.ps1`, `build-android.ps1` — one-click local packaging with preflight gates.
+- `.github/workflows/` — `ci.yml`, `android.yml`, `release-windows.yml`, `nightly.yml`. `release-windows.yml` triggers on `v*` tags **and** `workflow_dispatch`, and its companion job builds an Android APK. Creating a release tag therefore triggers Android CI even if you publish Windows assets manually.
+
+---
+
+## 3. Audio architecture — the essential truth
+
+From `docs/audio-path-matrix.md` and `docs/architecture.md`:
+
+| Mode | Sound and samples | Effects | Output |
+|---|---|---|---|
+| Packaged Windows (Tauri) | `soundgig-core::Engine` renders notes and `.sgig` PCM; UI events cross a Tauri command allow-list | Native Rust receives patch and FX; **Web Audio DSP is bypassed for the native note path** | Native host owns WASAPI |
+| Packaged Android | Same native engine via FFI/JNI; `.sgig` extracted on demand | Native Rust receives patch and FX; Web Audio bypassed | `SoundGigOboe` owns Oboe/AAudio (tablets and phones) |
+| Browser-only | JS audio engines + Web Audio | `FxRackManager` Web Audio nodes | `AudioContext.destination` |
+
+Hard-won consequences:
+
+- **The JS FX rack is a control plane in packaged builds**, not the audio processor. Changing a JS effect node does not by itself change packaged audio; it must be mirrored to Rust.
+- `studio/src/audio/output-bridge.js` is an opt-in Android **proof of concept** that taps Web Audio `outputStage`. It is not the standard native output path and must not be used to diagnose normal builds.
+- `audioCore.startDiagRecord()` taps the Web Audio post-safety-clip graph. It is **not valid evidence for packaged Android** audio, which bypasses that graph.
+- UI and scheduling logic still run in JavaScript in native builds. Do not claim "all audio runs in Rust" beyond the note/sample engine.
+- "All zero-latency" is not established by source. Verify on real hardware.
+
+### Thread and ownership model
+
+- UI/WebView main thread: DOM, input, control dispatch.
+- Native control/IPC threads: Tauri command pool (Windows), `ioExec` / `sfxExec` (Android), JSON validation, bank loading, media decode, telemetry.
+- Dedicated WASAPI host thread owns the `!Send` `cpal::Stream`; `EngineSnapshot::restore()` replays state after device teardown/reopen.
+- Real-time callback (`cpal` WASAPI / Oboe `onAudioReady`) calls `Engine::render` / `soundgig_engine_render`.
+- Hardware MIDI callback uses a dedicated SPSC ring, lock-free `[AtomicU16; 128]` CC table, no mutexes, no `Arc` drops, no `drain_garbage()` on callback.
+- WAV writer thread drains an `rtrb::Producer<f32>` tap; `reattach_tap()` + `wait_for_reattach()` give zero-sample-loss device switches.
+
+### Lock-free / allocation invariants
+
+- Control commands, MIDI, recorder PCM tap, and deferred drops use SPSC `rtrb` rings.
+- Retired heap owners go to `DeferredDrop` and are reclaimed off-thread via `EngineHandle::drain_garbage()`.
+- `garbage_tx` capacity `2,048`, `overflow_gc` spill `256` → `2,304` headroom; safety-valve telemetry `TelemetrySnapshot::rt_gc_drops` must stay `0` in RT tests.
+- **Never** add a mutex, heap allocation, `println`/logging, or `Arc` drop to an audio/MIDI callback path. Preallocate; mutate in place.
+
+---
+
+## 4. Hard invariants — do not break without explicit approval
+
+1. No changes to gain mapping or the shared **"2.2 gain"** contract.
+2. No changes to limiter or soft-clip behavior.
+3. No allocation, locks, or logging in real-time callbacks. Preserve SPSC rings and deferred-drop reclamation.
+4. FFI untrusted floats go through `finite_clamp(v, lo, hi, fallback)` or `sanitize_fx`. Raw `.clamp()` is forbidden because `f32::NAN.clamp(lo, hi)` returns `NaN`.
+5. Preserve C-ABI bounds: `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`, `MAX_FFI_JSON_BYTES = 524_288`, sample rate `4_000..=384_000`; all pointer/length null checks and 38 exported symbols behave as documented in `docs/ffi-invariants.md`.
+6. Never print, commit, or upload signing material. `untracked/.env`, keystores, and passwords stay local.
+7. Never publish binary assets or bump versions without an explicit request. v2.3.4 stays Windows-only.
+8. `untracked/` stays local: read it for direction, never delete it, never make clean-clone builds depend on it.
+9. One concern per PR. No unrelated cleanup, formatting, or refactors.
+
+---
+
+## 5. FX, patch, and state gotchas (distilled from the N-1 investigation)
+
+Full source evidence: `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` (local) and the skill's `references/audio-symptom-evidence.md` (committed).
+
+### 5.1 Patch and FX are separate commands
+
+- `sg_sync_patch` payload contains only patch `name` + `layers` — **no FX**. The native patch is built with whatever `FxConfig` is cached in `SgEngine.fx`.
+- FX must be synchronized separately via `sg_sync_fx` → `NativeAudio.setFxJson()` → `soundgig_set_fx_json()`.
+- Android patch loads are deferred/coalesced on `ioExec`; FX sync is direct JNI. There is no shared transaction or sequence number.
+- Android `sg_sync_fx` ignores the boolean result from `setFxJson()` and always returns `"null"`; JS bridge errors are swallowed to `null`. A failed or superseded FX sync is invisible to callers.
+- FFI caches the last FX JSON in C++ (`oboe_engine.cpp`) and re-applies it after engine/stream recreation. `soundgig_sync_studio_patch()` copies cached `sg.fx` into every new native patch.
+
+### 5.2 Native FX state survives switches
+
+- `EngineCommand` has `SwapPatch`, `SetFx`, `Panic`, but **no FX reset command**.
+- `SetFx` only assigns `self.patch.fx`; `SwapPatch` only swaps the patch/generation; `Panic` clears voices, arp, pedals, one-shots — **not FX buffers**.
+- Chorus, ping-pong delay, reverb, and master insert FX hold long-lived buffers; when mix is near zero they early-return dry without clearing those buffers.
+- JS `resetAllEffects()` flushes JS delay nodes but not native DSP state; JS `PANIC` mutes/unmutes with short timers.
+
+### 5.3 Other noise sources to rule out
+
+- FX memory keys prioritize `customPatchId` → Triton program → VA → combi → synth → single → default. Stale identity can recall a snapshot with LoFi/tape/reverb/delay settings (`studio/src/storage/fx-patch-memory.js`).
+- Metadata containing `vinyl`, `lofi`, `lo-fi`, or **`crackle`** in `ifx`, `mfx`, name, or category enables vinyl LoFi (`triton-workstation-ui.js`). Native `lofi_amount` is floored at `0.12` when enabled. This is wow/flutter/lowpass coloration, not an impulse generator.
+- Groove Player "Radio Static" is a real 6-second `fx_static_r` one-shot; `fx_vinyl_crackle` maps to it.
+- Tonic drone, looper, and media are summed by the engine and are **not stopped by `Panic`**. They can sustain or color a noise that looks like FX.
+
+### 5.4 Audio-symptom protocol
+
+1. Capture exact patch identity, raw `ifx`/`mfx`/`name`/`category`, FX chip state, FX OFF / RESET / RECALL / PANIC results, drone/looper/media/groove state, device/OS/Oboe log line, APK hash, and exact action sequence.
+2. Instrument control-plane boundaries only: JS FX/patch payload construction, Android bridge results, FFI parse, engine command sequence. Never per-sample logging.
+3. Ranked hypotheses: stale native FX config/DSP state → patch/FX ordering or silent sync failure → FX memory key collision → metadata LoFi / Radio Static → non-FX continuous source → (only then) device buffer/hardware.
+4. Get owner approval for an evidence-led implementation plan before touching DSP. Do not "fix" crackle by changing gain, limiter, or soft-clip.
+
+---
+
+## 6. Licensing, security, and assets
+
+- Offline **provider-issued licenses** with strict signature verification; malformed or tampered vaults degrade to Free and never mint a fresh trial. Expiry and clock-rollback are enforced. Windows uses a DPAPI vault; Android uses an opaque native machine code derived from device ID (raw platform ID is never returned).
+- Media access is a strict **per-file canonical-path grant registry** (256 MiB cap), revoked on delete/rename/device switch/symlink escape.
+- CSP/XSS, bridge allow-list, and version consistency are enforced by Vitest suites (`tests/security-csp-xss.test.js`, `tests/docs-and-version-consistency.test.js`, `tests/pf1-hud-perf.test.js`).
+- `.sgig` banks are strictly validated: mismatched headers and tampered offsets are rejected. Triton DB resolution has **zero arbitrary fallback** — unmatched programs/layers must remain unmatched.
+- Generated/packed assets (`assets/banks/*.sgig`, Android extracted assets, `jniLibs`, build caches, `*.apk`, `*.exe`, `*.7z`, keystores) are gitignored. They are reproducible, not source of truth.
+
+---
+
+## 7. Verification gates — exact commands
+
+From `docs/runbook.md` (CI parity) and `build-windows.ps1`. Run from repository root, in this order.
+
+```powershell
+# Frontend first: Tauri generate_context! needs studio/dist to exist
+cd studio
+npm ci
+npm test
+npm run build
+npm audit --audit-level=high
+cd ..
+
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace --jobs 2
+cargo test --locked -p soundgig-host --all-features --jobs 2
+git diff --check
+```
+
+Additional gates when relevant:
+
+```powershell
+cargo test --locked -p soundgig-core --test rt_alloc_audit
+cargo test --locked -p soundgig-host --all-features --test rt_midi_hotplug_audit
+cd studio; npx vitest run tests/security-csp-xss.test.js tests/docs-and-version-consistency.test.js tests/pf1-hud-perf.test.js; cd ..
+cargo build --release --locked -p soundgig-ffi --target aarch64-linux-android   # NDK 27.0.12077973
+.\android\gradlew.bat -p android lint test --no-daemon
+powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
+```
+
+**Evidence limits — do not overclaim:**
+
+- `docs/rt-audit.md`: allocator assertions cover listed sequences in instrumented tests; they do not measure physical WASAPI/Oboe callbacks or every production path.
+- `docs/perf-baseline.md`: `pf1-hud-perf` is a fixture invariant, not a live five-minute measurement; timing values in `perf_and_samplerate.rs` are run-specific test budgets/output, not stable cross-platform baselines. Windows, Android phone/tablet, and browser have not been benchmarked together.
+- `docs/audio-path-matrix.md`: source evidence, not a hardware or latency test.
+
+Clean-clone reproduction procedure is in `docs/runbook.md` §3 (`git archive HEAD` → fresh `npm ci` + Rust gates with a separate target dir). Use it before release or when a build depends on local state.
+
+---
+
+## 8. Release protocol
+
+1. Update all six version sources together; run the version-consistency test.
+2. `powershell -ExecutionPolicy Bypass -File .\build-windows.ps1` — full preflight, Vite, Tauri NSIS, portable staging.
+3. Package portable archive `< 2 GiB`; copy/rename NSIS installer; generate `SHA256SUMS.txt`; verify every asset size and re-hash.
+4. Publish deliberately. For v2.3.4 the release is Windows-only. Remember that pushing a `v*` tag triggers `release-windows.yml`, which builds Android even when you only attach Windows assets.
+5. Rollback: quarantine/pre-release the bad release, verify the last good tag, `git revert` on `main` (never force-push or rewrite tags), re-run all gates, cut a forward patch tag. See `docs/runbook.md` §5.
+6. Post-release cleanup: remove only generated/ignored bloat — `target/`, `android/app/build/`, duplicate APKs, stale `dist-windows/`, temporary staging dirs. Preserve `untracked/`, plans/docs, and one verified signed APK.
+
+---
+
+## 9. Local-only `untracked/` workspace
+
+Gitignored. Never commit, never delete, never rely on it for clean-clone builds.
+
+| Path | Purpose |
+|---|---|
+| `.env` | Private signing credentials read by build scripts. Never print values. |
+| `INDEX.md` | Index of local documents. |
+| `plans/261130_OpenCode_Improvement_Plan.md` | **Owner-confirmed controlling direction**: B1–B5 plus N-1. |
+| `plans/261130_FX_Workflow_and_Noise_Plan.md` | Prior FX/noise plan; S1–S5 deferred hardening context. |
+| `docs/261130_Android_FX_Static_Noise_Investigation.md` | Read-only static-noise investigation; implementation deferred. |
+| `reviews/OBSOLETE_*.md` | Archived prior reviews. Do not use as current status or roadmap. |
+| `license-issuer/`, `START-LICENSE-ISSUER.cmd` | Local licensing tool and launcher. |
+| `audit-secrets.ps1`, `verify-clean-clone.ps1` | Local verification helpers. |
+
+If `untracked/` is missing, use this guide plus committed docs and say so; do not recreate private state.
+
+---
+
+## 10. Working protocol — inherited habits
+
+1. **Orient before editing.** Read this guide, the auto-loaded entry file, the controlling plan when present, relevant docs, then check `git status` and version sources.
+2. **Evidence before code.** For audio symptoms, reproduce and capture state first; instrument control-plane boundaries, not the render path.
+3. **Classify the change.** RT/DSP/FFI, control-plane/state sync, UI/accessibility, or docs/release — apply that class's rules.
+4. **Small, single-concern changes.** One PR per issue; regression test with every bug fix; name the test in the PR; preserve behavior unless asked.
+5. **Verify with exact gates and report exact commands/results.** Never claim success from a subset.
+6. **Respect hard guardrails.** No gain/2.2, limiter, soft-clip, RT allocation/locks/logging, secrets, private local state, or unrequested publishing.
+7. **Tool discipline.** Prefer dedicated tools over shell; parallelize independent reads; background long builds and wait for completion instead of polling; verify after every action.
+8. **Honest communication.** Flag blocked work, state assumptions, ask when ambiguous, and never claim completion before verification.
+
+---
+
+## 11. Quick file reference
+
+| Need | File |
+|---|---|
+| Canonical guide | `docs/LLM_PROJECT_GUIDE.md` (this file) |
+| Always-on rules | `AGENTS.md` |
+| Implementation workflow | `.opencode/skills/soundgig-implementation/SKILL.md` |
+| Audio evidence template | `.opencode/skills/soundgig-implementation/references/audio-symptom-evidence.md` |
+| Owner direction (local) | `untracked/plans/261130_OpenCode_Improvement_Plan.md` |
+| Static-noise investigation (local) | `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` |
+| Architecture / signal flow | `docs/architecture.md`, `docs/audio-path-matrix.md` |
+| FFI invariants | `docs/ffi-invariants.md` |
+| Gates / release / rollback | `docs/runbook.md` |
+| RT allocation scope | `docs/rt-audit.md` |
+| Performance evidence limits | `docs/perf-baseline.md` |
+| Accessibility evidence | `docs/accessibility-audit.md` |
+| Decision records | `docs/adr/` |
