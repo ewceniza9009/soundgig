@@ -6,9 +6,10 @@ In OpenCode, also load `skill(id: "soundgig-implementation")` at the start of im
 
 ## Current direction — source of truth
 
-- **Controlling plan:** `untracked/plans/261130_OpenCode_Improvement_Plan.md` (local-only, gitignored). Read it at session start when it exists. The owner confirmed it is our direction: batches `B1` → `B5` in order, plus cross-cutting `N-1` (Android static-noise implementation).
-- **Active baseline:** v2.3.4 / commit `fab04791c0f13783f58cbfdde03af7e74fd8a822`. PRs #18–#21 are merged. The v2.3.4 release is Windows-only; the Android APK was intentionally skipped for publication.
-- **Open issue `N-1`:** patch-specific "old speaker static / crackle" still audible on Android. Read-only investigation: `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md`. No audio implementation until an evidence-led plan is approved; do not fix it by guessing.
+- **Controlling plan:** `untracked/plans/261130_OpenCode_Improvement_Plan.md` (local-only, gitignored). Read it at session start when it exists. The owner confirmed batches `B1` → `B5` in order; `N-1` (Android crackle) and `FX-H1` (per-patch FX history) are separate follow-ups and do not reorder those batches.
+- **Active baseline:** v2.3.4 / commit `fab04791c0f13783f58cbfdde03af7e74fd8a822`. PRs #18–#21 are merged. Owner scope: #18 is demo ghost-key only; #19 is a closed FX placeholder/baseline and must not be expanded; #20 adds one saved FX snapshot per patch; #21 updates the version/release. All follow-up changes require new PRs; do not push commits to merged PRs. The v2.3.4 release is Windows-only; the Android APK was intentionally skipped for publication.
+- **Open issue `N-1`:** patch-specific "old speaker static / crackle" is reported on Android. The initial focused investigation and a static catalog sweep are documented in `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md`; exact owner patch identities and broad device reproduction remain pending. A fix needs an evidence-led new PR; do not guess.
+- **Open workflow follow-up `FX-H1`:** the current #20 FX memory feature has no history list. Plan a separate new PR for per-patch saved-version history with restore, retain, and permanent delete actions; keep it separate from N-1.
 - If `untracked/` is missing (fresh clone), follow the skill and the committed docs below. Never recreate or commit private local state.
 
 ## Hard rules — never violate without explicit owner approval
@@ -19,7 +20,7 @@ In OpenCode, also load `skill(id: "soundgig-implementation")` at the start of im
 4. Do not print, commit, or upload signing material. `untracked/.env` and keystore values are private.
 5. Do not bump versions or publish release assets unless explicitly requested. Do not add Android assets to the v2.3.4 release.
 6. Treat `untracked/` as local-only: read it for direction, never delete it, never make clean-clone builds depend on it.
-7. No unrelated cleanup, refactors, or scope creep in an implementation PR.
+7. No unrelated cleanup, refactors, or scope creep in an implementation PR. Do not add follow-up commits to merged PRs; use a new PR.
 
 ## Where the truth lives
 

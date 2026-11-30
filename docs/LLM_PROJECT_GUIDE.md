@@ -28,11 +28,12 @@ Document hierarchy, highest authority first:
 ## 1. Project identity and current state
 
 - Product: **SoundGig Studio** — workstation UI over a native Rust audio engine.
-- Active baseline: **v2.3.4**, commit `fab04791c0f13783f58cbfdde03af7e74fd8a822`; PRs #18 → #19 → #20 → #21 merged in that order.
+- Active baseline: **v2.3.4**, commit `fab04791c0f13783f58cbfdde03af7e74fd8a822`; PRs #18–#21 are merged. Owner scope: #18 is demo ghost-key only; #19 is a closed FX placeholder/baseline and must not be expanded; #20 adds one saved FX snapshot per patch; #21 updates the version/release. Do not push follow-up commits to merged PRs; use new PRs.
 - Runtime metadata: `APP_VERSION = "2.3.4"`, `BUILD_NUMBER = 12`, `BUILD_DATE = "2026-11-30"` (`studio/src/version.js`); Android `versionCode = 20304`.
 - Public release: `v2.3.4` is **Windows-only** (NSIS setup + portable `.7z` + `SHA256SUMS` + release notes). The signed Android test APK was built locally but deliberately **not** attached.
-- Open owner issue: **N-1** — patch-specific "old speaker static / crackle" still audible on Android. Read-only investigation is complete; implementation is deferred until an evidence-led plan is approved.
-- Owner-confirmed direction: `B1` → `B5` in order from the improvement plan; `B2` is blocked on manual NVDA/TalkBack evidence; `B3`–`B5` pending. `N-1` is tracked separately and must not bypass that order.
+- Open owner issue: **N-1** — patch-specific "old speaker static / crackle" reported on Android. The initial focused investigation and static catalog metadata sweep are complete; exact owner patch identities and broad device reproduction remain pending. Any fix requires evidence and a new, focused PR.
+- Open workflow follow-up: **FX-H1** — #20 stores one saved FX snapshot per patch but has no history list. Plan a separate new PR for per-patch versions with restore, retain, and permanent delete actions; do not combine it with N-1.
+- Owner-confirmed direction: `B1` → `B5` in order from the improvement plan; `B2` is blocked on manual NVDA/TalkBack evidence; `B3`–`B5` pending. `N-1` and `FX-H1` are tracked separately and do not bypass or reorder that sequence.
 
 ### Version sources — all six must move together
 
@@ -159,7 +160,7 @@ Full source evidence: `untracked/docs/261130_Android_FX_Static_Noise_Investigati
 1. Capture exact patch identity, raw `ifx`/`mfx`/`name`/`category`, FX chip state, FX OFF / RESET / RECALL / PANIC results, drone/looper/media/groove state, device/OS/Oboe log line, APK hash, and exact action sequence.
 2. Instrument control-plane boundaries only: JS FX/patch payload construction, Android bridge results, FFI parse, engine command sequence. Never per-sample logging.
 3. Ranked hypotheses: stale native FX config/DSP state → patch/FX ordering or silent sync failure → FX memory key collision → metadata LoFi / Radio Static → non-FX continuous source → (only then) device buffer/hardware.
-4. Get owner approval for an evidence-led implementation plan before touching DSP. Do not "fix" crackle by changing gain, limiter, or soft-clip.
+4. Get owner approval for an evidence-led implementation plan before touching DSP. Do not "fix" crackle by changing gain, limiter, or soft-clip. Any validated correction goes in a new PR, not a merged PR.
 
 ---
 
@@ -233,9 +234,9 @@ Gitignored. Never commit, never delete, never rely on it for clean-clone builds.
 |---|---|
 | `.env` | Private signing credentials read by build scripts. Never print values. |
 | `INDEX.md` | Index of local documents. |
-| `plans/261130_OpenCode_Improvement_Plan.md` | **Owner-confirmed controlling direction**: B1–B5 plus N-1. |
-| `plans/261130_FX_Workflow_and_Noise_Plan.md` | Prior FX/noise plan; S1–S5 deferred hardening context. |
-| `docs/261130_Android_FX_Static_Noise_Investigation.md` | Read-only static-noise investigation; implementation deferred. |
+| `plans/261130_OpenCode_Improvement_Plan.md` | **Owner-confirmed controlling direction**: B1–B5, plus separate N-1 crackle and FX-H1 history follow-ups. |
+| `plans/261130_FX_Workflow_and_Noise_Plan.md` | Current follow-up plan for a new evidence-led crackle PR and a separate FX-history PR; #20 remains the one-snapshot baseline. |
+| `docs/261130_Android_FX_Static_Noise_Investigation.md` | Focused investigation plus catalog metadata sweep; owner/device reproduction and an approved fix plan remain pending. |
 | `reviews/OBSOLETE_*.md` | Archived prior reviews. Do not use as current status or roadmap. |
 | `license-issuer/`, `START-LICENSE-ISSUER.cmd` | Local licensing tool and launcher. |
 | `audit-secrets.ps1`, `verify-clean-clone.ps1` | Local verification helpers. |
