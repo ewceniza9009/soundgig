@@ -569,6 +569,22 @@
   box-shadow: 0 0 14px var(--accent-amber-glow), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
 }
 
+.triton-prog-cell:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 1px;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .touchview-program-grid {
+    grid-auto-rows: 48px;
+  }
+
+  .triton-prog-cell {
+    height: 48px;
+    min-height: 48px;
+  }
+}
+
 .prog-bank-code {
   font-size: 0.55rem;
   font-weight: 700;

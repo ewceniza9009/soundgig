@@ -530,8 +530,8 @@ class MidiKeyEliteApp {
 
     console.log(
       rustBridge.enabled
-        ? "SoundGig Studio Ready. Native Rust WASAPI + .sgig DSP pipeline armed."
-        : "MidiKey Elite Ready. Zero-lag pipeline armed.",
+        ? "SoundGig Studio Ready. Native Rust audio engine armed."
+        : "SoundGig Studio Ready. Web Audio engine armed.",
     );
 
     if (rustBridge.enabled) {

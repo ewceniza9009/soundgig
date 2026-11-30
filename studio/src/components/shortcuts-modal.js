@@ -21,12 +21,20 @@ export const SHORTCUT_GROUPS = Object.freeze([
     title: "Piano QWERTY Play",
     items: Object.freeze([
       Object.freeze({
-        keys: "Q–P / Z–/",
-        description: "Play white keys (Melody layout) or A–' (DAW layout)",
+        keys: "Melody: Q–P / Z–/ / [ ]",
+        description: "Play white keys",
       }),
       Object.freeze({
-        keys: "2 3 5 6 7 9 0",
-        description: "Play black keys (accidentals)",
+        keys: "Melody: 2 3 5 6 7 9 0 = / S D G H J L ;",
+        description: "Play black keys",
+      }),
+      Object.freeze({
+        keys: "DAW: A–' / Z–/",
+        description: "Play white keys",
+      }),
+      Object.freeze({
+        keys: "DAW: W E T Y U O P [ ]",
+        description: "Play black keys",
       }),
       Object.freeze({
         keys: "Space",

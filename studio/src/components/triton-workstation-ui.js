@@ -11,6 +11,7 @@ import { synthEngine } from "../audio/synth-engine.js";
 import { audioCore } from "../audio/audio-core.js";
 import { multiLayerEngine, COMBI_PRESETS } from "../audio/multi-layer-engine.js";
 import { HD_SOUNDBANKS } from "../audio/soundbanks.js";
+import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 
 export class TritonWorkstationUI {
@@ -156,6 +157,7 @@ export class TritonWorkstationUI {
       this.container.querySelectorAll(".triton-prog-cell").forEach(c => {
         const match = c.getAttribute("data-prog-id") === progId;
         c.classList.toggle("active", match);
+        c.setAttribute("aria-pressed", match ? "true" : "false");
       });
     }
   }
@@ -197,6 +199,7 @@ export class TritonWorkstationUI {
     if (this.container) {
       this.container.querySelectorAll(".triton-prog-cell").forEach(c => {
         c.classList.remove("active");
+        c.setAttribute("aria-pressed", "false");
       });
     }
   }
@@ -410,7 +413,7 @@ export class TritonWorkstationUI {
         ${programs
           .map(
             p => `
-          <div class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}">
+          <div class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}" role="button" tabindex="0" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(p.name)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
             <span class="prog-bank-code">${escapeHtml(this.activeBankId.replace("_", " "))}</span>
             <span class="prog-num">${escapeHtml(p.num)}</span>
             <span class="prog-name-label">${escapeHtml(p.name)}</span>
@@ -764,6 +767,10 @@ export class TritonWorkstationUI {
     const cell = document.createElement("div");
     cell.className = `triton-prog-cell${this.isGridCellActive(p) ? " active" : ""}`;
     cell.dataset.progId = p.id;
+    cell.setAttribute("role", "button");
+    cell.setAttribute("tabindex", "0");
+    cell.setAttribute("aria-label", `Program ${p.num}: ${p.name}`);
+    cell.setAttribute("aria-pressed", this.isGridCellActive(p) ? "true" : "false");
 
     const codeEl = document.createElement("span");
     codeEl.className = "prog-bank-code";
@@ -821,6 +828,8 @@ export class TritonWorkstationUI {
       } else {
         const isActive = this.isGridCellActive(p);
         cell.classList.toggle("active", isActive);
+        cell.setAttribute("aria-label", `Program ${p.num}: ${p.name}`);
+        cell.setAttribute("aria-pressed", isActive ? "true" : "false");
         if (cell._parts?.codeEl && cell._parts.codeEl.textContent !== bankCode) {
           cell._parts.codeEl.textContent = bankCode;
         }
@@ -860,7 +869,7 @@ export class TritonWorkstationUI {
 
     let lastTap = 0;
     grid.addEventListener("click", (e) => {
-      const cell = e.target.closest(".triton-prog-cell");
+      const cell = e.target.closest?.(".triton-prog-cell");
       if (!cell || !grid.contains(cell)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -882,6 +891,7 @@ export class TritonWorkstationUI {
           try {
             multiLayerEngine.setCombiPreset(progId);
             this.updateLcdAndGridHighlight(progId, cp.name, "BANK: COMBI", `CATEGORY: ${(cp.category || "COMBI").toUpperCase()}`);
+            announceStatus(`Sound selected: ${cp.name}`);
           } finally {
             setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
           }
@@ -910,10 +920,18 @@ export class TritonWorkstationUI {
             `BANK: ${this.activeBankId.replace("_", " ")} ${prog.num || ""}`,
             `CATEGORY: ${(prog.category || "").toUpperCase()}`
           );
+          announceStatus(`Sound selected: ${prog.name}`);
         } finally {
           setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
         }
       }
+    });
+    grid.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const cell = e.target.closest?.(".triton-prog-cell");
+      if (!cell || !grid.contains(cell)) return;
+      e.preventDefault();
+      if (!e.repeat) cell.click();
     });
   }
 

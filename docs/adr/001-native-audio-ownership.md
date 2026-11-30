@@ -1,13 +1,13 @@
 # ADR-001: Native Rust Audio Core Ownership, Lock-Free RT Threading, Deferred-Drop GC, and Deterministic WAV Recorder Reattach
 
 - **Status:** Accepted
-- **Scope:** `crates/soundgig-core`, `crates/soundgig-host`, `crates/soundgig-ffi`, `crates/soundgig-tauri`, `android/app/src/main/cpp/oboe_engine.cpp`
+- **Scope:** Packaged Windows and Android native builds: `crates/soundgig-core`, `crates/soundgig-host`, `crates/soundgig-ffi`, `crates/soundgig-tauri`, `android/app/src/main/cpp/oboe_engine.cpp`
 
 ---
 
 ## Context
 
-Live keyboard performance requires glitch-free sub-10 ms audio latency, instantaneous patch switching across 342 lossless `.sgig` sample banks, continuous master WAV recording even if a performer switches audio output devices mid-set, and deterministic behavior across Windows (WASAPI) and Android (Oboe AAudio).
+This decision governs the packaged Windows (WASAPI) and Android (Oboe AAudio) native hosts. Browser-only mode is a separate Web Audio fallback and is outside this ADR's native real-time guarantees. The native engine is intended for live keyboard performance, patch changes, and WAV recording across the two supported native hosts.
 
 Browser-based WebAudio synthesis (`AudioWorklet`, `decodeAudioData()`) suffers from JS garbage collection pauses, decode stalls, high memory amplification, and platform-divergent audio scheduling. Conversely, naive native audio bindings risk priority inversion (mutex locks on the audio thread), allocator contention (`Arc` drops inside the callback), silent state loss during WASAPI stream restarts, and flaky sleep-based WAV recorder synchronization.
 
@@ -15,9 +15,9 @@ Browser-based WebAudio synthesis (`AudioWorklet`, `decodeAudioData()`) suffers f
 
 ## Decision
 
-1. **Single Native Rust Audio Core (`soundgig-core`)**
+1. **Native Audio Core for Packaged Builds (`soundgig-core`)**
    - All synthesis (64-voice `.sgig` Rompler + 5-oscillator SuperSaw VA), Studio FX, Tonic Drone, Arpeggiator, Live Looper, Backing Media Deck, One-Shot SFX, and Master WAV tap live inside `soundgig-core::Engine`.
-   - The WebView renders UI only in native builds; no JS audio DSP executes on desktop or Android.
+   - In packaged native builds, the WebView handles UI and control dispatch while the Rust core renders supported native note/sample audio. Browser-only builds continue to use Web Audio and JavaScript DSP.
 
 2. **Strict Thread Ownership**
    - **Windows:** `cpal::Stream` is `!Send` on Windows WASAPI, so it is owned exclusively on a dedicated `soundgig-wasapi-host` thread managed by `AudioHostClient`. Control threads communicate via `EngineHandle` stored in `EngineState(RwLock<EngineHandle>)`.
@@ -43,7 +43,7 @@ Browser-based WebAudio synthesis (`AudioWorklet`, `decodeAudioData()`) suffers f
 ## Consequences
 
 - **Positive:**
-  - Real-time audio rendering and MIDI ingestion achieve verified zero-allocation, zero-lock execution.
+  - The audited native render and MIDI test workloads assert zero heap activity under their tested conditions. The tests do not instrument lock acquisition or establish universal device latency or browser behavior.
   - Switching WASAPI output devices or buffer sizes preserves every user-visible engine setting and records a continuous, click-free WAV file with exact frame counts.
   - Adding a new engine subsystem forces updating `EngineSnapshot` cleanly rather than silently drifting a positional argument list.
 - **Trade-offs:**

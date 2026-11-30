@@ -406,6 +406,33 @@ describe("A-1: VirtualKeyboardUI & GigHudUI static ARIA and keyboard coverage gu
     expect(hudSrc).toContain('if (e.key === "Escape")');
   });
 
+  it("keeps Triton sound selection keyboard-operable and announces selected sounds and panic", () => {
+    const tritonSrc = fs.readFileSync(
+      path.join(STUDIO_ROOT, "src/components/triton-workstation-ui.js"),
+      "utf8",
+    );
+    const keyboardSrc = fs.readFileSync(
+      path.join(STUDIO_ROOT, "src/components/virtual-keyboard.js"),
+      "utf8",
+    );
+
+    expect(tritonSrc).toContain('setAttribute("role", "button")');
+    expect(tritonSrc).toContain('setAttribute("tabindex", "0")');
+    expect(tritonSrc).toContain('e.key !== "Enter" && e.key !== " "');
+    expect(tritonSrc).toContain('setAttribute("aria-pressed", isActive ? "true" : "false")');
+    expect(tritonSrc).toContain("announceStatus(`Sound selected: ${prog.name}`)");
+    const tritonCss = fs.readFileSync(
+      path.join(STUDIO_ROOT, "src/css/triton.css"),
+      "utf8",
+    );
+    expect(tritonCss).toContain(".triton-prog-cell:focus-visible");
+    expect(tritonCss).toContain("grid-auto-rows: 48px");
+    const panicCallback = keyboardSrc.match(
+      /multiLayerEngine\.onPanicCallback = \(\) => \{([\s\S]*?)\n    \};/,
+    );
+    expect(panicCallback?.[1]).toContain('announceStatus("All notes released")');
+  });
+
   it("confirms A-2 accessibility audit report exists with required sections", () => {
     const auditPath = path.join(REPO_ROOT, "docs/accessibility-audit.md");
     expect(fs.existsSync(auditPath)).toBe(true);

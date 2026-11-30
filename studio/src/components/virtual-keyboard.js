@@ -155,6 +155,7 @@ export class VirtualKeyboardUI {
         el.classList.remove("active");
         el.setAttribute("aria-pressed", "false");
       }
+      announceStatus("All notes released");
     };
 
     // Subscribe to engine note triggers for bidirectional feedback
