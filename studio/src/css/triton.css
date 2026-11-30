@@ -136,7 +136,7 @@
 /* TouchView OLED Display */
 .triton-lcd-display {
   flex: 1;
-  min-width: 200px;
+  min-width: 0;
   background: radial-gradient(circle at 50% 30%, #062a42 0%, #031422 100%);
   border: 1px solid rgba(0, 229, 255, 0.35);
   border-radius: var(--radius-sm);
@@ -145,6 +145,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow: hidden;
 }
 
 .lcd-meta-row {
@@ -156,16 +157,19 @@
   color: #7dd3fc;
   border-bottom: 1px solid rgba(125, 211, 252, 0.2);
   padding-bottom: 2px;
+  min-width: 0;
+  overflow: hidden;
 }
 
-.lcd-main-title {
-  font-family: var(--font-family-mono);
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: #fff;
-  text-shadow: 0 0 8px rgba(0, 210, 255, 0.6);
+.lcd-meta-row > * {
+  min-width: 0;
+}
+
+.lcd-bank-cat,
+.lcd-cat-label {
   white-space: nowrap;
-  letter-spacing: 0.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .lcd-badge {
@@ -186,6 +190,11 @@
   color: #ffffff;
   letter-spacing: 1px;
   text-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* Brand Badge */
@@ -193,6 +202,9 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  flex-shrink: 0;
+  min-width: 0;
+  max-width: 180px;
 }
 
 .workstation-tag {
@@ -200,6 +212,7 @@
   font-weight: 800;
   letter-spacing: 1.2px;
   color: #9ca3af;
+  white-space: nowrap;
 }
 
 .triton-hero-text {
@@ -207,6 +220,7 @@
   font-weight: 900;
   letter-spacing: 2px;
   color: #ffffff;
+  white-space: nowrap;
 }
 
 /* Sub-Tab Navigation Bar */
