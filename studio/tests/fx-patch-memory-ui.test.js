@@ -60,4 +60,15 @@ describe("FX patch memory UI wiring", () => {
       expect(source).not.toContain("fx-patch-memory");
     }
   });
+
+  it("runs CI gates on stacked pull requests", () => {
+    for (const workflow of [
+      ".github/workflows/ci.yml",
+      ".github/workflows/android.yml",
+    ]) {
+      const source = read(workflow);
+      expect(source).toContain("pull_request:");
+      expect(source).not.toMatch(/pull_request:\s*\n\s*branches:/);
+    }
+  });
 });
