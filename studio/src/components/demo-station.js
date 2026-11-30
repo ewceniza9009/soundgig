@@ -10,6 +10,7 @@ import { MidiConverterEngine } from "../audio/midi-converter-engine.js";
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { audioCore } from "../audio/audio-core.js";
 import { noteScheduler } from "../audio/lookahead-scheduler.js";
+import { arpeggiator } from "../audio/arpeggiator.js";
 import { escapeHtml } from "../utils/escape-html.js";
 import { PianoTutorCanvas } from "./piano-tutor-canvas.js";
 import { TheoryCourseDeck } from "./theory-course-deck.js";
@@ -691,6 +692,11 @@ export class DemoStationUI {
 
       try {
         multiLayerEngine.panic();
+        if (arpeggiator?.enabled) {
+          arpeggiator.setEnabled(false);
+        } else {
+          arpeggiator?.stop();
+        }
       } catch (e) {}
 
       try {
@@ -825,6 +831,9 @@ export class DemoStationUI {
         try {
           multiLayerEngine.setSustainPedal(false);
           multiLayerEngine.panic();
+          if (arpeggiator && arpeggiator.enabled) {
+            arpeggiator.stop();
+          }
         } catch (e) {}
       }
 

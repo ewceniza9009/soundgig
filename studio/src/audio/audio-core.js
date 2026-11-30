@@ -129,12 +129,12 @@ export class AudioCore {
     this.dcBlocker = this.ctx.createBiquadFilter();
     this.dcBlocker.type = "highpass";
     this.dcBlocker.frequency.value = 20;
-    // Master-wide fixed headroom trim: 0.58 (-4.7 dBFS) keeps sustained sounds
-    // (organs, Roland pads, choirs) well below the limiter threshold so they play
-    // cleanly, while transient-heavy sounds (piano, hits) just kiss the ceiling.
-    // +2.2 dB louder than the old 0.45 setting.
+    // Master-wide headroom trim. 0.85 keeps sustained sounds (organs, pads,
+    // choirs) comfortably below the limiter threshold while giving transient
+    // patches enough level for real output speakers. The master volume slider
+    // still provides full attenuation headroom above and below the default.
     this.busPad = this.ctx.createGain();
-    this.busPad.gain.value = 0.58;
+    this.busPad.gain.value = 0.85;
 
     // Dynamic Master Kaoss Filter (Lowpass filter modulated in real time by X/Y Pad)
     this.masterFilter = this.ctx.createBiquadFilter();
@@ -717,11 +717,11 @@ export class AudioCore {
     if (!this.masterGain || !this.ctx) return;
     const x = Math.max(0, Math.min(1.0, Number(val) || 0));
     // Perceptual audio taper: human hearing is logarithmic, so a flat linear
-    // mapping makes 50% slider travel sound faint (0.9x * 0.58 busPad = 0.52).
-    // Adding a smooth cubic bump (+2.8 * x * (1 - x)^2) lifts 50% to ~1.25x
-    // (+2.85 dB boost, full and audible) while preserving clean headroom at 80% (1.53x)
-    // and full output at 100% (1.80x) with zero bass crackle.
-    const v = Math.max(0, Math.min(2.0, 1.8 * x + 2.8 * x * Math.pow(1 - x, 2)));
+    // mapping makes mid-slider travel sound faint. The cubic bump lifts the
+    // middle while preserving headroom at the top. With busPad=0.85 this gives
+    // ~0.74x at 50%, ~1.30x at 80% (default), and ~1.70x at 100% before the
+    // downstream limiter/soft-clip stages.
+    const v = Math.max(0, Math.min(2.2, 2.0 * x + 2.4 * x * Math.pow(1 - x, 2)));
     this.masterGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
   }
 

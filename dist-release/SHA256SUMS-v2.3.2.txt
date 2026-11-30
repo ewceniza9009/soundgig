@@ -1,0 +1,4 @@
+19e5339eadeecffb56d2701392d39609401f293788900ce5e50b94940988ba94 *RELEASE_NOTES-v2.3.2.md
+2f579337218d2f8d8841f685c90bc22edaaaf1fac70b9ac12f8f5fd81c732d2f *SoundGig-Studio-v2.3.2-android-arm64.apk
+0e00f35b450ac71545baddb89aed915b2e3423f21834e14d873650b75e624476 *SoundGig-Studio-v2.3.2-win64-portable.7z
+918346fd86d6c676b8a51c35d928ad419a8ff150a6f6df8b3f20d99d443e7251 *SoundGig-Studio-v2.3.2-win64-setup.exe
