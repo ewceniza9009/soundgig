@@ -3801,6 +3801,12 @@ export class MultiLayerEngine {
     this.heldNotes = new Set();
     this._heldNoteTimers = new Map();
 
+    // Scheduled visual callbacks must not outlive the song/scheduler generation
+    // that created them. Demo switching panics the audio engine, so visuals are
+    // canceled through the same lifecycle instead of lingering as raw timers.
+    this._scheduledVisualTimers = new Set();
+    this._visualGeneration = 0;
+
     // Ambient Pad Sidechain Ducking: smoothly dips Layer 1 (pad/strings) when Layer 0 (piano/lead) plays.
     // Modern stage workstation standard (MainStage / Sunday Keys): active by default so ambient pads never blast.
     this.isPadDuckingEnabled = true;
@@ -5479,15 +5485,10 @@ export class MultiLayerEngine {
           this.onNoteChangeCallback(midiNote, true, velocity);
         } catch (e) {}
       } else {
-        const delayMs = Math.max(
-          0,
-          (when - (audioCore.ctx ? audioCore.ctx.currentTime : 0)) * 1000,
+        this._scheduleVisual(
+          () => this.onNoteChangeCallback(midiNote, true, velocity),
+          this._visualDelayMs(when),
         );
-        setTimeout(() => {
-          try {
-            this.onNoteChangeCallback(midiNote, true, velocity);
-          } catch (e) {}
-        }, delayMs);
       }
     }
     if (
@@ -5499,15 +5500,10 @@ export class MultiLayerEngine {
           synthEngine.onNoteChangeCallback(midiNote, true, velocity);
         } catch (e) {}
       } else {
-        const delayMs = Math.max(
-          0,
-          (when - (audioCore.ctx ? audioCore.ctx.currentTime : 0)) * 1000,
+        this._scheduleVisual(
+          () => synthEngine.onNoteChangeCallback(midiNote, true, velocity),
+          this._visualDelayMs(when),
         );
-        setTimeout(() => {
-          try {
-            synthEngine.onNoteChangeCallback(midiNote, true, velocity);
-          } catch (e) {}
-        }, delayMs);
       }
     }
 
@@ -5524,19 +5520,17 @@ export class MultiLayerEngine {
           } catch (e) {}
         }
       } else {
-        const delayMs = Math.max(
-          0,
-          (when - (audioCore.ctx ? audioCore.ctx.currentTime : 0)) * 1000,
-        );
-        setTimeout(() => {
-          if (this._noteHooks) {
+        this._scheduleVisual(
+          () => {
+            if (!this._noteHooks) return;
             for (const hook of this._noteHooks) {
               try {
                 hook(midiNote, true, velocity, when);
               } catch (e) {}
             }
-          }
-        }, delayMs);
+          },
+          this._visualDelayMs(when),
+        );
       }
     }
 
@@ -5760,15 +5754,10 @@ export class MultiLayerEngine {
           this.onNoteChangeCallback(midiNote, false, 0);
         } catch (e) {}
       } else {
-        const delayMs = Math.max(
-          0,
-          (when - (audioCore.ctx ? audioCore.ctx.currentTime : 0)) * 1000,
+        this._scheduleVisual(
+          () => this.onNoteChangeCallback(midiNote, false, 0),
+          this._visualDelayMs(when),
         );
-        setTimeout(() => {
-          try {
-            this.onNoteChangeCallback(midiNote, false, 0);
-          } catch (e) {}
-        }, delayMs);
       }
     }
     if (
@@ -5780,15 +5769,10 @@ export class MultiLayerEngine {
           synthEngine.onNoteChangeCallback(midiNote, false, 0);
         } catch (e) {}
       } else {
-        const delayMs = Math.max(
-          0,
-          (when - (audioCore.ctx ? audioCore.ctx.currentTime : 0)) * 1000,
+        this._scheduleVisual(
+          () => synthEngine.onNoteChangeCallback(midiNote, false, 0),
+          this._visualDelayMs(when),
         );
-        setTimeout(() => {
-          try {
-            synthEngine.onNoteChangeCallback(midiNote, false, 0);
-          } catch (e) {}
-        }, delayMs);
       }
     }
 
@@ -5801,19 +5785,17 @@ export class MultiLayerEngine {
           } catch (e) {}
         }
       } else {
-        const delayMs = Math.max(
-          0,
-          (when - (audioCore.ctx ? audioCore.ctx.currentTime : 0)) * 1000,
-        );
-        setTimeout(() => {
-          if (this._noteHooks) {
+        this._scheduleVisual(
+          () => {
+            if (!this._noteHooks) return;
             for (const hook of this._noteHooks) {
               try {
                 hook(midiNote, false, 0, when);
               } catch (e) {}
             }
-          }
-        }, delayMs);
+          },
+          this._visualDelayMs(when),
+        );
       }
     }
 
@@ -6097,6 +6079,32 @@ export class MultiLayerEngine {
     this.heldNotes.clear();
   }
 
+  // Scheduled visual releases/presses share the scheduler clock. In native mode
+  // audioCore.now() is the monotonic performance clock, not ctx.currentTime.
+  _visualDelayMs(when) {
+    const now = audioCore.now();
+    return Math.max(0, (when - now) * 1000);
+  }
+
+  _scheduleVisual(callback, delayMs) {
+    const generation = this._visualGeneration;
+    const timerId = setTimeout(() => {
+      this._scheduledVisualTimers.delete(timerId);
+      if (generation !== this._visualGeneration) return;
+      try {
+        callback();
+      } catch (e) {}
+    }, Math.max(0, delayMs));
+    this._scheduledVisualTimers.add(timerId);
+    return timerId;
+  }
+
+  _clearScheduledVisuals() {
+    this._visualGeneration += 1;
+    this._scheduledVisualTimers.forEach((timerId) => clearTimeout(timerId));
+    this._scheduledVisualTimers.clear();
+  }
+
   // Audio-only note stop: mirrors noteOff() routing but never touches visuals or
   // pad-ducking bookkeeping - used for the held-note auto-fade so a still-pressed
   // key stays lit while its sound rings out.
@@ -6333,6 +6341,9 @@ export class MultiLayerEngine {
     if (rustBridge.enabled) {
       rustBridge.panic();
     }
+    // Cancel any not-yet-fired visual callbacks from the previous playback
+    // generation before clearing the current key snapshot.
+    this._clearScheduledVisuals();
     this.activeLeadNotes = 0;
     this.setSustainPedal(false);
     this.setPitchBend(0);

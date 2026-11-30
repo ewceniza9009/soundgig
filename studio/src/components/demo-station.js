@@ -22,6 +22,8 @@ export class DemoStationUI {
     this.currentSong = null;
     this.isPlaying = false;
     this._isStarting = false;
+    this._playGeneration = 0;
+    this._pendingSong = null;
     this.startTime = 0;
     this.timers = [];
     this.progressInterval = null;
@@ -674,15 +676,23 @@ export class DemoStationUI {
       this.exitPractice();
     }
     // Release any previously pinned demo instruments so they can be evicted
-    if (this._pinnedDemoInsts && this.pcmEngine && typeof this.pcmEngine.removePinnedInstruments === "function") {
-      this.pcmEngine.removePinnedInstruments(this._pinnedDemoInsts);
+    if (
+      this._pinnedDemoInsts &&
+      multiLayerEngine.pcmEngine &&
+      typeof multiLayerEngine.pcmEngine.removePinnedInstruments === "function"
+    ) {
+      multiLayerEngine.pcmEngine.removePinnedInstruments(this._pinnedDemoInsts);
     }
     this._pinnedDemoInsts = new Set();
     if (this.isPlaying) {
       this.stop();
     }
     console.log("[Demo] play()", song?.id);
-    if (this._isStarting) return;
+    const generation = ++this._playGeneration;
+    if (this._isStarting) {
+      this._pendingSong = song;
+      return;
+    }
     this._isStarting = true;
 
     try {
@@ -743,6 +753,10 @@ export class DemoStationUI {
         console.warn("Demo player audio setup:", e);
       }
 
+      // A newer demo selection (or an explicit stop) arrived while setup was
+      // awaiting sample loads. Do not let this stale start mutate live state.
+      if (generation !== this._playGeneration) return;
+
       this.currentSong = song.id;
       this.isPlaying = true;
 
@@ -760,9 +774,12 @@ export class DemoStationUI {
         multiLayerEngine.pcmEngine.addPinnedInstruments(this._pinnedDemoInsts);
       }
 
-      const ctx = audioCore.ctx;
-      const songStart = (ctx ? ctx.currentTime : 0) + 0.08;
-      this.startTime = ctx ? ctx.currentTime : performance.now() / 1000;
+      // Use the same monotonic clock as noteScheduler and the engine visuals.
+      // In native mode ctx.currentTime belongs to a suspended WebAudio context
+      // and must not be mixed with the performance clock used by the scheduler.
+      const clockStart = audioCore.now();
+      const songStart = clockStart + 0.08;
+      this.startTime = clockStart;
       this.activeMidiNotes.clear();
       this.clearTimers();
       this.updateButtons();
@@ -787,7 +804,7 @@ export class DemoStationUI {
 
       this.progressInterval = setInterval(() => {
         if (!this.isPlaying) return;
-        const elapsed = ((ctx ? ctx.currentTime : 0) - this.startTime) * 1000;
+        const elapsed = (audioCore.now() - this.startTime) * 1000;
         if (elapsed >= song.durationMs) {
           this.stop();
           return;
@@ -801,12 +818,23 @@ export class DemoStationUI {
       console.error("[Demo] play() failed:", e);
     } finally {
       this._isStarting = false;
+      const pendingSong = this._pendingSong;
+      this._pendingSong = null;
+      if (pendingSong) {
+        this.play(pendingSong);
+      }
     }
   }
 
   stop(triggerEnginePanic = true) {
     if (this._isStopping) return;
     this._isStopping = true;
+    if (triggerEnginePanic) {
+      // Explicit stop cancels an in-flight start. Panic-driven stop(false)
+      // must not, because play() itself panics during normal setup.
+      this._playGeneration += 1;
+      this._pendingSong = null;
+    }
     try {
       this.isPlaying = false;
       this.clearTimers();
