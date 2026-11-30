@@ -416,9 +416,21 @@ describe("A-1: VirtualKeyboardUI & GigHudUI static ARIA and keyboard coverage gu
       "utf8",
     );
 
-    expect(tritonSrc).toContain('setAttribute("role", "button")');
-    expect(tritonSrc).toContain('setAttribute("tabindex", "0")');
-    expect(tritonSrc).toContain('e.key !== "Enter" && e.key !== " "');
+    expect(tritonSrc).toContain('document.createElement("button")');
+    expect(tritonSrc).toContain('type="button" class="triton-prog-cell');
+    expect(tritonSrc).toContain(
+      'tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}"',
+    );
+    expect(tritonSrc).toContain(
+      'candidate.setAttribute("tabindex", candidate === cell ? "0" : "-1")',
+    );
+    expect(tritonSrc).toContain('case "ArrowLeft":');
+    expect(tritonSrc).toContain('case "ArrowRight":');
+    expect(tritonSrc).toContain('case "ArrowUp":');
+    expect(tritonSrc).toContain('case "ArrowDown":');
+    expect(tritonSrc).toContain('case "Home":');
+    expect(tritonSrc).toContain('case "End":');
+    expect(tritonSrc).not.toContain("cell.click()");
     expect(tritonSrc).toContain('setAttribute("aria-pressed", isActive ? "true" : "false")');
     expect(tritonSrc).toContain("announceStatus(`Sound selected: ${prog.name}`)");
     const tritonCss = fs.readFileSync(

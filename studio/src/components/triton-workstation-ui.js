@@ -74,6 +74,7 @@ export class TritonWorkstationUI {
     }
 
     this.activeProg = initialProg;
+    this.focusedProgramId = initialProg.id;
     this._persistSelection();
     this.searchQuery = "";
 
@@ -413,12 +414,12 @@ export class TritonWorkstationUI {
         ${programs
           .map(
             p => `
-          <div class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}" role="button" tabindex="0" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(p.name)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
+          <button type="button" class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}" tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(p.name)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
             <span class="prog-bank-code">${escapeHtml(this.activeBankId.replace("_", " "))}</span>
             <span class="prog-num">${escapeHtml(p.num)}</span>
             <span class="prog-name-label">${escapeHtml(p.name)}</span>
             <span class="prog-star">★</span>
-          </div>
+          </button>
         `
           )
           .join("")}
@@ -764,11 +765,11 @@ export class TritonWorkstationUI {
   }
 
   _createProgramCell(p, bankCode) {
-    const cell = document.createElement("div");
+    const cell = document.createElement("button");
+    cell.type = "button";
     cell.className = `triton-prog-cell${this.isGridCellActive(p) ? " active" : ""}`;
     cell.dataset.progId = p.id;
-    cell.setAttribute("role", "button");
-    cell.setAttribute("tabindex", "0");
+    cell.setAttribute("tabindex", p.id === this.focusedProgramId ? "0" : "-1");
     cell.setAttribute("aria-label", `Program ${p.num}: ${p.name}`);
     cell.setAttribute("aria-pressed", this.isGridCellActive(p) ? "true" : "false");
 
@@ -793,6 +794,24 @@ export class TritonWorkstationUI {
     return cell;
   }
 
+  _setProgramGridFocus(grid, cell, shouldFocus = false) {
+    if (!grid || !cell || !grid.contains(cell)) return;
+
+    this.focusedProgramId = cell.getAttribute("data-prog-id");
+    grid.querySelectorAll(".triton-prog-cell").forEach(candidate => {
+      candidate.setAttribute("tabindex", candidate === cell ? "0" : "-1");
+    });
+    if (shouldFocus) cell.focus();
+  }
+
+  _getProgramGridColumnCount(grid) {
+    const template =
+      typeof window !== "undefined"
+        ? window.getComputedStyle?.(grid)?.gridTemplateColumns
+        : "";
+    return template ? template.trim().split(/\s+/).length : 4;
+  }
+
   /**
    * Keyed DOM reconciliation for the TouchView program grid.
    * Reuses existing cell elements by `prog.id` and only patches changed text/active state,
@@ -801,6 +820,13 @@ export class TritonWorkstationUI {
   _syncProgramGrid(programs) {
     const grid = this.container?.querySelector(".touchview-program-grid");
     if (!grid) return;
+
+    const focusId =
+      programs.find(p => p.id === this.focusedProgramId)?.id ??
+      programs.find(p => p.id === this.activeProg?.id)?.id ??
+      programs[0]?.id ??
+      null;
+    this.focusedProgramId = focusId;
 
     if (!this._gridCellCache) {
       this._gridCellCache = new Map();
@@ -842,6 +868,7 @@ export class TritonWorkstationUI {
           cell._parts.nameEl.textContent = nameText;
         }
       }
+      cell.setAttribute("tabindex", p.id === focusId ? "0" : "-1");
       desired.push(cell);
     }
 
@@ -867,16 +894,13 @@ export class TritonWorkstationUI {
     if (!grid || grid.dataset.delegatedBound === "1") return;
     grid.dataset.delegatedBound = "1";
 
-    let lastTap = 0;
     grid.addEventListener("click", (e) => {
       const cell = e.target.closest?.(".triton-prog-cell");
       if (!cell || !grid.contains(cell)) return;
       e.preventDefault();
       e.stopPropagation();
 
-      const now = performance.now();
-      if (now - lastTap < 80) return;
-      lastTap = now;
+      this._setProgramGridFocus(grid, cell);
 
       const progId = cell.getAttribute("data-prog-id");
       if (!progId) return;
@@ -926,12 +950,49 @@ export class TritonWorkstationUI {
         }
       }
     });
-    grid.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" && e.key !== " ") return;
+    grid.addEventListener("focusin", e => {
       const cell = e.target.closest?.(".triton-prog-cell");
       if (!cell || !grid.contains(cell)) return;
+      this._setProgramGridFocus(grid, cell);
+    });
+    grid.addEventListener("keydown", e => {
+      const cell = e.target.closest?.(".triton-prog-cell");
+      if (!cell || !grid.contains(cell)) return;
+
+      const cells = Array.from(grid.querySelectorAll(".triton-prog-cell"));
+      const index = cells.indexOf(cell);
+      if (index < 0 || cells.length === 0) return;
+
+      let nextIndex;
+      switch (e.key) {
+        case "ArrowLeft":
+          nextIndex = Math.max(0, index - 1);
+          break;
+        case "ArrowRight":
+          nextIndex = Math.min(cells.length - 1, index + 1);
+          break;
+        case "ArrowUp":
+          nextIndex = Math.max(0, index - this._getProgramGridColumnCount(grid));
+          break;
+        case "ArrowDown":
+          nextIndex = Math.min(
+            cells.length - 1,
+            index + this._getProgramGridColumnCount(grid),
+          );
+          break;
+        case "Home":
+          nextIndex = 0;
+          break;
+        case "End":
+          nextIndex = cells.length - 1;
+          break;
+        default:
+          return;
+      }
+
       e.preventDefault();
-      if (!e.repeat) cell.click();
+      e.stopPropagation();
+      this._setProgramGridFocus(grid, cells[nextIndex], true);
     });
   }
 
