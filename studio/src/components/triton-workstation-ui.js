@@ -75,6 +75,7 @@ export class TritonWorkstationUI {
 
     this.activeProg = initialProg;
     this.focusedProgramId = initialProg.id;
+    this._pendingSpaceProgramCell = null;
     this._persistSelection();
     this.searchQuery = "";
 
@@ -821,11 +822,12 @@ export class TritonWorkstationUI {
     const grid = this.container?.querySelector(".touchview-program-grid");
     if (!grid) return;
 
+    const focusedProgram = programs.find(
+      p => p.id === this.focusedProgramId,
+    );
+    const activeProgram = programs.find(p => p.id === this.activeProg?.id);
     const focusId =
-      programs.find(p => p.id === this.focusedProgramId)?.id ??
-      programs.find(p => p.id === this.activeProg?.id)?.id ??
-      programs[0]?.id ??
-      null;
+      focusedProgram?.id ?? activeProgram?.id ?? programs[0]?.id ?? null;
     this.focusedProgramId = focusId;
 
     if (!this._gridCellCache) {
@@ -955,9 +957,36 @@ export class TritonWorkstationUI {
       if (!cell || !grid.contains(cell)) return;
       this._setProgramGridFocus(grid, cell);
     });
+    grid.addEventListener("keyup", e => {
+      if (e.key !== " ") return;
+      const cell = e.target.closest?.(".triton-prog-cell");
+      if (!cell || this._pendingSpaceProgramCell !== cell) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this._pendingSpaceProgramCell = null;
+      cell.click();
+    });
+    grid.addEventListener("focusout", e => {
+      if (this._pendingSpaceProgramCell === e.target) {
+        this._pendingSpaceProgramCell = null;
+      }
+    });
     grid.addEventListener("keydown", e => {
       const cell = e.target.closest?.(".triton-prog-cell");
       if (!cell || !grid.contains(cell)) return;
+
+      if (e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) cell.click();
+        return;
+      }
+      if (e.key === " ") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) this._pendingSpaceProgramCell = cell;
+        return;
+      }
 
       const cells = Array.from(grid.querySelectorAll(".triton-prog-cell"));
       const index = cells.indexOf(cell);

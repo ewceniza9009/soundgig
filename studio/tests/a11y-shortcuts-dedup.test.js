@@ -430,7 +430,11 @@ describe("A-1: VirtualKeyboardUI & GigHudUI static ARIA and keyboard coverage gu
     expect(tritonSrc).toContain('case "ArrowDown":');
     expect(tritonSrc).toContain('case "Home":');
     expect(tritonSrc).toContain('case "End":');
-    expect(tritonSrc).not.toContain("cell.click()");
+    expect(tritonSrc).toContain('if (e.key === "Enter")');
+    expect(tritonSrc).toContain('if (e.key === " ")');
+    expect(tritonSrc).toContain("if (!e.repeat) cell.click()");
+    expect(tritonSrc).toContain("this._pendingSpaceProgramCell = cell");
+    expect(tritonSrc).toContain("programs[0]?.id");
     expect(tritonSrc).toContain('setAttribute("aria-pressed", isActive ? "true" : "false")');
     expect(tritonSrc).toContain("announceStatus(`Sound selected: ${prog.name}`)");
     const tritonCss = fs.readFileSync(
