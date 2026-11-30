@@ -2,6 +2,11 @@ import { rustBridge } from "./rust-native-bridge.js";
 
 const STORAGE_KEY = "midikey.mediaPlayer.playlist.v1";
 
+// Web Audio gain stage for the media deck. 1.0 is unity; the default boost makes
+// quiet backing tracks usable without asking the user to raise device volume.
+const DEFAULT_MEDIA_VOLUME = 1.75;
+const MAX_MEDIA_VOLUME = 2.0;
+
 const MIME_BY_EXT = {
   mp3: "audio/mpeg",
   mp2: "audio/mpeg",
@@ -187,13 +192,16 @@ export class MediaPlayerEngine {
     this.playlist = [];
     this.currentIndex = -1;
     this.isPlaying = false;
-    this.volume = 1.0;
+    this.volume = DEFAULT_MEDIA_VOLUME;
     this.rate = 1.0;
     this.loopMode = "off"; // off | one | all
     this.playbackRate = 1.0;
     this.audioEl = null;
     this.mediaSource = null;
+    this._audioContext = null;
+    this._sourceNode = null;
     this.gainNode = null;
+    this._compressor = null;
     this.analyser = null;
     this._onState = () => {};
     this._onTime = () => {};
@@ -266,7 +274,7 @@ export class MediaPlayerEngine {
       this.stalled = false;
       this._onState();
     });
-    this.audioEl.volume = this.volume;
+    this.audioEl.volume = Math.min(1, this.volume);
     this.audioEl.playbackRate = this.rate;
 
     this._initMediaSession();
@@ -303,6 +311,52 @@ export class MediaPlayerEngine {
         this.audioEl.currentTime = Math.min(this.audioEl.duration || 0, this.audioEl.currentTime + skip);
       }
     });
+  }
+
+  _ensureAudioGraph() {
+    if (!this.audioEl || this.gainNode) return;
+    const AudioContextCtor =
+      typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext);
+    if (!AudioContextCtor) return;
+
+    try {
+      const context = new AudioContextCtor();
+      const source = context.createMediaElementSource(this.audioEl);
+      const gain = context.createGain();
+      const compressor = context.createDynamicsCompressor();
+      compressor.threshold.value = -8;
+      compressor.knee.value = 6;
+      compressor.ratio.value = 8;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.25;
+
+      source.connect(gain);
+      gain.connect(compressor);
+      compressor.connect(context.destination);
+
+      this._audioContext = context;
+      this._sourceNode = source;
+      this.gainNode = gain;
+      this._compressor = compressor;
+    } catch (err) {
+      console.warn("[MediaPlayer] Web Audio gain unavailable; using element volume fallback:", err);
+      this._audioContext = null;
+      this._sourceNode = null;
+      this.gainNode = null;
+      this._compressor = null;
+    }
+  }
+
+  _applyGain() {
+    const gain = Math.max(0, Math.min(MAX_MEDIA_VOLUME, Number(this.volume) || 0));
+    this.volume = gain;
+    if (this.gainNode && this._audioContext) {
+      this.gainNode.gain.value = gain;
+      // The graph owns level once connected; element volume must stay at unity.
+      this.audioEl.volume = 1;
+    } else if (this.audioEl) {
+      this.audioEl.volume = Math.min(1, gain);
+    }
   }
 
   _updateMediaSession() {
@@ -703,8 +757,12 @@ export class MediaPlayerEngine {
       this.audioEl.src = nextUrl;
       this.audioEl.load();
     }
+    this._ensureAudioGraph();
+    if (this._audioContext && this._audioContext.state === "suspended") {
+      this._audioContext.resume().catch(() => {});
+    }
     this.audioEl.playbackRate = this.rate;
-    this.audioEl.volume = this.volume;
+    this._applyGain();
 
     try {
       await this.audioEl.play();
@@ -775,8 +833,8 @@ export class MediaPlayerEngine {
   }
 
   setVolume(v) {
-    this.volume = Math.min(1, Math.max(0, v));
-    if (this.audioEl) this.audioEl.volume = this.volume;
+    this.volume = Math.max(0, Math.min(MAX_MEDIA_VOLUME, Number(v) || 0));
+    this._applyGain();
     this._onState();
   }
 
