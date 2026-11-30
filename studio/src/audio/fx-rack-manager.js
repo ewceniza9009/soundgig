@@ -74,6 +74,12 @@ export class FxRackManager {
     this.masterEq = new StudioEqLimiter(ctx);
     this.onPresetChangeCallback = null;
 
+    // Preset switches are control-plane operations. A generation token keeps a
+    // slow async applyPreset() from completing after a newer preset/program
+    // selection has already taken over the shared rack.
+    this._presetRequestId = 0;
+    this._unmuteTimer = null;
+
     if (typeof window !== "undefined") {
       window.__pianoAcoustics = this.pianoAcoustics;
     }
@@ -270,6 +276,10 @@ export class FxRackManager {
 
   // Smooth quick dip during preset switch to prevent clicks while clearing FX tails
   muteOutput(holdSec = 0.025) {
+    if (this._unmuteTimer) {
+      clearTimeout(this._unmuteTimer);
+      this._unmuteTimer = null;
+    }
     const now = this.ctx.currentTime;
     try {
       if (this.output?.gain) {
@@ -372,7 +382,33 @@ export class FxRackManager {
     this.pianoAcoustics?.setSoundboardBloom(0);
   }
 
+  // Start a synchronous program-specific FX rebuild. This invalidates any
+  // in-flight preset switch and clears every tail before the caller applies
+  // its own deterministic effect staging.
+  beginProgramFxUpdate() {
+    this._presetRequestId += 1;
+    this.muteOutput();
+    this._bootstrapping = true;
+    this._bypassBatch = true;
+    this._bypassBatchQueue = [];
+    this.resetAllEffects();
+    this._chainEffects.forEach((effect) => effect.setBypass(true));
+  }
+
+  endProgramFxUpdate() {
+    this._currentPreset = null;
+    this._bootstrapping = false;
+    this._bypassBatch = false;
+    this._flushBypassBatch();
+    if (rustBridge.enabled) rustBridge.queueFxSync(this);
+    this._unmuteTimer = setTimeout(() => {
+      this._unmuteTimer = null;
+      this.unmuteOutput();
+    }, 25);
+  }
+
   async applyPreset(presetName) {
+    const requestId = ++this._presetRequestId;
     // Smooth quick dip to clear old FX tails before building new preset
     this.muteOutput();
 
@@ -401,6 +437,7 @@ export class FxRackManager {
 
       // Yield to main thread to prevent blocking
       await new Promise(r => setTimeout(r, 0));
+      if (requestId !== this._presetRequestId) return;
 
       switch (presetName) {
         case "dub_space_echo":
@@ -718,16 +755,22 @@ export class FxRackManager {
           break;
       }
     } finally {
-      this._currentPreset = presetName;
-      this._bootstrapping = false;
-      this._bypassBatch = false;
-      this._flushBypassBatch();
-      // Hold dip for 25ms so old FX tails clear cleanly before returning gain
-      setTimeout(() => {
-        this.unmuteOutput();
-      }, 25);
+      // A newer program/preset selection owns the rack now. Leave its flags and
+      // unmute schedule alone so a stale switch cannot undo it.
+      if (requestId === this._presetRequestId) {
+        this._currentPreset = presetName;
+        this._bootstrapping = false;
+        this._bypassBatch = false;
+        this._flushBypassBatch();
+        // Hold dip for 25ms so old FX tails clear cleanly before returning gain
+        this._unmuteTimer = setTimeout(() => {
+          this._unmuteTimer = null;
+          this.unmuteOutput();
+        }, 25);
+      }
     }
 
+    if (requestId !== this._presetRequestId) return;
     if (this.onPresetChangeCallback) {
       try { this.onPresetChangeCallback(); } catch (e) {}
     }
