@@ -7,4 +7,11 @@ ignore = [
     # SoundGig never parses untrusted XML with quick-xml at runtime.
     "RUSTSEC-2026-0194",
     "RUSTSEC-2026-0195",
+    # curve25519-dalek 4.1.3 AVX-512 scalar-mul bug (RUSTSEC-2026-0620): patched
+    # only in >=5.1.0, but ed25519-dalek 2.x (soundgig-host license verification)
+    # depends on curve25519-dalek 4.x. SoundGig does not enable the AVX-512 backend
+    # (no --cfg curve25519_dalek_backend="avx512"/unstable_avx512 and no
+    # +avx512ifma,+avx512vl target features); default serial/fiat backends are
+    # unaffected per advisory. Remove once ed25519-dalek 3.x migration is viable.
+    "RUSTSEC-2026-0620",
 ]
