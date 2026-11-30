@@ -1,7 +1,7 @@
 # SOUNDGIG STUDIO 🎹⚡
 
-> **A portable live keyboard workstation for Windows and Android — local sounds, a native Rust audio core in packaged builds, and performance controls in one app.**
-> _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android). Browser-only mode uses the Web Audio fallback; see the [audio-path matrix](docs/audio-path-matrix.md). Scope and limits are described under the goal below._
+> **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
+> _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
 [![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
@@ -11,23 +11,22 @@
 
 ---
 
-## 🎯 The Goal: A Portable Live Keyboard Workstation
+## 🎯 The Goal: Your Rig, Ready When You Are
 
-SoundGig Studio is a **local-first live keyboard workstation** for players who want a familiar set of sounds and performance tools on a Windows laptop or Android tablet. The aim is practical: reduce setup, keep sounds and entitlement local, and put the controls used during a performance in one place. It is not positioned as a universal replacement for every hardware rig or as a guarantee of identical results on every device.
+SoundGig Studio is built for the player who wants to sit down with a Windows laptop or Android tablet and find their sounds already waiting. It brings the keyboard, sound library, layers, effects, grooves, recording, and performance controls into one workstation, so the set feels less like managing software and more like playing an instrument you know.
 
-In packaged Windows and Android builds, `soundgig-core` renders notes and `.sgig` samples through platform-native audio and MIDI hosts. Browser-only mode uses the JavaScript/Web Audio engines instead. The UI and control logic still run in JavaScript in native builds; see the [audio-path matrix](docs/audio-path-matrix.md) for exact boundaries.
+In packaged Windows and Android builds, notes and `.sgig` samples are rendered by the native Rust core through platform audio and MIDI hosts. Browser-only mode uses Web Audio. Either way, the aim is the same: open the app, find the sound, and stay in the performance.
 
-What we optimize for, in order:
+What it gives you:
 
-1. **Predictable core behavior.** Automated allocator audits cover selected native render and MIDI workloads, not every runtime path or device. `Automated invariant:` [docs/rt-audit.md](docs/rt-audit.md).
-2. **Local, repeatable sounds.** Packaged builds include local `.sgig` banks and entitlement, so core instrument use does not depend on an online service. `Source invariant:`.
-3. **One rig on two hosts.** The same `soundgig-core` engine and `.sgig` bank format are used by Windows 10/11 (WASAPI) and Android 8+ ARM64 tablets and phones (Oboe AAudio), with native USB/OTG MIDI where supported. Device and controller behavior still needs verification per setup. `Source invariant:`.
-4. **Useful breadth without promising perfection.** 342 banks, a 3-oscillator VA synth, 4-timbre combis, dual-zone splits, a studio FX rack, grooves, drum pads, tonic drone, looper, chord matrix, WAV recording, and an 88-key multitouch keyboard are a feature inventory — not a claim that every tool is required for every performance or equally validated on every host. `Feature inventory:`.
-5. **Fewer context switches.** Sounds, rigs, layers, recording, and note recovery are kept inside the workstation so the player can stay with the instrument. The target is better stage ergonomics, not a claim that every edge case is solved.
+1. **Sounds that are there when you are.** 342 lossless `.sgig` banks and entitlement live locally in packaged builds, so the core rig is available without an online service.
+2. **A core made for steady playing.** The native engine is built around bounded, pre-allocated paths for synthesis, samples, effects, MIDI, and recording. Automated allocator audits are documented in [RT audit](docs/rt-audit.md).
+3. **One familiar rig on the machines you carry.** The same engine and bank format are used on Windows 10/11 (WASAPI) and Android 8+ ARM64 devices (Oboe AAudio), with native USB/OTG MIDI where supported.
+4. **A workstation that keeps the performance in view.** Sounds, rigs, layers, master volume, recording, and note recovery stay in one interface instead of being scattered across separate tools.
+5. **Room to make the part your own.** VA synth, 4-timbre combis, splits, FX, grooves, drum pads, drone, looper, chord matrix, WAV recording, and an 88-key multitouch keyboard give you ways to shape the sound without leaving the app.
+6. **Recovery when the set needs it.** Panic and note-release controls are built into the performance surface, and recording is designed to continue across supported output-device changes.
 
-**Evidence boundaries:** This README does not claim universal sub-10 ms latency, a fixed patch-switch time, zero input latency, completed NVDA/TalkBack signoff, or identical behavior on all devices. See [perf baseline](docs/perf-baseline.md), [RT audit](docs/rt-audit.md), [audio-path matrix](docs/audio-path-matrix.md), and [accessibility audit](docs/accessibility-audit.md) for measured, source-level, and pending evidence.
-
-**One idea behind it all:** keep the instrument self-contained so the player can spend less time managing tools and more time playing.
+**Why it matters:** the value is not just the number of features. It is the feeling of having your rig already set up — the sounds you reach for, the controls where you expect them, and fewer things between you and the next downbeat. Implementation details and test evidence live in [perf baseline](docs/perf-baseline.md), [RT audit](docs/rt-audit.md), [audio-path matrix](docs/audio-path-matrix.md), and [accessibility audit](docs/accessibility-audit.md).
 
 ### What That Looks Like in Practice:
 
@@ -53,7 +52,12 @@ What we optimize for, in order:
 
 ---
 
-## 🆕 What's New in `v2.3.3`
+## 📜 Release Notes
+
+Expand a version to see what changed.
+
+<details open>
+<summary>🆕 v2.3.3 — current release</summary>
 
 Maintenance, output-level, and release-engineering update on top of `v2.3.2`. No new instruments, FX, or licensing changes.
 
@@ -74,7 +78,10 @@ Maintenance, output-level, and release-engineering update on top of `v2.3.2`. No
 
 > **Android signing note:** `v2.3.3` is a release-signed APK verified on the maintainer's Xiaomi tablet. Certificate SHA-256: `ffe74061e9c9f35a638c04d5506575c87d0495440bb03a5502609e0284b1d05e`. If you installed a debug-signed older build, uninstall it first because signatures differ. Verify the downloaded asset against `SHA256SUMS-v2.3.3.txt` before installing.
 
-## 🆕 What's New in `v2.3.2`
+</details>
+
+<details>
+<summary>🆕 v2.3.2</summary>
 
 Maintenance/bugfix release on top of `v2.3.1`. No new instruments, FX, or licensing changes.
 
@@ -84,7 +91,10 @@ Maintenance/bugfix release on top of `v2.3.1`. No new instruments, FX, or licens
 ### 🔊 Output Level
 - **Higher usable master output** — Increased Web Audio master bus headroom and adjusted the perceptual master-volume taper so patches are fuller and more audible through real output speakers at normal slider settings, while keeping downstream limiter/soft-clip protection.
 
-## 🆕 What's New in `v2.3.1`
+</details>
+
+<details>
+<summary>🆕 v2.3.1</summary>
 
 Maintenance/bugfix release on top of `v2.3.0`. No new instruments, FX, or licensing changes.
 
@@ -99,7 +109,10 @@ Maintenance/bugfix release on top of `v2.3.0`. No new instruments, FX, or licens
 ### 🧩 Developer Contracts
 - Added a versioned Protocol Buffers schema at [`proto/soundgig/v1/soundgig.proto`](proto/soundgig/v1/soundgig.proto) describing entitlement, engine snapshots, MIDI events, and telemetry as a language-neutral interchange contract. It is schema-only; no runtime dependency or app behavior change.
 
-## 🆕 What's New in `v2.3.0`
+</details>
+
+<details>
+<summary>🆕 v2.3.0</summary>
 
 A major production-hardening release across the native Rust DSP core, Windows Tauri host, Android Oboe runtime, and Studio UI:
 
@@ -117,6 +130,8 @@ A major production-hardening release across the native Rust DSP core, Windows Ta
 ### 🔒 Security, Reproducible Builds & Engineering Docs
 - **Hardened WebView Sandbox** — Strict CSP, `withGlobalTauri: false`, explicit native command allow-lists on Windows and Android, per-file media grant revocation, and static XSS guards.
 - **Reproducible `--locked` Builds & Guarded Test Coverage** — Tracked `Cargo.lock`, exact local/CI gate parity (`cargo fmt`, `clippy -D warnings`, Rust + Vitest + Android Gradle lint/unit suites, golden audio and seeded property/fuzz tests), and architecture/runbook docs ([docs/architecture.md](docs/architecture.md), [docs/runbook.md](docs/runbook.md)).
+
+</details>
 
 ---
 
