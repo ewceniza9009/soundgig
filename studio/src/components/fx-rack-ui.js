@@ -5,7 +5,10 @@
 
 import { audioCore } from "../audio/audio-core.js";
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
+import { synthEngine } from "../audio/synth-engine.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
+import { getComponent } from "./component-registry.js";
+import { FxPatchMemoryController } from "../storage/fx-patch-memory.js";
 
 /**
  * Formats a knob value for its unit, shared by both the global sync path
@@ -38,6 +41,102 @@ export class FxRackUI {
       };
       this.syncWithRack();
     }
+    this._bindFxPatchMemoryControls();
+    this._syncFxPatchMemory();
+  }
+
+  _currentFxPatchState() {
+    const triton = getComponent("tritonConsole");
+    const tritonProgram = triton?.activeProg
+      ? {
+          id: triton.activeProg.id,
+          name: triton.activeProg.name,
+          bank: triton.activeBankId,
+        }
+      : null;
+
+    let customPatchId = null;
+    try {
+      customPatchId = localStorage.getItem("soundgig_active_patch_id") || null;
+    } catch (e) {}
+
+    return {
+      tritonProgram,
+      isTritonVaMode: multiLayerEngine.isTritonVaMode,
+      activeTritonVaProg: multiLayerEngine.activeTritonVaProg,
+      isCombiMode: multiLayerEngine.isCombiMode,
+      activeCombi: multiLayerEngine.activeCombi,
+      activeSingleInst: multiLayerEngine.activeSingleInst,
+      synthPatchId: synthEngine.activePatch?.id || null,
+      customPatchId,
+    };
+  }
+
+  _ensureFxPatchMemory() {
+    if (this.fxPatchMemory) return this.fxPatchMemory;
+    if (!audioCore.fxRack) audioCore.init();
+    if (!audioCore.fxRack) return null;
+    this.fxPatchMemory = new FxPatchMemoryController({
+      fxRack: audioCore.fxRack,
+      getIdentity: () => this._currentFxPatchState(),
+    });
+    return this.fxPatchMemory;
+  }
+
+  _syncFxPatchMemory() {
+    const controller = this._ensureFxPatchMemory();
+    const chip = this.container?.querySelector("#fx-patch-chip");
+    if (chip && controller) chip.textContent = controller.chipText;
+
+    const powerBtn = this.container?.querySelector("#fx-power-btn");
+    if (powerBtn) {
+      const enabled = controller?.enabled ?? true;
+      powerBtn.textContent = enabled ? "FX ON" : "FX OFF";
+      powerBtn.classList.toggle("active", enabled);
+      powerBtn.setAttribute("aria-pressed", String(enabled));
+    }
+  }
+
+  _bindFxPatchMemoryControls() {
+    const bindings = [
+      ["fx-power-btn", (controller) => {
+        controller.setEnabled(!controller.enabled);
+        return controller.enabled ? "FX restored" : "FX bypassed for this patch";
+      }],
+      ["fx-reset-btn", (controller) => {
+        controller.reset();
+        return "FX reset to clean rack";
+      }],
+      ["fx-save-btn", (controller) => {
+        controller.save();
+        return `FX saved for ${controller.label}`;
+      }],
+      ["fx-recall-btn", (controller) => {
+        return controller.recall()
+          ? `FX recalled for ${controller.label}`
+          : `No saved FX for ${controller.label}`;
+      }],
+    ];
+
+    bindings.forEach(([id, action]) => {
+      const btn = this.container?.querySelector(`#${id}`);
+      if (!btn) return;
+      let lastHandled = 0;
+      const handle = (e) => {
+        const now = performance.now();
+        if (now - lastHandled < 250) return;
+        lastHandled = now;
+        if (e.cancelable && e.type === "touchstart") e.preventDefault();
+        const controller = this._ensureFxPatchMemory();
+        if (!controller) return;
+        const message = action(controller);
+        this._syncFxPatchMemory();
+        this.syncWithRack();
+        try { audioCore._diagToast?.(message); } catch (err) {}
+      };
+      btn.addEventListener("touchstart", handle, { passive: false });
+      btn.addEventListener("click", handle);
+    });
   }
 
   updateKnobVisual(param, v) {
@@ -66,6 +165,13 @@ export class FxRackUI {
           <span class="rack-title">WORKSTATION DEVICE RACK</span>
           <span class="rack-tag">ZERO-BUFFER ARCHITECTURE</span>
           <span class="rack-preset-tag" id="rack-active-preset">MASTER FX: DEFAULT</span>
+        </div>
+        <div class="fx-memory-bar" role="group" aria-label="Per-patch FX memory controls">
+          <span class="fx-patch-chip" id="fx-patch-chip">PATCH FX: FACTORY</span>
+          <button class="fx-memory-btn" id="fx-power-btn" aria-pressed="true" title="Non-destructive FX bypass for this patch">FX ON</button>
+          <button class="fx-memory-btn" id="fx-reset-btn" title="Reset to the clean rack baseline">RESET</button>
+          <button class="fx-memory-btn" id="fx-save-btn" title="Save these FX settings for this patch">SAVE PATCH FX</button>
+          <button class="fx-memory-btn" id="fx-recall-btn" title="Recall saved FX settings for this patch">RECALL</button>
         </div>
         <div class="rack-layer-fx-line" id="rack-layer-fx-line"></div>
 
@@ -999,5 +1105,7 @@ export class FxRackUI {
       this.updateKnobVisual("tape-warmth", fx.tapeSat.warmth);
       this.updateKnobVisual("tape-mix", fx.tapeSat.mix);
     }
+
+    this._syncFxPatchMemory();
   }
 }

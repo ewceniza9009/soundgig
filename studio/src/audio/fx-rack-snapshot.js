@@ -1,0 +1,217 @@
+/**
+ * Serializable FX rack snapshots for per-patch FX memory.
+ *
+ * This module is control-plane only. It is never imported by note paths,
+ * schedulers, worklets, or native realtime callbacks.
+ */
+
+export const FX_SNAPSHOT_SCHEMA = 1;
+
+const EFFECT_ADAPTERS = [
+  [
+    "pianoAcoustics",
+    [
+      ["sympatheticAmount", "setSympatheticResonance"],
+      ["soundboardAmount", "setSoundboardBloom"],
+      ["hammerHardness", "setHammerHardness"],
+      ["pedalNoiseAmount", "setPedalNoise"],
+      ["lidPosition", "setLidPosition"],
+    ],
+  ],
+  [
+    "compressor",
+    [
+      ["threshold", "setThreshold"],
+      ["knee", "setKnee"],
+      ["ratio", "setRatio"],
+      ["attack", "setAttack"],
+      ["release", "setRelease"],
+      ["makeup", "setMakeup"],
+      ["mix", "setMix"],
+    ],
+  ],
+  ["autoWah", [["mix", "setMix"], ["resonance", "setResonance"], ["sensitivity", "setSensitivity"]]],
+  ["talkbox", [["mix", "setMix"]]],
+  ["tube", [["drive", "setDrive"], ["tone", "setTone"], ["mix", "setMix"]]],
+  [
+    "bitcrusher",
+    [
+      ["bits", "setBits"],
+      ["downsampleFreq", "setDownsample"],
+      ["drive", "setDrive"],
+      ["mix", "setMix"],
+    ],
+  ],
+  ["vinylLoFi", [["mix", "setMix"], ["wowDepth", "setWobble"]]],
+  ["stereoWidener", [["width", "setWidth"], ["haasDelayMs", "setHaasDelay"], ["mix", "setMix"]]],
+  ["autopan", [["rate", "setRate"], ["depth", "setDepth"], ["mix", "setMix"]]],
+  ["phaser", [["rate", "setRate"], ["mix", "setMix"]]],
+  ["flanger", [["rate", "setRate"], ["depth", "setDepth"], ["feedback", "setFeedback"], ["mix", "setMix"]]],
+  ["chorus", [["rate", "setRate"], ["depth", "setDepth"], ["mix", "setMix"]]],
+  ["rotary", [["speedMode", "setSpeed"], ["mix", "setMix"]]],
+  ["tremolo", [["rate", "setRate"], ["depth", "setDepth"], ["mix", "setMix"]]],
+  ["slapback", [["delayTime", "setDelayTime"], ["tapeTone", "setTone"], ["mix", "setMix"]]],
+  ["dubEcho", [["time", "setTime"], ["feedback", "setFeedback"], ["mix", "setMix"]]],
+  ["delay", [["bpm", "setBpm"], ["division", "setDivision"], ["feedback", "setFeedback"], ["mix", "setMix"]]],
+  ["springReverb", [["toneFreq", "setTone"], ["decay", "setDecay"], ["mix", "setMix"]]],
+  ["shimmerReverb", [["decay", "setDecay"], ["shimmerAmount", "setShimmer"], ["mix", "setMix"]]],
+  ["gatedReverb", [["gateHoldMs", "setGateTime"], ["mix", "setMix"]]],
+  ["reverb", [["decay", "setDecay"], ["mix", "setMix"]]],
+  ["tapeSat", [["drive", "setDrive"], ["warmth", "setWarmth"], ["mix", "setMix"]]],
+];
+
+const MASTER_EQ_PARAMS = [
+  ["lowDb", "setLowGain"],
+  ["midDb", "setMidGain"],
+  ["highDb", "setHighGain"],
+];
+
+const STRING_PARAMS = new Set(["lidPosition", "speedMode"]);
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function sanitizeValue(prop, value) {
+  if (STRING_PARAMS.has(prop)) return typeof value === "string" ? value : null;
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return value;
+}
+
+/** Capture a plain, serializable snapshot of the shared master FX rack. */
+export function captureFxSnapshot(fxRack, now = Date.now()) {
+  if (!fxRack) return null;
+
+  const effects = {};
+  for (const [key, params] of EFFECT_ADAPTERS) {
+    const effect = fxRack[key];
+    if (!effect) continue;
+    const values = {};
+    for (const [prop] of params) {
+      const value = sanitizeValue(prop, effect[prop]);
+      if (value !== null) values[prop] = value;
+    }
+    effects[key] = { enabled: !!effect.enabled, params: values };
+  }
+
+  if (fxRack.masterEq) {
+    const values = {};
+    for (const [prop] of MASTER_EQ_PARAMS) {
+      const value = sanitizeValue(prop, fxRack.masterEq[prop]);
+      if (value !== null) values[prop] = value;
+    }
+    effects.masterEq = { enabled: !!fxRack.masterEq.enabled, params: values };
+  }
+
+  const trim = fxRack.presetTrimNode?.gain?.value;
+  return {
+    schema: FX_SNAPSHOT_SCHEMA,
+    capturedAt: Number.isFinite(now) ? now : 0,
+    presetTrim: typeof trim === "number" && Number.isFinite(trim) ? clamp(trim, 0.2, 1.5) : 1,
+    effects,
+  };
+}
+
+/** Validate/normalize persisted data. Unknown keys are ignored. */
+export function normalizeFxSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== "object" || snapshot.schema !== FX_SNAPSHOT_SCHEMA) return null;
+
+  const effects = {};
+  const sourceEffects = snapshot.effects && typeof snapshot.effects === "object" ? snapshot.effects : {};
+
+  for (const [key, params] of EFFECT_ADAPTERS) {
+    const source = sourceEffects[key];
+    if (!source || typeof source !== "object") continue;
+    const values = {};
+    for (const [prop] of params) {
+      const value = sanitizeValue(prop, source.params?.[prop]);
+      if (value !== null) values[prop] = value;
+    }
+    effects[key] = { enabled: !!source.enabled, params: values };
+  }
+
+  const eqSource = sourceEffects.masterEq;
+  if (eqSource && typeof eqSource === "object") {
+    const values = {};
+    for (const [prop] of MASTER_EQ_PARAMS) {
+      const value = sanitizeValue(prop, eqSource.params?.[prop]);
+      if (value !== null) values[prop] = value;
+    }
+    effects.masterEq = { enabled: !!eqSource.enabled, params: values };
+  }
+
+  const trim = snapshot.presetTrim;
+  return {
+    schema: FX_SNAPSHOT_SCHEMA,
+    capturedAt: Number.isFinite(snapshot.capturedAt) ? snapshot.capturedAt : 0,
+    presetTrim: typeof trim === "number" && Number.isFinite(trim) ? clamp(trim, 0.2, 1.5) : 1,
+    effects,
+  };
+}
+
+/**
+ * Apply a snapshot through existing set* methods. This preserves the Rust
+ * native-sync wrappers and batches all bypass changes into one chain rebuild.
+ */
+export function applyFxSnapshot(fxRack, snapshot, options = {}) {
+  const clean = normalizeFxSnapshot(snapshot);
+  if (!clean || !fxRack) return false;
+
+  const batched = options.batch !== false && typeof fxRack.beginFxStateUpdate === "function";
+  if (batched) fxRack.beginFxStateUpdate();
+
+  try {
+    for (const [key, params] of EFFECT_ADAPTERS) {
+      const effect = fxRack[key];
+      const saved = clean.effects[key];
+      if (!effect || !saved) continue;
+      if (typeof effect.setBypass === "function") effect.setBypass(!saved.enabled);
+      for (const [prop, setter] of params) {
+        const value = saved.params[prop];
+        if (value !== undefined && typeof effect[setter] === "function") {
+          try {
+            effect[setter](value);
+          } catch (e) {}
+        }
+      }
+    }
+
+    const eq = fxRack.masterEq;
+    const savedEq = clean.effects.masterEq;
+    if (eq && savedEq) {
+      if (typeof eq.setBypass === "function") eq.setBypass(!savedEq.enabled);
+      for (const [prop, setter] of MASTER_EQ_PARAMS) {
+        const value = savedEq.params[prop];
+        if (value !== undefined && typeof eq[setter] === "function") {
+          try {
+            eq[setter](value);
+          } catch (e) {}
+        }
+      }
+    }
+
+    if (typeof fxRack.setPresetTrim === "function") {
+      fxRack.setPresetTrim(clean.presetTrim, true);
+    }
+  } finally {
+    if (batched) fxRack.endFxStateUpdate();
+  }
+
+  return true;
+}
+
+/** Bypass every rack unit without changing any parameter values. */
+export function bypassFxForPatch(fxRack) {
+  if (!fxRack) return false;
+  const batched = typeof fxRack.beginFxStateUpdate === "function";
+  if (batched) fxRack.beginFxStateUpdate();
+  try {
+    const units = [...(fxRack._chainEffects || []), fxRack.masterEq].filter(Boolean);
+    for (const unit of units) {
+      if (typeof unit.setBypass === "function") unit.setBypass(true);
+    }
+  } finally {
+    if (batched) fxRack.endFxStateUpdate();
+  }
+  return true;
+}

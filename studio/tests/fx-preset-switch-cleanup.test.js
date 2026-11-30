@@ -113,6 +113,29 @@ describe("FX preset switching — stale state cannot bleed into programs", () =>
     expect(rack._bootstrapping).toBe(true);
   });
 
+  it("restores gain when patch memory overlaps a preset switch", async () => {
+    const pending = FxRackManager.prototype.applyPreset.call(
+      rack,
+      "dub_space_echo",
+    );
+
+    // A patch-memory recall/bypass invalidates the stale preset and owns the
+    // short mute window. The stale preset must not leave output at zero.
+    FxRackManager.prototype.beginFxStateUpdate.call(rack);
+    await vi.advanceTimersByTimeAsync(0);
+    await pending;
+
+    expect(rack._currentPreset).not.toBe("dub_space_echo");
+    expect(rack._bootstrapping).toBe(true);
+    expect(rack.muteOutput).toHaveBeenCalledTimes(2);
+    expect(rack.unmuteOutput).not.toHaveBeenCalled();
+
+    FxRackManager.prototype.endFxStateUpdate.call(rack);
+    expect(rack._bootstrapping).toBe(false);
+    vi.advanceTimersByTime(25);
+    expect(rack.unmuteOutput).toHaveBeenCalledTimes(1);
+  });
+
   it("wires the Yamaha EOS path through the full rack reset", () => {
     const src = source("src/components/triton-workstation-ui.js");
     expect(src).toContain("beginProgramFxUpdate()");
