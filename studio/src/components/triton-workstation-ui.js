@@ -2269,7 +2269,15 @@ export class TritonWorkstationUI {
 
     // Crucial: Load the unique PCM instrument for each preset
     multiLayerEngine.setSingleInstrument(instId);
+    if (!fx) return;
 
+    // Yamaha EOS programs must start from a fully known rack state. A combi
+    // can leave dub echo, tape saturation or long reverb tails active; a
+    // partial reset lets those leak into DeepRoads as perceived crackle.
+    if (typeof fx.beginProgramFxUpdate === "function") {
+      fx.beginProgramFxUpdate();
+    }
+    try {
     // Reset all FX to clean baseline first to prevent unwanted bleed
     if (fx) {
       fx.tube?.setBypass(true);
@@ -2609,6 +2617,11 @@ export class TritonWorkstationUI {
       fx.reverb?.setDecay(1.8);
       fx.masterEq?.setMidGain(1.0);
       fx.masterEq?.setHighGain(2.0);
+    }
+    } finally {
+      if (typeof fx.endProgramFxUpdate === "function") {
+        fx.endProgramFxUpdate();
+      }
     }
   }
 
