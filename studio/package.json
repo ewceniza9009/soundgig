@@ -1,8 +1,8 @@
 {
   "name": "soundgig-studio",
-  "version": "2.3.3",
+  "version": "2.3.4",
   "private": true,
-  "description": "SoundGig Studio — Native Rust + Original Workstation UI",
+  "description": "SoundGig Studio â€” Native Rust + Original Workstation UI",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 3000",
