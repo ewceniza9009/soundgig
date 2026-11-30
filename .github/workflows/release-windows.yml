@@ -19,8 +19,19 @@ jobs:
   build-android-apk:
     name: Assemble Release Android APK (B-4 Asset 3/4)
     runs-on: ubuntu-latest
+    env:
+      SOUNDGIG_KEYSTORE_FILE: ${{ github.workspace }}/release.keystore
+      SOUNDGIG_KEYSTORE_PASSWORD: ${{ secrets.SOUNDGIG_KEYSTORE_PASSWORD }}
+      SOUNDGIG_KEY_ALIAS: ${{ secrets.SOUNDGIG_KEY_ALIAS }}
+      SOUNDGIG_KEY_PASSWORD: ${{ secrets.SOUNDGIG_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Decode Android release keystore
+        if: ${{ env.SOUNDGIG_KEYSTORE_PASSWORD != '' && env.SOUNDGIG_KEY_ALIAS != '' && env.SOUNDGIG_KEY_PASSWORD != '' && secrets.SOUNDGIG_RELEASE_KEYSTORE_BASE64 != '' }}
+        shell: bash
+        run: |
+          echo "${{ secrets.SOUNDGIG_RELEASE_KEYSTORE_BASE64 }}" | base64 --decode > "$SOUNDGIG_KEYSTORE_FILE"
 
       - uses: actions/setup-node@v4
         with:
@@ -164,14 +175,19 @@ jobs:
           if (-not $apk) {
             throw "B-4 GATE FAILED: Missing Android release APK (*.apk) in $staging"
           }
+          $stagedApk = Join-Path $staging "SoundGig-Studio-$tagLabel-android-arm64.apk"
+          if ($apk.FullName -ne $stagedApk) {
+            Copy-Item $apk.FullName $stagedApk -Force
+            if ($apk.FullName.StartsWith($staging)) { Remove-Item $apk.FullName -Force }
+          }
 
-          # 4. Generate SHA256SUMS.txt for the 3 binary release assets
+          # 4. Generate SHA256SUMS for the 3 binary release assets
           $binaryAssets = @(
             (Get-Item $stagedInstaller),
             (Get-Item $portableArchive),
-            (Get-Item $apk.FullName)
+            (Get-Item $stagedApk)
           )
-          $checksumPath = Join-Path $staging "SHA256SUMS.txt"
+          $checksumPath = Join-Path $staging "SHA256SUMS-$tagLabel.txt"
           $lines = foreach ($asset in $binaryAssets) {
             $hash = (Get-FileHash -Algorithm SHA256 -Path $asset.FullName).Hash.ToLowerInvariant()
             "$hash  $($asset.Name)"
@@ -236,3 +252,55 @@ jobs:
           name: soundgig-verified-release-assets
           path: release-staging/*
           retention-days: 14
+
+  publish-github-release:
+    name: Publish GitHub Release (CD)
+    needs: package-and-verify-windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download verified release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: soundgig-verified-release-assets
+          path: release-staging
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          assets=(release-staging/*)
+          if [ ${#assets[@]} -eq 0 ]; then
+            echo "No release assets found in release-staging/" >&2
+            exit 1
+          fi
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "${assets[@]}" --clobber
+          else
+            prerelease=false
+            if [[ "$TAG_NAME" == *-* ]]; then prerelease=true; fi
+            version="${TAG_NAME#v}"
+            notes_args=(--generate-notes)
+            for candidate in \
+              "release-staging/RELEASE_NOTES-${version}.md" \
+              "dist-release/RELEASE_NOTES-${version}.md" \
+              "docs/releases/v${version}.md"; do
+              if [ -f "$candidate" ]; then
+                notes_args=(--notes-file "$candidate")
+                break
+              fi
+            done
+            if [ "$prerelease" = true ]; then
+              gh release create "$TAG_NAME" "${assets[@]}" --title "SoundGig Studio $TAG_NAME" "${notes_args[@]}" --prerelease
+            else
+              gh release create "$TAG_NAME" "${assets[@]}" --title "SoundGig Studio $TAG_NAME" "${notes_args[@]}"
+            fi
+          fi
