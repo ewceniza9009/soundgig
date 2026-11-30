@@ -7,7 +7,7 @@
 [![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.3.2](https://img.shields.io/badge/Version-v2.3.3-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
+[![Version: v2.3.3](https://img.shields.io/badge/Version-v2.3.3-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
 
 ---
 
@@ -60,7 +60,7 @@ Maintenance/bugfix release on top of `v2.3.1`. No new instruments, FX, or licens
 ### 🔊 Output Level
 - **Higher usable master output** — Increased Web Audio master bus headroom and adjusted the perceptual master-volume taper so patches are fuller and more audible through real output speakers at normal slider settings, while keeping downstream limiter/soft-clip protection.
 
-> **Android update note:** `v2.3.2` remains signed with the provider release keystore introduced in `v2.3.1`. If you installed the debug-signed `v2.3.0` APK, uninstall it before installing `v2.3.1`/`v2.3.2`.
+> **Android update note:** `v2.3.3` remains signed with the provider release keystore introduced in `v2.3.1`. If you installed the debug-signed `v2.3.0` APK, uninstall it before installing `v2.3.1+`.
 
 ## 🆕 What's New in `v2.3.3` (previous release)
 
