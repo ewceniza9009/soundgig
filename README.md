@@ -42,15 +42,36 @@ We optimize for, in order:
 
 | Package / Distribution | Target Platform | Architecture | Notes | Download |
 | :--- | :--- | :---: | :--- | :---: |
-| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3) |
-| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.3.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3) |
+| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.3.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.3.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3) |
+| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.3.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 342 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
 ---
 
 ## 🆕 What's New in `v2.3.3`
+
+Maintenance, output-level, and release-engineering update on top of `v2.3.2`. No new instruments, FX, or licensing changes.
+
+### 🎚️ Unified Master Output
+- **One 2.2x ceiling everywhere** — Web Audio, Tauri/WASAPI, Android/Oboe, and the Windows UI now share the same master-gain contract. At 80% the master slider maps to ~1.84x; at 100% it maps to 2.2x before the limiter/soft-clip stages.
+- **Fuller sound at normal slider settings** — Patches remain more audible through real speakers and Bluetooth outputs while downstream protection is unchanged.
+
+### 🤖 Android & UI Fixes
+- **Hidden Android shortcut help button** — The `?` shortcut button is hidden on Android while the internal shortcut handler remains intact.
+- **Triton LCD overlap fix** — Prevents brand/workstation text from overlapping the Triton LCD (PR #15).
+- **Media deck output boost** — Media-player output now uses a clamped Web Audio gain stage with limiter protection, default 175% / max 200% (PR #17).
+
+### 🚀 Release Engineering
+- Automated GitHub Release publishing for `v*` tags and added `scripts/bump-version.ps1`.
+- Fixed an invalid release workflow `if:` expression that used `secrets` (PR #16).
+- Includes the audio-path/accessibility/evidence alignment and cargo-audit policy fix from earlier PRs.
+- Release target and packaged binaries are built from the same commit, `93a2dd7`.
+
+> **Android signing note:** `v2.3.3` is a release-signed APK verified on the maintainer's Xiaomi tablet. Certificate SHA-256: `ffe74061e9c9f35a638c04d5506575c87d0495440bb03a5502609e0284b1d05e`. If you installed a debug-signed older build, uninstall it first because signatures differ. Verify the downloaded asset against `SHA256SUMS-v2.3.3.txt` before installing.
+
+## 🆕 What's New in `v2.3.2`
 
 Maintenance/bugfix release on top of `v2.3.1`. No new instruments, FX, or licensing changes.
 
@@ -60,9 +81,7 @@ Maintenance/bugfix release on top of `v2.3.1`. No new instruments, FX, or licens
 ### 🔊 Output Level
 - **Higher usable master output** — Increased Web Audio master bus headroom and adjusted the perceptual master-volume taper so patches are fuller and more audible through real output speakers at normal slider settings, while keeping downstream limiter/soft-clip protection.
 
-> **Android update note:** `v2.3.3` remains signed with the provider release keystore introduced in `v2.3.1`. If you installed the debug-signed `v2.3.0` APK, uninstall it before installing `v2.3.1+`.
-
-## 🆕 What's New in `v2.3.3` (previous release)
+## 🆕 What's New in `v2.3.1`
 
 Maintenance/bugfix release on top of `v2.3.0`. No new instruments, FX, or licensing changes.
 
@@ -77,7 +96,7 @@ Maintenance/bugfix release on top of `v2.3.0`. No new instruments, FX, or licens
 ### 🧩 Developer Contracts
 - Added a versioned Protocol Buffers schema at [`proto/soundgig/v1/soundgig.proto`](proto/soundgig/v1/soundgig.proto) describing entitlement, engine snapshots, MIDI events, and telemetry as a language-neutral interchange contract. It is schema-only; no runtime dependency or app behavior change.
 
-## 🆕 What's New in `v2.3.3` (previous release)
+## 🆕 What's New in `v2.3.0`
 
 A major production-hardening release across the native Rust DSP core, Windows Tauri host, Android Oboe runtime, and Studio UI:
 
