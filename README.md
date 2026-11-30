@@ -1,7 +1,7 @@
 # SOUNDGIG STUDIO 🎹⚡
 
-> **The live keys workstation for Windows and Android — one offline native app, an entire rig ready on downbeat.**
-> _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android). Browser-only mode uses the Web Audio fallback; see the [audio-path matrix](docs/audio-path-matrix.md)._
+> **A portable live keyboard workstation for Windows and Android — local sounds, a native Rust audio core in packaged builds, and performance controls in one app.**
+> _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android). Browser-only mode uses the Web Audio fallback; see the [audio-path matrix](docs/audio-path-matrix.md). Scope and limits are described under the goal below._
 
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
 [![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.3)
@@ -11,20 +11,23 @@
 
 ---
 
-## 🎯 The Goal: One Rig, Ready for Every Stage
+## 🎯 The Goal: A Portable Live Keyboard Workstation
 
-SoundGig Studio is a **complete keyboard rig in one offline app** — built for the player who walks in with a Windows laptop or Android tablet, plugs in a controller, and starts playing in seconds.
+SoundGig Studio is a **local-first live keyboard workstation** for players who want a familiar set of sounds and performance tools on a Windows laptop or Android tablet. The aim is practical: reduce setup, keep sounds and entitlement local, and put the controls used during a performance in one place. It is not positioned as a universal replacement for every hardware rig or as a guarantee of identical results on every device.
 
-Packaged native builds route synthesis and instrument samples through `soundgig-core`, with platform-specific MIDI and audio hosts. Browser-only mode uses the JavaScript/Web Audio engines instead.
+In packaged Windows and Android builds, `soundgig-core` renders notes and `.sgig` samples through platform-native audio and MIDI hosts. Browser-only mode uses the JavaScript/Web Audio engines instead. The UI and control logic still run in JavaScript in native builds; see the [audio-path matrix](docs/audio-path-matrix.md) for exact boundaries.
 
-We optimize for, in order:
+What we optimize for, in order:
 
-1. **Steady under pressure.** Automated custom-allocator tests ([docs/rt-audit.md](docs/rt-audit.md)) assert zero allocations, deallocations, and reallocations for the documented native render and MIDI test workloads. The tests do not establish device latency or behavior for every runtime path.
-2. **At home on any stage.** The same `soundgig-core` engine and lossless `.sgig` banks are used by Windows 10/11 (WASAPI) and Android 8+ ARM64 tablets and phones (Oboe AAudio). Hardware USB/OTG MIDI uses each platform's native input path.
-3. **Ready on downbeat.** Sounds and entitlement live locally in packaged builds. Cached patches use the native bank cache; this repository does not establish a universal patch-switch timing.
-4. **A whole rig in one app.** 342 banks, a 3-oscillator VA synth, 4-timbre combis, dual-zone splits, a full studio FX rack, grooves, drum pads, tonic drone, looper, chord matrix, WAV recording and an 88-key multitouch keyboard.
+1. **Predictable core behavior.** Automated allocator audits cover selected native render and MIDI workloads, not every runtime path or device. `Automated invariant:` [docs/rt-audit.md](docs/rt-audit.md).
+2. **Local, repeatable sounds.** Packaged builds include local `.sgig` banks and entitlement, so core instrument use does not depend on an online service. `Source invariant:`.
+3. **One rig on two hosts.** The same `soundgig-core` engine and `.sgig` bank format are used by Windows 10/11 (WASAPI) and Android 8+ ARM64 tablets and phones (Oboe AAudio), with native USB/OTG MIDI where supported. Device and controller behavior still needs verification per setup. `Source invariant:`.
+4. **Useful breadth without promising perfection.** 342 banks, a 3-oscillator VA synth, 4-timbre combis, dual-zone splits, a studio FX rack, grooves, drum pads, tonic drone, looper, chord matrix, WAV recording, and an 88-key multitouch keyboard are a feature inventory — not a claim that every tool is required for every performance or equally validated on every host. `Feature inventory:`.
+5. **Fewer context switches.** Sounds, rigs, layers, recording, and note recovery are kept inside the workstation so the player can stay with the instrument. The target is better stage ergonomics, not a claim that every edge case is solved.
 
-**One idea behind it all:** keep the instrument self-contained so the player can stay inside the performance.
+**Evidence boundaries:** This README does not claim universal sub-10 ms latency, a fixed patch-switch time, zero input latency, completed NVDA/TalkBack signoff, or identical behavior on all devices. See [perf baseline](docs/perf-baseline.md), [RT audit](docs/rt-audit.md), [audio-path matrix](docs/audio-path-matrix.md), and [accessibility audit](docs/accessibility-audit.md) for measured, source-level, and pending evidence.
+
+**One idea behind it all:** keep the instrument self-contained so the player can spend less time managing tools and more time playing.
 
 ### What That Looks Like in Practice:
 
