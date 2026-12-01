@@ -162,7 +162,7 @@ When the owner asks for a signed release APK installer:
 5. Move/rename the output into `dist-apk-test\SoundGig-Studio-vX.Y.Z-<context>-test.apk` (named after what is being built/tested), or `dist-release\SoundGig-Studio-vX.Y.Z-android-arm64.apk` for a full release.
 6. Confirm `< 2 GiB`, generate and report the SHA-256, and report the exact local path.
 
-Do not attach an APK to a GitHub release unless the owner explicitly requests it. v2.3.4 is Windows-only; the Android APK remains test-only unless that scope is explicitly reopened.
+Do not attach an APK to a GitHub release unless the owner explicitly requests it (for `v2.4.0`, all three installers — Windows setup `.exe`, Windows portable `.7z`, and signed Android arm64 `.apk` — were explicitly approved and published).
 
 ## Rollback basics
 

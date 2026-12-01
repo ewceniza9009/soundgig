@@ -12,10 +12,11 @@ Use this skill at the start of every implementation task in this repository, inc
 ## 0. Orientation — do this before editing
 
 1. Read `docs/LLM_PROJECT_GUIDE.md` in full. It is the single source of truth for accumulated project knowledge; this skill is only the implementation workflow, not a replacement for the guide.
-2. Read `AGENTS.md` (auto-loaded). It carries the never-violate rules and the active baseline.
-3. Read `untracked/plans/261130_OpenCode_Improvement_Plan.md` if it exists. The owner confirmed this is the controlling direction: batches `B1` → `B5` in order, plus cross-cutting `N-1`. Do not silently reorder or bypass it.
-4. If the task touches FX, noise, patches, or Android audio, read `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` and `references/audio-symptom-evidence.md`. If `untracked/` does not exist (fresh clone), use the committed docs in section 6 and state the limitation.
+2. Read `AGENTS.md` (auto-loaded). It carries the never-violate rules and the active **v2.4.0** baseline.
+3. If the task touches Studio UI, HUD, CSS, SVG icons, or touch-keyboard / Kaoss X/Y behavior, also load `.opencode/skills/soundgig-studio-ui/SKILL.md` and `docs/ui-module-boundaries.md`.
+4. If the task touches FX, noise, patches, or Android audio, read `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` (if present) and `references/audio-symptom-evidence.md`. If `untracked/` does not exist (fresh clone), use the committed docs in section 6 and state the limitation.
 5. Confirm git state and target version from `Cargo.toml`, `studio/package.json`, `studio/src/version.js`, `crates/soundgig-tauri/tauri.conf.json`, `android/app/build.gradle.kts`, and `README.md`. Version drift is release-blocking and is checked by `studio/tests/docs-and-version-consistency.test.js`.
+6. Note: the older v2.3.3→v2.4.0 plans in `untracked/plans/OBSOLETE_*.md` are archived history — do not treat them as an active roadmap.
 
 ## 1. Classify the change, then apply its rules
 
@@ -92,10 +93,11 @@ Current status: investigation remains read-only. The owner reports low/multi-key
   - Test Windows installer / `.exe` / portable → `dist-windows-test\SoundGig-Studio-vX.Y.Z-<context>-test-setup.exe` (and `-portable.7z`).
   - Full release ("build all installers and release all") → `dist-release\` with `RELEASE_NOTES-vX.Y.Z.md`, `SHA256SUMS-vX.Y.Z.txt`, `SoundGig-Studio-vX.Y.Z-android-arm64.apk`, `SoundGig-Studio-vX.Y.Z-win64-portable.7z`, and `SoundGig-Studio-vX.Y.Z-win64-setup.exe`. If the version was bumped, delete old-version files in `dist-release\` and keep only the current version; if the version was not bumped, replace all files in `dist-release\`.
 - Version must match in all six places (section 0 and `docs/runbook.md` §4.1); run the doc/version consistency test.
-- v2.3.4 is published **Windows-only**: NSIS setup, portable `.7z`, `SHA256SUMS`, release notes. The Android APK was built for owner testing but intentionally skipped for publication. Never add Android assets to this release without an explicit request.
+- `v2.4.0` is published as a full multi-platform release (Windows NSIS setup `.exe`, Windows portable `.7z`, signed Android arm64 `.apk`, `SHA256SUMS-v2.4.0.txt`, `RELEASE_NOTES-v2.4.0.md`). Always confirm with the owner which artifacts to attach before publishing any new release.
+- Licensing & asset hygiene: root `LICENSE` is source-available (code-only); `NOTICE.md` separates code from audio banks and provides trademark disclaimers. Never commit `.sgig` banks to Git.
 - Generate checksums only after final assets are built; confirm each asset is `< 2 GiB` and re-hash to verify.
 - Never print, commit, or upload signing material. `untracked/.env` and keystore values stay local.
-- After a release, clean only generated/ignored bloat (`target`, `android/app/build`, duplicate APKs, stale `dist-windows` stages). Preserve `untracked/`, plans/docs, and verified test APKs in `dist-apk-test\`.
+- After a release, clean only generated/ignored bloat (`target`, `android/app/build`, duplicate APKs, stale `dist-windows` stages). Preserve `untracked/`, archived docs, and verified test APKs in `dist-apk-test\`.
 
 ## 6. Reference map
 
@@ -103,8 +105,10 @@ Current status: investigation remains read-only. The owner reports low/multi-key
 |---|---|
 | **Canonical knowledge base (read first)** | `docs/LLM_PROJECT_GUIDE.md` |
 | Always-on rules / baseline | `AGENTS.md` |
-| Owner direction / batch status | `untracked/plans/261130_OpenCode_Improvement_Plan.md` |
-| Static-noise investigation | `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` |
+| **Studio UI, CSS & Touch Invariants skill** | `.opencode/skills/soundgig-studio-ui/SKILL.md` |
+| UI module boundaries & 2.2 gain-cap parity | `docs/ui-module-boundaries.md` |
+| Source code license & audio/trademark notices | `LICENSE`, `NOTICE.md` |
+| Static-noise investigation (`N-1`) | `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` |
 | Noise evidence template | `references/audio-symptom-evidence.md` (this skill) |
 | Architecture / signal flow | `docs/architecture.md`, `docs/audio-path-matrix.md` |
 | FFI invariants | `docs/ffi-invariants.md` |
@@ -116,7 +120,7 @@ Current status: investigation remains read-only. The owner reports low/multi-key
 
 ## 7. Definition of done
 
-- [ ] Orientation performed; controlling plan and relevant docs read.
+- [ ] Orientation performed; `docs/LLM_PROJECT_GUIDE.md`, `AGENTS.md`, and relevant skills/docs read.
 - [ ] Change classified and applicable hard rules respected.
 - [ ] Regression test added/updated for behavior changes.
 - [ ] All applicable gates from section 3 run and reported with exact commands.

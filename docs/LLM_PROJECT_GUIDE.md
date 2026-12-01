@@ -10,38 +10,34 @@ This is the accumulated, cross-tool knowledge base for this repository. It is in
 | Claude Code | `CLAUDE.md` (repo root) |
 | GitHub Copilot | `.github/copilot-instructions.md` |
 | Google Antigravity | `antigravity.md` (repo root) |
-| OpenCode implementation tasks | `.opencode/skills/soundgig-implementation/SKILL.md` |
+| OpenCode implementation & UI skills | `.opencode/skills/soundgig-implementation/SKILL.md`, `.opencode/skills/soundgig-studio-ui/SKILL.md` |
 
 Document hierarchy, highest authority first:
 
 1. **Owner's explicit instruction in the current session.**
 2. This guide (committed, shared, accumulates what we learned).
 3. `AGENTS.md` (auto-loaded non-negotiable rules).
-4. Local-only `untracked/plans/261130_OpenCode_Improvement_Plan.md` when present (owner-confirmed direction).
-5. The implementation skill and its references (workflow, not truth).
-6. Source code and checked-in docs (`docs/`) — when a doc and code disagree, investigate before changing either.
+4. Project skills under `.opencode/skills/` (implementation workflow, Studio UI/touch invariants, release workflow, and audio-symptom protocol).
+5. Source code and checked-in docs (`docs/`, `LICENSE`, `NOTICE.md`) — when a doc and code disagree, investigate before changing either.
 
-`untracked/` is gitignored and will not exist in a fresh clone. Never depend on it for builds and never commit it.
+`untracked/` is gitignored and will not exist in a fresh clone. Earlier v2.3.3→v2.4.0 plans in `untracked/plans/OBSOLETE_*.md` are archived history only — never treat them as active direction, never depend on `untracked/` for builds, and never commit it.
 
 ---
 
 ## 1. Project identity and current state
 
-- Product: **SoundGig Studio** — workstation UI over a native Rust audio engine.
-- Active code baseline: **v2.3.4** on `main` at merge commit `d1e935156c9363fc808eef4cc0d3277defe2f04f`; the release version remains v2.3.4 / Android `20304`. PRs #18–#22 are merged. Owner scope: #18 is demo ghost-key only; #19 is a closed FX placeholder/baseline and must not be expanded; #20 adds one saved FX snapshot per patch; #21 updates the version/release; #22 adds per-patch FX history. Do not push follow-up commits to merged PRs; use new PRs.
-- Runtime metadata: `APP_VERSION = "2.3.4"`, `BUILD_NUMBER = 12`, `BUILD_DATE = "2026-11-30"` (`studio/src/version.js`); Android `versionCode = 20304`.
-- Public release: `v2.3.4` is **Windows-only** (NSIS setup + portable `.7z` + `SHA256SUMS` + release notes). A signed Android test APK for FX history was built locally from `d1e9351` and deliberately **not** published.
-- Open owner issue: **N-1** — patch-specific "old speaker static / crackle" is reported on Android. Owner evidence says lower keys and 3 held keys are worse, 1–2 keys are clean, and it is not FX; the same low/multi-key content is noisy on Xiaomi Pad 6 speakers but clear on a midrange Samsung speaker. This strongly favors a Pad 6 transducer/output interaction. Source and cross-device evidence are in local investigation §§2.7–2.14. Current Oboe output uses Android's system-default route and SoundGig does not expose route identity/type. An opt-in Android Speaker Relief is proposal-only; no audio change is authorized. Do not request patch inventories, new APKs, or repeated FX checks. Any future fix must preserve clean Samsung/external-speaker output.
-- Completed workflow follow-up: **FX-H1** — PR #22 merged per-patch version history. It preserves #20's single-snapshot recall through migration and adds preview, restore, Keep, and confirmed permanent deletion. Do not combine it with N-1 or push to merged PRs.
-- Owner-confirmed direction: `B1` → `B5` in order from the improvement plan. `B1` is done; `B3` merged in PR #23 (`103626f`); `B2` manual NVDA/TalkBack verification was deferred/skipped by explicit owner decision (honestly marked `Not run`, automated a11y tests remain green); `B4` merged in PR #24 (`dfacf24`); `B5` maintainability is implemented locally on `feat/b5-maintainability` with a release-signed test APK awaiting owner smoke test before PR. `N-1` remains a separate open investigation; completed FX-H1 does not bypass or reorder the batch sequence.
-
-### Current workflow checkpoint
-
-- B3 (`PR #23`, `103626f`) is merged on `main`.
-- B2 manual NVDA/TalkBack verification is deferred/skipped by owner decision (matrices remain honestly `Not run`; automated `a11y-shortcuts-dedup.test.js` passes 11/11).
-- B4 (`PR #24`, `dfacf24`) is merged on `main` (Visual Design Polish — Direction **A + B-lite**, Dark Studio & Sunlight Light design tokens, unified SVG icon library, Chords/Split/Stage/FX/Player/Grooves polish, 12 Groove Loops + 4×4 MPC finger-drumming grid).
-- B5 (Maintainability — `M-1`–`M-6`) is implemented locally on `feat/b5-maintainability`: characterization tests (`studio/tests/b5-maintainability-char.test.js`), pure extractions (`studio/src/components/hud/hud-preset-catalog.js`, `studio/src/components/multilayer/multilayer-helpers.js`), `workstation.css` split into 8 ordered `@import` partials with byte-for-byte cascade parity, and `docs/ui-module-boundaries.md` (module ownership + cross-host `2.2` gain-cap parity). Also includes owner-requested sideline fixes: Kaoss X/Y Pad touch bleed-through root-cause fix (`getKeyFromPoint` viewport/bay clipping + `triggerPointerMove` non-piano touch guard), mini Pitch/Mod-Air removal, Android Velocity Curve hide, and Combi Bank emoji-to-SVG replacement. Rust core remained frozen.
-- Regression suite: `studio/tests/b5-maintainability-char.test.js` (4 tests); full Studio suite (22 files / 93 tests), `npm run build`, `npm audit --audit-level=high` (0 vulnerabilities), `cargo fmt`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --locked --workspace`, `cargo test --locked -p soundgig-host --all-features`, and `git diff --check` all pass. Local release-signed test APK built in `dist-apk-test/SoundGig-Studio-v2.3.4-B5-Maintainability-test.apk` (`SHA-256: 2fb0cf6c…`, release cert `ffe74061…` verified) for owner smoke testing before opening the B5 PR.
+- Product: **SoundGig Studio** — portable live keyboard workstation UI over a native Rust audio engine (Windows WASAPI + Android Oboe/AAudio, with browser Web Audio fallback).
+- Active code & release baseline: **v2.4.0** on `main` at `fad42a6` (tag `v2.4.0`, PRs #18–#26 merged). Do not push follow-up commits to merged PRs; use new PRs.
+- Runtime metadata: `APP_VERSION = "2.4.0"`, `BUILD_NUMBER = 13`, `BUILD_DATE = "2026-12-01"` (`studio/src/version.js`); Android `versionCode = 20400`.
+- Public release: `v2.4.0` is published on GitHub with all three installers (`SoundGig-Studio-v2.4.0-win64-setup.exe`, `SoundGig-Studio-v2.4.0-win64-portable.7z`, signed `SoundGig-Studio-v2.4.0-android-arm64.apk`) plus `SHA256SUMS-v2.4.0.txt` and `RELEASE_NOTES-v2.4.0.md`.
+- Licensing & legal boundaries: Root `LICENSE` (source-available, all rights reserved — portfolio review, learning, personal evaluation, welcome contributions; prohibits unauthorized redistribution/rebranding/license bypass) and `NOTICE.md` (explicit code-vs-audio separation, no `.sgig` banks in Git, trademark disclaimer, third-party dependency notice).
+- Shipped in `v2.4.0` (hardened baseline):
+  - **Per-patch FX history (PR #22):** versioned `fx-patch-memory.js` with v1 migration, preview/restore, Keep protection, confirmed deletion.
+  - **Stage HUD & Patch Search Sheet (PR #23):** active-rig chip (`#hud-active-rig-chip`), sticky `PANIC` + mobile-tab fallback, named `TOOLS` active state, top-anchored `visualViewport`-aware Patch Search Sheet (`#triton-search-sheet`).
+  - **Visual Design Polish & SVG Icons (PR #24):** Dark Studio & Sunlight Light design tokens (`theme.css` / `light-app.css`), crisp `:focus-visible`, unified stroke SVG icon library (`studio/src/utils/icons.js`), tactile MPC Chords pads, live 88-key Split diagram, Stage Mixer fader wells, compact backlit FX Rack, OLED Media Deck, 12 Groove Loops, and 4×4 MPC finger-drumming Drum Kits grid.
+  - **Maintainability & Tablet Ergonomics (PR #25):** characterization tests (`b5-maintainability-char.test.js`, 22 files / 93 tests), `hud-preset-catalog.js`, `multilayer-helpers.js`, 8 ordered `workstation-*.css` partials with byte-for-byte cascade parity, `docs/ui-module-boundaries.md`, Kaoss X/Y touch bleed-through fix, mini Pitch/Mod-Air removal, Android Velocity Curve hide, and Combi Bank SVG icons.
+- Open owner issue (**N-1**, evidence-gated): patch-specific "old speaker static / crackle" on Xiaomi Pad 6 speakers (lower keys / 3 held keys; clean on 1–2 keys and clean on a midrange Samsung speaker). Notes live in `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` §§2.7–2.14. An opt-in Android Speaker Relief is proposal-only; no audio change is authorized without explicit approval.
+- Optional future items (inactive unless requested): Android `REC` (`sg_recorder_toggle` in `MainActivity.kt`), manual NVDA/TalkBack matrices (`docs/accessibility-audit.md`, deferred by owner decision; automated `a11y-shortcuts-dedup.test.js` passes 11/11).
 
 ### Version sources — all six must move together
 
@@ -240,9 +236,9 @@ Clean-clone reproduction procedure is in `docs/runbook.md` §3 (`git archive HEA
    - Full release ("build all installers and release all") → `dist-release\` containing `RELEASE_NOTES-vX.Y.Z.md`, `SHA256SUMS-vX.Y.Z.txt`, `SoundGig-Studio-vX.Y.Z-android-arm64.apk`, `SoundGig-Studio-vX.Y.Z-win64-portable.7z`, and `SoundGig-Studio-vX.Y.Z-win64-setup.exe`. If the version was bumped, delete old-version files in `dist-release\` and retain only the current version; if not bumped, replace all files in `dist-release\`.
 3. `powershell -ExecutionPolicy Bypass -File .\build-windows.ps1` — full preflight, Vite, Tauri NSIS, portable staging.
 4. Package portable archive `< 2 GiB`; copy/rename NSIS installer; generate `SHA256SUMS-vX.Y.Z.txt`; verify every asset size and re-hash.
-5. Publish deliberately. For v2.3.4 the release is Windows-only. Remember that pushing a `v*` tag triggers `release-windows.yml`, which builds Android even when you only attach Windows assets.
+5. Publish deliberately. Remember that pushing a `v*` tag triggers `release-windows.yml`, which also has an Android companion job. Upload only the owner-approved artifacts (for `v2.4.0`: Windows setup `.exe`, Windows portable `.7z`, signed Android arm64 `.apk`, `SHA256SUMS-v2.4.0.txt`, `RELEASE_NOTES-v2.4.0.md`).
 6. Rollback: quarantine/pre-release the bad release, verify the last good tag, `git revert` on `main` (never force-push or rewrite tags), re-run all gates, cut a forward patch tag. See `docs/runbook.md` §5.
-7. Post-release cleanup: remove only generated/ignored bloat — `target/`, `android/app/build/`, duplicate APKs, stale `dist-windows/` stages. Preserve `untracked/`, plans/docs, and verified local test APKs in `dist-apk-test/`.
+7. Post-release cleanup: remove only generated/ignored bloat — `target/`, `android/app/build/`, duplicate APKs, stale `dist-windows/` stages. Preserve `untracked/`, archived docs, and verified local test APKs in `dist-apk-test/`.
 
 ---
 
@@ -254,9 +250,8 @@ Gitignored. Never commit, never delete, never rely on it for clean-clone builds.
 |---|---|
 | `.env` | Private signing credentials read by build scripts. Never print values. |
 | `INDEX.md` | Index of local documents. |
-| `plans/261130_OpenCode_Improvement_Plan.md` | **Owner-confirmed controlling direction**: B1–B5, open N-1 crackle investigation, and completed FX-H1 follow-up in PR #22. |
-| `plans/261130_FX_Workflow_and_Noise_Plan.md` | N-1 remains evidence-gated; FX-H1 implementation, merge, and local APK verification are recorded separately from #20's single-snapshot baseline. |
-| `docs/261130_Android_FX_Static_Noise_Investigation.md` | Focused investigation plus catalog metadata sweep; owner/device reproduction and an approved fix plan remain pending. |
+| `plans/OBSOLETE_*.md` | Archived v2.3.3→v2.4.0 plans (superseded by shipped `v2.4.0`). Historical context only; do not use as active direction. |
+| `docs/261130_Android_FX_Static_Noise_Investigation.md` | Focused N-1 crackle investigation plus catalog metadata sweep and Pad 6 cross-device evidence; remains evidence-gated. |
 | `reviews/OBSOLETE_*.md` | Archived prior reviews. Do not use as current status or roadmap. |
 | `license-issuer/`, `START-LICENSE-ISSUER.cmd` | Local licensing tool and launcher. |
 | `audit-secrets.ps1`, `verify-clean-clone.ps1` | Local verification helpers. |
@@ -267,7 +262,7 @@ If `untracked/` is missing, use this guide plus committed docs and say so; do no
 
 ## 10. Working protocol — inherited habits
 
-1. **Orient before editing.** Read this guide, the auto-loaded entry file, the controlling plan when present, relevant docs, then check `git status` and version sources.
+1. **Orient before editing.** Read this guide, the auto-loaded entry file (`AGENTS.md`), the relevant skills (`.opencode/skills/`), and relevant docs, then check `git status` and version sources.
 2. **Evidence before code.** For audio symptoms, reproduce and capture state first; instrument control-plane boundaries, not the render path.
 3. **Classify the change.** RT/DSP/FFI, control-plane/state sync, UI/accessibility, or docs/release — apply that class's rules.
 4. **Small, single-concern changes.** One PR per issue; regression test with every bug fix; name the test in the PR; preserve behavior unless asked.
