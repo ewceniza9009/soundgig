@@ -1,0 +1,51 @@
+SoundGig Studio — Source-Available License (All Rights Reserved)
+Copyright (c) 2026 Erwin Wilson Ceniza. All rights reserved.
+
+SCOPE
+-----
+This license governs the source code, documentation, and original UI/code assets
+in this repository ("the Software"). It does NOT cover audio samples, soundbanks
+(.sgig files), or third-party dependencies. See NOTICE.md for audio asset boundaries,
+trademark disclaimers, and third-party notices.
+
+PERMITTED USES
+--------------
+1. Inspection & Portfolio Review:
+   You may view, clone, and study the source code for personal learning, technical
+   evaluation, or portfolio review.
+
+2. Personal / Evaluation Builds:
+   You may compile and run the Software locally for personal, non-commercial
+   evaluation. Use of licensed features or distribution to friends/performers
+   remains subject to the author's permission and built-in licensing controls.
+
+RESTRICTIONS
+------------
+Without prior written permission from the copyright holder, you may NOT:
+- Redistribute, resell, sublicense, or publish compiled binaries or forks of the
+  Software (commercial or non-commercial).
+- Remove, bypass, or disable licensing, attribution, or copyright notices.
+- Rebrand or represent the Software as your own product or service.
+
+CONTRIBUTIONS
+-------------
+Bug reports, suggestions, and pull requests are welcome. By submitting a
+contribution (code, documentation, or patch) to this repository, you confirm
+that you have the right to submit it and grant the copyright holder a perpetual,
+worldwide, non-exclusive, royalty-free license to use, modify, and distribute
+your contribution as part of the Software under this license or any future
+license chosen by the copyright holder.
+
+NO WARRANTY
+-----------
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHOR OR COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY
+ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+CONTACT / PERMISSIONS
+---------------------
+For permission to use, perform with, or license SoundGig Studio, contact
+Erwin Wilson Ceniza via the repository owner profile on GitHub.
