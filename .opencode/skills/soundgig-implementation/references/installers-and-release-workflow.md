@@ -89,7 +89,7 @@ If a dedicated filename is useful for owner testing, copy after a successful bui
 Copy-Item dist-apk\SoundGig-Studio-release.apk dist-apk\SoundGig-Studio-v2.3.4-<context>.apk
 ```
 
-For the current baseline, preserve the verified test APK at `dist-apk\SoundGig-Studio-v2.3.4-FX-PRs-18-19-20.apk`.
+For v2.3.4, preserve the earlier verified test APK at `dist-apk\SoundGig-Studio-v2.3.4-FX-PRs-18-19-20.apk` and the FX-history owner-test APK at `dist-apk\SoundGig-Studio-v2.3.4-FX-history-PR22-test.apk`. Both are local-only; neither is a published release asset.
 
 ## Checksums
 

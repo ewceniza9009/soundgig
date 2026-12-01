@@ -28,12 +28,12 @@ Document hierarchy, highest authority first:
 ## 1. Project identity and current state
 
 - Product: **SoundGig Studio** — workstation UI over a native Rust audio engine.
-- Active baseline: **v2.3.4**, commit `fab04791c0f13783f58cbfdde03af7e74fd8a822`; PRs #18–#21 are merged. Owner scope: #18 is demo ghost-key only; #19 is a closed FX placeholder/baseline and must not be expanded; #20 adds one saved FX snapshot per patch; #21 updates the version/release. Do not push follow-up commits to merged PRs; use new PRs.
+- Active code baseline: **v2.3.4** on `main` at merge commit `d1e935156c9363fc808eef4cc0d3277defe2f04f`; the release version remains v2.3.4 / Android `20304`. PRs #18–#22 are merged. Owner scope: #18 is demo ghost-key only; #19 is a closed FX placeholder/baseline and must not be expanded; #20 adds one saved FX snapshot per patch; #21 updates the version/release; #22 adds per-patch FX history. Do not push follow-up commits to merged PRs; use new PRs.
 - Runtime metadata: `APP_VERSION = "2.3.4"`, `BUILD_NUMBER = 12`, `BUILD_DATE = "2026-11-30"` (`studio/src/version.js`); Android `versionCode = 20304`.
-- Public release: `v2.3.4` is **Windows-only** (NSIS setup + portable `.7z` + `SHA256SUMS` + release notes). The signed Android test APK was built locally but deliberately **not** attached.
+- Public release: `v2.3.4` is **Windows-only** (NSIS setup + portable `.7z` + `SHA256SUMS` + release notes). A signed Android test APK for FX history was built locally from `d1e9351` and deliberately **not** published.
 - Open owner issue: **N-1** — patch-specific "old speaker static / crackle" is reported on Android. Owner evidence says lower keys and 3 held keys are worse, 1–2 keys are clean, and it is not FX; the same low/multi-key content is noisy on Xiaomi Pad 6 speakers but clear on a midrange Samsung speaker. This strongly favors a Pad 6 transducer/output interaction. Source and cross-device evidence are in local investigation §§2.7–2.14. Current Oboe output uses Android's system-default route and SoundGig does not expose route identity/type. An opt-in Android Speaker Relief is proposal-only; no audio change is authorized. Do not request patch inventories, new APKs, or repeated FX checks. Any future fix must preserve clean Samsung/external-speaker output.
-- Open workflow follow-up: **FX-H1** — the separate per-patch version-history implementation is complete locally and awaits review/new-PR direction. It preserves #20's single-snapshot recall through migration and adds preview, restore, Keep, and confirmed permanent deletion. Do not combine it with N-1 or push to merged PRs.
-- Owner-confirmed direction: `B1` → `B5` in order from the improvement plan; `B2` is blocked on manual NVDA/TalkBack evidence; `B3`–`B5` pending. `N-1` and `FX-H1` are tracked separately and do not bypass or reorder that sequence.
+- Completed workflow follow-up: **FX-H1** — PR #22 merged per-patch version history. It preserves #20's single-snapshot recall through migration and adds preview, restore, Keep, and confirmed permanent deletion. Do not combine it with N-1 or push to merged PRs.
+- Owner-confirmed direction: `B1` → `B5` in order from the improvement plan; `B2` remains in progress pending manual NVDA/TalkBack evidence; `B3`–`B5` pending. `N-1` remains a separate open investigation; completed FX-H1 does not bypass or reorder the batch sequence.
 
 ### Version sources — all six must move together
 
@@ -230,7 +230,7 @@ Clean-clone reproduction procedure is in `docs/runbook.md` §3 (`git archive HEA
 3. Package portable archive `< 2 GiB`; copy/rename NSIS installer; generate `SHA256SUMS.txt`; verify every asset size and re-hash.
 4. Publish deliberately. For v2.3.4 the release is Windows-only. Remember that pushing a `v*` tag triggers `release-windows.yml`, which builds Android even when you only attach Windows assets.
 5. Rollback: quarantine/pre-release the bad release, verify the last good tag, `git revert` on `main` (never force-push or rewrite tags), re-run all gates, cut a forward patch tag. See `docs/runbook.md` §5.
-6. Post-release cleanup: remove only generated/ignored bloat — `target/`, `android/app/build/`, duplicate APKs, stale `dist-windows/`, temporary staging dirs. Preserve `untracked/`, plans/docs, and one verified signed APK.
+6. Post-release cleanup: remove only generated/ignored bloat — `target/`, `android/app/build/`, duplicate APKs, stale `dist-windows/`, temporary staging dirs. Preserve `untracked/`, plans/docs, and explicitly requested verified local test APKs.
 
 ---
 
@@ -242,8 +242,8 @@ Gitignored. Never commit, never delete, never rely on it for clean-clone builds.
 |---|---|
 | `.env` | Private signing credentials read by build scripts. Never print values. |
 | `INDEX.md` | Index of local documents. |
-| `plans/261130_OpenCode_Improvement_Plan.md` | **Owner-confirmed controlling direction**: B1–B5, plus separate N-1 crackle and FX-H1 history follow-ups. |
-| `plans/261130_FX_Workflow_and_Noise_Plan.md` | N-1 remains evidence-gated; local FX-H1 history implementation and verification status are recorded separately from #20's single-snapshot baseline. |
+| `plans/261130_OpenCode_Improvement_Plan.md` | **Owner-confirmed controlling direction**: B1–B5, open N-1 crackle investigation, and completed FX-H1 follow-up in PR #22. |
+| `plans/261130_FX_Workflow_and_Noise_Plan.md` | N-1 remains evidence-gated; FX-H1 implementation, merge, and local APK verification are recorded separately from #20's single-snapshot baseline. |
 | `docs/261130_Android_FX_Static_Noise_Investigation.md` | Focused investigation plus catalog metadata sweep; owner/device reproduction and an approved fix plan remain pending. |
 | `reviews/OBSOLETE_*.md` | Archived prior reviews. Do not use as current status or roadmap. |
 | `license-issuer/`, `START-LICENSE-ISSUER.cmd` | Local licensing tool and launcher. |

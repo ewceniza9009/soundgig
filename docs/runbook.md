@@ -123,6 +123,8 @@ powershell -ExecutionPolicy Bypass -File .\build-android.ps1
 # Output: dist-apk\SoundGig-Studio-release.apk
 ```
 
+An owner-requested Android test build may use the current code without changing the app version. Keep it local and out of the published v2.3.4 Windows-only release; verify the release signature, package/version metadata, size, and SHA-256 before handing it off. Record test APK identity in the local-only plan rather than treating it as a release asset.
+
 ### 4.3 Generate & Verify `SHA256SUMS.txt`
 
 Verify all four release artifacts exist, confirm every file is `< 2 GiB`, and emit `SHA256SUMS.txt`:
