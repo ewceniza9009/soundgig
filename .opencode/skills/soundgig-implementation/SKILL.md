@@ -77,12 +77,12 @@ CI parity is documented in `docs/runbook.md`; clean-clone reproduction is in its
 
 ## 4. Audio-symptom protocol (`N-1` and any future audio report)
 
-1. **Capture evidence before code.** Use `references/audio-symptom-evidence.md` as the template: exact patch/program/combi identity, raw `ifx`/`mfx`/`name`/`category`, FX chip state, FX OFF/RESET/RECALL/PANIC results, drone/looper/media/groove state, device model/OS/Oboe log line, APK hash, and the exact action sequence.
+1. **Capture the minimum evidence before code.** Use the §0 gate in `references/audio-symptom-evidence.md` first. Record pitch/polyphony and cross-output observations volunteered by the owner; do not ask for more FX checks when those observations are available. For current N-1 evidence, low/multi-key content is noisy on Xiaomi Pad 6 speakers but clean on a midrange Samsung speaker. Derive representative IDs from source. The full identity/metadata/FX-chip/runtime/matrix template is deferred unless those observations are contradicted; never require an owner patch inventory or new APK download.
 2. **Instrument control-plane boundaries first** — JS FX/patch payload construction, Android bridge results, FFI parse, and engine command sequence. Never add per-sample logging or allocation to the render path.
-3. **Interpret against the ranked hypotheses** in the investigation doc: stale native FX config/DSP state, patch/FX ordering gaps, FX-memory key collision, metadata-driven LoFi, a real Radio Static one-shot, then non-FX continuous sources.
+3. **Interpret against the ranked hypotheses** in the investigation doc: Pad 6 low-frequency/transducer interaction first after the §2.12 cross-device result, with combi bass-layer ranges and low-root EP energy as source contributors; then stale native FX config/DSP state, patch/FX ordering gaps, FX-memory key collision, metadata-driven LoFi, Radio Static, and non-FX continuous sources.
 4. **Build an evidence-led implementation plan and get owner approval before changing DSP.** Do not touch gain, limiter, or soft-clip to "solve" noise.
 
-Current status: the investigation is complete and read-only; implementation is explicitly deferred to the next session.
+Current status: investigation remains read-only. The owner reports low/multi-key grain on Xiaomi Pad 6 speakers but clean sound through a midrange Samsung speaker. Current Oboe output uses Android's system-default route and SoundGig exposes no route identity/type. An opt-in Android Speaker Relief is proposal-only; no DSP or audio-path change is authorized. Do not ask for patch inventories, new APKs, or repeated FX checks. Preserve clean external-speaker behavior in any future approved fix.
 
 ## 5. Release protocol
 

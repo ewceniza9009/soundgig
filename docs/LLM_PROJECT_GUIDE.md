@@ -31,7 +31,7 @@ Document hierarchy, highest authority first:
 - Active baseline: **v2.3.4**, commit `fab04791c0f13783f58cbfdde03af7e74fd8a822`; PRs #18–#21 are merged. Owner scope: #18 is demo ghost-key only; #19 is a closed FX placeholder/baseline and must not be expanded; #20 adds one saved FX snapshot per patch; #21 updates the version/release. Do not push follow-up commits to merged PRs; use new PRs.
 - Runtime metadata: `APP_VERSION = "2.3.4"`, `BUILD_NUMBER = 12`, `BUILD_DATE = "2026-11-30"` (`studio/src/version.js`); Android `versionCode = 20304`.
 - Public release: `v2.3.4` is **Windows-only** (NSIS setup + portable `.7z` + `SHA256SUMS` + release notes). The signed Android test APK was built locally but deliberately **not** attached.
-- Open owner issue: **N-1** — patch-specific "old speaker static / crackle" reported on Android. The initial focused investigation and static catalog metadata sweep are complete; exact owner patch identities and broad device reproduction remain pending. Any fix requires evidence and a new, focused PR.
+- Open owner issue: **N-1** — patch-specific "old speaker static / crackle" is reported on Android. Owner evidence says lower keys and 3 held keys are worse, 1–2 keys are clean, and it is not FX; the same low/multi-key content is noisy on Xiaomi Pad 6 speakers but clear on a midrange Samsung speaker. This strongly favors a Pad 6 transducer/output interaction. Source and cross-device evidence are in local investigation §§2.7–2.14. Current Oboe output uses Android's system-default route and SoundGig does not expose route identity/type. An opt-in Android Speaker Relief is proposal-only; no audio change is authorized. Do not request patch inventories, new APKs, or repeated FX checks. Any future fix must preserve clean Samsung/external-speaker output.
 - Open workflow follow-up: **FX-H1** — #20 stores one saved FX snapshot per patch but has no history list. Plan a separate new PR for per-patch versions with restore, retain, and permanent delete actions; do not combine it with N-1.
 - Owner-confirmed direction: `B1` → `B5` in order from the improvement plan; `B2` is blocked on manual NVDA/TalkBack evidence; `B3`–`B5` pending. `N-1` and `FX-H1` are tracked separately and do not bypass or reorder that sequence.
 
@@ -151,16 +151,24 @@ Full source evidence: `untracked/docs/261130_Android_FX_Static_Noise_Investigati
 ### 5.3 Other noise sources to rule out
 
 - FX memory keys prioritize `customPatchId` → Triton program → VA → combi → synth → single → default. Stale identity can recall a snapshot with LoFi/tape/reverb/delay settings (`studio/src/storage/fx-patch-memory.js`).
-- Metadata containing `vinyl`, `lofi`, `lo-fi`, or **`crackle`** in `ifx`, `mfx`, name, or category enables vinyl LoFi (`triton-workstation-ui.js`). Native `lofi_amount` is floored at `0.12` when enabled. This is wow/flutter/lowpass coloration, not an impulse generator.
+- For Triton programs, the local `has()` helper checks `ifx`, `mfx`, and `name` only (**not** `category`), and `vinyl`, `lofi`, `lo-fi`, or **`crackle`** there enables vinyl LoFi (`triton-workstation-ui.js:1303,1520-1524`). Combis can enable LoFi independently through the `lofi_vinyl_tape` preset mapping (`multi-layer-engine.js:156,163,175,180`; `fx-rack-manager.js:531-540`). Native `lofi_amount` is floored at `0.12` when enabled. This is wow/flutter/lowpass coloration, not an impulse generator.
 - Groove Player "Radio Static" is a real 6-second `fx_static_r` one-shot; `fx_vinyl_crackle` maps to it.
 - Tonic drone, looper, and media are summed by the engine and are **not stopped by `Panic`**. They can sustain or color a noise that looks like FX.
 
 ### 5.4 Audio-symptom protocol
 
-1. Capture exact patch identity, raw `ifx`/`mfx`/`name`/`category`, FX chip state, FX OFF / RESET / RECALL / PANIC results, drone/looper/media/groove state, device/OS/Oboe log line, APK hash, and exact action sequence.
-2. Instrument control-plane boundaries only: JS FX/patch payload construction, Android bridge results, FFI parse, engine command sequence. Never per-sample logging.
-3. Ranked hypotheses: stale native FX config/DSP state → patch/FX ordering or silent sync failure → FX memory key collision → metadata LoFi / Radio Static → non-FX continuous source → (only then) device buffer/hardware.
-4. Get owner approval for an evidence-led implementation plan before touching DSP. Do not "fix" crackle by changing gain, limiter, or soft-clip. Any validated correction goes in a new PR, not a merged PR.
+1. First record owner-supplied pitch/polyphony and cross-output observations. Here, lower keys and 3 held keys are worse, 1–2 keys are clean, the owner says it is not FX, Xiaomi Pad 6 speakers are noisy, and a midrange Samsung speaker is clean. Do not ask for another FX check or patch inventory. Derive representative identities from source; defer full identity, metadata, FX-chip, runtime, and matrix capture unless this evidence is contradicted.
+2. Instrument control-plane boundaries only: JS note/patch payload construction, Android note command, FFI parse, engine layer/sample/voice counts, and FX command sequence. Never per-sample logging or allocation in callbacks.
+3. Ranked hypotheses after the 2026-12-01 owner evidence: Pad 6 low-frequency/transducer interaction, with combi bass-layer ranges and low-root EP energy as source contributors → stale native FX config/DSP state → patch/FX ordering or silent sync failure → FX memory key collision → metadata LoFi / Radio Static → non-FX continuous source. Continuous no-keys-held sources stay lower priority unless later confirmed.
+4. The Android Oboe stream uses the system-default route and does not currently expose route identity/type to SoundGig. An opt-in Android Speaker Relief is only a proposal; get owner approval before any DSP change. Do not alter gain, limiter, or soft-clip, and preserve clean external-speaker behavior.
+
+### 5.5 Note-path facts for the N-1 pitch pattern
+
+- Packaged Android note input reaches `soundgig_note_on` through the JS native bridge and JNI; `Engine::trigger_note_on()` starts one voice per enabled, in-range layer (`engine.rs:1178-1241`). Web-Audio combi chord headroom is bypassed on this path (`multi-layer-engine.js:5545-5553`, `:5653-5658`).
+- Native combi layers can include an octave-down bass/sub voice capped at `keyHigh = 60` (`rust-native-bridge.js:389-434`; `ffi/lib.rs:838`), giving low keys one more voice than high keys. Source-bank metrics show more low-key transient content and lower high-key RMS in the DeepRoads/Stage EP family; see investigation §2.9. These are source facts, not device proof.
+- Linear resampling is selected above 16 audible voices **or** at near-unity `phase_inc`; 44.1 kHz banks on a 48 kHz device take the linear path even at one voice (`voice.rs:536-539`). It is not a 3-key-only switch.
+- The native poly headroom reference is 4 voices for single-layer patches and 8 for multi-layer patches (`engine.rs:771-790`). A 4-layer combi at 1/2/3 keys produces 4/8/12 voices, so the third key crosses the multi-layer reference. Limiter/soft-clip behavior is out of scope.
+- The owner reports the same low/multi-key content as clean on a midrange Samsung speaker but grainy on Xiaomi Pad 6 speakers. Treat this as output/transducer evidence, not proof of a universal DSP defect. Current Oboe stream setup selects the system default without exposing the route identity; a route-specific safeguard is not implemented.
 
 ---
 
@@ -262,7 +270,7 @@ This is the order of operations behind those habits; `AGENTS.md` mirrors it.
 
 1. **Orient** — read this guide, the auto-loaded entry file, the controlling plan when present, and the docs for the touched area; check `git status` and the six version sources.
 2. **Classify and confirm rules** — decide RT/DSP/FFI vs control-plane vs UI/accessibility vs docs/release; restate the hard rules that apply before writing code.
-3. **Plan the smallest correct change** — bug fixes start from a reproduction and a regression test; audio symptoms start from the evidence protocol (A/B matrix, control-plane instrumentation).
+3. **Plan the smallest correct change** — bug fixes start from a reproduction and a regression test; audio symptoms start from the owner's pitch/polyphony pattern plus source/control-plane evidence, with the full A/B matrix only if that pattern is ambiguous.
 4. **Implement** — one concern only; add or update the regression test alongside the fix; keep `untracked/` and secrets out of the change.
 5. **Verify** — run the applicable gates exactly; use `build-windows.ps1` when release-relevant and clean-clone reproduction when local state could be hiding a problem.
 6. **Report** — state what changed, why, the evidence, remaining risks, and the exact tests run with results.
