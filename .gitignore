@@ -23,7 +23,9 @@
 
 # Release bundles & portable distributions
 /dist-windows/
+/dist-windows-test/
 /dist-apk/
+/dist-apk-test/
 /dist-release/
 /untracked/
 *.apk

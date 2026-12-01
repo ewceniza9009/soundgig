@@ -322,11 +322,10 @@ export class TritonWorkstationUI {
             <button class="triton-subtab ${this.activeSubTab === "ARP" ? "active" : ""}" data-tab="ARP">ARP</button>
           </div>
           <div class="nav-cluster-right">
-            <div class="triton-search-box">
-              <span class="search-ico">🔍</span>
-              <input type="text" id="triton-search-input" placeholder="Search 60+ patches..." value="${escapeAttr(this.searchQuery || "")}" />
-              <button type="button" class="triton-search-clear ${this.searchQuery ? "visible" : ""}" id="triton-search-clear" title="Clear search" aria-label="Clear search">✕</button>
-            </div>
+            <button type="button" class="triton-search-trigger" id="triton-search-trigger" aria-label="Search all patches across banks" title="Search all patches across banks">
+              <span class="search-ico" aria-hidden="true">🔍</span>
+              <span class="triton-search-trigger-label">Search patches…</span>
+            </button>
           </div>
         </div>
 
@@ -1818,43 +1817,283 @@ export class TritonWorkstationUI {
     });
   }
 
-  bindSearch() {
-    const searchInput = document.getElementById("triton-search-input");
-    const clearBtn = document.getElementById("triton-search-clear");
+  getAllSearchablePatches() {
+    const bankOrder = [
+      "USER_A",
+      "KORG_M1",
+      "Y_EOS",
+      "EDM_CLUB",
+      "COMBI",
+      "PERCUSSION",
+      "CINEMATIC_FX",
+    ];
+    const items = [];
+    for (const bankId of bankOrder) {
+      if (bankId === "COMBI") {
+        Object.values(COMBI_PRESETS).forEach((c, i) => {
+          items.push({
+            id: c.id,
+            name: c.name,
+            category: c.category || "Combi",
+            bankId: "COMBI",
+            bankLabel: "COMBI",
+            num: String(i + 1).padStart(3, "0"),
+          });
+        });
+        continue;
+      }
+      const bank = TRITON_BANKS[bankId];
+      if (!bank?.programs) continue;
+      const bankLabel = bankId.replace("_", " ");
+      for (const p of bank.programs) {
+        items.push({
+          id: p.id,
+          name: p.name,
+          category: p.category || bank.category || "",
+          bankId,
+          bankLabel,
+          num: p.num || "",
+        });
+      }
+    }
+    return items;
+  }
 
-    const updateGrid = () => {
-      this._syncProgramGrid(this.getGridPrograms());
+  filterSearchPatches(patches, query = "", categoryKey = "all") {
+    const q = String(query || "").trim().toLowerCase();
+    const cat = String(categoryKey || "all").toLowerCase();
+    const catMatchers = {
+      all: () => true,
+      piano: (p) =>
+        /\bpiano\b|\bgrand\b|\bupright\b/i.test(`${p.name} ${p.category}`) &&
+        !/\be\.?\s*piano\b|\brhodes\b|\bwurli\b|\bep\b/i.test(
+          `${p.name} ${p.category}`,
+        ),
+      ep: (p) =>
+        /\be\.?\s*piano\b|\brhodes\b|\bwurli\b|\bep\b|\bdx\b|\btine\b|\broads\b/i.test(
+          `${p.name} ${p.category}`,
+        ),
+      pad: (p) => /\bpad\b|\bambient\b|\batmos\b|\bwarm\b/i.test(`${p.name} ${p.category}`),
+      strings: (p) =>
+        /\bstring|\bchoir\b|\borch|\bcello\b|\bviolin\b|\bvoice\b|\bvox\b/i.test(
+          `${p.name} ${p.category}`,
+        ),
+      organ: (p) => /\borgan\b|\bb3\b|\bhammond\b|\bdrawbar\b/i.test(`${p.name} ${p.category}`),
+      brass: (p) => /\bbrass\b|\bhorn\b|\btrumpet\b|\bsax\b/i.test(`${p.name} ${p.category}`),
+      lead: (p) => /\blead\b|\bsynth\b|\bpluck\b|\barp\b|\btrance\b/i.test(`${p.name} ${p.category}`),
+      bass: (p) => /\bbass\b|\bsub\b|\b808\b/i.test(`${p.name} ${p.category}`),
+      drums: (p) =>
+        p.bankId === "PERCUSSION" ||
+        /\bdrum|\bkit\b|\bperc|\bbeat\b/i.test(`${p.name} ${p.category}`),
+      combi: (p) => p.bankId === "COMBI",
+    };
+    const matchCat = catMatchers[cat] || catMatchers.all;
+    return patches.filter((p) => {
+      if (!matchCat(p)) return false;
+      if (!q) return true;
+      return (
+        (p.name || "").toLowerCase().includes(q) ||
+        (p.category || "").toLowerCase().includes(q) ||
+        (p.bankLabel || "").toLowerCase().includes(q)
+      );
+    });
+  }
+
+  openSearchSheet() {
+    if (typeof document === "undefined") return;
+    let overlay = document.getElementById("triton-search-sheet");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "triton-search-sheet";
+      overlay.className = "triton-search-sheet-backdrop";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      overlay.setAttribute("aria-label", "Search patches");
+      document.body.appendChild(overlay);
+    }
+
+    const categories = [
+      { id: "all", label: "All" },
+      { id: "piano", label: "Piano" },
+      { id: "ep", label: "EP" },
+      { id: "pad", label: "Pad" },
+      { id: "strings", label: "Strings" },
+      { id: "organ", label: "Organ" },
+      { id: "brass", label: "Brass" },
+      { id: "lead", label: "Lead" },
+      { id: "bass", label: "Bass" },
+      { id: "drums", label: "Drums" },
+      { id: "combi", label: "Combi" },
+    ];
+
+    this._searchSheetCategory = this._searchSheetCategory || "all";
+    const allPatches = this.getAllSearchablePatches();
+
+    overlay.innerHTML = `
+      <div class="triton-search-sheet-panel" id="triton-search-sheet-panel">
+        <div class="triton-search-sheet-header">
+          <div class="triton-search-sheet-input-wrap">
+            <span class="search-ico" aria-hidden="true">🔍</span>
+            <input type="search" id="triton-sheet-input" class="triton-sheet-input" placeholder="Search all banks & combis…" value="${escapeAttr(this.searchQuery || "")}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
+            <button type="button" class="triton-search-clear ${this.searchQuery ? "visible" : ""}" id="triton-sheet-clear" aria-label="Clear search" title="Clear search">✕</button>
+          </div>
+          <span class="triton-sheet-count" id="triton-sheet-count"></span>
+          <button type="button" class="triton-sheet-close" id="triton-sheet-close" aria-label="Close patch search" title="Close (Esc)">✕</button>
+        </div>
+        <div class="triton-sheet-cats" role="tablist" aria-label="Patch categories">
+          ${categories
+            .map(
+              (c) => `
+            <button type="button" class="triton-sheet-cat ${this._searchSheetCategory === c.id ? "active" : ""}" data-cat="${c.id}" aria-pressed="${this._searchSheetCategory === c.id ? "true" : "false"}">${c.label}</button>
+          `,
+            )
+            .join("")}
+        </div>
+        <div class="triton-sheet-results" id="triton-sheet-results" role="listbox" aria-label="Matching patches"></div>
+      </div>
+    `;
+
+    overlay.classList.add("open");
+
+    const panel = document.getElementById("triton-search-sheet-panel");
+    const input = document.getElementById("triton-sheet-input");
+    const clearBtn = document.getElementById("triton-sheet-clear");
+    const closeBtn = document.getElementById("triton-sheet-close");
+    const countEl = document.getElementById("triton-sheet-count");
+    const resultsEl = document.getElementById("triton-sheet-results");
+
+    const syncViewportHeight = () => {
+      if (!panel) return;
+      const vh = window.visualViewport?.height || window.innerHeight || 600;
+      panel.style.maxHeight = `${Math.max(180, Math.floor(vh - 16))}px`;
+    };
+    syncViewportHeight();
+
+    const closeSheet = () => {
+      input?.blur();
+      overlay.classList.remove("open");
+      if (this._searchSheetCleanup) {
+        this._searchSheetCleanup();
+        this._searchSheetCleanup = null;
+      }
     };
 
-    searchInput?.addEventListener("input", e => {
-      this.searchQuery = e.target.value;
-      if (clearBtn) {
-        clearBtn.classList.toggle("visible", !!this.searchQuery.trim());
+    const pickPatch = (progId) => {
+      if (!progId) return;
+      this.selectProgramById(progId);
+      this._syncProgramGrid(this.getGridPrograms());
+      closeSheet();
+    };
+
+    const renderResults = () => {
+      const filtered = this.filterSearchPatches(
+        allPatches,
+        this.searchQuery,
+        this._searchSheetCategory,
+      );
+      if (countEl) {
+        countEl.textContent = `${filtered.length}`;
       }
-      clearTimeout(this._searchDebounce);
-      this._searchDebounce = setTimeout(updateGrid, 160);
+      if (!resultsEl) return;
+      if (!filtered.length) {
+        resultsEl.innerHTML = `<div class="triton-sheet-empty">No matching patches</div>`;
+        return;
+      }
+      const activeId = this.activeProg?.id;
+      resultsEl.innerHTML = filtered
+        .map(
+          (p) => `
+          <button type="button" class="triton-sheet-item ${p.id === activeId ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}" role="option" aria-selected="${p.id === activeId ? "true" : "false"}">
+            <span class="triton-sheet-bank">${escapeHtml(p.bankLabel)}</span>
+            <span class="triton-sheet-name">${escapeHtml(p.name)}</span>
+            <span class="triton-sheet-cat-tag">${escapeHtml(p.category)}</span>
+          </button>
+        `,
+        )
+        .join("");
+    };
+
+    renderResults();
+
+    input?.addEventListener("input", (e) => {
+      this.searchQuery = e.target.value;
+      clearBtn?.classList.toggle("visible", !!this.searchQuery.trim());
+      renderResults();
     });
 
-    searchInput?.addEventListener("keydown", e => {
+    input?.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        this.searchQuery = "";
-        searchInput.value = "";
-        if (clearBtn) clearBtn.classList.remove("visible");
-        clearTimeout(this._searchDebounce);
-        updateGrid();
+        closeSheet();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        const first = resultsEl?.querySelector(".triton-sheet-item");
+        if (first) pickPatch(first.getAttribute("data-prog-id"));
       }
     });
 
     clearBtn?.addEventListener("click", () => {
       this.searchQuery = "";
-      if (searchInput) {
-        searchInput.value = "";
-        searchInput.focus();
+      if (input) {
+        input.value = "";
+        input.focus();
       }
       clearBtn.classList.remove("visible");
-      clearTimeout(this._searchDebounce);
-      updateGrid();
+      renderResults();
+    });
+
+    closeBtn?.addEventListener("click", closeSheet);
+
+    overlay.querySelectorAll(".triton-sheet-cat").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this._searchSheetCategory = btn.getAttribute("data-cat") || "all";
+        overlay.querySelectorAll(".triton-sheet-cat").forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        // Dismiss soft keyboard on touch when tapping a category chip so results get full height
+        if (window.matchMedia?.("(pointer: coarse)")?.matches) {
+          input?.blur();
+        }
+        renderResults();
+      });
+    });
+
+    resultsEl?.addEventListener("click", (e) => {
+      const item = e.target.closest?.(".triton-sheet-item");
+      if (item) pickPatch(item.getAttribute("data-prog-id"));
+    });
+
+    const onBackdropClick = (e) => {
+      if (e.target === overlay) closeSheet();
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeSheet();
+      }
+    };
+    overlay.addEventListener("click", onBackdropClick);
+    window.addEventListener("keydown", onKeyDown);
+    window.visualViewport?.addEventListener("resize", syncViewportHeight);
+
+    this._searchSheetCleanup = () => {
+      overlay.removeEventListener("click", onBackdropClick);
+      window.removeEventListener("keydown", onKeyDown);
+      window.visualViewport?.removeEventListener("resize", syncViewportHeight);
+    };
+
+    // Focus input on desktop; on coarse touch devices let user tap a category chip OR tap the input
+    if (!window.matchMedia?.("(pointer: coarse)")?.matches) {
+      requestAnimationFrame(() => input?.focus());
+    }
+  }
+
+  bindSearch() {
+    const trigger = document.getElementById("triton-search-trigger");
+    trigger?.addEventListener("click", () => {
+      this.openSearchSheet();
     });
   }
 

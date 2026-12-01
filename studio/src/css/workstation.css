@@ -157,6 +157,50 @@ body.piano-collapsed .keyboard-controls-bar {
   gap: 4px;
 }
 
+.hud-active-rig-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 178px;
+  height: 26px;
+  padding: 2px 7px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: var(--radius-sm);
+  background: rgba(245, 158, 11, 0.08);
+  color: #fbbf24;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.62rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.hud-active-rig-chip.is-drawer-open {
+  display: none;
+}
+
+.hud-panic-fallback {
+  display: none !important;
+}
+
+.hud-active-rig-chip:hover {
+  border-color: rgba(245, 158, 11, 0.7);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fff;
+}
+
+.hud-active-rig-code {
+  flex: 0 0 auto;
+}
+
+.hud-active-rig-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Tools Shelf Collapse / Expand Toggle Button */
 .hud-tools-toggle {
   display: inline-flex;
@@ -360,11 +404,13 @@ body.piano-collapsed .keyboard-controls-bar {
    height). The ::after overlay extends the tappable region only. */
 @media (hover: none) and (pointer: coarse) {
   .floating-license-pill,
+  .hud-active-rig-chip,
   .hud-tools-toggle,
   .hud-btn {
     position: relative;
   }
   .floating-license-pill::after,
+  .hud-active-rig-chip::after,
   .hud-tools-toggle::after,
   .hud-btn::after {
     content: "";
@@ -1993,12 +2039,23 @@ select.midi-out-select[multiple] option:disabled {
   /* Sleek Master Sound Cockpit */
   .hud-sound-cockpit {
     flex: 0 0 auto !important;
-    width: 200px !important;
-    max-width: 220px !important;
-    min-width: 160px !important;
+    width: 168px !important;
+    max-width: 185px !important;
+    min-width: 145px !important;
   }
 
-  /* CENTER: Keep Workspace Navigation Tabs VISIBLE on tablet (NO EMPTY VOID!) */
+  .hud-active-rig-chip {
+    max-width: 64px;
+    padding: 2px 5px;
+    font-size: 0.54rem;
+    gap: 3px;
+  }
+
+  .hud-active-rig-name {
+    display: none;
+  }
+
+  /* CENTER: Keep all 8 Workspace Tabs visible and compact on 1024px tablets with zero overlap */
   .ws-tabs-bar {
     display: flex !important;
     align-items: center !important;
@@ -2010,17 +2067,20 @@ select.midi-out-select[multiple] option:disabled {
   }
   .ws-tabs-buttons {
     display: flex !important;
-    gap: 3px !important;
+    gap: 2px !important;
     flex-wrap: nowrap !important;
+  }
+  .ws-tabs-buttons .hud-mem-logger {
+    display: none !important;
   }
   .ws-tabs-dropdown {
     display: none !important;
   }
   .ws-tab-btn {
-    padding: 2px 7px !important;
-    font-size: 0.58rem !important;
+    padding: 2px 5px !important;
+    font-size: 0.54rem !important;
     font-weight: 800 !important;
-    height: 28px !important;
+    height: 26px !important;
     white-space: nowrap !important;
   }
 
@@ -2031,7 +2091,7 @@ select.midi-out-select[multiple] option:disabled {
     height: 28px !important;
   }
   .hud-vol-slider {
-    width: 75px !important;
+    width: 56px !important;
     height: 5px !important;
   }
   .hud-vol-readout {
@@ -2081,6 +2141,13 @@ select.midi-out-select[multiple] option:disabled {
     max-width: 190px !important;
   }
 
+  .hud-active-rig-chip {
+    max-width: 126px;
+    font-size: 0.54rem;
+    gap: 3px;
+    padding: 2px 5px;
+  }
+
   .ws-tab-btn { padding: 2px 5px !important; font-size: 0.54rem !important; }
   .hud-vol-slider { width: 55px !important; }
   .rig-bank-pill { min-width: 32px !important; height: 30px !important; font-size: 0.72rem !important; }
@@ -2098,6 +2165,8 @@ select.midi-out-select[multiple] option:disabled {
   }
 
   .brand-logo { display: none !important; }
+  .hud-active-rig-chip { max-width: 72px; }
+  .hud-active-rig-name { display: none; }
   .tools-btn-label { display: none !important; }
   .hud-tools-toggle { padding: 2px 5px !important; }
 }
@@ -3884,6 +3953,16 @@ select.midi-out-select[multiple] option:disabled {
    Expands Combi, Split, FX, Chords, Grooves, and Player to 100% full screen
    ========================================================================= */
 @media (max-width: 960px), (max-height: 560px) {
+  #app-root.view-combi .hud-panic-fallback,
+  #app-root.view-split .hud-panic-fallback,
+  #app-root.view-fx .hud-panic-fallback,
+  #app-root.view-chords .hud-panic-fallback,
+  #app-root.view-grooves .hud-panic-fallback,
+  #app-root.view-player .hud-panic-fallback,
+  #app-root.view-demo .hud-panic-fallback {
+    display: inline-flex !important;
+  }
+
   #app-root.view-combi #studio-keyboard-deck,
   #app-root.view-split #studio-keyboard-deck,
   #app-root.view-fx #studio-keyboard-deck,
