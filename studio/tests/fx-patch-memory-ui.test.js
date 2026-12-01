@@ -26,10 +26,16 @@ describe("FX patch memory UI wiring", () => {
     expect(ui).toContain("getComponent(\"tritonConsole\")");
   });
 
-  it("keeps history and tags out of this PR", () => {
+  it("exposes saved-version history without adding tags or favorites", () => {
+    const ui = read("src/components/fx-rack-ui.js");
     const memory = read("src/storage/fx-patch-memory.js");
+    expect(ui).toContain('id="fx-history-panel"');
+    expect(ui).toContain("snapshot.effects");
+    expect(ui).toContain("CustomModal.confirm");
+    expect(ui).toContain("restoreHistory");
+    expect(ui).toContain("setHistoryRetained");
+    expect(ui).toContain("deleteHistory");
     expect(memory).not.toContain("tags");
-    expect(memory).not.toContain("history");
     expect(memory).not.toMatch(/favorite/i);
   });
 

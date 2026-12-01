@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   FxPatchMemoryController,
+  FxPatchMemoryStorageError,
   FxPatchMemoryStore,
   FX_PATCH_MEMORY_KEY,
   resolveFxPatchKey,
@@ -85,8 +86,151 @@ describe("per-patch FX memory", () => {
     expect(store.has("triton:A025")).toBe(false);
 
     const persisted = JSON.parse(storage.getItem(FX_PATCH_MEMORY_KEY));
-    expect(persisted.version).toBe(1);
+    expect(persisted.version).toBe(2);
     expect(Object.keys(persisted.patches)).toEqual(["triton:A044"]);
+  });
+
+  it("migrates the existing single saved snapshot into version history", () => {
+    const storage = fakeStorage();
+    const rack = fakeRack();
+    rack.compressor.threshold = -19;
+    storage.setItem(FX_PATCH_MEMORY_KEY, JSON.stringify({
+      version: 1,
+      patches: {
+        "triton:A025": {
+          label: "Phantom Of Tine",
+          snapshot: captureSnapshot(rack),
+          updatedAt: 1000,
+        },
+      },
+    }));
+
+    const store = new FxPatchMemoryStore(storage);
+    expect(store.history("triton:A025")).toHaveLength(1);
+    expect(store.history("triton:A025")[0]).toMatchObject({
+      id: "legacy-1000",
+      label: "Phantom Of Tine",
+      createdAt: 1000,
+      retained: false,
+    });
+    expect(store.load("triton:A025").effects.compressor.params.threshold).toBe(-19);
+
+    store.save("triton:A025", "New take", captureSnapshot(rack), 2000);
+    expect(JSON.parse(storage.getItem(FX_PATCH_MEMORY_KEY)).version).toBe(2);
+    expect(store.history("triton:A025").map((entry) => entry.label))
+      .toEqual(["New take", "Phantom Of Tine"]);
+  });
+
+  it("caps unretained versions while preserving kept entries", () => {
+    const store = new FxPatchMemoryStore(fakeStorage());
+    const rack = fakeRack();
+
+    for (let i = 0; i < 21; i += 1) {
+      store.save("triton:A025", `Version ${i}`, captureSnapshot(rack), i + 1);
+    }
+    expect(store.history("triton:A025")).toHaveLength(20);
+    expect(store.history("triton:A025").some((entry) => entry.label === "Version 0"))
+      .toBe(false);
+
+    const keptId = store.history("triton:A025")[5].id;
+    expect(store.setRetained("triton:A025", keptId, true)).toBe(true);
+    for (let i = 21; i < 43; i += 1) {
+      store.save("triton:A025", `Version ${i}`, captureSnapshot(rack), i + 1);
+    }
+
+    const history = store.history("triton:A025");
+    expect(history).toHaveLength(21);
+    expect(history.find((entry) => entry.id === keptId).retained).toBe(true);
+    expect(history.filter((entry) => !entry.retained)).toHaveLength(20);
+
+    expect(store.setRetained("triton:A025", keptId, false)).toBe(true);
+    expect(store.history("triton:A025")).toHaveLength(20);
+    expect(store.history("triton:A025").some((entry) => entry.id === keptId)).toBe(false);
+  });
+
+  it("restores a selected version and deletion leaves active FX untouched", () => {
+    const store = new FxPatchMemoryStore(fakeStorage());
+    const rack = fakeRack();
+    const controller = new FxPatchMemoryController({
+      fxRack: rack,
+      store,
+      getIdentity: () => ({ tritonProgram: { id: "A025", name: "Phantom Of Tine" } }),
+      now: (() => {
+        let now = 1000;
+        return () => (now += 1000);
+      })(),
+    });
+
+    rack.compressor.threshold = -19;
+    controller.save("Warm");
+    rack.compressor.threshold = -8;
+    controller.save("Bright");
+    const [newest, oldest] = controller.history;
+
+    expect(controller.restoreHistory(oldest.id)).toBe(true);
+    expect(rack.compressor.threshold).toBe(-19);
+
+    rack.compressor.threshold = -3;
+    expect(controller.deleteHistory(newest.id)).toBe(true);
+    expect(rack.compressor.threshold).toBe(-3);
+    expect(controller.history.map((entry) => entry.id)).toEqual([oldest.id]);
+    expect(store.load(controller.key).effects.compressor.params.threshold).toBe(-19);
+  });
+
+  it("reports storage write failures without changing in-memory history", () => {
+    const storage = fakeStorage();
+    const store = new FxPatchMemoryStore(storage);
+    const rack = fakeRack();
+    store.save("triton:A025", "Original", captureSnapshot(rack), 1000);
+    const before = store.history("triton:A025");
+    storage.setItem = () => {
+      throw new Error("quota exceeded");
+    };
+
+    expect(() => store.save("triton:A025", "Failed", captureSnapshot(rack), 2000))
+      .toThrow(FxPatchMemoryStorageError);
+    expect(store.history("triton:A025")).toEqual(before);
+    expect(() => store.setRetained("triton:A025", before[0].id, true))
+      .toThrow(FxPatchMemoryStorageError);
+    expect(store.history("triton:A025")[0].retained).toBe(false);
+  });
+
+  it("does not overwrite history when storage reads fail", () => {
+    const storage = fakeStorage();
+    storage.setItem = vi.fn();
+    storage.getItem = () => {
+      throw new Error("storage denied");
+    };
+    const store = new FxPatchMemoryStore(storage);
+
+    expect(() => store.save("triton:A025", "Unsaved", captureSnapshot(fakeRack()), 1000))
+      .toThrow("Could not read existing FX history");
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it("preserves retained patches at the overall patch limit and reports when full", () => {
+    const store = new FxPatchMemoryStore(fakeStorage());
+    const rack = fakeRack();
+    for (let i = 0; i < 50; i += 1) {
+      store.save(`patch-${i}`, `Patch ${i}`, captureSnapshot(rack), i + 1);
+    }
+    const retainedId = store.history("patch-0")[0].id;
+    store.setRetained("patch-0", retainedId, true);
+
+    store.save("patch-50", "Patch 50", captureSnapshot(rack), 100);
+    expect(store.has("patch-0")).toBe(true);
+    expect(store.has("patch-1")).toBe(false);
+    expect(store.has("patch-50")).toBe(true);
+
+    for (let i = 2; i <= 50; i += 1) {
+      const id = store.history(`patch-${i}`)[0].id;
+      store.setRetained(`patch-${i}`, id, true);
+    }
+    const before = store.has("patch-51");
+    expect(() => store.save("patch-51", "Patch 51", captureSnapshot(rack), 200))
+      .toThrow(FxPatchMemoryStorageError);
+    expect(store.has("patch-51")).toBe(before);
+    expect(store.has("patch-0")).toBe(true);
   });
 
   it("falls back safely on corrupt persisted data", () => {

@@ -32,7 +32,7 @@ Document hierarchy, highest authority first:
 - Runtime metadata: `APP_VERSION = "2.3.4"`, `BUILD_NUMBER = 12`, `BUILD_DATE = "2026-11-30"` (`studio/src/version.js`); Android `versionCode = 20304`.
 - Public release: `v2.3.4` is **Windows-only** (NSIS setup + portable `.7z` + `SHA256SUMS` + release notes). The signed Android test APK was built locally but deliberately **not** attached.
 - Open owner issue: **N-1** — patch-specific "old speaker static / crackle" is reported on Android. Owner evidence says lower keys and 3 held keys are worse, 1–2 keys are clean, and it is not FX; the same low/multi-key content is noisy on Xiaomi Pad 6 speakers but clear on a midrange Samsung speaker. This strongly favors a Pad 6 transducer/output interaction. Source and cross-device evidence are in local investigation §§2.7–2.14. Current Oboe output uses Android's system-default route and SoundGig does not expose route identity/type. An opt-in Android Speaker Relief is proposal-only; no audio change is authorized. Do not request patch inventories, new APKs, or repeated FX checks. Any future fix must preserve clean Samsung/external-speaker output.
-- Open workflow follow-up: **FX-H1** — #20 stores one saved FX snapshot per patch but has no history list. Plan a separate new PR for per-patch versions with restore, retain, and permanent delete actions; do not combine it with N-1.
+- Open workflow follow-up: **FX-H1** — the separate per-patch version-history implementation is complete locally and awaits review/new-PR direction. It preserves #20's single-snapshot recall through migration and adds preview, restore, Keep, and confirmed permanent deletion. Do not combine it with N-1 or push to merged PRs.
 - Owner-confirmed direction: `B1` → `B5` in order from the improvement plan; `B2` is blocked on manual NVDA/TalkBack evidence; `B3`–`B5` pending. `N-1` and `FX-H1` are tracked separately and do not bypass or reorder that sequence.
 
 ### Version sources — all six must move together
@@ -68,7 +68,7 @@ Version drift is a release-blocking bug. Never bump versions or publish assets w
 - `studio/` — Vite ES6 + CSS3 workstation UI. Entry: `studio/src/app.js`. Key areas:
   - `studio/src/audio/` — `audio-core.js`, `multi-layer-engine.js`, `rust-native-bridge.js`, `fx-rack-manager.js`, `fx-rack-snapshot.js`, `native-pcm-engine.js`, PCM/sample engines, output bridge.
   - `studio/src/components/` — HUD, Triton workstation, FX rack, multi-layer UI, grooves, demo station, keyboard, media player.
-  - `studio/src/storage/fx-patch-memory.js` — per-patch FX snapshots in localStorage.
+  - `studio/src/storage/fx-patch-memory.js` — per-patch FX history in localStorage. Schema v2 migrates the existing v1 single snapshot; only explicit SAVE creates entries; up to 20 unretained entries per patch are kept, with retained entries protected from pruning and a 50-patch cap. Storage failures are surfaced. This remains UI/control-plane state and is not used by realtime or note paths.
   - `studio/tests/` — Vitest suites including security, docs/version consistency, and `pf1-hud-perf`.
 - `android/app/src/main/java/com/soundgig/app/` — `MainActivity.kt` (`@JavascriptInterface`, JNI commands), `NativeAudio.kt`.
 - `android/app/src/main/cpp/oboe_engine.cpp` — Oboe/AAudio stream, cached patch/FX JSON, bank extraction, native render bridge.
@@ -243,7 +243,7 @@ Gitignored. Never commit, never delete, never rely on it for clean-clone builds.
 | `.env` | Private signing credentials read by build scripts. Never print values. |
 | `INDEX.md` | Index of local documents. |
 | `plans/261130_OpenCode_Improvement_Plan.md` | **Owner-confirmed controlling direction**: B1–B5, plus separate N-1 crackle and FX-H1 history follow-ups. |
-| `plans/261130_FX_Workflow_and_Noise_Plan.md` | Current follow-up plan for a new evidence-led crackle PR and a separate FX-history PR; #20 remains the one-snapshot baseline. |
+| `plans/261130_FX_Workflow_and_Noise_Plan.md` | N-1 remains evidence-gated; local FX-H1 history implementation and verification status are recorded separately from #20's single-snapshot baseline. |
 | `docs/261130_Android_FX_Static_Noise_Investigation.md` | Focused investigation plus catalog metadata sweep; owner/device reproduction and an approved fix plan remain pending. |
 | `reviews/OBSOLETE_*.md` | Archived prior reviews. Do not use as current status or roadmap. |
 | `license-issuer/`, `START-LICENSE-ISSUER.cmd` | Local licensing tool and launcher. |

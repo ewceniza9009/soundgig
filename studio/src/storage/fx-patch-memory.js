@@ -1,9 +1,4 @@
-/**
- * Per-patch FX memory — deliberately small for PR #20.
- *
- * Stores one saved snapshot per user-facing patch/program. Richer organization
- * is intentionally deferred to a later PR.
- */
+/** Per-patch FX snapshots and explicitly saved history. */
 
 import {
   applyFxSnapshot,
@@ -15,6 +10,24 @@ import {
 export const FX_PATCH_MEMORY_KEY = "soundgig_patch_fx_memories_v1";
 const FX_PATCH_MEMORY_VERSION = 1;
 const MAX_PATCHES = 50;
+const FX_HISTORY_VERSION = 2;
+const MAX_UNRETAINED_HISTORY = 20;
+let historyIdSequence = 0;
+
+export class FxPatchMemoryStorageError extends Error {
+  constructor(message, cause) {
+    super(message);
+    this.name = "FxPatchMemoryStorageError";
+    this.cause = cause;
+  }
+}
+
+function createHistoryId(now) {
+  const uuid = globalThis.crypto?.randomUUID?.();
+  if (uuid) return uuid;
+  historyIdSequence += 1;
+  return `fx-${Number(now).toString(36)}-${historyIdSequence.toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 function defaultStorage() {
   try {
@@ -59,11 +72,12 @@ export function describeFxPatchIdentity(state = {}) {
 export class FxPatchMemoryStore {
   constructor(storage = defaultStorage()) {
     this.storage = storage;
+    this._readError = null;
     this._data = this._read();
   }
 
   _emptyData() {
-    return { version: FX_PATCH_MEMORY_VERSION, patches: {} };
+    return { version: FX_HISTORY_VERSION, patches: {} };
   }
 
   _read() {
@@ -71,13 +85,16 @@ export class FxPatchMemoryStore {
     try {
       raw = this.storage?.getItem(FX_PATCH_MEMORY_KEY) || null;
     } catch (e) {
-      raw = null;
+      this._readError = e;
+      return this._emptyData();
     }
     if (!raw) return this._emptyData();
 
     try {
       const parsed = JSON.parse(raw);
-      if (!parsed || parsed.version !== FX_PATCH_MEMORY_VERSION) return this._emptyData();
+      if (!parsed || ![FX_PATCH_MEMORY_VERSION, FX_HISTORY_VERSION].includes(parsed.version)) {
+        return this._emptyData();
+      }
       if (!parsed.patches || typeof parsed.patches !== "object" || Array.isArray(parsed.patches)) {
         return this._emptyData();
       }
@@ -85,68 +102,194 @@ export class FxPatchMemoryStore {
       const patches = {};
       for (const [key, entry] of Object.entries(parsed.patches)) {
         if (typeof key !== "string" || !entry || typeof entry !== "object") continue;
-        const snapshot = normalizeFxSnapshot(entry.snapshot);
-        if (!snapshot) continue;
+        const label = typeof entry.label === "string" ? entry.label.slice(0, 120) : key;
+        const updatedAt = Number.isFinite(entry.updatedAt) ? entry.updatedAt : 0;
+
+        if (parsed.version === FX_PATCH_MEMORY_VERSION) {
+          const snapshot = normalizeFxSnapshot(entry.snapshot);
+          if (!snapshot) continue;
+          patches[key] = {
+            label,
+            updatedAt,
+            history: [{
+              id: `legacy-${updatedAt}`,
+              label,
+              createdAt: updatedAt,
+              snapshot,
+              retained: false,
+            }],
+          };
+          continue;
+        }
+
+        if (!Array.isArray(entry.history)) continue;
+        const history = entry.history
+          .filter((item) => item && typeof item === "object" && typeof item.id === "string")
+          .map((item) => ({
+            id: item.id.slice(0, 120),
+            label: typeof item.label === "string" ? item.label.slice(0, 120) : label,
+            createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
+            snapshot: normalizeFxSnapshot(item.snapshot),
+            retained: item.retained === true,
+          }))
+          .filter((item) => item.snapshot)
+          .sort((a, b) => b.createdAt - a.createdAt);
+        if (history.length === 0) continue;
+        this._pruneHistoryEntries(history);
         patches[key] = {
-          label: typeof entry.label === "string" ? entry.label.slice(0, 120) : key,
-          snapshot,
-          updatedAt: Number.isFinite(entry.updatedAt) ? entry.updatedAt : 0,
+          label: history[0].label || label,
+          updatedAt: Number.isFinite(updatedAt) ? updatedAt : history[0].createdAt,
+          history,
         };
       }
-      return { version: FX_PATCH_MEMORY_VERSION, patches };
+      return { version: FX_HISTORY_VERSION, patches };
     } catch (e) {
       return this._emptyData();
     }
   }
 
-  _persist() {
+  _cloneData() {
+    return JSON.parse(JSON.stringify(this._data));
+  }
+
+  _persist(nextData) {
     try {
-      this.storage?.setItem(FX_PATCH_MEMORY_KEY, JSON.stringify(this._data));
+      if (this._readError) {
+        throw new Error("Existing FX history could not be read.");
+      }
+      if (!this.storage || typeof this.storage.setItem !== "function") {
+        throw new Error("Browser storage is unavailable.");
+      }
+      this.storage.setItem(FX_PATCH_MEMORY_KEY, JSON.stringify(nextData));
     } catch (e) {
-      // Storage can be full or blocked; in-memory state still works this session.
+      throw new FxPatchMemoryStorageError(
+        this._readError
+          ? "Could not read existing FX history. No changes were saved."
+          : "Could not save FX history. Browser storage may be full or unavailable.",
+        this._readError || e,
+      );
+    }
+    this._data = nextData;
+  }
+
+  _pruneHistoryEntries(history) {
+    while (history.filter((entry) => !entry.retained).length > MAX_UNRETAINED_HISTORY) {
+      let oldestIndex = -1;
+      for (let i = 0; i < history.length; i += 1) {
+        if (history[i].retained) continue;
+        if (
+          oldestIndex < 0 ||
+          history[i].createdAt < history[oldestIndex].createdAt
+        ) {
+          oldestIndex = i;
+        }
+      }
+      if (oldestIndex < 0) break;
+      history.splice(oldestIndex, 1);
     }
   }
 
-  _prune() {
-    const entries = Object.entries(this._data.patches);
-    if (entries.length <= MAX_PATCHES) return;
-    entries.sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
-    const kept = entries.slice(0, MAX_PATCHES);
-    this._data.patches = Object.fromEntries(kept);
+  _prunePatches(data, protectedKey) {
+    while (Object.keys(data.patches).length > MAX_PATCHES) {
+      const candidates = Object.entries(data.patches)
+        .filter(([key, patch]) =>
+          key !== protectedKey && !patch.history.some((entry) => entry.retained),
+        )
+        .sort((a, b) => (a[1].updatedAt || 0) - (b[1].updatedAt || 0));
+      if (candidates.length === 0) {
+        throw new FxPatchMemoryStorageError(
+          "FX history is full. Unkeep or delete a saved version before saving another patch.",
+        );
+      }
+      delete data.patches[candidates[0][0]];
+    }
   }
 
   has(key) {
-    return !!(key && this._data.patches[key]);
+    return this.history(key).length > 0;
   }
 
   load(key) {
-    const entry = key ? this._data.patches[key] : null;
-    return entry?.snapshot || null;
+    return this.history(key)[0]?.snapshot || null;
+  }
+
+  history(key) {
+    const history = key ? this._data.patches[key]?.history : null;
+    return Array.isArray(history)
+      ? history.map((entry) => ({
+          ...entry,
+          snapshot: normalizeFxSnapshot(entry.snapshot),
+        }))
+      : [];
   }
 
   save(key, label, snapshot, now = Date.now()) {
     if (!key || !snapshot) return false;
     const clean = normalizeFxSnapshot(snapshot);
     if (!clean) return false;
-    this._data.patches[key] = {
-      label: typeof label === "string" ? label.slice(0, 120) : key,
+    const savedAt = Number.isFinite(now) ? now : 0;
+    const cleanLabel = typeof label === "string" && label.trim()
+      ? label.trim().slice(0, 120)
+      : key;
+    const nextData = this._cloneData();
+    const patch = nextData.patches[key] || { label: cleanLabel, updatedAt: 0, history: [] };
+    patch.history.push({
+      id: createHistoryId(savedAt),
+      label: cleanLabel,
+      createdAt: savedAt,
       snapshot: clean,
-      updatedAt: Number.isFinite(now) ? now : 0,
-    };
-    this._prune();
-    this._persist();
+      retained: false,
+    });
+    patch.history.sort((a, b) => b.createdAt - a.createdAt);
+    this._pruneHistoryEntries(patch.history);
+    patch.label = cleanLabel;
+    patch.updatedAt = savedAt;
+    nextData.patches[key] = patch;
+    this._prunePatches(nextData, key);
+    this._persist(nextData);
+    return true;
+  }
+
+  setRetained(key, id, retained) {
+    const current = key ? this._data.patches[key] : null;
+    if (!current) return false;
+    const nextData = this._cloneData();
+    const entry = nextData.patches[key].history.find((item) => item.id === id);
+    if (!entry || entry.retained === !!retained) return false;
+    entry.retained = !!retained;
+    this._pruneHistoryEntries(nextData.patches[key].history);
+    this._persist(nextData);
+    return true;
+  }
+
+  deleteHistory(key, id) {
+    const current = key ? this._data.patches[key] : null;
+    if (!current) return false;
+    const nextData = this._cloneData();
+    const patch = nextData.patches[key];
+    const remaining = patch.history.filter((item) => item.id !== id);
+    if (remaining.length === patch.history.length) return false;
+    if (remaining.length === 0) {
+      delete nextData.patches[key];
+    } else {
+      patch.history = remaining;
+      patch.label = remaining[0].label;
+      patch.updatedAt = remaining[0].createdAt;
+    }
+    this._persist(nextData);
     return true;
   }
 
   clear(key) {
     if (!key || !this._data.patches[key]) return false;
-    delete this._data.patches[key];
-    this._persist();
+    const nextData = this._cloneData();
+    delete nextData.patches[key];
+    this._persist(nextData);
     return true;
   }
 }
 
-/** Thin controller used by the FX rack UI. Single saved snapshot only. */
+/** Thin controller used by the FX rack UI. */
 export class FxPatchMemoryController {
   constructor({ fxRack, store = new FxPatchMemoryStore(), getIdentity = () => ({}), now = Date.now }) {
     this.fxRack = fxRack;
@@ -170,11 +313,16 @@ export class FxPatchMemoryController {
     return this.store.has(this.key) ? "PATCH FX: SAVED" : "PATCH FX: FACTORY";
   }
 
-  save() {
+  get history() {
+    return this.store.history(this.key);
+  }
+
+  save(label = this.label) {
+    const now = this.now();
     const snapshot = this.enabled
-      ? captureFxSnapshot(this.fxRack, this.now())
-      : this._preOffSnapshot || captureFxSnapshot(this.fxRack, this.now());
-    return this.store.save(this.key, this.label, snapshot, this.now());
+      ? captureFxSnapshot(this.fxRack, now)
+      : this._preOffSnapshot || captureFxSnapshot(this.fxRack, now);
+    return this.store.save(this.key, label, snapshot, now);
   }
 
   recall() {
@@ -184,6 +332,23 @@ export class FxPatchMemoryController {
     this.enabled = true;
     this._preOffSnapshot = null;
     return true;
+  }
+
+  restoreHistory(id) {
+    const snapshot = this.store.history(this.key).find((entry) => entry.id === id)?.snapshot;
+    if (!snapshot) return false;
+    applyFxSnapshot(this.fxRack, snapshot);
+    this.enabled = true;
+    this._preOffSnapshot = null;
+    return true;
+  }
+
+  setHistoryRetained(id, retained) {
+    return this.store.setRetained(this.key, id, retained);
+  }
+
+  deleteHistory(id) {
+    return this.store.deleteHistory(this.key, id);
   }
 
   reset() {
