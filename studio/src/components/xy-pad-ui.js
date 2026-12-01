@@ -77,6 +77,7 @@ export class XyPadUI {
 
     this._onPointerDown = (e) => {
       if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
       activePointerId = e.pointerId;
       try {
         surface.setPointerCapture(e.pointerId);
@@ -88,12 +89,14 @@ export class XyPadUI {
     this._onPointerMove = (e) => {
       if (this.isDragging && e.pointerId === activePointerId) {
         if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
         setFromPoint(e.clientX, e.clientY);
       }
     };
 
     this._onPointerUp = (e) => {
       if (this.isDragging && (activePointerId === null || e.pointerId === activePointerId)) {
+        e.stopPropagation();
         this.isDragging = false;
         activePointerId = null;
         try {
@@ -148,6 +151,7 @@ export class XyPadUI {
     };
     this._onTouchEnd = (e) => {
       if (activeTouchId === null) return;
+      e.stopPropagation();
       for (let i = 0; i < e.changedTouches.length; i++) {
         if (e.changedTouches[i].identifier === activeTouchId) {
           activeTouchId = null;
@@ -159,6 +163,13 @@ export class XyPadUI {
         }
       }
     };
+    this._stopContainerEvent = (e) => {
+      e.stopPropagation();
+    };
+    this.container?.addEventListener("touchstart", this._stopContainerEvent, { passive: true });
+    this.container?.addEventListener("touchmove", this._stopContainerEvent, { passive: true });
+    this.container?.addEventListener("pointerdown", this._stopContainerEvent);
+    this.container?.addEventListener("mousedown", this._stopContainerEvent);
     surface.addEventListener("touchstart", this._onTouchStart, { passive: false });
     surface.addEventListener("touchmove", this._onTouchMove, { passive: false });
     surface.addEventListener("touchend", this._onTouchEnd, { passive: false });
@@ -180,6 +191,12 @@ export class XyPadUI {
       this._surface.removeEventListener("touchmove", this._onTouchMove);
       this._surface.removeEventListener("touchend", this._onTouchEnd);
       this._surface.removeEventListener("touchcancel", this._onTouchEnd);
+    }
+    if (this.container && this._stopContainerEvent) {
+      this.container.removeEventListener("touchstart", this._stopContainerEvent);
+      this.container.removeEventListener("touchmove", this._stopContainerEvent);
+      this.container.removeEventListener("pointerdown", this._stopContainerEvent);
+      this.container.removeEventListener("mousedown", this._stopContainerEvent);
     }
     this._holdBtn?.removeEventListener("click", this._onHoldClick);
     this._resetBtn?.removeEventListener("click", this._onResetClick);

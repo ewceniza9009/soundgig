@@ -6,6 +6,7 @@
 import { multiLayerEngine, COMBI_TIMBRES } from "../audio/multi-layer-engine.js";
 import { LAYER_FX_OPTIONS } from "../audio/native-pcm-engine.js";
 import { timbreSearchModal } from "./timbre-search-modal.js";
+import { sgIcon } from "../utils/icons.js";
 
 const esc = s => String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
@@ -78,7 +79,7 @@ export class SplitConsoleUI {
                   </span>
                   <span class="timbre-trigger-name">${esc(this.displayForZone(z))}</span>
                 </div>
-                <span class="timbre-trigger-icon">🔍</span>
+                <span class="timbre-trigger-icon" aria-hidden="true">${sgIcon("search", 13)}</span>
               </button>
             </div>
             <label class="split-label">INSERT EFFECT</label>
@@ -102,17 +103,20 @@ export class SplitConsoleUI {
       `;
     };
 
+    const lowerEndName = midiName(Math.max(21, point - 1));
+    const upperStartName = midiName(point);
+    const splitPct = Math.max(15, Math.min(85, Math.round(((point - 21) / (108 - 21)) * 100)));
+
     this.container.innerHTML = `
       <div class="split-console-view ${on ? "on" : ""}">
         <div class="split-console-header">
-          <div>
-            <span class="combi-pill">SPLIT KEYBOARD</span>
-            <h2 class="split-console-title">Assign a sound to each keyboard half</h2>
-            <p class="split-console-sub">You're in the SPLIT workspace, so split is already ON. Pick a sound for the <b>LOWER</b> half (notes below the point) and the <b>UPPER</b> half (notes at/above the point). Leaving this view turns split back OFF.</p>
+          <div class="split-header-title-wrap">
+            <span class="combi-pill">${sgIcon("split", 11)} SPLIT CONSOLE</span>
+            <h2 class="split-console-title">Dual-Zone Keyboard Split</h2>
           </div>
           <div class="split-master-area">
-            <label class="split-label">SPLIT MODE</label>
-            <div class="split-status-badge ${on ? "on" : ""}" id="split-status-badge">${on ? "SPLIT IS ON" : "SPLIT IS OFF"}</div>
+            <label class="split-label">STATUS</label>
+            <div class="split-status-badge ${on ? "on" : ""}" id="split-status-badge">${on ? "SPLIT ACTIVE" : "SPLIT OFF"}</div>
             <label class="split-label">SPLIT POINT</label>
             <select id="split-console-point-select" class="split-point-select">
               ${[48, 55, 60, 62, 67, 72]
@@ -124,11 +128,24 @@ export class SplitConsoleUI {
             </select>
           </div>
         </div>
+
+        <!-- Live 88-Key Visual Split Diagram -->
+        <div class="split-visual-map" aria-hidden="true">
+          <div class="split-map-lower" id="split-map-lower" style="width:${splitPct}%">
+            <span class="split-map-label">LOWER ZONE</span>
+            <span class="split-map-range" id="split-map-lower-range">A0 – ${esc(lowerEndName)}</span>
+          </div>
+          <div class="split-map-divider" id="split-map-divider">
+            <span class="split-map-point-badge" id="split-map-point-badge">${esc(upperStartName)}</span>
+          </div>
+          <div class="split-map-upper" id="split-map-upper" style="width:${100 - splitPct}%">
+            <span class="split-map-label">UPPER ZONE</span>
+            <span class="split-map-range" id="split-map-upper-range">${esc(upperStartName)} – C8</span>
+          </div>
+        </div>
+
         <div class="split-cards-row">
           ${["lower", "upper"].map(zk => zoneCard(zk, split[zk])).join("")}
-        </div>
-        <div class="split-help-line">
-          <span>&#128161; Tip:</span> try LOWER = <b>Synth Bass 1</b> and UPPER = <b>Follow Current Stack</b> for a classic bass/piano split.
         </div>
       </div>
     `;
@@ -147,9 +164,22 @@ export class SplitConsoleUI {
     const badge = this.container?.querySelector("#split-status-badge");
     if (badge) {
       badge.classList.toggle("on", on);
-      badge.textContent = on ? "SPLIT IS ON" : "SPLIT IS OFF";
+      badge.textContent = on ? "SPLIT ACTIVE" : "SPLIT OFF";
     }
     this.container?.querySelector(".split-console-view")?.classList.toggle("on", on);
+
+    const point = multiLayerEngine.splitPointMidi;
+    const splitPct = Math.max(15, Math.min(85, Math.round(((point - 21) / (108 - 21)) * 100)));
+    const lowerBar = this.container?.querySelector("#split-map-lower");
+    const upperBar = this.container?.querySelector("#split-map-upper");
+    const lowerRange = this.container?.querySelector("#split-map-lower-range");
+    const upperRange = this.container?.querySelector("#split-map-upper-range");
+    const pointBadge = this.container?.querySelector("#split-map-point-badge");
+    if (lowerBar) lowerBar.style.width = `${splitPct}%`;
+    if (upperBar) upperBar.style.width = `${100 - splitPct}%`;
+    if (lowerRange) lowerRange.textContent = `A0 – ${midiName(Math.max(21, point - 1))}`;
+    if (upperRange) upperRange.textContent = `${midiName(point)} – C8`;
+    if (pointBadge) pointBadge.textContent = midiName(point);
 
     ["lower", "upper"].forEach(zk => {
       const z = split[zk];

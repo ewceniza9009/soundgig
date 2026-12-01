@@ -1,12 +1,12 @@
 # SoundGig Studio Accessibility Evidence (A-2)
 
-**Target:** SoundGig Studio `v2.3.3` packaged release
+**Target:** SoundGig Studio `v2.3.4` packaged build (post-B3 merge)
 
-**Source commit:** `93a2dd79759f0a70871a5194cda82d73ccf4272b`
+**Source commit:** `103626f0b1697e5a41163dd9865f5fde92b1a51d`
 
-**Release tag:** `v2.3.3`
+**Release version:** `v2.3.4` (Android `versionCode = 20304`)
 
-**Audit date:** 2026-11-30
+**Audit date:** 2026-12-01
 
 **Review scope:** Source and automated-test inspection, plus prepared manual verification matrices. NVDA, TalkBack, Windows packaged-build behavior, and Android phone/tablet behavior have **not** been manually completed yet.
 
@@ -18,13 +18,10 @@
 
 Use these exact packaged assets for manual verification. Do not substitute a development build.
 
-| Asset | SHA-256 |
-|---|---|
-| `SoundGig-Studio-v2.3.3-win64-setup.exe` | `1c8c885121c98717dcf3bc78a7079ee2779da016b175a124ec18d967cb2f4e90` |
-| `SoundGig-Studio-v2.3.3-win64-portable.7z` | `29491dd01b2a75541b57727bf337e1d5e4cc414c5ca3653f0361e944d3b4c4d0` |
-| `SoundGig-Studio-v2.3.3-android-arm64.apk` | `6f6f71beafa2e7f0980ce0a30f095325b0de0b4f6af5b539340f273963ea0ee1` |
-
-Checksum source: `dist-release/SHA256SUMS-v2.3.3.txt`.
+| Asset | SHA-256 | Notes |
+|---|---|---|
+| `dist-apk-test/SoundGig-Studio-v2.3.4-B3-UX-test.apk` | `6e642b9e1f5c43303ccdee4c5125b4d74f1aaf15255d9d176cf9df7fa364b7d2` | Local release-signed Android test APK (`1916.77 MB`, post-B3) |
+| Windows `v2.3.4` packaged setup/portable (`dist-windows-test/` or installed `v2.3.4`) | _Record exact SHA-256 when tested_ | Packaged Windows build (not dev server) |
 
 The Android APK is release-signed with certificate SHA-256:
 
@@ -158,7 +155,16 @@ cd studio
 npx vitest run tests/a11y-shortcuts-dedup.test.js
 ```
 
-Last local run on 2026-11-30: **11/11 passed**.
+Last local run on 2026-12-01: **11/11 passed**.
+
+Run the B3 HUD workflow and accessibility-label checks with:
+
+```powershell
+cd studio
+npx vitest run tests/b3-hud-workflow.test.js
+```
+
+Last local run on 2026-12-01: **4/4 passed**.
 
 Run the documentation/version/link check with:
 
@@ -167,7 +173,7 @@ cd studio
 npx vitest run tests/docs-and-version-consistency.test.js
 ```
 
-Last local run on 2026-11-30: **5/5 passed**.
+Last local run on 2026-12-01: **5/5 passed**.
 
 These tests do not run NVDA/TalkBack, validate platform-specific speech, or measure rendered target sizes and contrast.
 

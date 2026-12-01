@@ -12,6 +12,7 @@ import { audioCore } from "../audio/audio-core.js";
 import { noteScheduler } from "../audio/lookahead-scheduler.js";
 import { arpeggiator } from "../audio/arpeggiator.js";
 import { escapeHtml } from "../utils/escape-html.js";
+import { sgIcon } from "../utils/icons.js";
 import { PianoTutorCanvas } from "./piano-tutor-canvas.js";
 import { TheoryCourseDeck } from "./theory-course-deck.js";
 import { THEORY_EXERCISES } from "./theory-exercises.js";
@@ -87,10 +88,10 @@ export class DemoStationUI {
         <!-- Internal Sub-Navigation Tabs inside DEMO card -->
         <div class="demo-subnav-bar">
           <button class="demo-subtab-btn active" id="demo-subtab-songs" data-subtab="songs">
-            🎬 SONG CLIPS & PRACTICE
+            ${sgIcon("play", 12)} SONG CLIPS & PRACTICE
           </button>
           <button class="demo-subtab-btn" id="demo-subtab-theory" data-subtab="theory">
-            📖 THEORY & PRO CRASH COURSE
+            ${sgIcon("book", 12)} THEORY & PRO CRASH COURSE
           </button>
         </div>
 
@@ -98,16 +99,16 @@ export class DemoStationUI {
         <div class="demo-main-view" id="demo-main-view">
           <div class="demo-station-header">
             <div class="station-title-group">
-              <span class="station-badge">🎬 DEMO STATION</span>
+              <span class="station-badge">${sgIcon("play", 11)} DEMO STATION</span>
               <span class="genre-tag">INTERACTIVE SONG CLIPS & LEARNING</span>
             </div>
-            <span class="demo-hint">Listen to stage clips or hit 🎓 PRACTICE to learn notes with falling visuals!</span>
+            <span class="demo-hint">Listen to stage clips or hit PRACTICE to learn notes with falling visuals!</span>
           </div>
           <div class="demo-toolbar">
             <div class="demo-search-wrap">
               <input type="text" class="demo-search-input" id="demo-search" placeholder="Search songs..." value="" autocomplete="off" />
               <div class="demo-volume-control">
-                <span class="demo-vol-icon">🔉</span>
+                <span class="demo-vol-icon">${sgIcon("volume", 13)}</span>
                 <span class="demo-vol-label">VOL</span>
                 <input type="range" class="demo-vol-slider" id="demo-volume-slider" min="15" max="100" value="70" title="Demo playback volume" />
                 <span class="demo-vol-pct" id="demo-vol-pct">70%</span>
@@ -115,7 +116,7 @@ export class DemoStationUI {
             </div>
             <div class="demo-actions-bar">
               <button class="demo-import-btn" id="demo-import-midi-btn" title="Convert and play any standard .mid or .midi file">
-                ➕ IMPORT MIDI FILE
+                ${sgIcon("plus", 12)} IMPORT MIDI FILE
               </button>
               <input type="file" id="demo-midi-file-input" accept=".mid,.midi" style="display:none" />
               <span class="demo-drop-hint">or drop any .mid here</span>
@@ -163,7 +164,7 @@ export class DemoStationUI {
             <div class="demo-progress-fill" id="demo-progress-${song.id}"></div>
           </div>
           <button class="demo-station-practice-btn" id="demo-practice-${song.id}" title="Learn and practice this song interactively">
-            🎓 PRACTICE
+            ${sgIcon("graduation", 12)} PRACTICE
           </button>
           <button class="demo-station-play-btn" id="demo-play-${song.id}" title="Play demo clip">
             ▶ PLAY
@@ -477,7 +478,7 @@ export class DemoStationUI {
           ${this.activeSubTab === "theory" ? "◀ BACK TO THEORY" : "◀ BACK TO SONGS"}
         </button>
         <div class="tutor-song-badge-group">
-          <span class="tutor-badge">🎓 INTERACTIVE TUTOR</span>
+          <span class="tutor-badge">${sgIcon("graduation", 12)} INTERACTIVE TUTOR</span>
           <span class="tutor-song-title">${escapeHtml(song.title)}</span>
           <span class="tutor-song-sub">${escapeHtml(song.subtitle || "")}</span>
         </div>
@@ -523,7 +524,7 @@ export class DemoStationUI {
           </div>
           <div class="tutor-stat-item">
             <span class="tutor-stat-val text-orange" id="tutor-stat-streak">0</span>
-            <span class="tutor-stat-lbl">STREAK 🔥</span>
+            <span class="tutor-stat-lbl">STREAK ${sgIcon("flame", 11)}</span>
           </div>
           <div class="tutor-stat-item">
             <span class="tutor-stat-val text-cyan" id="tutor-stat-score">0</span>
@@ -534,7 +535,7 @@ export class DemoStationUI {
         <!-- Transport -->
         <div class="tutor-transport-group">
           <button class="tutor-transport-btn" id="tutor-pause-btn" title="Pause / Resume">⏸ PAUSE</button>
-          <button class="tutor-transport-btn" id="tutor-restart-btn" title="Restart from beginning">🔄 RESTART</button>
+          <button class="tutor-transport-btn" id="tutor-restart-btn" title="Restart from beginning">${sgIcon("refresh", 12)} RESTART</button>
         </div>
       </div>
 

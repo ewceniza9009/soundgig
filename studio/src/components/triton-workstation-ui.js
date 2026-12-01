@@ -13,6 +13,7 @@ import { multiLayerEngine, COMBI_PRESETS } from "../audio/multi-layer-engine.js"
 import { HD_SOUNDBANKS } from "../audio/soundbanks.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
+import { sgIcon } from "../utils/icons.js";
 
 export class TritonWorkstationUI {
   constructor(containerId, skipEngineBoot = false) {
@@ -323,7 +324,7 @@ export class TritonWorkstationUI {
           </div>
           <div class="nav-cluster-right">
             <button type="button" class="triton-search-trigger" id="triton-search-trigger" aria-label="Search all patches across banks" title="Search all patches across banks">
-              <span class="search-ico" aria-hidden="true">🔍</span>
+              <span class="search-ico" aria-hidden="true">${sgIcon("search", 13)}</span>
               <span class="triton-search-trigger-label">Search patches…</span>
             </button>
           </div>
@@ -1933,12 +1934,12 @@ export class TritonWorkstationUI {
       <div class="triton-search-sheet-panel" id="triton-search-sheet-panel">
         <div class="triton-search-sheet-header">
           <div class="triton-search-sheet-input-wrap">
-            <span class="search-ico" aria-hidden="true">🔍</span>
+            <span class="search-ico" aria-hidden="true">${sgIcon("search", 14)}</span>
             <input type="search" id="triton-sheet-input" class="triton-sheet-input" placeholder="Search all banks & combis…" value="${escapeAttr(this.searchQuery || "")}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
-            <button type="button" class="triton-search-clear ${this.searchQuery ? "visible" : ""}" id="triton-sheet-clear" aria-label="Clear search" title="Clear search">✕</button>
+            <button type="button" class="triton-search-clear ${this.searchQuery ? "visible" : ""}" id="triton-sheet-clear" aria-label="Clear search" title="Clear search">${sgIcon("close", 12)}</button>
           </div>
           <span class="triton-sheet-count" id="triton-sheet-count"></span>
-          <button type="button" class="triton-sheet-close" id="triton-sheet-close" aria-label="Close patch search" title="Close (Esc)">✕</button>
+          <button type="button" class="triton-sheet-close" id="triton-sheet-close" aria-label="Close patch search" title="Close (Esc)">${sgIcon("close", 14)}</button>
         </div>
         <div class="triton-sheet-cats" role="tablist" aria-label="Patch categories">
           ${categories

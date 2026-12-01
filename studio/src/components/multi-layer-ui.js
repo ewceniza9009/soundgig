@@ -20,6 +20,7 @@ import {
 } from "../audio/tonic-drone-engine.js";
 import { channelDspModal } from "./channel-dsp-modal.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
+import { sgIcon } from "../utils/icons.js";
 import { licenseManager } from "../security/license-manager.js";
 
 const esc = (s) =>
@@ -107,7 +108,7 @@ export const isPadTimbre = (instKey, name = "") => {
 
 const padQuickOptionsHTML = (selectedInst) => {
   return `
-    <option value="" disabled ${!selectedInst ? "selected" : ""}>⚡ Quick Pad Presets...</option>
+    <option value="" disabled ${!selectedInst ? "selected" : ""}>Quick Pad Presets...</option>
     <optgroup label="WARM WORSHIP & AMBIENT PADS">
       <option value="roland_sc55_warm_pad" ${selectedInst === "roland_sc55_warm_pad" ? "selected" : ""}>Roland SC-55 Warm Pad</option>
       <option value="m1_universe" ${selectedInst === "m1_universe" ? "selected" : ""}>Korg M1 Universe (Celestial)</option>
@@ -126,7 +127,7 @@ const padQuickOptionsHTML = (selectedInst) => {
       <option value="choir_aahs" ${selectedInst === "choir_aahs" ? "selected" : ""}>Cathedral Choir Aahs</option>
       <option value="angelic_choir" ${selectedInst === "angelic_choir" ? "selected" : ""}>Angelic Worship Choir</option>
     </optgroup>
-    <option value="__browse_all__">🔍 Browse All 30+ Pads in Modal...</option>
+    <option value="__browse_all__">Browse All 30+ Pads in Modal...</option>
   `;
 };
 
@@ -496,13 +497,13 @@ export class MultiLayerUI {
                             ${layer.inst?.startsWith("va:") ? "VA" : "PCM"}
                           </span>
                           <span class="timbre-trigger-name">${esc(getTimbreDisplayName(layer.inst, layer.name))}</span>
-                          <span class="timbre-trigger-icon">🔍</span>
+                          <span class="timbre-trigger-icon" aria-hidden="true">${sgIcon("search", 13)}</span>
                         </button>
                       </div>
 
                       <div class="perform-pad-bay">
                         <button type="button" class="perform-pad-btn ${isPad ? "active" : ""}" data-layer="${idx}" title="Open Background Pad Browser for Layer ${idx + 1}">
-                          🌌 PAD
+                          ${sgIcon("spark", 11)} PAD
                         </button>
                         <select class="perform-pad-select" data-layer="${idx}" title="Quick Background Pad Presets for Layer ${idx + 1}">
                           <option value="" disabled ${!isPad ? "selected" : ""}>Pad...</option>
@@ -513,7 +514,7 @@ export class MultiLayerUI {
                           <option value="va:A051" ${layer.inst === "va:A051" ? "selected" : ""}>Sine Ambient</option>
                           <option value="string_ensemble_1" ${layer.inst === "string_ensemble_1" ? "selected" : ""}>Strings Swell</option>
                           <option value="choir_aahs" ${layer.inst === "choir_aahs" ? "selected" : ""}>Choir Aahs</option>
-                          <option value="__browse_all__">🔍 All Pads...</option>
+                          <option value="__browse_all__">All Pads...</option>
                         </select>
                       </div>
 
@@ -576,7 +577,7 @@ export class MultiLayerUI {
                       </span>
                       <span class="timbre-trigger-name">${esc(getTimbreDisplayName(layer.inst, layer.name))}</span>
                     </div>
-                    <span class="timbre-trigger-icon">🔍</span>
+                    <span class="timbre-trigger-icon" aria-hidden="true">${sgIcon("search", 13)}</span>
                   </button>
                 </div>
 
@@ -584,7 +585,7 @@ export class MultiLayerUI {
                 <div class="strip-pad-bay">
                   <div class="strip-pad-header">
                     <span class="strip-pad-label ${isPad ? "active-pad" : ""}">
-                      <span class="pad-icon">🌌</span> ${isPad ? "BACKGROUND PAD ACTIVE" : "PAD / BG SOUND"}
+                      <span class="pad-icon" aria-hidden="true">${sgIcon("spark", 11)}</span> ${isPad ? "BACKGROUND PAD ACTIVE" : "PAD / BG SOUND"}
                     </span>
                     <button type="button" class="strip-pad-browse-btn" data-layer="${idx}" title="Open all background pads in modal">
                       ALL PADS ▾
@@ -628,7 +629,7 @@ export class MultiLayerUI {
                     <span class="oct-mini-val" id="oct-val-${idx}">${layer.oct >= 0 ? "+" : ""}${layer.oct}</span>
                     <button class="oct-mini-btn" data-layer="${idx}" data-oct="1">+12</button>
                   </div>
-                  <span class="strip-role-tag ${isPad ? "pad-tag-active" : ""}">${isPad ? "🌌 PAD / BG" : idx === 0 ? "PRIMARY" : idx === 1 ? "ENSEMBLE" : idx === 2 ? "ACCENT" : "SUB/BASS"}</span>
+                  <span class="strip-role-tag ${isPad ? "pad-tag-active" : ""}">${isPad ? `${sgIcon("spark", 10)} PAD / BG` : idx === 0 ? "PRIMARY" : idx === 1 ? "ENSEMBLE" : idx === 2 ? "ACCENT" : "SUB/BASS"}</span>
                 </div>
               </div>
             `;
@@ -685,7 +686,7 @@ export class MultiLayerUI {
                           </span>
                           <span class="timbre-trigger-name">${esc(isStack ? "Follow Current Stack" : z.name || "Select Sound")}</span>
                         </div>
-                        <span class="timbre-trigger-icon">🔍</span>
+                        <span class="timbre-trigger-icon" aria-hidden="true">${sgIcon("search", 13)}</span>
                       </button>
                     </div>
                     <div class="strip-fx-picker">
@@ -1925,15 +1926,15 @@ export class MultiLayerUI {
       );
       if (padLabel) {
         padLabel.classList.toggle("active-pad", isPad);
-        padLabel.innerHTML = `<span class="pad-icon">🌌</span> ${isPad ? "BACKGROUND PAD ACTIVE" : "PAD / BG SOUND"}`;
+        padLabel.innerHTML = `<span class="pad-icon" aria-hidden="true">${sgIcon("spark", 11)}</span> ${isPad ? "BACKGROUND PAD ACTIVE" : "PAD / BG SOUND"}`;
       }
       const roleTag = this.container.querySelector(
         `#layer-strip-${i} .strip-role-tag`,
       );
       if (roleTag) {
         roleTag.classList.toggle("pad-tag-active", isPad);
-        roleTag.innerText = isPad
-          ? "🌌 PAD / BG"
+        roleTag.innerHTML = isPad
+          ? `${sgIcon("spark", 10)} PAD / BG`
           : i === 0
             ? "PRIMARY"
             : i === 1

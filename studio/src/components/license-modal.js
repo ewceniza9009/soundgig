@@ -4,6 +4,8 @@
  */
 
 import { licenseManager } from "../security/license-manager.js";
+import { sgIcon } from "../utils/icons.js";
+import { APP_VERSION, BUILD_NUMBER, getFullVersionString } from "../version.js";
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (m) => ({
@@ -100,7 +102,13 @@ export class LicenseModalUI {
                 <span class="dialog-subtitle">Offline Ed25519 License & Machine Code</span>
               </div>
             </div>
-            <button class="dialog-close-btn" id="license-close-btn" aria-label="Close dialog">✕</button>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div class="hud-drawer-version" id="license-modal-version" title="${esc(getFullVersionString())}">
+                <span class="version-dot"></span>
+                <span class="version-text">v${esc(APP_VERSION)}b${esc(BUILD_NUMBER)}</span>
+              </div>
+              <button class="dialog-close-btn" id="license-close-btn" aria-label="Close dialog">✕</button>
+            </div>
           </div>
 
           <div class="dialog-body">
@@ -108,7 +116,7 @@ export class LicenseModalUI {
               this.promptReason
                 ? `
               <div class="license-reason-alert">
-                <span class="alert-icon">⚠️</span>
+                <span class="alert-icon" aria-hidden="true">${sgIcon("alert", 16)}</span>
                 <span>${esc(this.promptReason)}</span>
               </div>
             `

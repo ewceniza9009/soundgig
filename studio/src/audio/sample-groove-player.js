@@ -64,6 +64,60 @@ export const GROOVE_TRACKS = [
     color: "#8b5cf6",
     description: "Rolling 32nd-note hi-hats, hard 808 sub punch, and snappy clap",
   },
+  {
+    id: "gospel_praise",
+    name: "★ Gospel Praise & Shout",
+    bpm: 128,
+    genre: "Gospel / Praise",
+    bars: 4,
+    color: "#f97316",
+    description: "Driving upbeat church shout pocket, crisp snare backbeat, and walking bass",
+  },
+  {
+    id: "bossa_nova",
+    name: "★ Latin Bossa Nova",
+    bpm: 116,
+    genre: "Latin / Bossa",
+    bars: 4,
+    color: "#14b8a6",
+    description: "Authentic Brazilian clave rimshot, soft brushed hats, and syncopated bass",
+  },
+  {
+    id: "reggae_one_drop",
+    name: "★ Reggae One-Drop Skank",
+    bpm: 76,
+    genre: "Reggae / Dub",
+    bars: 4,
+    color: "#22c55e",
+    description: "Classic Kingston one-drop kick/rim on beat 3 with deep dub sub bass",
+  },
+  {
+    id: "pop_rock_drive",
+    name: "★ 80s Pop-Rock Drive",
+    bpm: 104,
+    genre: "Pop / Rock",
+    bars: 4,
+    color: "#38bdf8",
+    description: "Punchy 8th-note driving rock kit, big arena snare, and steady root bass",
+  },
+  {
+    id: "jazz_swing",
+    name: "★ Blue Note Jazz Swing",
+    bpm: 120,
+    genre: "Jazz / Swing",
+    bars: 4,
+    color: "#eab308",
+    description: "Swung ride cymbal, feathered kick, cross-stick comping, and walking bass",
+  },
+  {
+    id: "afrobeat_bounce",
+    name: "★ Afrobeat / Amapiano Bounce",
+    bpm: 114,
+    genre: "Afro / Amapiano",
+    bars: 4,
+    color: "#f43f5e",
+    description: "Syncopated log-drum pulse, rim groove, and hypnotic shaker rhythm",
+  },
 ];
 
 const NATIVE_GROOVE_KITS = {
@@ -72,6 +126,12 @@ const NATIVE_GROOVE_KITS = {
   worship_ballad: { kit: "bank_rx7_drums", kick: 36, snare: 37, hatC: 42, hatO: 46, bass: "sf_synth_bass_1" },
   funk_groove: { kit: "bank_mth_std1", kick: 36, snare: 38, hatC: 42, hatO: 46, bass: "sf_slap_bass_1" },
   trap_808: { kit: "bank_mth_electronic", kick: 36, snare: 39, hatC: 42, hatO: 46, bass: "animal_heavy_sub_bass" },
+  gospel_praise: { kit: "bank_mth_std1", kick: 36, snare: 38, hatC: 42, hatO: 46, bass: "sf_slap_bass_1" },
+  bossa_nova: { kit: "bank_mth_jazz", kick: 36, snare: 37, hatC: 42, hatO: 46, bass: "sf_roland_sc55_finger_bass" },
+  reggae_one_drop: { kit: "bank_mth_room88", kick: 36, snare: 37, hatC: 42, hatO: 46, bass: "sf_roland_sc55_finger_bass" },
+  pop_rock_drive: { kit: "bank_rx7_drums", kick: 36, snare: 38, hatC: 42, hatO: 46, bass: "sf_roland_sc55_finger_bass" },
+  jazz_swing: { kit: "bank_mth_jazz", kick: 36, snare: 37, hatC: 42, hatO: 46, bass: "sf_roland_sc55_finger_bass" },
+  afrobeat_bounce: { kit: "bank_mth_electronic", kick: 36, snare: 37, hatC: 42, hatO: 46, bass: "animal_heavy_sub_bass" },
 };
 
 export class SampleGroovePlayer {
@@ -295,6 +355,18 @@ export class SampleGroovePlayer {
       this.playFunkPattern(step, time);
     } else if (trackId === "trap_808") {
       this.playTrapPattern(step, time);
+    } else if (trackId === "gospel_praise") {
+      this.playGospelPraisePattern(step, time);
+    } else if (trackId === "bossa_nova") {
+      this.playBossaNovaPattern(step, time);
+    } else if (trackId === "reggae_one_drop") {
+      this.playReggaeOneDropPattern(step, time);
+    } else if (trackId === "pop_rock_drive") {
+      this.playPopRockDrivePattern(step, time);
+    } else if (trackId === "jazz_swing") {
+      this.playJazzSwingPattern(step, time);
+    } else if (trackId === "afrobeat_bounce") {
+      this.playAfrobeatPattern(step, time);
     }
 
     // Notify UI (scheduled on animation frame / timeout)
@@ -576,6 +648,122 @@ export class SampleGroovePlayer {
     // Rolling rapid hi-hats
     const isRoll = (step >= 24 && step <= 28) || (step >= 56 && step <= 60);
     this.synthHat(time, true, isRoll ? 0.40 : (step % 2 === 0 ? 0.35 : 0.20));
+  }
+
+  playGospelPraisePattern(step, time) {
+    const barStep = step % 16;
+    if (barStep === 0 || barStep === 6 || barStep === 8 || barStep === 14) {
+      this.synthKick(time, 145, 48, 0.32, 0.92);
+    }
+    if (barStep === 4 || barStep === 12) {
+      this.synthSnare(time, 220, 0.22, 0.85);
+    }
+    if (step % 2 === 0) {
+      this.synthHat(time, barStep !== 14, barStep % 4 === 2 ? 0.46 : 0.32);
+    }
+    const bass = [
+      { s: 0, n: 36 }, { s: 4, n: 40 }, { s: 8, n: 43 }, { s: 12, n: 45 },
+      { s: 16, n: 41 }, { s: 20, n: 45 }, { s: 24, n: 48 }, { s: 28, n: 43 },
+    ];
+    const b = bass.find(e => e.s === step % 32);
+    if (b) this.synthBassTone(time, b.n, 0.24, 0.72);
+  }
+
+  playBossaNovaPattern(step, time) {
+    const barStep = step % 16;
+    if (barStep === 0 || barStep === 6 || barStep === 8 || barStep === 14) {
+      this.synthKick(time, 100, 40, 0.35, 0.78);
+    }
+    // Classic 2-bar bossa clave rimshot
+    const clave = [0, 3, 6, 10, 12, 19, 22, 26, 28];
+    if (clave.includes(step % 32)) {
+      this.synthSnare(time, 340, 0.1, 0.55);
+    }
+    if (step % 2 === 0) {
+      this.synthHat(time, true, barStep % 4 === 0 ? 0.28 : 0.20);
+    }
+    const bass = [
+      { s: 0, n: 36 }, { s: 6, n: 43 }, { s: 8, n: 43 }, { s: 14, n: 36 },
+      { s: 16, n: 38 }, { s: 22, n: 45 }, { s: 24, n: 45 }, { s: 30, n: 43 },
+    ];
+    const b = bass.find(e => e.s === step % 32);
+    if (b) this.synthBassTone(time, b.n, 0.32, 0.68);
+  }
+
+  playReggaeOneDropPattern(step, time) {
+    const barStep = step % 16;
+    // One-drop: kick + rimshot together on beat 3 (step 8)
+    if (barStep === 8) {
+      this.synthKick(time, 115, 38, 0.48, 0.95);
+      this.synthSnare(time, 310, 0.14, 0.72);
+    }
+    if (barStep === 0 || barStep === 4 || barStep === 8 || barStep === 12 || barStep === 14) {
+      this.synthHat(time, barStep !== 14, barStep === 14 ? 0.42 : 0.26);
+    }
+    const bass = [
+      { s: 0, n: 36 }, { s: 6, n: 36 }, { s: 10, n: 43 }, { s: 14, n: 41 },
+      { s: 16, n: 36 }, { s: 22, n: 39 }, { s: 26, n: 43 },
+    ];
+    const b = bass.find(e => e.s === step % 32);
+    if (b) this.synthBassTone(time, b.n, 0.42, 0.78);
+  }
+
+  playPopRockDrivePattern(step, time) {
+    const barStep = step % 16;
+    if (barStep === 0 || barStep === 2 || barStep === 8 || barStep === 10) {
+      this.synthKick(time, 140, 46, 0.34, 0.92);
+    }
+    if (barStep === 4 || barStep === 12) {
+      this.synthSnare(time, 195, 0.26, 0.88);
+    }
+    if (step % 2 === 0) {
+      this.synthHat(time, barStep !== 14, barStep % 4 === 0 ? 0.42 : 0.30);
+    }
+    const bass = [
+      { s: 0, n: 36 }, { s: 4, n: 36 }, { s: 8, n: 36 }, { s: 12, n: 38 },
+      { s: 16, n: 41 }, { s: 20, n: 41 }, { s: 24, n: 43 }, { s: 28, n: 43 },
+    ];
+    const b = bass.find(e => e.s === step % 32);
+    if (b) this.synthBassTone(time, b.n, 0.26, 0.72);
+  }
+
+  playJazzSwingPattern(step, time) {
+    const barStep = step % 16;
+    if (barStep === 0 || barStep === 8) {
+      this.synthKick(time, 95, 42, 0.28, 0.55);
+    }
+    if (barStep === 4 || barStep === 12 || barStep === 15) {
+      this.synthHat(time, barStep !== 15, barStep === 15 ? 0.38 : 0.34);
+    }
+    if (barStep === 0 || barStep === 8) {
+      this.synthHat(time, false, 0.30);
+    }
+    if (barStep === 6 || barStep === 14) {
+      this.synthSnare(time, 330, 0.1, 0.45);
+    }
+    const walk = [
+      { s: 0, n: 36 }, { s: 4, n: 40 }, { s: 8, n: 43 }, { s: 12, n: 45 },
+      { s: 16, n: 43 }, { s: 20, n: 41 }, { s: 24, n: 40 }, { s: 28, n: 38 },
+    ];
+    const b = walk.find(e => e.s === step % 32);
+    if (b) this.synthBassTone(time, b.n, 0.32, 0.65);
+  }
+
+  playAfrobeatPattern(step, time) {
+    const barStep = step % 16;
+    if (barStep === 0 || barStep === 6 || barStep === 10 || barStep === 14) {
+      this.synthKick(time, 130, 38, 0.42, 0.94);
+    }
+    if (barStep === 3 || barStep === 11) {
+      this.synthSnare(time, 290, 0.14, 0.72);
+    }
+    this.synthHat(time, true, step % 2 === 0 ? 0.34 : 0.18);
+    const bass = [
+      { s: 0, n: 36 }, { s: 6, n: 36 }, { s: 10, n: 43 }, { s: 14, n: 41 },
+      { s: 16, n: 36 }, { s: 22, n: 41 }, { s: 26, n: 43 }, { s: 30, n: 39 },
+    ];
+    const b = bass.find(e => e.s === step % 32);
+    if (b) this.synthBassTone(time, b.n, 0.28, 0.78);
   }
 
   playSampleLoopPattern(track, step, time) {

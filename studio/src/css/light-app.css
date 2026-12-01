@@ -184,14 +184,14 @@
   box-shadow: -8px 0 10px rgba(241, 245, 249, 0.9) !important;
 }
 [data-theme="light"] .panic-btn {
-  background: rgba(239, 68, 68, 0.1);
-  color: #dc2626;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: var(--danger-red-bg, rgba(220, 38, 38, 0.1));
+  color: var(--danger-red, #b91c1c);
+  border: 1px solid var(--danger-red-border, rgba(185, 28, 28, 0.55));
 }
 [data-theme="light"] .hud-active-rig-chip {
-  background: rgba(217, 119, 6, 0.08);
-  border-color: rgba(217, 119, 6, 0.35);
-  color: #b45309;
+  background: var(--stage-amber-bg, rgba(217, 119, 6, 0.1));
+  border-color: var(--stage-amber-border, rgba(180, 83, 9, 0.55));
+  color: var(--stage-amber, #92400e);
 }
 [data-theme="light"] .hud-active-rig-chip:hover {
   background: rgba(217, 119, 6, 0.16);
@@ -569,6 +569,24 @@
 [data-theme="light"] .triton-sheet-bank {
   color: #0369a1;
   background: rgba(2, 132, 199, 0.12);
+}
+
+/* B4 Sunlight Light Mode: Anodized-Silver Tactile Chord Pads */
+[data-theme="light"] .chord-pad {
+  background: linear-gradient(180deg, #ffffff 0%, #e8edf4 100%);
+  border-color: rgba(15, 23, 42, 0.18);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.08), inset 0 1px 0 #ffffff;
+}
+
+[data-theme="light"] .chord-pad:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #dbe4f0 100%);
+  border-color: #0284c7;
+}
+
+[data-theme="light"] .chord-pad.active {
+  background: linear-gradient(180deg, rgba(2, 132, 199, 0.18) 0%, #e0f2fe 100%);
+  border-color: #0284c7;
+  box-shadow: 0 0 12px rgba(2, 132, 199, 0.25);
 }
 
 

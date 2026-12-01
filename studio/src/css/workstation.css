@@ -86,6 +86,30 @@ body.piano-collapsed .keyboard-controls-bar {
    SLEEK PRO GIG HUD BAR (Clean, Uncluttered, Modern DAW Layout)
    Two-Tier Architecture: Primary Top Bar + Collapsible Stage Tools Shelf
    ========================================================================== */
+.sg-svg-ico {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.hud-vol-readout,
+.bpm-counter,
+.hud-mem-logger,
+.rig-slot-pill,
+.hud-active-rig-code {
+  font-variant-numeric: tabular-nums;
+}
+
+.keys-toggle-btn,
+.hud-license-drawer-btn,
+.rig-save-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
 .gig-hud-wrapper {
   display: flex;
   flex-direction: column;
@@ -161,15 +185,15 @@ body.piano-collapsed .keyboard-controls-bar {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--hud-gap-compact, 5px);
   min-width: 0;
   max-width: 178px;
   height: 26px;
   padding: 2px 7px;
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  border-radius: var(--radius-sm);
-  background: rgba(245, 158, 11, 0.08);
-  color: #fbbf24;
+  border: 1px solid var(--stage-amber-border, rgba(245, 158, 11, 0.45));
+  border-radius: var(--control-radius, var(--radius-sm));
+  background: var(--stage-amber-bg, rgba(245, 158, 11, 0.1));
+  color: var(--stage-amber, #fbbf24);
   cursor: pointer;
   font: inherit;
   font-size: 0.62rem;
@@ -324,11 +348,12 @@ body.piano-collapsed .keyboard-controls-bar {
   color: var(--accent-amber);
 }
 
-/* Floating Non-Invasive License Pill Widget (Draggable) */
+/* Floating Non-Invasive License Pill Widget (Draggable — defaults to bottom-right so it never overlaps top HUD or Stage Tools) */
 .floating-license-pill {
   position: fixed !important;
-  top: 6px;
-  right: 52px;
+  top: auto;
+  bottom: 6px;
+  right: 8px;
   z-index: 99999 !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -392,26 +417,31 @@ body.piano-collapsed .keyboard-controls-bar {
 
 @media (max-width: 960px), (max-height: 560px) {
   .floating-license-pill {
-    top: 6px !important;
-    right: 44px !important;
+    top: auto !important;
+    bottom: 6px !important;
+    right: 8px !important;
     font-size: 0.48rem !important;
     padding: 2px 7px !important;
   }
 }
 
-/* P3.3: Ensure every compact HUD control keeps a >=44px usable touch target on
+/* P3.3 / B4: Ensure every compact HUD control keeps a >=44px usable touch target on
    coarse pointers WITHOUT enlarging the visual element (the stage deck is fixed
    height). The ::after overlay extends the tappable region only. */
 @media (hover: none) and (pointer: coarse) {
   .floating-license-pill,
   .hud-active-rig-chip,
+  .hud-panic-fallback,
   .hud-tools-toggle,
+  .triton-search-trigger,
   .hud-btn {
     position: relative;
   }
   .floating-license-pill::after,
   .hud-active-rig-chip::after,
+  .hud-panic-fallback::after,
   .hud-tools-toggle::after,
+  .triton-search-trigger::after,
   .hud-btn::after {
     content: "";
     position: absolute;
@@ -2070,9 +2100,6 @@ select.midi-out-select[multiple] option:disabled {
     gap: 2px !important;
     flex-wrap: nowrap !important;
   }
-  .ws-tabs-buttons .hud-mem-logger {
-    display: none !important;
-  }
   .ws-tabs-dropdown {
     display: none !important;
   }
@@ -2593,48 +2620,93 @@ select.midi-out-select[multiple] option:disabled {
   white-space: nowrap;
 }
 
+/* Tactile MPC / Ableton Push Hardware Chord Pads (B4 Visual Upgrade) */
 .chord-pad {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  background: linear-gradient(180deg, #1d2332 0%, #131722 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top-color: rgba(255, 255, 255, 0.18);
   border-radius: var(--radius-md);
-  padding: 6px 4px;
-  min-height: 44px;
+  padding: 10px 6px 12px;
+  min-height: 58px;
   cursor: pointer;
   position: relative;
+  overflow: hidden;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
-  transition: all 0.12s ease;
+  transition: transform 0.08s ease, border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.chord-pad::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.28);
+  transition: background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.chord-pad:nth-child(4n + 2)::after {
+  background: rgba(255, 118, 77, 0.32);
+}
+
+.chord-pad:nth-child(4n + 3)::after {
+  background: rgba(0, 245, 155, 0.28);
+}
+
+.chord-pad:nth-child(4n + 4)::after {
+  background: rgba(250, 204, 21, 0.3);
 }
 
 .chord-pad:hover {
-  background: var(--bg-card-hover);
-  border-color: var(--border-medium);
+  background: linear-gradient(180deg, #252d40 0%, #181e2c 100%);
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.chord-pad:hover::after {
+  background: rgba(56, 189, 248, 0.75);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
 }
 
 .chord-pad.active {
-  background: linear-gradient(135deg, rgba(0, 210, 255, 0.35), rgba(0, 210, 255, 0.1));
+  background: linear-gradient(180deg, rgba(0, 229, 255, 0.26) 0%, rgba(14, 24, 38, 0.96) 100%);
   border-color: var(--accent-cyan);
-  box-shadow: 0 0 16px var(--accent-cyan-glow);
-  transform: translateY(1px);
+  box-shadow: 0 0 18px var(--accent-cyan-glow), inset 0 2px 6px rgba(0, 0, 0, 0.45);
+  transform: translateY(1px) scale(0.985);
+}
+
+.chord-pad.active::after {
+  background: var(--accent-cyan);
+  box-shadow: var(--led-cyan-on);
 }
 
 .pad-num {
-  font-size: 0.58rem;
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-family: var(--font-family-mono);
+  font-size: 0.52rem;
   font-weight: 800;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .pad-name {
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   font-weight: 800;
+  letter-spacing: 0.02em;
   color: var(--text-primary);
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 /* Demo Station (30s Song Clips) */
@@ -4601,10 +4673,14 @@ select.midi-out-select[multiple] option:disabled {
 
 .drumkit-pill-btn,
 .perc-pill-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 18px;
-  padding: 6px 12px;
+  padding: 6px 14px;
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -4633,11 +4709,15 @@ select.midi-out-select[multiple] option:disabled {
   color: #f8fafc;
 }
 
-/* Tactile MPC-Style Tablet Drum Pad Grid */
+/* Tactile MPC-Style Tablet Drum Pad Grid (4x4 Finger-Drumming Ergonomics) */
 .sfx-pads-container.drum-mpc-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   padding: 2px 4px 8px 2px;
+}
+
+.sfx-pads-container.drum-mpc-grid .drum-mpc-pad {
+  min-height: 78px;
 }
 
 @media (max-width: 900px) {

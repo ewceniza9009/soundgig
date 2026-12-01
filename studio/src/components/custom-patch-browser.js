@@ -4,6 +4,7 @@ import { tonicDroneEngine, DRONE_SOUND_PROFILES } from "../audio/tonic-drone-eng
 import { CustomModal } from "./custom-modal.js";
 import { multiLayerEngine, getTimbreDisplayName } from "../audio/multi-layer-engine.js";
 import { audioCore } from "../audio/audio-core.js";
+import { sgIcon } from "../utils/icons.js";
 
 const DEFAULT_PATCH_COLORS = ["#38bdf8", "#f59e0b", "#10b981", "#c084fc", "#ec4899", "#f97316"];
 
@@ -43,7 +44,7 @@ export class CustomPatchBrowserUI {
     if (access.isExpired) {
       this.container.innerHTML = `
         <div class="patch-browser-locked">
-          <div class="locked-icon">🔒</div>
+          <div class="locked-icon" aria-hidden="true">${sgIcon("lock", 24)}</div>
           <h3>SETLIST & CUSTOM PATCHES</h3>
           <p>Save custom layer mixes, FX, macros, and organize worship setlists.</p>
           <button type="button" class="upgrade-btn">
@@ -263,7 +264,7 @@ export class CustomPatchBrowserUI {
       // Rename Button
       const renameBtn = document.createElement("button");
       renameBtn.className = "patch-action-btn patch-rename-btn";
-      renameBtn.innerHTML = "✏️";
+      renameBtn.innerHTML = sgIcon("edit", 12);
       renameBtn.title = "Rename Patch";
       renameBtn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -274,7 +275,7 @@ export class CustomPatchBrowserUI {
       // Overwrite/Update with current live mix button
       const updateBtn = document.createElement("button");
       updateBtn.className = "patch-action-btn patch-update-btn";
-      updateBtn.innerHTML = "💾";
+      updateBtn.innerHTML = sgIcon("save", 12);
       updateBtn.title = "Overwrite Patch with Current Live Mix & FX";
       updateBtn.addEventListener("click", (e) => {
         e.stopPropagation();
