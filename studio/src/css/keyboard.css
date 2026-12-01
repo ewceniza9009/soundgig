@@ -517,6 +517,15 @@
 }
 
 /* Panic Safety Button */
+.panic-unit {
+  position: sticky;
+  right: 0;
+  z-index: 5;
+  background: rgba(15, 19, 28, 0.96) !important;
+  padding-left: 6px !important;
+  box-shadow: -8px 0 10px rgba(15, 19, 28, 0.9) !important;
+}
+
 .panic-btn {
   background: rgba(239, 68, 68, 0.08);
   border-color: rgba(239, 68, 68, 0.25);

@@ -33,7 +33,14 @@ Document hierarchy, highest authority first:
 - Public release: `v2.3.4` is **Windows-only** (NSIS setup + portable `.7z` + `SHA256SUMS` + release notes). A signed Android test APK for FX history was built locally from `d1e9351` and deliberately **not** published.
 - Open owner issue: **N-1** — patch-specific "old speaker static / crackle" is reported on Android. Owner evidence says lower keys and 3 held keys are worse, 1–2 keys are clean, and it is not FX; the same low/multi-key content is noisy on Xiaomi Pad 6 speakers but clear on a midrange Samsung speaker. This strongly favors a Pad 6 transducer/output interaction. Source and cross-device evidence are in local investigation §§2.7–2.14. Current Oboe output uses Android's system-default route and SoundGig does not expose route identity/type. An opt-in Android Speaker Relief is proposal-only; no audio change is authorized. Do not request patch inventories, new APKs, or repeated FX checks. Any future fix must preserve clean Samsung/external-speaker output.
 - Completed workflow follow-up: **FX-H1** — PR #22 merged per-patch version history. It preserves #20's single-snapshot recall through migration and adds preview, restore, Keep, and confirmed permanent deletion. Do not combine it with N-1 or push to merged PRs.
-- Owner-confirmed direction: `B1` → `B5` in order from the improvement plan; `B2` remains in progress pending manual NVDA/TalkBack evidence; `B3`–`B5` pending. `N-1` remains a separate open investigation; completed FX-H1 does not bypass or reorder the batch sequence.
+- Owner-confirmed direction: `B1` → `B5` in order from the improvement plan. B2 was temporarily deferred by the owner so B3 could proceed; B2 is not complete and must be resumed before B4. B3 HUD implementation is underway, with automated source-contract tests passing; owner smoke verification remains pending. B4–B5 are pending. `N-1` remains a separate open investigation; completed FX-H1 does not bypass or reorder the batch sequence.
+
+### Current workflow checkpoint
+
+- B2 remains open and temporarily deferred pending manual NVDA/TalkBack evidence; this is not a waiver or completion.
+- B3 adds a read-only active-rig chip (`#hud-active-rig-chip`, compact on `<= 1200px` tablets, hidden when Stage Tools is open, with tablet tab/volume spacing tightened to avoid overlap), pins `PANIC` in `.keyboard-controls-bar` plus a top-HUD fallback when `#studio-keyboard-deck` is hidden on compact non-MAIN tabs, names active tools in the `TOOLS` button, replaces the inline MAIN-tab search input with a top-anchored `visualViewport`-aware Patch Search Sheet (`#triton-search-sheet`) with 1-tap category chips, and links `shortcuts-modal.css` in `studio/index.html` so `.sr-only` live-region announcements stay visually hidden.
+- Behavioral tests in `studio/tests/b3-hud-workflow.test.js` passed (4 tests). The full Studio suite passed (20 files / 85 tests) with bounded Vitest worker parallelism, `npm run build` passed, `npm audit --audit-level=high` reported 0 vulnerabilities, and `git diff --check` passed. A local-only signed Android test APK was built via `build-android.ps1` for owner smoke testing (not published).
+- Owner smoke verification remains pending before opening the B3 PR. B3 must not advance to B4 until the deferred B2 evidence is completed and the B3 owner smoke gate is satisfied. N-1 and FX-H1 remain separate.
 
 ### Version sources — all six must move together
 
@@ -226,11 +233,15 @@ Clean-clone reproduction procedure is in `docs/runbook.md` §3 (`git archive HEA
 ## 8. Release protocol
 
 1. Update all six version sources together; run the version-consistency test.
-2. `powershell -ExecutionPolicy Bypass -File .\build-windows.ps1` — full preflight, Vite, Tauri NSIS, portable staging.
-3. Package portable archive `< 2 GiB`; copy/rename NSIS installer; generate `SHA256SUMS.txt`; verify every asset size and re-hash.
-4. Publish deliberately. For v2.3.4 the release is Windows-only. Remember that pushing a `v*` tag triggers `release-windows.yml`, which builds Android even when you only attach Windows assets.
-5. Rollback: quarantine/pre-release the bad release, verify the last good tag, `git revert` on `main` (never force-push or rewrite tags), re-run all gates, cut a forward patch tag. See `docs/runbook.md` §5.
-6. Post-release cleanup: remove only generated/ignored bloat — `target/`, `android/app/build/`, duplicate APKs, stale `dist-windows/`, temporary staging dirs. Preserve `untracked/`, plans/docs, and explicitly requested verified local test APKs.
+2. **Output folders & naming (owner rule):**
+   - Local signed test APK → `dist-apk-test\SoundGig-Studio-vX.Y.Z-<context>-test.apk` (load `untracked\.env` silently and verify release cert `ffe74061…`; never hand over a debug-signed APK).
+   - Local Windows test installer / `.exe` / portable → `dist-windows-test\SoundGig-Studio-vX.Y.Z-<context>-test-setup.exe` / `-portable.7z`.
+   - Full release ("build all installers and release all") → `dist-release\` containing `RELEASE_NOTES-vX.Y.Z.md`, `SHA256SUMS-vX.Y.Z.txt`, `SoundGig-Studio-vX.Y.Z-android-arm64.apk`, `SoundGig-Studio-vX.Y.Z-win64-portable.7z`, and `SoundGig-Studio-vX.Y.Z-win64-setup.exe`. If the version was bumped, delete old-version files in `dist-release\` and retain only the current version; if not bumped, replace all files in `dist-release\`.
+3. `powershell -ExecutionPolicy Bypass -File .\build-windows.ps1` — full preflight, Vite, Tauri NSIS, portable staging.
+4. Package portable archive `< 2 GiB`; copy/rename NSIS installer; generate `SHA256SUMS-vX.Y.Z.txt`; verify every asset size and re-hash.
+5. Publish deliberately. For v2.3.4 the release is Windows-only. Remember that pushing a `v*` tag triggers `release-windows.yml`, which builds Android even when you only attach Windows assets.
+6. Rollback: quarantine/pre-release the bad release, verify the last good tag, `git revert` on `main` (never force-push or rewrite tags), re-run all gates, cut a forward patch tag. See `docs/runbook.md` §5.
+7. Post-release cleanup: remove only generated/ignored bloat — `target/`, `android/app/build/`, duplicate APKs, stale `dist-windows/` stages. Preserve `untracked/`, plans/docs, and verified local test APKs in `dist-apk-test/`.
 
 ---
 

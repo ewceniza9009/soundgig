@@ -75,6 +75,8 @@ export class GigHudUI {
       layerLabel: null,
       layerActive: null,
       layerPad: null,
+      activeRigCode: null,
+      activeRigName: null,
       memText: null,
       memState: null,
       latText: null,
@@ -149,6 +151,7 @@ export class GigHudUI {
       toolsBtn: byId("btn-hud-toggle-tools"),
       toolsDrawer: byId("hud-tools-drawer"),
       toolsIcon: this.container.querySelector(".tools-btn-icon"),
+      activeRigChip: byId("hud-active-rig-chip"),
       clockBtn: byId("btn-midi-clock"),
       sunBtn: byId("hud-sunlight-btn"),
       themeIcon: byId("hud-theme-icon"),
@@ -863,6 +866,17 @@ export class GigHudUI {
     ];
   }
 
+  getActiveRigDisplay() {
+    const bank =
+      registrationManager.activeBank || registrationManager.currentBank || "A";
+    const slot =
+      registrationManager.activeSlot || registrationManager.currentSlot || 1;
+    const name =
+      registrationManager.banks[bank]?.[slot - 1]?.name ||
+      `Rig ${bank}-${slot}`;
+    return { bank, slot, name };
+  }
+
   render() {
     if (!this.container) return;
 
@@ -888,6 +902,9 @@ export class GigHudUI {
 
     const curBank = registrationManager.currentBank || "A";
     const curSlot = registrationManager.currentSlot || 1;
+    const activeRig = this.getActiveRigDisplay();
+    const activeRigDescription =
+      `Active rig: Bank ${activeRig.bank}, slot ${activeRig.slot}: ${activeRig.name}`;
     const currentBankSlots = registrationManager.banks[curBank] || [];
     const curTheme = multiLayerEngine.settings?.theme;
     const isLight = curTheme ? curTheme === "light" : this.sunlightMode;
@@ -930,6 +947,10 @@ export class GigHudUI {
               </select>
               <span class="sound-cockpit-chevron" aria-hidden="true">▾</span>
             </div>
+            <button type="button" class="hud-active-rig-chip ${this.toolsExpanded ? "is-drawer-open" : ""}" id="hud-active-rig-chip" aria-label="${escapeAttr(`${activeRigDescription}. Open Stage Tools`)}" title="${escapeAttr(`${activeRigDescription}. Click to open Stage Tools`)}">
+              <span class="hud-active-rig-code">RIG ${escapeHtml(activeRig.bank)}-${escapeHtml(activeRig.slot)}</span>
+              <span class="hud-active-rig-name">${escapeHtml(activeRig.name)}</span>
+            </button>
           </div>
 
           <!-- CENTER: Workspace Navigation Engine (Fills the center void) -->
@@ -969,6 +990,7 @@ export class GigHudUI {
             </div>
 
             <div class="hud-quick-actions">
+              <button type="button" class="hud-btn panic-btn hud-panic-fallback" id="hud-panic-btn" aria-label="Panic: Silence All Notes" title="Silence All Notes (ESC)">PANIC</button>
               <button class="ws-tab-btn keys-toggle-btn active" id="btn-hud-toggle-keys" aria-label="Toggle Piano Keyboard" aria-pressed="true" title="Toggle Piano Keyboard (F4)">🎹 KEYS</button>
 
               <!-- Collapsible Tools Shelf Toggle Button -->
@@ -1595,6 +1617,34 @@ export class GigHudUI {
       const nextSaveTitle = `Store Current Sound & FX to Active Slot (Shift+F${registrationManager.currentSlot || 1})`;
       if (saveBtn.title !== nextSaveTitle) saveBtn.title = nextSaveTitle;
     }
+    this.syncActiveRigChip();
+  }
+
+  syncActiveRigChip() {
+    const chip =
+      this._refs.activeRigChip ||
+      this.container?.querySelector("#hud-active-rig-chip");
+    if (!chip) return;
+
+    const activeRig = this.getActiveRigDisplay();
+    const activeRigDescription =
+      `Active rig: Bank ${activeRig.bank}, slot ${activeRig.slot}: ${activeRig.name}`;
+    const code = chip.querySelector(".hud-active-rig-code");
+    const name = chip.querySelector(".hud-active-rig-name");
+    setTextIfChanged(
+      code,
+      this._lastState,
+      "activeRigCode",
+      `RIG ${activeRig.bank}-${activeRig.slot}`,
+    );
+    setTextIfChanged(name, this._lastState, "activeRigName", activeRig.name);
+
+    const ariaLabel = `${activeRigDescription}. Open Stage Tools`;
+    if (chip.getAttribute("aria-label") !== ariaLabel) {
+      chip.setAttribute("aria-label", ariaLabel);
+    }
+    const title = `${activeRigDescription}. Click to open Stage Tools`;
+    if (chip.title !== title) chip.title = title;
   }
 
   updateMemoryLogger() {
@@ -2009,6 +2059,20 @@ export class GigHudUI {
     toolsBtn?.addEventListener("click", () => {
       this.toggleToolsDrawer();
     });
+
+    const activeRigChip = document.getElementById("hud-active-rig-chip");
+    activeRigChip?.addEventListener("click", () => {
+      this.openToolsDrawer();
+    });
+
+    const hudPanicBtn = document.getElementById("hud-panic-btn");
+    hudPanicBtn?.addEventListener("click", () => {
+      document.getElementById("master-panic-btn")?.click();
+    });
+  }
+
+  openToolsDrawer() {
+    if (!this.toolsExpanded) this.toggleToolsDrawer();
   }
 
   toggleToolsDrawer() {
@@ -2019,6 +2083,12 @@ export class GigHudUI {
     );
     const drawer = document.getElementById("hud-tools-drawer");
     const btn = document.getElementById("btn-hud-toggle-tools");
+    const chip =
+      this._refs?.activeRigChip ||
+      document.getElementById("hud-active-rig-chip");
+    if (chip) {
+      chip.classList.toggle("is-drawer-open", this.toolsExpanded);
+    }
     if (drawer) {
       drawer.classList.toggle("expanded", this.toolsExpanded);
       drawer.classList.toggle("collapsed", !this.toolsExpanded);
@@ -2043,9 +2113,24 @@ export class GigHudUI {
       (multiLayerEngine.layers[1]?.enabled ?? false);
     const isArpActive = arpeggiator.enabled;
     const isDuckActive = multiLayerEngine.isPadDuckingEnabled;
-    const isRecActive = masterRecorder.isRecording;
-    const hasActiveTools =
-      isLayerActive || isArpActive || isDuckActive || isRecActive;
+    const recBtn = document.getElementById("hud-master-rec-btn");
+    const isRecActive =
+      masterRecorder.isRecording ||
+      Boolean(recBtn?.classList.contains("recording"));
+    const activeTools = [];
+    if (isLayerActive) activeTools.push("Layer");
+    if (isArpActive) activeTools.push("Arpeggiator");
+    if (isDuckActive) activeTools.push("Pad Ducker");
+    if (isRecActive) activeTools.push("Recorder");
+    const activeToolsText = activeTools.length
+      ? `Active tools: ${activeTools.join(", ")}`
+      : "No active tools";
+    const description = `Toggle Stage Tools Drawer. ${activeToolsText}`;
+    if (btn.getAttribute("aria-label") !== description) {
+      btn.setAttribute("aria-label", description);
+    }
+    if (btn.title !== description) btn.title = description;
+    const hasActiveTools = activeTools.length > 0;
 
     let dot = btn.querySelector(".tools-active-dot");
     if (hasActiveTools) {

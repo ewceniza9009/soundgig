@@ -87,11 +87,15 @@ Current status: investigation remains read-only. The owner reports low/multi-key
 ## 5. Release protocol
 
 - For installer/build requests, use `references/installers-and-release-workflow.md`. Supported packages are the Windows NSIS setup, Windows portable `.7z`, and signed Android APK; no macOS/Linux package is currently supported.
+- **Output folders & naming (mandatory):**
+  - Signed test APK → `dist-apk-test\SoundGig-Studio-vX.Y.Z-<context>-test.apk` (load `untracked\.env` silently and verify release cert `ffe74061…`, never debug fallback).
+  - Test Windows installer / `.exe` / portable → `dist-windows-test\SoundGig-Studio-vX.Y.Z-<context>-test-setup.exe` (and `-portable.7z`).
+  - Full release ("build all installers and release all") → `dist-release\` with `RELEASE_NOTES-vX.Y.Z.md`, `SHA256SUMS-vX.Y.Z.txt`, `SoundGig-Studio-vX.Y.Z-android-arm64.apk`, `SoundGig-Studio-vX.Y.Z-win64-portable.7z`, and `SoundGig-Studio-vX.Y.Z-win64-setup.exe`. If the version was bumped, delete old-version files in `dist-release\` and keep only the current version; if the version was not bumped, replace all files in `dist-release\`.
 - Version must match in all six places (section 0 and `docs/runbook.md` §4.1); run the doc/version consistency test.
 - v2.3.4 is published **Windows-only**: NSIS setup, portable `.7z`, `SHA256SUMS`, release notes. The Android APK was built for owner testing but intentionally skipped for publication. Never add Android assets to this release without an explicit request.
 - Generate checksums only after final assets are built; confirm each asset is `< 2 GiB` and re-hash to verify.
 - Never print, commit, or upload signing material. `untracked/.env` and keystore values stay local.
-- After a release, clean only generated/ignored bloat (`target`, `android/app/build`, duplicate APKs, stale `dist-windows` stages). Preserve `untracked/`, plans/docs, and the one verified signed APK.
+- After a release, clean only generated/ignored bloat (`target`, `android/app/build`, duplicate APKs, stale `dist-windows` stages). Preserve `untracked/`, plans/docs, and verified test APKs in `dist-apk-test\`.
 
 ## 6. Reference map
 

@@ -352,6 +352,239 @@
   color: var(--accent-amber);
 }
 
+/* Compact Search Trigger Button (opens top-anchored Search Sheet without popping Android keyboard inline) */
+.triton-search-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #2b3240;
+  background: #101319;
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.triton-search-trigger:hover,
+.triton-search-trigger:focus-visible {
+  border-color: var(--accent-blue);
+  color: #ffffff;
+  background: #171c26;
+}
+
+/* Top-Anchored Patch Search Sheet (sits cleanly above Android soft keyboard) */
+.triton-search-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 8px;
+  background: rgba(5, 7, 11, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.triton-search-sheet-backdrop.open {
+  display: flex;
+}
+
+.triton-search-sheet-panel {
+  width: min(860px, 100%);
+  max-height: 55dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: linear-gradient(180deg, #161b26 0%, #0e121a 100%);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.triton-search-sheet-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.triton-search-sheet-input-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: #090c12;
+}
+
+.triton-sheet-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #f8fafc;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.triton-sheet-input::placeholder {
+  color: #64748b;
+}
+
+.triton-sheet-count {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #94a3b8;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.triton-sheet-close {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.triton-sheet-close:hover {
+  border-color: rgba(239, 68, 68, 0.6);
+  background: rgba(239, 68, 68, 0.18);
+  color: #ffffff;
+}
+
+.triton-sheet-cats {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+  padding-bottom: 2px;
+}
+
+.triton-sheet-cats::-webkit-scrollbar {
+  display: none;
+}
+
+.triton-sheet-cat {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.triton-sheet-cat.active {
+  border-color: rgba(245, 158, 11, 0.8);
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
+
+.triton-sheet-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 6px;
+  align-content: start;
+  padding-right: 2px;
+}
+
+.triton-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: #f1f5f9;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.triton-sheet-item:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.triton-sheet-item.active {
+  border-color: rgba(245, 158, 11, 0.85);
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.triton-sheet-bank {
+  flex-shrink: 0;
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: #38bdf8;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.triton-sheet-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.triton-sheet-cat-tag {
+  flex-shrink: 0;
+  font-size: 0.56rem;
+  font-weight: 600;
+  color: #94a3b8;
+  max-width: 72px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.triton-sheet-empty {
+  grid-column: 1 / -1;
+  padding: 18px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+
 /* TouchView Screen Body (Flex: 1, fits exactly in remaining stage space) */
 .touchview-screen {
   background: #11141a;

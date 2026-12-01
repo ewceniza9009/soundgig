@@ -10,16 +10,39 @@ Use this when the owner asks for an installer, APK, portable build, or release. 
 
 macOS/Linux packages are not currently part of the supported release set. Do not invent one without an owner-approved scope change.
 
-## Local output locations
+## Local output locations & naming rules
 
-- Windows NSIS setup: `crates\soundgig-tauri\target\release\bundle\nsis\*setup.exe` or `target\release\bundle\nsis\*setup.exe`
+### 1. Owner test builds (local-only, never published)
+
+- **Signed release test APK (`dist-apk-test\`):**
+  - Always load `untracked\.env` silently (never print secrets) and verify with `apksigner verify --print-certs` that the signer cert matches the release key (`ffe74061e9c9f35a638c04d5506575c87d0495440bb03a5502609e0284b1d05e`) — never hand over a debug-signed APK.
+  - Name the APK clearly after what is being built or tested:
+    - `dist-apk-test\SoundGig-Studio-vX.Y.Z-<context>-test.apk` (e.g. `dist-apk-test\SoundGig-Studio-v2.3.4-B3-UX-test.apk`, `dist-apk-test\SoundGig-Studio-v2.3.4-FX-history-PR22-test.apk`).
+  - Do not leave redundant generic `SoundGig-Studio-release.apk` duplicates in `dist-apk-test\`.
+- **Windows test installer / portable (`dist-windows-test\`):**
+  - When the owner asks for a Windows installer or `.exe` / portable build for testing, place it in `dist-windows-test\` with the same context-aware naming convention:
+    - `dist-windows-test\SoundGig-Studio-vX.Y.Z-<context>-test-setup.exe`
+    - `dist-windows-test\SoundGig-Studio-vX.Y.Z-<context>-test-portable.7z`
+
+### 2. Full release builds ("build all installers and release all" → `dist-release\`)
+
+- Place all release deliverables in `dist-release\` using the exact canonical filenames:
+  - `dist-release\RELEASE_NOTES-vX.Y.Z.md`
+  - `dist-release\SHA256SUMS-vX.Y.Z.txt`
+  - `dist-release\SoundGig-Studio-vX.Y.Z-android-arm64.apk`
+  - `dist-release\SoundGig-Studio-vX.Y.Z-win64-portable.7z`
+  - `dist-release\SoundGig-Studio-vX.Y.Z-win64-setup.exe`
+- **Retention / replacement policy for `dist-release\`:**
+  - **Version bumped:** delete all old-version release files in `dist-release\` and retain **only the current version**.
+  - **Same version (no version bump):** replace all files for that version in `dist-release\`.
+
+### 3. Intermediate build staging (ephemeral)
+
+- Windows NSIS raw output: `crates\soundgig-tauri\target\release\bundle\nsis\*setup.exe` or `target\release\bundle\nsis\*setup.exe`
 - Windows portable staging: `dist-windows\SoundGig\`
-- Windows portable archive: `dist-windows\SoundGig-Studio-Windows-Portable.7z`
-- Android signed APK: `dist-apk\SoundGig-Studio-release.apk`
-- Owner-facing locally named APK: keep the canonical output, then copy to `dist-apk\SoundGig-Studio-vX.Y.Z-<context>.apk`
-- Checksums: generate beside the artifacts, or at repo root for a release as `SHA256SUMS.txt`
+- Android script raw output: `dist-apk\SoundGig-Studio-release.apk` (move/rename into `dist-apk-test\` for test builds or `dist-release\` for full releases; remove stale `dist-apk\` staging copy afterward)
 
-`dist-windows`, `dist-apk`, and all built binaries are generated/ignored output. Do not commit them.
+`dist-windows`, `dist-windows-test`, `dist-apk`, `dist-apk-test`, `dist-release`, and all built binaries are generated/ignored output. Do not commit them.
 
 ## Pre-build gates
 
@@ -83,13 +106,14 @@ $env:SOUNDGIG_KEY_PASSWORD = "..."
 
 If these are absent, Gradle falls back to the debug signing key. Do not hand that to the owner as a release APK. Do not print these values. Do not commit a keystore, password, or `.env`. Do not upload them.
 
-If a dedicated filename is useful for owner testing, copy after a successful build:
+If building a local signed test APK for owner testing, move/rename into `dist-apk-test\` with a clear context name matching what is being tested, and remove the redundant generic copy:
 
 ```powershell
-Copy-Item dist-apk\SoundGig-Studio-release.apk dist-apk\SoundGig-Studio-v2.3.4-<context>.apk
+New-Item -ItemType Directory -Force -Path dist-apk-test | Out-Null
+Move-Item dist-apk\SoundGig-Studio-release.apk dist-apk-test\SoundGig-Studio-vX.Y.Z-<context>-test.apk -Force
 ```
 
-For v2.3.4, preserve the earlier verified test APK at `dist-apk\SoundGig-Studio-v2.3.4-FX-PRs-18-19-20.apk` and the FX-history owner-test APK at `dist-apk\SoundGig-Studio-v2.3.4-FX-history-PR22-test.apk`. Both are local-only; neither is a published release asset.
+For full releases (`dist-release\`), move/rename to `dist-release\SoundGig-Studio-vX.Y.Z-android-arm64.apk` (deleting older versions if the version was bumped, or replacing all files if the version stayed the same).
 
 ## Checksums
 
@@ -129,14 +153,14 @@ git push origin main --follow-tags
 
 ## Asking-for-APK workflow
 
-When the owner asks for an APK installer:
+When the owner asks for a signed release APK installer:
 
-1. Confirm scope: local signed test APK or published release asset. Default is local only.
-2. Confirm version consistency, commit cleanliness, and required Android gates.
-3. Run `build-android.ps1`.
-4. Copy/rename the canonical output into `dist-apk` with an explicit version/context name.
-5. Generate and report the SHA-256.
-6. Tell the owner the exact local path and whether it is test-only or release-intended.
+1. Confirm scope: local signed test APK (`dist-apk-test\`) or full release (`dist-release\`). Default is local test (`dist-apk-test\`).
+2. Confirm version consistency, commit/worktree state, and required gates.
+3. Load `untracked\.env` silently into the process environment (never print values) and run `build-android.ps1`.
+4. Verify with `apksigner verify --print-certs` that the APK is signed with the release certificate (`ffe74061…`), never the Android Debug fallback.
+5. Move/rename the output into `dist-apk-test\SoundGig-Studio-vX.Y.Z-<context>-test.apk` (named after what is being built/tested), or `dist-release\SoundGig-Studio-vX.Y.Z-android-arm64.apk` for a full release.
+6. Confirm `< 2 GiB`, generate and report the SHA-256, and report the exact local path.
 
 Do not attach an APK to a GitHub release unless the owner explicitly requests it. v2.3.4 is Windows-only; the Android APK remains test-only unless that scope is explicitly reopened.
 
