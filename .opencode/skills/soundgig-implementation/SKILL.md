@@ -86,6 +86,7 @@ Current status: investigation remains read-only. The owner reports low/multi-key
 
 ## 5. Release protocol
 
+- For installer/build requests, use `references/installers-and-release-workflow.md`. Supported packages are the Windows NSIS setup, Windows portable `.7z`, and signed Android APK; no macOS/Linux package is currently supported.
 - Version must match in all six places (section 0 and `docs/runbook.md` §4.1); run the doc/version consistency test.
 - v2.3.4 is published **Windows-only**: NSIS setup, portable `.7z`, `SHA256SUMS`, release notes. The Android APK was built for owner testing but intentionally skipped for publication. Never add Android assets to this release without an explicit request.
 - Generate checksums only after final assets are built; confirm each asset is `< 2 GiB` and re-hash to verify.
@@ -104,6 +105,7 @@ Current status: investigation remains read-only. The owner reports low/multi-key
 | Architecture / signal flow | `docs/architecture.md`, `docs/audio-path-matrix.md` |
 | FFI invariants | `docs/ffi-invariants.md` |
 | Gates / release / rollback | `docs/runbook.md` |
+| Installer / APK / release workflow | `references/installers-and-release-workflow.md` (this skill) |
 | Real-time allocation scope | `docs/rt-audit.md` |
 | Performance evidence | `docs/perf-baseline.md` |
 | Local document index | `untracked/INDEX.md` |
