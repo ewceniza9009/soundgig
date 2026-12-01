@@ -326,23 +326,8 @@ export class VirtualKeyboardUI {
 
     this.container.innerHTML = `
       <div class="virtual-instrument-station">
-        <!-- Controller Strip: Wheels, Octave, Velocity & Sustain HUD -->
+        <!-- Controller Strip: Octave, X/Y Pad, Wheels Toggle, Scale, Velocity & Sustain HUD -->
         <div class="keyboard-controls-bar">
-          <div class="wheel-bay">
-            <div class="wheel-unit">
-              <label for="pitch-bend-track">PITCH</label>
-              <div class="wheel-track" id="pitch-bend-track" role="slider" tabindex="0" aria-label="Pitch Bend Wheel" aria-valuemin="-2" aria-valuemax="2" aria-valuenow="0">
-                <div class="wheel-thumb" id="pitch-bend-thumb"></div>
-              </div>
-            </div>
-            <div class="wheel-unit">
-              <label for="mod-wheel-track">MOD / AIR</label>
-              <div class="wheel-track" id="mod-wheel-track" role="slider" tabindex="0" aria-label="Modulation Wheel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                <div class="wheel-thumb" id="mod-wheel-thumb"></div>
-              </div>
-            </div>
-          </div>
-
           <div class="octave-hud-unit">
             <button class="hud-btn" id="oct-down-btn" aria-label="Octave Down" title="Octave Down (Minus)">- OCT</button>
             <div class="octave-readout" id="oct-display" aria-live="polite">C${qwertyKeyboard.baseOctave}</div>
@@ -410,7 +395,7 @@ export class VirtualKeyboardUI {
           </div>
 
           <!-- Velocity Curve (keybed feel) -->
-          <div class="velocity-accent-unit" title="Keybed response curve for MIDI & touch keys — springy keys bite sooner on PUNCH">
+          <div class="velocity-accent-unit velocity-curve-unit" title="Keybed response curve for MIDI & touch keys — springy keys bite sooner on PUNCH">
             <span class="velocity-readout" id="hud-curve-readout" style="margin-right:4px;">CURVE</span>
             <select class="hud-dropdown-select curve-dropdown-select" id="hud-curve-select" aria-label="Velocity Response Curve" title="Choose Velocity Response Curve">
               <option value="linear" selected>LIN (Flat)</option>
@@ -612,9 +597,21 @@ export class VirtualKeyboardUI {
         passive: true,
       });
     }
+    this._markGeomDirty = markGeomDirty;
     this._onWindow(window, "resize", markGeomDirty, { passive: true });
 
     const getKeyFromPoint = (x, y) => {
+      if (this._isPointInsideControlBay(x, y)) return null;
+      if (rollContainer) {
+        const rr = rollContainer.getBoundingClientRect();
+        if (
+          rr.width > 0 &&
+          rr.height > 0 &&
+          (x < rr.left || x > rr.right || y < rr.top - 16 || y > rr.bottom + 24)
+        ) {
+          return null;
+        }
+      }
       ensureGeometryCache();
       if (whiteGeom.length === 0) return null;
       if (y < bedTop - 16 || y > bedBottom + 24) return null;
@@ -673,6 +670,8 @@ export class VirtualKeyboardUI {
       // On touchscreen laptops, browsers fire BOTH touchstart AND synthesized mousedown
       // for the same finger tap. Suppress the mouse event to prevent double-trigger.
       if (performance.now() - lastTouchTime < 800) return;
+      if (e.target?.closest?.("#xy-pad-mount, #side-wheels-bay")) return;
+      if (this._isPointInsideControlBay(e.clientX, e.clientY)) return;
       e.preventDefault();
       const __latT0 = latencyMeter.inputArrived("touch", e.timeStamp);
       isMouseDown = true;
@@ -827,7 +826,8 @@ export class VirtualKeyboardUI {
 
     const triggerPointerMove = (id, clientX, clientY) => {
       const prevTouch = this.activeTouches.get(id);
-      if (!prevTouch && this._isPointInsideControlBay(clientX, clientY)) return;
+      if (!prevTouch) return;
+      if (this._isPointInsideControlBay(clientX, clientY)) return;
       const key = getKeyFromPoint(clientX, clientY);
 
       if (key) {
@@ -936,6 +936,7 @@ export class VirtualKeyboardUI {
     track.addEventListener(
       "touchstart",
       (e) => {
+        if (e.target?.closest?.("#xy-pad-mount, #side-wheels-bay")) return;
         if (e.cancelable) e.preventDefault();
         e.stopPropagation();
         // Refresh cached key rects lazily once per new gesture (never during touchmove!)
@@ -1305,6 +1306,7 @@ export class VirtualKeyboardUI {
         this.isSideWheelsVisible ? "1" : "0",
       );
     }
+    this._markGeomDirty?.();
     requestAnimationFrame(() => {
       window.dispatchEvent(new Event("resize"));
     });
@@ -1820,6 +1822,7 @@ export class VirtualKeyboardUI {
     if (this.isXyVisible && !this.xyPad) {
       this.xyPad = new XyPadUI("xy-pad-mount");
     }
+    this._markGeomDirty?.();
   }
 
   updateScaleHighlights() {

@@ -6,9 +6,17 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STUDIO_SRC = path.resolve(__dirname, "../src");
 const themeCss = fs.readFileSync(path.join(STUDIO_SRC, "css/theme.css"), "utf8");
-const workstationCss = fs.readFileSync(
+function readCssWithImports(fullPath) {
+  const raw = fs.readFileSync(fullPath, "utf8");
+  const dir = path.dirname(fullPath);
+  return raw.replace(/@import\s+["']([^"']+)["'];/g, (_, target) => {
+    const resolved = path.resolve(dir, target);
+    return fs.existsSync(resolved) ? fs.readFileSync(resolved, "utf8") : "";
+  });
+}
+
+const workstationCss = readCssWithImports(
   path.join(STUDIO_SRC, "css/workstation.css"),
-  "utf8",
 );
 const lightAppCss = fs.readFileSync(
   path.join(STUDIO_SRC, "css/light-app.css"),
