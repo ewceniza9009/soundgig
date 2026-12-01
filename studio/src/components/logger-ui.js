@@ -10,6 +10,7 @@ import { audioCore } from "../audio/audio-core.js";
 import { getDeviceConfig } from "../audio/device-capabilities.js";
 import { synthEngine } from "../audio/synth-engine.js";
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
+import { sgIcon } from "../utils/icons.js";
 
 const LOG_MAX_ROWS = 500;
 const SAMPLE_INTERVAL_MS = 1000;
@@ -105,7 +106,7 @@ export class LoggerUI {
         <div class="logger-header">
           <div class="logger-title-group">
             <span class="logger-badge">PERFORMANCE LOGGER</span>
-            ${this._hadPrevCrash ? `<span class="logger-badge logger-badge-crash" title="Errors from the previous session — click CLEAR after review">⚠ PREV CRASH</span>` : ""}
+            ${this._hadPrevCrash ? `<span class="logger-badge logger-badge-crash" title="Errors from the previous session — click CLEAR after review">${sgIcon("alert", 11)} PREV CRASH</span>` : ""}
             <span class="logger-chip" id="logger-device">${this.deviceConfig.isAndroid ? "ANDROID" : this.deviceConfig.isMobile ? "MOBILE" : "DESKTOP"}</span>
             <span class="logger-chip" id="logger-tier">${this.deviceConfig.tier.toUpperCase()}</span>
           </div>

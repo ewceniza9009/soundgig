@@ -10,20 +10,21 @@
 
 import { COMBI_TIMBRES } from "../audio/multi-layer-engine.js";
 import { escapeHtml as esc } from "../utils/escape-html.js";
+import { sgIcon } from "../utils/icons.js";
 
 const CATEGORY_TABS = [
   { id: "ALL", label: "ALL" },
-  { id: "Pads & Background", label: "🌌 Pads & Background" },
-  { id: "Acoustic Piano", label: "🎹 Acoustic Piano" },
-  { id: "Electric Piano", label: "⚡ Electric Piano" },
-  { id: "Organ", label: "🎶 Organ" },
-  { id: "Strings", label: "🎻 Strings & Choir" },
-  { id: "Brass", label: "🎺 Brass" },
-  { id: "Woodwind", label: "🎷 Woodwind / Sax" },
-  { id: "Guitar", label: "🎸 Guitar & Bass" },
-  { id: "VA Synth", label: "⚙ VA Synth" },
-  { id: "Bells & Mallet", label: "🔔 Bells & Mallets" },
-  { id: "Percussion", label: "🥁 Drums & Percussion" },
+  { id: "Pads & Background", label: "Pads & Background", icon: "spark" },
+  { id: "Acoustic Piano", label: "Acoustic Piano", icon: "piano" },
+  { id: "Electric Piano", label: "Electric Piano", icon: "zap" },
+  { id: "Organ", label: "Organ", icon: "music" },
+  { id: "Strings", label: "Strings & Choir", icon: "layers" },
+  { id: "Brass", label: "Brass", icon: "wind" },
+  { id: "Woodwind", label: "Woodwind / Sax", icon: "wind" },
+  { id: "Guitar", label: "Guitar & Bass", icon: "music" },
+  { id: "VA Synth", label: "VA Synth", icon: "synth" },
+  { id: "Bells & Mallet", label: "Bells & Mallets", icon: "bell" },
+  { id: "Percussion", label: "Drums & Percussion", icon: "drum" },
 ];
 
 export class TimbreSearchModal {
@@ -73,7 +74,7 @@ export class TimbreSearchModal {
               ${CATEGORY_TABS.map(
                 (cat) => `
                 <button type="button" class="timbre-cat-chip ${cat.id === "ALL" ? "active" : ""}" data-category="${esc(cat.id)}">
-                  ${esc(cat.label)}
+                  ${cat.icon ? `${sgIcon(cat.icon, 12)} ` : ""}${esc(cat.label)}
                 </button>
               `
               ).join("")}
@@ -344,7 +345,7 @@ export class TimbreSearchModal {
     if (filtered.length === 0 && !stackCardHtml) {
       this.gridEl.innerHTML = `
         <div class="timbre-empty-state">
-          <div class="empty-icon">🔍</div>
+          <div class="empty-icon">${sgIcon("search", 24)}</div>
           <div class="empty-title">No matching sounds found</div>
           <div class="empty-sub">Try searching by instrument name (e.g. Piano, Roads, Brass, Pad) or tap "ALL" to browse all categories.</div>
         </div>

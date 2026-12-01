@@ -35,6 +35,7 @@ import {
   toggleClassIfChanged,
   announceStatus,
 } from "../utils/keyboard-note-helper.js";
+import { sgIcon } from "../utils/icons.js";
 
 const NOTE_NAMES = [
   "C",
@@ -452,7 +453,7 @@ export class VirtualKeyboardUI {
           <!-- Mobile Phone Solo Keys Mode Toggle (for small vertical phone screens) -->
           <div class="stage-toggle-unit">
             <button class="hud-btn stage-mode-btn" id="btn-mobile-stage-toggle" aria-label="Toggle Fullscreen Phone Piano Keys" aria-pressed="false" title="Toggle Fullscreen Piano Keys (Phone Mode)">
-              <span class="stage-mode-icon">📱</span>
+              <span class="stage-mode-icon">${sgIcon("phone", 12)}</span>
               <span class="stage-mode-label">PHONE KEYS</span>
             </button>
           </div>
@@ -464,7 +465,7 @@ export class VirtualKeyboardUI {
           <!-- Collapse / Expand Piano Keys Button (Expands Workstation & Effects to Full Screen) -->
           <div class="collapse-keys-unit">
             <button class="hud-btn collapse-keys-btn" id="btn-collapse-piano" aria-label="Hide or Show Piano Keyboard" aria-pressed="false" title="Collapse / Expand Piano Keyboard (F4)">
-              <span class="collapse-icon">▼</span>
+              <span class="collapse-icon">${sgIcon("chevronDown", 11)}</span>
               <span class="collapse-text">HIDE KEYS</span>
             </button>
           </div>
@@ -792,6 +793,7 @@ export class VirtualKeyboardUI {
 
     const triggerPointerDown = (id, clientX, clientY, timeStamp) => {
       if (this.activeTouches.has(id)) return;
+      if (this._isPointInsideControlBay(clientX, clientY)) return;
       lastTouchTime = performance.now();
       const __latT0 = latencyMeter.inputArrived(
         "touch",
@@ -825,6 +827,7 @@ export class VirtualKeyboardUI {
 
     const triggerPointerMove = (id, clientX, clientY) => {
       const prevTouch = this.activeTouches.get(id);
+      if (!prevTouch && this._isPointInsideControlBay(clientX, clientY)) return;
       const key = getKeyFromPoint(clientX, clientY);
 
       if (key) {
@@ -1782,6 +1785,25 @@ export class VirtualKeyboardUI {
       btn.addEventListener("touchstart", handleCurve, { passive: false });
       btn.addEventListener("click", handleCurve);
     });
+  }
+
+  _isPointInsideControlBay(clientX, clientY) {
+    for (const id of ["xy-pad-mount", "side-wheels-bay"]) {
+      const el = document.getElementById(id);
+      if (!el || !el.classList.contains("is-open")) continue;
+      const r = el.getBoundingClientRect();
+      if (
+        r.width > 0 &&
+        r.height > 0 &&
+        clientX >= r.left &&
+        clientX <= r.right &&
+        clientY >= r.top &&
+        clientY <= r.bottom
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   toggleXyPad(forceState = null) {

@@ -1,5 +1,6 @@
 import { mediaPlayer } from "../audio/media-player-engine.js";
 import { licenseManager } from "../security/license-manager.js";
+import { sgIcon } from "../utils/icons.js";
 
 const SVG_PLAY = `<svg class="media-svg-icon media-svg-play" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 001.5.86l11-6.86a1 1 0 000-1.72l-11-6.86a1 1 0 00-1.5-.86z"/></svg>`;
 const SVG_PAUSE = `<svg class="media-svg-icon media-svg-pause" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 5a1 1 0 011 1v12a1 1 0 11-2 0V6a1 1 0 011-1zm10 0a1 1 0 011 1v12a1 1 0 11-2 0V6a1 1 0 011-1z"/></svg>`;
@@ -81,7 +82,7 @@ export class MediaPlayerUI {
           </div>
           <div class="media-header-right">
             <button class="media-btn media-btn-primary" id="btn-media-open">
-              ${mediaPlayer.isTauri ? "📂 OPEN" : "📂 ADD FILES"}
+              ${mediaPlayer.isTauri ? `${sgIcon("folder", 12)} OPEN` : `${sgIcon("folder", 12)} ADD FILES`}
             </button>
             <button class="media-btn media-btn-danger" id="btn-media-clear">CLEAR</button>
           </div>
@@ -91,9 +92,9 @@ export class MediaPlayerUI {
           <div class="media-player-panel">
             <div class="media-dropzone" id="media-dropzone">
               <div class="media-drop-inner">
-                <span class="media-drop-icon">⬇</span>
+                <span class="media-drop-icon" aria-hidden="true">${sgIcon("upload", 16)}</span>
                 <span class="media-drop-text">DROP AUDIO / VIDEO FILES HERE</span>
-                <span class="media-drop-sub">mp3 · wav · flac · m4a · mp4 · ogg · opus + more</span>
+                <span class="media-drop-sub">mp3 · wav · flac · m4a · mp4 · ogg · opus</span>
               </div>
             </div>
 
@@ -138,7 +139,7 @@ export class MediaPlayerUI {
                   <button class="media-tbtn" id="btn-media-next" aria-label="Next" title="Next">${SVG_NEXT}</button>
                 </div>
                 <div class="media-transport-right">
-                  <button class="media-chip" id="btn-media-loop" title="Loop mode">🔁 OFF</button>
+                  <button class="media-chip" id="btn-media-loop" title="Loop mode">${sgIcon("repeat", 12)} OFF</button>
                   <select class="media-select" id="media-rate" title="Playback speed">
                     <option value="0.5">0.5×</option>
                     <option value="0.75">0.75×</option>
@@ -160,14 +161,16 @@ export class MediaPlayerUI {
           <div class="media-playlist">
             <div class="media-pl-header">
               <span>PLAYLIST</span>
-              <span class="media-pl-count" id="media-pl-count">0 TRACKS</span>
-            </div>
-            <div class="media-pl-tools">
-              <button class="media-pl-tool" id="btn-media-move-up" title="Move up" disabled>▲</button>
-              <button class="media-pl-tool" id="btn-media-move-down" title="Move down" disabled>▼</button>
+              <div class="media-pl-header-right">
+                <span class="media-pl-count" id="media-pl-count">0 TRACKS</span>
+                <div class="media-pl-tools">
+                  <button class="media-pl-tool" id="btn-media-move-up" aria-label="Move track up" title="Move up" disabled>${sgIcon("chevronUp", 12)}</button>
+                  <button class="media-pl-tool" id="btn-media-move-down" aria-label="Move track down" title="Move down" disabled>${sgIcon("chevronDown", 12)}</button>
+                </div>
+              </div>
             </div>
             <div class="media-pl-search-wrap">
-              <input type="text" class="media-pl-search" id="media-pl-search" placeholder="Search tracks..." />
+              <input type="search" class="media-pl-search" id="media-pl-search" placeholder="Search tracks..." />
             </div>
             <div class="media-pl-list" id="media-pl-list"></div>
           </div>

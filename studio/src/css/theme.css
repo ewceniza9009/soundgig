@@ -105,9 +105,26 @@
 
   /* Touch Target Standard (Minimum 44px on mobile) */
   --touch-target-min: 44px;
+
+  /* B4 Stage HUD Design Tokens (Dark Studio Mode) */
+  --hud-gap: 8px;
+  --hud-gap-compact: 5px;
+  --panel-gap: 6px;
+  --control-radius: var(--radius-sm);
+  --focus-ring-width: 2px;
+  --focus-ring-color: #ff8a65;
+  --stage-amber: #fbbf24;
+  --stage-amber-bg: rgba(245, 158, 11, 0.1);
+  --stage-amber-border: rgba(245, 158, 11, 0.45);
+  --danger-red: #f87171;
+  --danger-red-bg: rgba(239, 68, 68, 0.12);
+  --danger-red-border: rgba(239, 68, 68, 0.45);
+  --selected-bg: rgba(56, 189, 248, 0.18);
+  --selected-border: rgba(56, 189, 248, 0.65);
+  --selected-text: #f8fafc;
 }
 
-/* Light theme override */
+/* Light theme override (Sunlight Light Mode — WCAG AA >= 4.5:1 text, >= 3:1 controls) */
 [data-theme="light"] {
   color-scheme: light;
   --bg-deep: #e8eaed;
@@ -115,15 +132,25 @@
   --bg-surface-elevated: #ffffff;
   --bg-card: #ffffff;
   --bg-card-hover: #f0f0f0;
-  --text-primary: #1a1a2e;
-  --text-secondary: #555570;
-  --text-muted: #8888a0;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #525a6e;
   --text-inverse: #f3f4f6;
-  --border-subtle: rgba(0, 0, 0, 0.08);
-  --border-medium: rgba(0, 0, 0, 0.15);
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --border-medium: rgba(15, 23, 42, 0.22);
   --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.08);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.12);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.18);
+  --focus-ring-color: #c2410c;
+  --stage-amber: #92400e;
+  --stage-amber-bg: rgba(217, 119, 6, 0.1);
+  --stage-amber-border: rgba(180, 83, 9, 0.55);
+  --danger-red: #b91c1c;
+  --danger-red-bg: rgba(220, 38, 38, 0.1);
+  --danger-red-border: rgba(185, 28, 28, 0.55);
+  --selected-bg: rgba(2, 132, 199, 0.14);
+  --selected-border: #0284c7;
+  --selected-text: #0f172a;
 }
 
 /* Base reset & box-sizing */
@@ -144,6 +171,7 @@ code#hw-fingerprint-val,
 #license-key-input,
 .activation-msg,
 input[type="text"],
+input[type="search"],
 input[type="email"],
 input[type="password"],
 textarea {
@@ -413,9 +441,13 @@ button:focus {
   outline: none;
 }
 
-button:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(255, 118, 77, 0.4);
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #ff8a65);
+  outline-offset: 2px;
 }
 
 button:active {

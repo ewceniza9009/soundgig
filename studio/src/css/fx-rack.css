@@ -228,11 +228,13 @@
   flex-shrink: 0;
 }
 
-/* Responsive Studio FX Rack Grid */
+/* Responsive Studio FX Rack Grid (B4 Hardware Rack Polish) */
 .devices-scroll-bay {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  align-content: start;
+  align-items: start;
+  gap: 8px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -241,7 +243,7 @@
   -webkit-overflow-scrolling: touch;
   width: 100%;
   box-sizing: border-box;
-  padding-right: 2px;
+  padding: 2px 2px 8px 0;
 }
 
 .devices-scroll-bay::-webkit-scrollbar {
@@ -274,31 +276,41 @@
 .ableton-device-box {
   display: flex;
   flex-direction: column;
-  background: rgba(18, 22, 31, 0.95);
+  background: linear-gradient(180deg, #161b26 0%, #0e1119 100%);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: var(--radius-sm);
+  border-top: 2px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-md, 7px);
   min-width: 0;
-  min-height: 75px;
   width: 100%;
   overflow: hidden;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  opacity: 0.76;
+  transition: opacity 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   contain: layout paint;
 }
 
 .ableton-device-box:hover {
-  border-color: rgba(255, 255, 255, 0.18);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  opacity: 1;
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+.ableton-device-box:has(.dev-power-btn.active) {
+  opacity: 1;
+  background: linear-gradient(180deg, #1b2231 0%, #10141e 100%);
+  border-color: rgba(255, 118, 77, 0.38);
+  border-top-color: var(--accent-amber, #ff764d);
+  box-shadow: 0 4px 16px rgba(255, 118, 77, 0.14), inset 0 1px 0 rgba(255, 118, 77, 0.18);
 }
 
 .device-bar {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: linear-gradient(180deg, #1c212e 0%, #131722 100%);
-  padding: 3px 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  min-height: 24px;
+  background: linear-gradient(180deg, #1e2433 0%, #141824 100%);
+  padding: 5px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  min-height: 28px;
   box-sizing: border-box;
 }
 

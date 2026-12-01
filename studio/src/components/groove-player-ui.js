@@ -18,17 +18,18 @@ import {
 } from "../audio/synthesizer-you-samples.js";
 import { MULTISAMPLE_BANKS } from "../audio/multisample-manifest.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
+import { sgIcon } from "../utils/icons.js";
 
 export const SFX_CATEGORIES = [
-  { id: "sax", icon: "🎷", label: "GENUINE SAX" },
-  { id: "synthesizer_you", icon: "🏄", label: "SYNTH YOU FX" },
-  { id: "crowd", icon: "👏", label: "CONCERT CROWD" },
-  { id: "vox", icon: "🗣️", label: "HUMAN VOX" },
-  { id: "nature", icon: "🌿", label: "NATURE SOUNDS" },
-  { id: "percussion", icon: "🥁", label: "PERCUSSIONS" },
-  { id: "drums", icon: "🪘", label: "DRUM KITS" },
-  { id: "dj", icon: "🎧", label: "DJ & CINEMATIC" },
-  { id: "weird", icon: "🛸", label: "WEIRD SCI-FI" },
+  { id: "sax", icon: "wind", label: "GENUINE SAX" },
+  { id: "synthesizer_you", icon: "synth", label: "SYNTH YOU FX" },
+  { id: "crowd", icon: "users", label: "CONCERT CROWD" },
+  { id: "vox", icon: "mic", label: "HUMAN VOX" },
+  { id: "nature", icon: "leaf", label: "NATURE SOUNDS" },
+  { id: "percussion", icon: "drum", label: "PERCUSSIONS" },
+  { id: "drums", icon: "disc", label: "DRUM KITS" },
+  { id: "dj", icon: "headphones", label: "DJ & CINEMATIC" },
+  { id: "weird", icon: "radio", label: "WEIRD SCI-FI" },
 ];
 
 export const DRUM_KITS = [
@@ -88,21 +89,28 @@ const LONG_TOGGLE_SFX_MS = {
   animal_fx_impact_1: 7300,
 };
 
+// Ergonomic 4x4 MPC / Push Finger-Drumming Layout (Main Beat on Bottom Row, Toms Mid, Cymbals Top)
 const GM_DRUM_PADS = [
-  { key: 36, name: "Kick", short: "KICK", group: "kick", icon: "🥁", tag: "BASS" },
-  { key: 38, name: "Snare", short: "SNARE", group: "snare", icon: "💥", tag: "BACKBEAT" },
-  { key: 37, name: "Rim Shot", short: "RIM", group: "snare", icon: "🪵", tag: "SIDE STICK" },
-  { key: 39, name: "Hand Clap", short: "CLAP", group: "snare", icon: "👏", tag: "CLAP" },
-  { key: 42, name: "Closed Hat", short: "CL HAT", group: "hat", icon: "🥢", tag: "TIGHT" },
-  { key: 44, name: "Pedal Hat", short: "PD HAT", group: "hat", icon: "🦶", tag: "FOOT" },
-  { key: 46, name: "Open Hat", short: "OP HAT", group: "hat", icon: "✨", tag: "OPEN" },
-  { key: 56, name: "Cowbell", short: "COWBELL", group: "perc", icon: "🔔", tag: "PERC" },
-  { key: 50, name: "High Tom", short: "HI TOM", group: "tom", icon: "🪘", tag: "TOM 1" },
-  { key: 48, name: "Hi-Mid Tom", short: "MID HI", group: "tom", icon: "🪘", tag: "TOM 2" },
-  { key: 47, name: "Mid Tom", short: "MID TOM", group: "tom", icon: "🪘", tag: "TOM 3" },
-  { key: 45, name: "Low Tom", short: "FLR TOM", group: "tom", icon: "🪘", tag: "FLOOR" },
-  { key: 49, name: "Crash", short: "CRASH", group: "cymbal", icon: "⚡", tag: "CYMBAL" },
-  { key: 51, name: "Ride", short: "RIDE", group: "cymbal", icon: "🌟", tag: "BELL/BOW" },
+  // Row 1 (Top — Cymbals & Accents)
+  { key: 49, name: "Crash 1", short: "CRASH", group: "cymbal", icon: "zap", tag: "CYMBAL" },
+  { key: 51, name: "Ride", short: "RIDE", group: "cymbal", icon: "disc", tag: "BOW" },
+  { key: 53, name: "Ride Bell", short: "BELL", group: "cymbal", icon: "bell", tag: "PING" },
+  { key: 55, name: "Splash", short: "SPLASH", group: "cymbal", icon: "spark", tag: "ACCENT" },
+  // Row 2 (Toms — Natural Left-to-Right Fill)
+  { key: 50, name: "High Tom", short: "HI TOM", group: "tom", icon: "drum", tag: "TOM 1" },
+  { key: 48, name: "Hi-Mid Tom", short: "MID HI", group: "tom", icon: "drum", tag: "TOM 2" },
+  { key: 47, name: "Mid Tom", short: "MID TOM", group: "tom", icon: "drum", tag: "TOM 3" },
+  { key: 45, name: "Floor Tom", short: "FLR TOM", group: "tom", icon: "drum", tag: "FLOOR" },
+  // Row 3 (Secondary Snare & Percussion)
+  { key: 37, name: "Rim Shot", short: "RIM", group: "snare", icon: "disc", tag: "SIDE STICK" },
+  { key: 39, name: "Hand Clap", short: "CLAP", group: "snare", icon: "spark", tag: "CLAP" },
+  { key: 54, name: "Tambourine", short: "TAMB", group: "perc", icon: "spark", tag: "PERC" },
+  { key: 56, name: "Cowbell", short: "COWBELL", group: "perc", icon: "bell", tag: "PERC" },
+  // Row 4 (Bottom — Main Beat Closest to Hands on Table)
+  { key: 36, name: "Kick", short: "KICK", group: "kick", icon: "drum", tag: "BASS" },
+  { key: 38, name: "Snare", short: "SNARE", group: "snare", icon: "zap", tag: "BACKBEAT" },
+  { key: 42, name: "Closed Hat", short: "CL HAT", group: "hat", icon: "disc", tag: "TIGHT" },
+  { key: 46, name: "Open Hat", short: "OP HAT", group: "hat", icon: "spark", tag: "OPEN" },
 ];
 
 const PERC_FAMILIES = {
@@ -373,7 +381,7 @@ export class GroovePlayerUI {
           <!-- Right Column: SFX & Soundboard Studio -->
           <div class="sfx-soundboard-panel">
             <div class="panel-subhead">
-              <span>⚡ LIVE SOUND EFFECTS & VOX PADS</span>
+              <span>${sgIcon("zap", 12)} LIVE SOUND EFFECTS & VOX PADS</span>
               <span class="panel-hint">Instant low-latency trigger pads</span>
               <button class="sfx-cancel-btn" id="btn-sfx-cancel" title="Stop all running sound effects & long samples">⏹ CANCEL FX</button>
             </div>
@@ -384,7 +392,7 @@ export class GroovePlayerUI {
                 ${SFX_CATEGORIES.map(
                   (cat) => `
                   <button class="sfx-cat-btn ${this.activeSfxCategory === cat.id ? "active" : ""}" data-sfx-cat="${cat.id}">
-                    ${cat.icon} ${cat.label}
+                    ${sgIcon(cat.icon, 12)} ${cat.label}
                   </button>
                 `,
                 ).join("")}
@@ -457,7 +465,7 @@ export class GroovePlayerUI {
         <span class="drum-pad-midi">M${escapeHtml(pad.key)}</span>
       </div>
       <div class="drum-pad-center">
-        <span class="drum-pad-icon" aria-hidden="true">${escapeHtml(pad.icon)}</span>
+        <span class="drum-pad-icon" aria-hidden="true">${sgIcon(pad.icon, 16)}</span>
         <div class="drum-pad-title">${escapeHtml(pad.name)}</div>
       </div>
       <div class="drum-pad-foot">${escapeHtml(activeKitLabel)}</div>
@@ -473,7 +481,7 @@ export class GroovePlayerUI {
         if (pad.id) {
           return `
     <div class="sfx-pad-card" data-sfx-id="${escapeAttr(pad.id)}">
-      <span class="sfx-pad-icon">🥁</span>
+      <span class="sfx-pad-icon" aria-hidden="true">${sgIcon("drum", 16)}</span>
       <div class="sfx-pad-info">
         <div class="sfx-pad-name">${escapeHtml(pad.name)}</div>
         <div class="sfx-pad-desc">Electronic &amp; 808 percussion</div>
@@ -487,7 +495,7 @@ export class GroovePlayerUI {
         const percId = `perc_${inst}_${pad.key}`;
         return `
     <div class="sfx-pad-card" data-sfx-id="${escapeAttr(percId)}">
-      <span class="sfx-pad-icon">🥁</span>
+      <span class="sfx-pad-icon" aria-hidden="true">${sgIcon("drum", 16)}</span>
       <div class="sfx-pad-info">
         <div class="sfx-pad-name">${escapeHtml(pad.name)}</div>
         <div class="sfx-pad-desc">${hasSample ? "Percussion sample" : "Acoustic GM percussion"}</div>
@@ -962,9 +970,9 @@ export class GroovePlayerUI {
       .map(
         (pad) => `
       <div class="sfx-pad-card" data-sfx-id="${escapeAttr(pad.id)}">
-        <span class="sfx-pad-icon">${escapeHtml(pad.icon)}</span>
+        <span class="sfx-pad-icon" aria-hidden="true">${sgIcon(SFX_CATEGORIES.find(c => c.id === this.activeSfxCategory)?.icon || "spark", 15)}</span>
         <div class="sfx-pad-info">
-          <div class="sfx-pad-name">${escapeHtml(pad.name)}</div>
+          <div class="sfx-pad-name">${escapeHtml(String(pad.name || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]\uFE0F?\s*/gu, ""))}</div>
           <div class="sfx-pad-desc">${escapeHtml(pad.desc)}</div>
         </div>
         <button class="sfx-trigger-btn" data-sfx-id="${escapeAttr(pad.id)}">

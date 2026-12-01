@@ -9,19 +9,20 @@
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { audioCore as _audioCore } from "../audio/audio-core.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
+import { sgIcon } from "../utils/icons.js";
 
 export const CHORD_GENRES = [
-  { id: "basic_chords", name: "BASIC CHORDS (LEARN)", icon: "🌱" },
-  { id: "worship_ballad", name: "WORSHIP & BALLAD", icon: "🕊️" },
-  { id: "neo_soul", name: "NEO-SOUL", icon: "✨" },
-  { id: "gospel_praise", name: "GOSPEL PRAISE", icon: "🙌" },
-  { id: "rnb_90s", name: "90s R&B & SOUL", icon: "🎙️" },
-  { id: "jazz_fusion", name: "JAZZ FUSION", icon: "🎷" },
-  { id: "pop_anthems", name: "POP & ANTHEMS", icon: "⚡" },
-  { id: "city_pop", name: "CITY POP", icon: "🌃" },
-  { id: "lofi_chill", name: "LO-FI CHILL", icon: "☕" },
-  { id: "latin_bossa", name: "LATIN BOSSA", icon: "🌴" },
-  { id: "synthwave_retro", name: "80s SYNTHWAVE", icon: "🌌" },
+  { id: "basic_chords", name: "BASIC CHORDS (LEARN)", icon: "piano" },
+  { id: "worship_ballad", name: "WORSHIP & BALLAD", icon: "spark" },
+  { id: "neo_soul", name: "NEO-SOUL", icon: "layers" },
+  { id: "gospel_praise", name: "GOSPEL PRAISE", icon: "music" },
+  { id: "rnb_90s", name: "90s R&B & SOUL", icon: "mic" },
+  { id: "jazz_fusion", name: "JAZZ FUSION", icon: "wind" },
+  { id: "pop_anthems", name: "POP & ANTHEMS", icon: "zap" },
+  { id: "city_pop", name: "CITY POP", icon: "disc" },
+  { id: "lofi_chill", name: "LO-FI CHILL", icon: "headphones" },
+  { id: "latin_bossa", name: "LATIN BOSSA", icon: "leaf" },
+  { id: "synthwave_retro", name: "80s SYNTHWAVE", icon: "synth" },
 ];
 
 export const CHORD_BANKS = {
@@ -235,7 +236,7 @@ export class ChordPadsUI {
             ${CHORD_GENRES.map(
               g => `
               <button class="bank-btn ${this.activeBank === g.id ? "active" : ""}" data-bank="${escapeAttr(g.id)}">
-                ${escapeHtml(g.icon)} ${escapeHtml(g.name)}
+                ${sgIcon(g.icon, 11)} ${escapeHtml(g.name)}
               </button>
             `
             ).join("")}

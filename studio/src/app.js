@@ -215,13 +215,15 @@ class MidiKeyEliteApp {
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
           if (saved && typeof saved.top === "number" && typeof saved.right === "number") {
-            // If previous session had it docked right over the Combi clear button, reset to header
-            if (saved.top >= 40 && saved.top <= 65 && saved.right <= 35) {
-              pill.style.top = "6px";
-              pill.style.right = "52px";
+            // Reset stale saved positions that collided with the top HUD or Stage Tools drawer
+            if (saved.top < 96) {
+              pill.style.top = "";
+              pill.style.bottom = "6px";
+              pill.style.right = "8px";
             } else {
-              const safeTop = Math.max(6, Math.min(window.innerHeight - 36, saved.top));
+              const safeTop = Math.max(96, Math.min(window.innerHeight - 36, saved.top));
               const safeRight = Math.max(8, Math.min(window.innerWidth - 100, saved.right));
+              pill.style.bottom = "auto";
               pill.style.top = safeTop + "px";
               pill.style.right = safeRight + "px";
             }
@@ -235,8 +237,12 @@ class MidiKeyEliteApp {
           if (e.button && e.button !== 0) return;
           dragStartX = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
           dragStartY = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
-          startTop = parseInt(pill.style.top || "6", 10);
-          startRight = parseInt(pill.style.right || "52", 10);
+          startTop = Math.round(pill.getBoundingClientRect().top);
+          startRight = Math.max(
+            8,
+            Math.round(window.innerWidth - pill.getBoundingClientRect().right),
+          );
+          pill.style.bottom = "auto";
           didDrag = false;
           pill.classList.add("dragging");
           document.addEventListener("pointermove", onPointerMove);

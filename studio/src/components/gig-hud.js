@@ -41,6 +41,7 @@ import {
   toggleClassIfChanged,
   announceStatus,
 } from "../utils/keyboard-note-helper.js";
+import { sgIcon, setSvgIconIfChanged } from "../utils/icons.js";
 import { ShortcutsModal } from "./shortcuts-modal.js";
 
 export class GigHudUI {
@@ -121,7 +122,7 @@ export class GigHudUI {
       if (loading) {
         const nextText = `⏳ Loading ${presetName || "preset"}…`;
         setTextIfChanged(liveText, this._lastState, "liveText", nextText);
-        setTextIfChanged(liveIcon, this._lastState, "liveIcon", "⏳");
+        setSvgIconIfChanged(liveIcon, this._lastState, "liveIcon", "loader", 13);
       } else {
         this.syncSoundDisplay();
         this.updateMemoryLogger();
@@ -187,266 +188,266 @@ export class GigHudUI {
   getPerformancePresetGroups() {
     return [
       {
-        label: "★ SIGNATURE 4-TIMBRE COMBIS",
+        label: "SIGNATURE 4-TIMBRE COMBIS",
         items: [
           {
             id: "combi:neo_soul_chill",
-            name: "★ Neo-Soul Chill (Studio Rhodes + Universe Pad + Nylon + Sub)",
+            name: "Neo-Soul Chill (Studio Rhodes + Universe Pad + Nylon + Sub)",
             type: "combi",
             combiId: "neo_soul_chill",
           },
           {
             id: "combi:lofi_study_beats",
-            name: "★ Lo-Fi Study Beats (Felt Upright Piano + Vibraphone + Upright Bass)",
+            name: "Lo-Fi Study Beats (Felt Upright Piano + Vibraphone + Upright Bass)",
             type: "combi",
             combiId: "lofi_study_beats",
           },
           {
             id: "combi:lofi_vinyl_ep",
-            name: "★ Lo-Fi Vintage Tape Rhodes (Vintage EP + Kalimba + Wow & Flutter)",
+            name: "Lo-Fi Vintage Tape Rhodes (Vintage EP + Kalimba + Wow & Flutter)",
             type: "combi",
             combiId: "lofi_vinyl_ep",
           },
           {
             id: "combi:bossa_nova_sunset",
-            name: "★ Bossa Nova Sunset (Nylon Guitar + Grand + Vibraphone)",
+            name: "Bossa Nova Sunset (Nylon Guitar + Grand + Vibraphone)",
             type: "combi",
             combiId: "bossa_nova_sunset",
           },
           {
             id: "combi:acid_jazz_groove",
-            name: "★ Acid Jazz Groove (Rhodes + B3 Rotary + Slap Bass)",
+            name: "Acid Jazz Groove (Rhodes + B3 Rotary + Slap Bass)",
             type: "combi",
             combiId: "acid_jazz_afterhours",
           },
           {
             id: "combi:blue_note_trio",
-            name: "★ Blue Note Trio (Upright + Nylon + Upright Bass)",
+            name: "Blue Note Trio (Upright + Nylon + Upright Bass)",
             type: "combi",
             combiId: "bebop_quartet",
           },
           {
             id: "combi:reggae_bubble",
-            name: "★ Kingston Bubble & Reggae Skank (B3 + Piano + Guitar)",
+            name: "Kingston Bubble & Reggae Skank (B3 + Piano + Guitar)",
             type: "combi",
             combiId: "reggae_bubble",
           },
           {
             id: "combi:shimmer_worship_celestial",
-            name: "★ Celestial Shimmer & Grand (Octave Reverb)",
+            name: "Celestial Shimmer & Grand (Octave Reverb)",
             type: "combi",
             combiId: "shimmer_worship_celestial",
           },
           {
             id: "combi:talkbox_funk_master",
-            name: "★ Roger Troutman Talkbox Lead (Zapp & Roger)",
+            name: "Roger Troutman Talkbox Lead (Zapp & Roger)",
             type: "combi",
             combiId: "talkbox_funk_master",
           },
           {
             id: "combi:ballad_master",
-            name: "★ Concert Grand & Triton Strings",
+            name: "Concert Grand & Triton Strings",
             type: "combi",
             combiId: "ballad_master",
           },
           {
             id: "combi:tokyo_city_pop",
-            name: "★ Tokyo City Pop (FM + Strat + Sax)",
+            name: "Tokyo City Pop (FM + Strat + Sax)",
             type: "combi",
             combiId: "tokyo_city_pop",
           },
           {
             id: "combi:chicago_blues_rock",
-            name: "★ Chicago Blues (Strat + B3 + Bass)",
+            name: "Chicago Blues (Strat + B3 + Bass)",
             type: "combi",
             combiId: "chicago_blues_rock",
           },
           {
             id: "combi:sunday_pipe_praise",
-            name: "★ Sunday Pipe Praise (Organ + Choir)",
+            name: "Sunday Pipe Praise (Organ + Choir)",
             type: "combi",
             combiId: "sunday_pipe_praise",
           },
           {
             id: "combi:gospel_praise",
-            name: "★ Gospel Praise (Grand + B3 + Strings)",
+            name: "Gospel Praise (Grand + B3 + Strings)",
             type: "combi",
             combiId: "gospel_praise",
           },
           {
             id: "combi:neo_classical_ambient",
-            name: "★ Neo-Classical (Grand + Nylon + Strings)",
+            name: "Neo-Classical (Grand + Nylon + Strings)",
             type: "combi",
             combiId: "neo_classical_ambient",
           },
           {
             id: "combi:synthesizer_you",
-            name: "★ Synthesizer You (Neo-Soul Rhodes Bed)",
+            name: "Synthesizer You (Neo-Soul Rhodes Bed)",
             type: "combi",
             combiId: "synthesizer_you",
           },
           {
             id: "combi:animal_festival_stack",
-            name: "★ Stadium EDM Anthems (Festival Pluck + Saw Lead + Sub)",
+            name: "Stadium EDM Anthems (Festival Pluck + Saw Lead + Sub)",
             type: "combi",
             combiId: "animal_festival_stack",
           },
           {
             id: "combi:bloom_future_bass_stack",
-            name: "★ Modern Future Pop (Vocal Lead + Lush Saw + Warm Pad + Reese)",
+            name: "Modern Future Pop (Vocal Lead + Lush Saw + Warm Pad + Reese)",
             type: "combi",
             combiId: "bloom_future_bass_stack",
           },
         ],
       },
       {
-        label: "⚡ STADIUM EDM & DANCE LEADS",
+        label: "STADIUM EDM & DANCE LEADS",
         items: [
           {
             id: "combi:animal_festival_stack",
-            name: "⚡ Stadium Festival Anthem Stack",
+            name: "Stadium Festival Anthem Stack",
             type: "combi",
             combiId: "animal_festival_stack",
           },
           {
             id: "inst:animal_drop_pluck_1",
-            name: "⚡ Stadium Drop Pluck 1",
+            name: "Stadium Drop Pluck 1",
             type: "inst",
             instId: "animal_drop_pluck_1",
           },
           {
             id: "inst:animal_garrix_pluck",
-            name: "⚡ Martin Garrix Festival Pluck",
+            name: "Martin Garrix Festival Pluck",
             type: "inst",
             instId: "animal_garrix_pluck",
           },
           {
             id: "inst:animal_festival_lead_1",
-            name: "⚡ Stadium Festival Lead 1",
+            name: "Stadium Festival Lead 1",
             type: "inst",
             instId: "animal_festival_lead_1",
           },
           {
             id: "inst:animal_dutch_pluck",
-            name: "⚡ Dutch Festival Drop Pluck",
+            name: "Dutch Festival Drop Pluck",
             type: "inst",
             instId: "animal_dutch_pluck",
           },
           {
             id: "inst:animal_screamer_lead",
-            name: "⚡ Screamer Synth Lead",
+            name: "Screamer Synth Lead",
             type: "inst",
             instId: "animal_screamer_lead",
           },
           {
             id: "inst:animal_punch_bass_1",
-            name: "⚡ Punchy Club Synth Bass",
+            name: "Punchy Club Synth Bass",
             type: "inst",
             instId: "animal_punch_bass_1",
           },
           {
             id: "inst:animal_sub_drop_bass_1",
-            name: "⚡ Deep Sub Drop Bass",
+            name: "Deep Sub Drop Bass",
             type: "inst",
             instId: "animal_sub_drop_bass_1",
           },
           {
             id: "inst:animal_rave_stab",
-            name: "⚡ Rave Drop Brass Stab",
+            name: "Rave Drop Brass Stab",
             type: "inst",
             instId: "animal_rave_stab",
           },
         ],
       },
       {
-        label: "✨ MODERN FUTURE BASS & POP SYNTHS",
+        label: "MODERN FUTURE BASS & POP SYNTHS",
         items: [
           {
             id: "combi:bloom_future_bass_stack",
-            name: "✨ Modern Future Bass Anthem Stack",
+            name: "Modern Future Bass Anthem Stack",
             type: "combi",
             combiId: "bloom_future_bass_stack",
           },
           {
             id: "inst:bloom_closer_lead",
-            name: "✨ Future Pop Lead - Closer Style",
+            name: "Future Pop Lead - Closer Style",
             type: "inst",
             instId: "bloom_closer_lead",
           },
           {
             id: "inst:bloom_roses_lead",
-            name: "✨ Future Pop Lead - Roses Style",
+            name: "Future Pop Lead - Roses Style",
             type: "inst",
             instId: "bloom_roses_lead",
           },
           {
             id: "inst:bloom_inside_out_lead",
-            name: "✨ Wide Stereo Saw Lead",
+            name: "Wide Stereo Saw Lead",
             type: "inst",
             instId: "bloom_inside_out_lead",
           },
           {
             id: "inst:bloom_let_you_go_lead",
-            name: "✨ Glide Saw Lead",
+            name: "Glide Saw Lead",
             type: "inst",
             instId: "bloom_let_you_go_lead",
           },
           {
             id: "inst:bloom_wise_lead",
-            name: "✨ Analog Punch Lead",
+            name: "Analog Punch Lead",
             type: "inst",
             instId: "bloom_wise_lead",
           },
           {
             id: "inst:bloom_paris_pad",
-            name: "✨ Lush Ambient Pad - Paris",
+            name: "Lush Ambient Pad - Paris",
             type: "inst",
             instId: "bloom_paris_pad",
           },
           {
             id: "inst:bloom_knowledge_pad",
-            name: "✨ Dream Atmosphere Pad",
+            name: "Dream Atmosphere Pad",
             type: "inst",
             instId: "bloom_knowledge_pad",
           },
           {
             id: "inst:bloom_outside_in_pad",
-            name: "✨ Ambient Air Swell Pad",
+            name: "Ambient Air Swell Pad",
             type: "inst",
             instId: "bloom_outside_in_pad",
           },
           {
             id: "inst:bloom_all_we_know_pluck",
-            name: "✨ Flume Style Wave Pluck",
+            name: "Flume Style Wave Pluck",
             type: "inst",
             instId: "bloom_all_we_know_pluck",
           },
           {
             id: "inst:bloom_breakdown_bass",
-            name: "✨ Heavy Reese Breakdown Bass",
+            name: "Heavy Reese Breakdown Bass",
             type: "inst",
             instId: "bloom_breakdown_bass",
           },
           {
             id: "inst:bloom_crushed_sub",
-            name: "✨ Crushed Sub 808 Bass",
+            name: "Crushed Sub 808 Bass",
             type: "inst",
             instId: "bloom_crushed_sub",
           },
           {
             id: "inst:bloom_so_far_pad",
-            name: "✨ Warm Analog Pad - So Far",
+            name: "Warm Analog Pad - So Far",
             type: "inst",
             instId: "bloom_so_far_pad",
           },
         ],
       },
       {
-        label: "✂️ KEYBOARD SPLIT PRESETS",
+        label: "KEYBOARD SPLIT PRESETS",
         items: [
           {
             id: "split:dub_roots",
-            name: "✂️ Split: Roots Dub Sub / Bubble Organ (G3)",
+            name: "Split: Roots Dub Sub / Bubble Organ (G3)",
             type: "split",
             splitPoint: 55,
             lower: {
@@ -466,7 +467,7 @@ export class GigHudUI {
           },
           {
             id: "split:moog_ep",
-            name: "✂️ Split: Moog Bass / Suitcase EP (C4)",
+            name: "Split: Moog Bass / Suitcase EP (C4)",
             type: "split",
             splitPoint: 60,
             lower: {
@@ -486,7 +487,7 @@ export class GigHudUI {
           },
           {
             id: "split:slap_brass",
-            name: "✂️ Split: 90s Slap Bass / Fat Brass (A3)",
+            name: "Split: 90s Slap Bass / Fat Brass (A3)",
             type: "split",
             splitPoint: 57,
             lower: {
@@ -506,7 +507,7 @@ export class GigHudUI {
           },
           {
             id: "split:upright_piano",
-            name: "✂️ Split: Upright Bass / Concert Grand (C4)",
+            name: "Split: Upright Bass / Concert Grand (C4)",
             type: "split",
             splitPoint: 60,
             lower: {
@@ -526,7 +527,7 @@ export class GigHudUI {
           },
           {
             id: "split:synth_sync",
-            name: "✂️ Split: Sub Bass / Brian's Sync Lead (C4)",
+            name: "Split: Sub Bass / Brian's Sync Lead (C4)",
             type: "split",
             splitPoint: 60,
             lower: {
@@ -547,130 +548,130 @@ export class GigHudUI {
         ],
       },
       {
-        label: "🚨 REGGAE, DUB & STAGE SOUND EFFECTS",
+        label: "REGGAE, DUB & STAGE SOUND EFFECTS",
         items: [
           {
             id: "inst:dub_siren",
-            name: "🚨 Jamaican Dub Siren (Tape Echo Feedback)",
+            name: "Jamaican Dub Siren (Tape Echo Feedback)",
             type: "inst",
             instId: "dub_siren",
           },
           {
             id: "inst:spring_splash",
-            name: "💥 Vintage Spring Reverb Splash (Dub Crash)",
+            name: "Vintage Spring Reverb Splash (Dub Crash)",
             type: "inst",
             instId: "spring_splash",
           },
           {
             id: "inst:laser_zap",
-            name: "⚡ Sound System Laser Zap",
+            name: "Sound System Laser Zap",
             type: "inst",
             instId: "laser_zap",
           },
           {
             id: "inst:dub_horn",
-            name: "🎺 Dancehall Stage Airhorn Blast",
+            name: "Dancehall Stage Airhorn Blast",
             type: "inst",
             instId: "dub_horn",
           },
           {
             id: "inst:sub_boom",
-            name: "💣 Heavy 808 Sub-Boom / Bass Drop",
+            name: "Heavy 808 Sub-Boom / Bass Drop",
             type: "inst",
             instId: "sub_boom",
           },
           {
             id: "inst:noise_riser",
-            name: "🌊 White Noise Sweep & Transition Riser",
+            name: "White Noise Sweep & Transition Riser",
             type: "inst",
             instId: "noise_riser",
           },
         ],
       },
       {
-        label: "🎷 STAGE SOLO RIGS & FAMOUS SOUNDS",
+        label: "STAGE SOLO RIGS & FAMOUS SOUNDS",
         items: [
           {
             id: "inst:violin",
-            name: "🎻 Solo Violin (Expressive Acoustic)",
+            name: "Solo Violin (Expressive Acoustic)",
             type: "inst",
             instId: "violin",
           },
           {
             id: "inst:cello",
-            name: "🎻 Warm Cello (Solo Acoustic)",
+            name: "Warm Cello (Solo Acoustic)",
             type: "inst",
             instId: "cello",
           },
           {
             id: "inst:sax_genuine_solo",
-            name: "🎷 Solo Alto Sax (Expressive Breath & Vibrato)",
+            name: "Solo Alto Sax (Expressive Breath & Vibrato)",
             type: "inst",
             instId: "sax_genuine_solo",
           },
           {
             id: "inst:sax_sensual",
-            name: "🎷 Sensual 80s Breathy Sax",
+            name: "Sensual 80s Breathy Sax",
             type: "inst",
             instId: "sax_sensual",
           },
           {
             id: "inst:sax_blues_growl",
-            name: "🎷 Dirty Blues Sax Growl",
+            name: "Dirty Blues Sax Growl",
             type: "inst",
             instId: "sax_blues_growl",
           },
           {
             id: "va:A045",
-            name: "🎤 Roger Troutman Zapp Talkbox Lead (Solo)",
+            name: "Roger Troutman Zapp Talkbox Lead (Solo)",
             type: "va",
             progId: "A045",
           },
           {
             id: "va:A017",
-            name: "⚡ Brian's Sync Lead (Triton VA)",
+            name: "Brian's Sync Lead (Triton VA)",
             type: "va",
             progId: "A017",
           },
           {
             id: "va:A010",
-            name: "⚡ Smooth Sine Lead (Triton VA)",
+            name: "Smooth Sine Lead (Triton VA)",
             type: "va",
             progId: "A010",
           },
           {
             id: "inst:abletunes_upright",
-            name: "🎹 Abletunes Studio Upright Piano",
+            name: "Abletunes Studio Upright Piano",
             type: "inst",
             instId: "abletunes_upright",
           },
           {
             id: "inst:abletunes_fm_piano",
-            name: "🎹 Abletunes Studio FM DX7 Piano",
+            name: "Abletunes Studio FM DX7 Piano",
             type: "inst",
             instId: "abletunes_fm_piano",
           },
           {
             id: "inst:m1_organ_2",
-            name: "🎹 Korg M1 House Organ 2",
+            name: "Korg M1 House Organ 2",
             type: "inst",
             instId: "m1_organ_2",
           },
           {
             id: "inst:m1_universe",
-            name: "🌌 Korg M1 Universe Celestial Pad",
+            name: "Korg M1 Universe Celestial Pad",
             type: "inst",
             instId: "m1_universe",
           },
           {
             id: "inst:m1_ooh_ahh",
-            name: "🎙️ Korg M1 03 Ooh-Ahh Formant Choir",
+            name: "Korg M1 03 Ooh-Ahh Formant Choir",
             type: "inst",
             instId: "m1_ooh_ahh",
           },
           {
             id: "inst:church_organ",
-            name: "⛪ Cathedral Pipe Organ",
+            name: "Cathedral Pipe Organ",
             type: "inst",
             instId: "church_organ",
           },
@@ -748,28 +749,24 @@ export class GigHudUI {
   }
 
   getSoundIcon() {
-    if (multiLayerEngine.isSplitMode) return "✂️";
+    if (multiLayerEngine.isSplitMode) return "split";
     if (
       multiLayerEngine.isDualLayerActive &&
       multiLayerEngine.layers[1]?.enabled
     ) {
-      return "🎹+🎻";
+      return "layers";
     }
     if (
       multiLayerEngine.activeTritonVaProg?.id === "A045" ||
       multiLayerEngine.activeCombi?.id === "talkbox_funk_master"
     )
-      return "🎤";
-    if (multiLayerEngine.isTritonVaMode) return "⚡";
-    if (multiLayerEngine.isCombiMode) return "★";
+      return "mic";
+    if (multiLayerEngine.isTritonVaMode) return "synth";
+    if (multiLayerEngine.isCombiMode) return "layers";
     const inst = (multiLayerEngine.activeSingleInst || "").toLowerCase();
-    if (inst.includes("sax")) return "🎷";
-    if (inst.includes("organ")) return "⛪";
-    if (inst.includes("guitar")) return "🎸";
-    if (inst.includes("brass") || inst.includes("trumpet")) return "🎺";
-    if (inst.includes("choir") || inst.includes("ooh_ahh")) return "🎙️";
-    if (inst.includes("drum") || inst.includes("808")) return "🥁";
-    return "🎹";
+    if (inst.includes("choir") || inst.includes("ooh_ahh")) return "mic";
+    if (inst.includes("drum") || inst.includes("808")) return "drum";
+    return "piano";
   }
 
   getLayerSoundbanks() {
@@ -894,10 +891,10 @@ export class GigHudUI {
     const isLayerPad = this.isPadSound(activeLayerBank);
     const layerBtnLabel = isLayerActive
       ? isLayerPad
-        ? "🌌 PAD ON"
+        ? "PAD ON"
         : "LAYER ON"
       : isLayerPad
-        ? "🌌 PAD"
+        ? "PAD"
         : "LAYER";
 
     const curBank = registrationManager.currentBank || "A";
@@ -924,7 +921,7 @@ export class GigHudUI {
 
             <!-- Integrated Master Sound Cockpit (Touch-friendly, zero collisions) -->
             <div class="hud-sound-cockpit" id="hud-sound-cockpit" title="Active Sound & Performance Preset Selector">
-              <span class="sound-cockpit-icon" id="hud-live-icon" aria-hidden="true">${escapeHtml(soundIcon)}</span>
+              <span class="sound-cockpit-icon" id="hud-live-icon" aria-hidden="true">${sgIcon(soundIcon, 13)}</span>
               <span class="sound-cockpit-text" id="hud-live-text">${escapeHtml(activeSoundName)}</span>
               <select class="hud-perf-select" id="hud-perf-select" aria-label="Active Sound and Performance Preset" title="Switch Signature Combis, Keyboard Splits & Solo Rigs">
                 ${presetGroups
@@ -945,7 +942,7 @@ export class GigHudUI {
                   )
                   .join("")}
               </select>
-              <span class="sound-cockpit-chevron" aria-hidden="true">▾</span>
+              <span class="sound-cockpit-chevron" aria-hidden="true">${sgIcon("chevronDown", 11)}</span>
             </div>
             <button type="button" class="hud-active-rig-chip ${this.toolsExpanded ? "is-drawer-open" : ""}" id="hud-active-rig-chip" aria-label="${escapeAttr(`${activeRigDescription}. Open Stage Tools`)}" title="${escapeAttr(`${activeRigDescription}. Click to open Stage Tools`)}">
               <span class="hud-active-rig-code">RIG ${escapeHtml(activeRig.bank)}-${escapeHtml(activeRig.slot)}</span>
@@ -957,14 +954,14 @@ export class GigHudUI {
           <div class="hud-section hud-center-group">
             <nav class="ws-tabs-bar" id="hud-workspace-tabs" aria-label="Workspace Views">
               <select class="ws-tabs-dropdown" id="hud-ws-tabs-select" aria-label="Switch Workspace View" title="Switch Workspace View">
-                <option value="triton">🎛️ MAIN</option>
-                <option value="combi">🎚️ STAGE</option>
-                <option value="split">🎹 SPLIT</option>
-                <option value="fx">⚡ FX RACK</option>
-                <option value="chords">🎼 CHORDS</option>
-                <option value="grooves">🥁 GROOVES</option>
-                <option value="demo">🎬 DEMO</option>
-                <option value="player">🎵 PLAYER</option>
+                <option value="triton">MAIN</option>
+                <option value="combi">STAGE</option>
+                <option value="split">SPLIT</option>
+                <option value="fx">FX RACK</option>
+                <option value="chords">CHORDS</option>
+                <option value="grooves">GROOVES</option>
+                <option value="demo">DEMO</option>
+                <option value="player">PLAYER</option>
               </select>
               <div class="ws-tabs-buttons" role="tablist" aria-label="Workspace Tabs">
                 <button class="ws-tab-btn active" data-view="triton" role="tab" aria-selected="true" title="Main Workstation Console">MAIN</button>
@@ -975,7 +972,6 @@ export class GigHudUI {
                 <button class="ws-tab-btn" data-view="grooves" role="tab" aria-selected="false" title="Backing Grooves">GROOVES</button>
                 <button class="ws-tab-btn" data-view="demo" role="tab" aria-selected="false" title="30s Interactive Song Clips">DEMO</button>
                 <button class="ws-tab-btn" data-view="player" role="tab" aria-selected="false" title="Media Player">PLAYER</button>
-                <span class="hud-mem-logger" id="hud-mem-logger" role="button" tabindex="0" aria-label="Memory Usage and Performance Logger" title="Memory Logger: decoded sample RAM vs budget (green = healthy, yellow = warning, red = over budget)">MEM --</span>
               </div>
             </nav>
           </div>
@@ -984,25 +980,25 @@ export class GigHudUI {
           <div class="hud-section hud-right-group">
             <!-- Master Volume Console (Proper studio fader + readout) -->
             <div class="hud-volume-unit" data-midi-param="master_vol" title="Master Volume (Right-click to MIDI Learn)">
-              <span class="hud-vol-icon" aria-hidden="true">🔊</span>
+              <span class="hud-vol-icon" aria-hidden="true">${sgIcon("volume", 13)}</span>
               <input type="range" id="hud-master-vol" min="0" max="100" value="${multiLayerEngine.settings?.masterVolumePct ?? 80}" class="hud-vol-slider" aria-label="Master Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${multiLayerEngine.settings?.masterVolumePct ?? 80}" />
               <span class="hud-vol-readout" id="hud-master-vol-val">${multiLayerEngine.settings?.masterVolumePct ?? 80}%</span>
             </div>
 
             <div class="hud-quick-actions">
               <button type="button" class="hud-btn panic-btn hud-panic-fallback" id="hud-panic-btn" aria-label="Panic: Silence All Notes" title="Silence All Notes (ESC)">PANIC</button>
-              <button class="ws-tab-btn keys-toggle-btn active" id="btn-hud-toggle-keys" aria-label="Toggle Piano Keyboard" aria-pressed="true" title="Toggle Piano Keyboard (F4)">🎹 KEYS</button>
+              <button class="ws-tab-btn keys-toggle-btn active" id="btn-hud-toggle-keys" aria-label="Toggle Piano Keyboard" aria-pressed="true" title="Toggle Piano Keyboard (F4)">${sgIcon("piano", 12)} <span>KEYS</span></button>
 
               <!-- Collapsible Tools Shelf Toggle Button -->
               <button class="hud-tools-toggle ${this.toolsExpanded ? "active" : ""}" id="btn-hud-toggle-tools" aria-label="Toggle Stage Tools Drawer" aria-expanded="${this.toolsExpanded ? "true" : "false"}" aria-controls="hud-tools-drawer" aria-pressed="${this.toolsExpanded ? "true" : "false"}" title="Toggle Rig Snapshots, Sound Layers, Arp & Transport">
-                <span class="tools-btn-icon" aria-hidden="true">${this.toolsExpanded ? "▲" : "⚙️"}</span>
+                <span class="tools-btn-icon" aria-hidden="true">${sgIcon(this.toolsExpanded ? "chevronUp" : "sliders", 12)}</span>
                 <span class="tools-btn-label">TOOLS</span>
                 ${isLayerActive || arpeggiator.enabled || multiLayerEngine.isPadDuckingEnabled ? `<span class="tools-active-dot" aria-hidden="true"></span>` : ""}
               </button>
 
               ${shortcutsHelpButton}
 
-              <button class="ws-tab-btn fullscreen-btn" id="btn-toggle-fullscreen" aria-label="Toggle Fullscreen" aria-pressed="false" title="Toggle Fullscreen">⛶</button>
+              <button class="ws-tab-btn fullscreen-btn" id="btn-toggle-fullscreen" aria-label="Toggle Fullscreen" aria-pressed="false" title="Toggle Fullscreen">${sgIcon("maximize", 12)}</button>
             </div>
           </div>
         </header>
@@ -1037,9 +1033,9 @@ export class GigHudUI {
                     .join("")}
                 </div>
                 <div class="rig-actions-capsule">
-                  <button class="rig-save-btn" id="hud-rig-save-btn" aria-label="Store Current Rig to Active Slot" title="Store Current Sound & FX to Active Slot (Shift+F${curSlot})">💾</button>
-                  <button class="rig-save-btn" id="hud-setlist-export" aria-label="Export Rigs and Setlist" title="Export Rigs & Setlist (.mkgig)">⬇️</button>
-                  <button class="rig-save-btn" id="hud-setlist-import-btn" aria-label="Import Rigs and Setlist" title="Import Rigs & Setlist (.mkgig)">⬆️</button>
+                  <button class="rig-save-btn" id="hud-rig-save-btn" aria-label="Store Current Rig to Active Slot" title="Store Current Sound & FX to Active Slot (Shift+F${curSlot})">${sgIcon("save", 12)}</button>
+                  <button class="rig-save-btn" id="hud-setlist-export" aria-label="Export Rigs and Setlist" title="Export Rigs & Setlist (.mkgig)">${sgIcon("download", 12)}</button>
+                  <button class="rig-save-btn" id="hud-setlist-import-btn" aria-label="Import Rigs and Setlist" title="Import Rigs & Setlist (.mkgig)">${sgIcon("upload", 12)}</button>
                 </div>
                 <input type="file" id="hud-setlist-import" accept=".mkgig,application/json,.json" hidden />
               </div>
@@ -1117,6 +1113,12 @@ export class GigHudUI {
                   <span>MIDI</span>
                 </div>
 
+                <!-- Memory / Performance Logger Pill (always reachable on tablet & desktop) -->
+                <span class="hud-mem-logger" id="hud-mem-logger" role="button" tabindex="0" aria-label="Memory Usage and Performance Logger" title="Memory Logger: decoded sample RAM vs budget (green = healthy, yellow = warning, red = over budget)">MEM --</span>
+
+                <!-- License Activation Button (always reachable in Stage Tools) -->
+                <button type="button" class="ws-tab-btn hud-license-drawer-btn" id="hud-license-btn" aria-label="License Status and Activation" title="Open License Status & Activation">${sgIcon("key", 11)} <span>PRO</span></button>
+
                 <!-- Hardware Theme & Stage Contrast Capsule Switch -->
                 <button class="hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}" id="hud-sunlight-btn" title="Toggle Theme (Dark / Light)" aria-label="Toggle Theme (Dark or Light)" aria-pressed="${isLight ? "true" : "false"}">
                   <span class="theme-icon-indicator" id="hud-theme-icon">
@@ -1128,12 +1130,6 @@ export class GigHudUI {
                   </span>
                   <span class="theme-toggle-label" id="hud-theme-label">${isLight ? "LIGHT" : "DARK"}</span>
                 </button>
-
-                <!-- Global Build & Version Badge -->
-                <div class="hud-drawer-version" id="hud-drawer-version" title="${getFullVersionString()}">
-                  <span class="version-dot"></span>
-                  <span class="version-text">v${APP_VERSION}b${BUILD_NUMBER}</span>
-                </div>
               </div>
             </div>
           </div>
@@ -1487,7 +1483,7 @@ export class GigHudUI {
     const nextName = this.getActiveSoundName();
     const nextIcon = this.getSoundIcon();
     setTextIfChanged(liveText, this._lastState, "liveText", nextName);
-    setTextIfChanged(liveIcon, this._lastState, "liveIcon", nextIcon);
+    setSvgIconIfChanged(liveIcon, this._lastState, "liveIcon", nextIcon, 13);
 
     // 2. Sync Performance Stacks / Combi / Split select dropdown
     const perfSelect = this._refs.perfSelect || document.getElementById("hud-perf-select");
@@ -1512,7 +1508,7 @@ export class GigHudUI {
             perfSelect.appendChild(customOpt);
           }
           customOpt.value = activeId;
-          customOpt.textContent = `${nextIcon} ${nextName}`;
+          customOpt.textContent = nextName;
           customOpt.selected = true;
         } else {
           const customOpt = perfSelect.querySelector(
@@ -1536,10 +1532,10 @@ export class GigHudUI {
     if (layerBtn) {
       const nextLabel = isLayerActive
         ? isLayerPad
-          ? "🌌 PAD ON"
+          ? "PAD ON"
           : "LAYER ON"
         : isLayerPad
-          ? "🌌 PAD"
+          ? "PAD"
           : "LAYER";
       if (
         toggleClassIfChanged(
@@ -2098,7 +2094,7 @@ export class GigHudUI {
       btn.setAttribute("aria-expanded", this.toolsExpanded ? "true" : "false");
       btn.setAttribute("aria-pressed", this.toolsExpanded ? "true" : "false");
       const icon = btn.querySelector(".tools-btn-icon");
-      if (icon) icon.innerText = this.toolsExpanded ? "▲" : "⚙️";
+      if (icon) icon.innerHTML = sgIcon(this.toolsExpanded ? "chevronUp" : "sliders", 12);
     }
     announceStatus(
       this.toolsExpanded ? "Tools drawer expanded" : "Tools drawer collapsed",
