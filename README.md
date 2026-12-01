@@ -3,11 +3,11 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.4)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.4)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.0)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.0)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.3.4](https://img.shields.io/badge/Version-v2.3.4-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.4)
+[![Version: v2.4.0](https://img.shields.io/badge/Version-v2.4.0-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.0)
 
 ---
 
@@ -41,13 +41,13 @@ The details below are there when you want them — you do not need to read the w
 
 ---
 
-## 🚀 Official Production Downloads (`v2.3.4`)
+## 🚀 Official Production Downloads (`v2.4.0`)
 
 | Package / Distribution | Target Platform | Architecture | Notes | Download |
 | :--- | :--- | :---: | :--- | :---: |
-| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.3.4 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.4) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.3.4 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.4) |
-| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.3.4 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.3.4) |
+| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.4.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.0) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.4.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.0) |
+| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.4.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.0) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 342 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -58,7 +58,28 @@ The details below are there when you want them — you do not need to read the w
 Expand a version to see what changed.
 
 <details open>
-<summary>🆕 v2.3.4 — current release</summary>
+<summary>🆕 v2.4.0 — current release</summary>
+
+Major live-stage UX, visual design, FX history, and maintainability release on top of `v2.3.4`. The native Rust audio core, shared `2.2` master-gain contract, limiter/soft-clip stages, and real-time audio/MIDI callbacks remain untouched.
+
+### 🎛️ Stage HUD, Workflow & FX History
+- **Per-patch FX version history** — bounded per-patch FX history with automatic v1 snapshot migration, live preview/restore, **Keep** retention protection, and confirmed permanent deletion (PR #22).
+- **Stage HUD workflow upgrade** — always-visible active-rig chip (`#hud-active-rig-chip`), sticky `PANIC` control with mobile-tab fallback, named active tools readout on `TOOLS`, and a top-anchored `visualViewport`-aware Patch Search Sheet (`#triton-search-sheet`) with 1-tap category chips (PR #23).
+
+### 🎨 Visual Design Polish & Ergonomics
+- **Dark Studio & Sunlight Light design tokens** — semantic contrast tokens (`theme.css` / `light-app.css`), crisp `:focus-visible` outlines, and unified stroke SVG icon library (`studio/src/utils/icons.js`) replacing OS emojis across all HUD/workspace tabs, modals, and Combi Bank cards (PR #24, PR #25).
+- **Workspace upgrades** — tactile MPC/Push Chords pads, live 88-key Dual-Zone Split visual diagram, Stage Mixer recessed fader wells with LED channel bars, compact backlit FX Rack, full-height OLED Media Deck, **12 synchronized Groove Loops**, and an ergonomic **4×4 MPC finger-drumming Drum Kits pad grid** (PR #24).
+- **Android tablet ergonomics & Kaoss X/Y isolation** — fixed Kaoss X/Y Pad touch bleed-through onto scrolled keys behind the bay, removed redundant mini Pitch/Mod-Air strip in favor of the toggleable `WHEELS` panel, and hid the Velocity Curve strip on Android touchscreens (PR #25).
+
+### 🧱 Maintainability, Licensing & Release Engineering
+- **Modular frontend boundaries** — extracted `hud-preset-catalog.js` and `multilayer-helpers.js`, split `workstation.css` into 8 ordered responsibility partials with byte-for-byte cascade parity, added characterization tests (`b5-maintainability-char.test.js`), and documented module ownership and cross-host `2.2` gain-cap parity in `docs/ui-module-boundaries.md` (PR #25).
+- **Repository licensing & notices** — added root `LICENSE` (source-available, all rights reserved) and `NOTICE.md` (audio asset separation & trademark disclaimer).
+- Android version code is `20400`; app build is 13.
+
+</details>
+
+<details>
+<summary>🆕 v2.3.4</summary>
 
 Workflow and FX memory update on top of `v2.3.3`. No gain, limiter, signing, or shipped-asset changes.
 
