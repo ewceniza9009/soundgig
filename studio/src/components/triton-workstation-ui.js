@@ -416,10 +416,10 @@ export class TritonWorkstationUI {
           .map(
             p => `
           <button type="button" class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}" tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(p.name)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
-            <span class="prog-bank-code">${escapeHtml(this.activeBankId.replace("_", " "))}</span>
+            <span class="prog-bank-code">${this.isCombiBank() ? `${sgIcon(this._getCombiIconName(p), 10)} COMBI` : escapeHtml(this.activeBankId.replace("_", " "))}</span>
             <span class="prog-num">${escapeHtml(p.num)}</span>
             <span class="prog-name-label">${escapeHtml(p.name)}</span>
-            <span class="prog-star">★</span>
+            <span class="prog-star">${sgIcon("spark", 10)}</span>
           </button>
         `
           )
@@ -776,7 +776,11 @@ export class TritonWorkstationUI {
 
     const codeEl = document.createElement("span");
     codeEl.className = "prog-bank-code";
-    codeEl.textContent = bankCode;
+    if (this.isCombiBank()) {
+      codeEl.innerHTML = `${sgIcon(this._getCombiIconName(p), 10)} COMBI`;
+    } else {
+      codeEl.textContent = bankCode;
+    }
 
     const numEl = document.createElement("span");
     numEl.className = "prog-num";
@@ -788,11 +792,22 @@ export class TritonWorkstationUI {
 
     const starEl = document.createElement("span");
     starEl.className = "prog-star";
-    starEl.textContent = "★";
+    starEl.innerHTML = sgIcon("spark", 10);
 
     cell.append(codeEl, numEl, nameEl, starEl);
     cell._parts = { codeEl, numEl, nameEl };
     return cell;
+  }
+
+  _getCombiIconName(prog) {
+    const text = `${prog?.category || ""} ${prog?.name || ""}`.toLowerCase();
+    if (text.includes("drum") || text.includes("perc") || text.includes("conga")) return "drum";
+    if (text.includes("worship") || text.includes("ambient") || text.includes("celestial") || text.includes("shimmer") || text.includes("cloud")) return "spark";
+    if (text.includes("guitar") || text.includes("rock") || text.includes("blues") || text.includes("bossa")) return "guitar";
+    if (text.includes("talkbox") || text.includes("vocal") || text.includes("choir")) return "mic";
+    if (text.includes("synth") || text.includes("edm") || text.includes("cyber") || text.includes("wave") || text.includes("juno")) return "synth";
+    if (text.includes("piano") || text.includes("ballad") || text.includes("rhodes") || text.includes("ep") || text.includes("dx7")) return "piano";
+    return "layers";
   }
 
   _setProgramGridFocus(grid, cell, shouldFocus = false) {

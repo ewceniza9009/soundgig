@@ -13,9 +13,17 @@ const keyboardSrc = fs.readFileSync(
   path.join(STUDIO_SRC, "components/virtual-keyboard.js"),
   "utf8",
 );
-const workstationCss = fs.readFileSync(
+function readCssWithImports(fullPath) {
+  const raw = fs.readFileSync(fullPath, "utf8");
+  const dir = path.dirname(fullPath);
+  return raw.replace(/@import\s+["']([^"']+)["'];/g, (_, target) => {
+    const resolved = path.resolve(dir, target);
+    return fs.existsSync(resolved) ? fs.readFileSync(resolved, "utf8") : "";
+  });
+}
+
+const workstationCss = readCssWithImports(
   path.join(STUDIO_SRC, "css/workstation.css"),
-  "utf8",
 );
 const keyboardCss = fs.readFileSync(
   path.join(STUDIO_SRC, "css/keyboard.css"),

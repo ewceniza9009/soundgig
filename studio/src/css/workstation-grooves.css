@@ -1,0 +1,1012 @@
+/* =========================================================================
+   GROOVE STATION & SFX SOUNDBOARD COMPONENT STYLES
+   ========================================================================= */
+
+#groove-station-mount {
+  display: none;
+}
+
+.groove-station-console {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: linear-gradient(180deg, #131720 0%, #0c0e14 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 6px 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 32px rgba(0, 0, 0, 0.5);
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.groove-station-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding-bottom: 4px;
+  flex-shrink: 0;
+}
+
+.groove-header-left {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.groove-header-badge {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #10b981;
+}
+
+.groove-station-title {
+  font-size: 0.85rem;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  margin: 0;
+  color: #f1f5f9;
+  white-space: nowrap;
+}
+
+.groove-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.groove-transport-btn {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  border: none;
+  padding: 4px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35);
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.groove-transport-btn:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.groove-transport-btn.playing {
+  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+  animation: groovePulse 1.2s infinite alternate;
+}
+
+@keyframes groovePulse {
+  0% { transform: scale(1); box-shadow: 0 0 8px rgba(239, 68, 68, 0.4); }
+  100% { transform: scale(1.02); box-shadow: 0 0 14px rgba(239, 68, 68, 0.8); }
+}
+
+.groove-tempo-capsule {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+
+.bpm-step-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+}
+
+.bpm-step-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.groove-bpm-text {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #f59e0b;
+  min-width: 52px;
+  text-align: center;
+  font-family: monospace;
+}
+
+.groove-vol-capsule {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+
+.groove-vol-icon {
+  font-size: 0.75rem;
+}
+
+.groove-vol-slider {
+  width: 50px;
+  height: 4px;
+  accent-color: #10b981;
+  cursor: pointer;
+}
+
+.groove-vol-text {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #94a3b8;
+  min-width: 26px;
+}
+
+/* 16-Step Sequencer LED Bar */
+.groove-step-tracker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 5px;
+  padding: 3px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  flex-shrink: 0;
+}
+
+.step-tracker-label {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.groove-step-leds-bar {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+}
+
+.groove-step-led {
+  flex: 1;
+  height: 14px;
+  background: #1e2533;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.06s ease, box-shadow 0.06s ease;
+}
+
+.groove-step-led.downbeat {
+  background: #252e42;
+  border-color: rgba(245, 158, 11, 0.25);
+}
+
+.groove-step-led .step-num {
+  font-size: 0.52rem;
+  color: #475569;
+  font-family: monospace;
+  font-weight: 700;
+}
+
+.groove-step-led.active {
+  background: #10b981 !important;
+  box-shadow: 0 0 10px #10b981, inset 0 0 3px #fff;
+}
+
+.groove-step-led.active.downbeat {
+  background: #f59e0b !important;
+  box-shadow: 0 0 12px #f59e0b, inset 0 0 3px #fff;
+}
+
+.groove-step-led.active .step-num {
+  color: #000;
+  font-weight: 900;
+}
+
+/* 2-Column Body: Locked outer grid with independent column scrolling */
+.groove-station-body {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  .groove-station-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+}
+
+.panel-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 4px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #e2e8f0;
+  flex-shrink: 0;
+}
+
+.panel-hint {
+  display: none;
+}
+
+/* Left Column: Groove Tracks Panel */
+.groove-tracks-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.groove-tracks-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.groove-tracks-grid::-webkit-scrollbar,
+.sfx-pads-container::-webkit-scrollbar {
+  width: 4px;
+}
+
+.groove-tracks-grid::-webkit-scrollbar-track,
+.sfx-pads-container::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 3px;
+}
+
+.groove-tracks-grid::-webkit-scrollbar-thumb,
+.sfx-pads-container::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+.groove-tracks-grid::-webkit-scrollbar-thumb:hover,
+.sfx-pads-container::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.groove-track-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 3px solid var(--track-accent, #10b981);
+  border-radius: 5px;
+  padding: 5px 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.groove-track-card:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.15);
+  transform: translateX(2px);
+}
+
+.groove-track-card.active {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--track-accent, #10b981);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4), inset 0 0 16px rgba(255, 255, 255, 0.03);
+}
+
+.track-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2px;
+}
+
+.track-genre-pill {
+  font-size: 0.58rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #94a3b8;
+}
+
+.track-bpm-pill {
+  font-size: 0.58rem;
+  font-weight: 800;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: #f59e0b;
+  font-family: monospace;
+}
+
+.track-card-title {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #f8fafc;
+  margin-bottom: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track-card-desc {
+  display: none;
+}
+
+.track-card-select-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.62rem;
+  font-weight: 800;
+  border-radius: 3px;
+  padding: 2px 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  margin-top: 3px;
+}
+
+.groove-track-card.active .track-card-select-btn {
+  background: var(--track-accent, #10b981);
+  color: #000;
+  border-color: transparent;
+}
+
+/* Right Column: SFX Soundboard Panel */
+.sfx-soundboard-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.sfx-cat-tabs-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding-bottom: 4px;
+}
+
+.sfx-cat-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+  border-bottom: none;
+  padding-bottom: 0;
+  transition: all 0.2s ease;
+}
+
+.sfx-cat-tabs.expanded {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
+.sfx-cat-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.sfx-tab-toggle-btn {
+  background: rgba(99, 102, 241, 0.12);
+  color: #a5b4fc;
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sfx-tab-toggle-btn:hover {
+  background: rgba(99, 102, 241, 0.25);
+  color: #ffffff;
+  border-color: rgba(99, 102, 241, 0.6);
+  box-shadow: 0 0 8px rgba(99, 102, 241, 0.3);
+}
+
+.sfx-tab-toggle-btn.active {
+  background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+  color: #ffffff;
+  border-color: #6366f1;
+}
+
+.sfx-cat-btn {
+  background: rgba(255, 255, 255, 0.04);
+  color: #94a3b8;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.60rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.sfx-cat-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+}
+
+.sfx-cat-btn.active {
+  background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4);
+}
+
+.sfx-cancel-btn {
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  margin-left: auto;
+  transition: all 0.15s ease;
+}
+
+.sfx-cancel-btn:hover {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fff;
+  border-color: rgba(239, 68, 68, 0.6);
+}
+
+.sfx-pads-container {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  align-content: start;
+}
+
+.drumkit-pill-row {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.drumkit-pill-row::-webkit-scrollbar {
+  display: none;
+}
+
+.drumkit-pill-btn,
+.perc-pill-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  padding: 6px 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #cbd5e1;
+  min-width: 68px;
+  min-height: 32px;
+  text-align: center;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.drumkit-pill-btn.active,
+.perc-pill-btn.active {
+  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  border-color: #a5b4fc;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.45);
+}
+
+.drumkit-pill-btn:hover:not(.active),
+.perc-pill-btn:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #f8fafc;
+}
+
+/* Tactile MPC-Style Tablet Drum Pad Grid (4x4 Finger-Drumming Ergonomics) */
+.sfx-pads-container.drum-mpc-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 2px 4px 8px 2px;
+}
+
+.sfx-pads-container.drum-mpc-grid .drum-mpc-pad {
+  min-height: 78px;
+}
+
+@media (max-width: 900px) {
+  .sfx-pads-container.drum-mpc-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.drum-mpc-pad {
+  --pad-accent: #38bdf8;
+  --pad-bg: rgba(56, 189, 248, 0.09);
+  min-height: 82px;
+  padding: 8px 8px 7px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-top: 3px solid var(--pad-accent);
+  background: linear-gradient(180deg, var(--pad-bg) 0%, #131824 68%, #0f141e 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  text-align: left;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.drum-mpc-pad:hover {
+  border-color: var(--pad-accent);
+  background: linear-gradient(180deg, var(--pad-bg) 0%, #1b2335 100%);
+}
+
+.drum-mpc-pad:active,
+.drum-mpc-pad.firing {
+  transform: scale(0.95);
+  border-color: var(--pad-accent) !important;
+  background: var(--pad-accent) !important;
+  box-shadow: 0 0 20px var(--pad-accent), inset 0 0 10px rgba(255, 255, 255, 0.7) !important;
+}
+
+.drum-mpc-pad.firing .drum-pad-title,
+.drum-mpc-pad.firing .drum-pad-tag,
+.drum-mpc-pad.firing .drum-pad-midi,
+.drum-mpc-pad.firing .drum-pad-foot {
+  color: #07101c !important;
+}
+
+.drum-mpc-pad.firing .drum-pad-led {
+  background: #ffffff;
+  box-shadow: 0 0 8px #ffffff;
+}
+
+.drum-group-kick {
+  --pad-accent: #f97316;
+  --pad-bg: rgba(249, 115, 22, 0.16);
+}
+.drum-group-snare {
+  --pad-accent: #38bdf8;
+  --pad-bg: rgba(56, 189, 248, 0.15);
+}
+.drum-group-hat {
+  --pad-accent: #10b981;
+  --pad-bg: rgba(16, 185, 129, 0.15);
+}
+.drum-group-tom {
+  --pad-accent: #a855f7;
+  --pad-bg: rgba(168, 85, 247, 0.15);
+}
+.drum-group-cymbal {
+  --pad-accent: #facc15;
+  --pad-bg: rgba(250, 204, 21, 0.15);
+}
+.drum-group-perc {
+  --pad-accent: #ec4899;
+  --pad-bg: rgba(236, 72, 153, 0.15);
+}
+
+.drum-pad-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.drum-pad-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pad-accent);
+  box-shadow: 0 0 6px var(--pad-accent);
+  flex-shrink: 0;
+}
+
+.drum-pad-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--pad-accent);
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drum-pad-midi {
+  margin-left: auto;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  font-weight: 700;
+  color: rgba(203, 213, 225, 0.55);
+}
+
+.drum-pad-center {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+
+.drum-pad-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.drum-pad-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+}
+
+.drum-pad-foot {
+  font-size: 9px;
+  font-weight: 600;
+  color: rgba(148, 163, 184, 0.75);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.groove-transport-btn,
+.bpm-step-btn,
+.track-card-select-btn,
+.sfx-cat-btn,
+.sfx-cancel-btn,
+.sfx-tab-toggle-btn,
+.sfx-pad-card {
+  touch-action: manipulation;
+}
+
+.sfx-pad-card.dimmed {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.sfx-pad-card.dimmed .sfx-pad-name {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.sfx-pad-card.dimmed .sfx-pad-desc {
+  color: rgba(255, 255, 255, 0.2);
+}
+
+.sfx-pad-card.dimmed .sfx-trigger-btn {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.sfx-pad-card {
+  background: linear-gradient(180deg, #1e2430 0%, #151a24 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  min-height: 60px;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.08s ease;
+  position: relative;
+}
+
+.sfx-pad-card:hover {
+  border-color: rgba(99, 102, 241, 0.4);
+  background: linear-gradient(180deg, #242c3b 0%, #1a202d 100%);
+}
+
+.sfx-pad-card:active,
+.sfx-pad-card.firing {
+  transform: scale(0.94);
+  border-color: #6366f1 !important;
+  background: #312e81 !important;
+  box-shadow: 0 0 16px rgba(99, 102, 241, 0.8), inset 0 0 8px #fff !important;
+}
+
+.sfx-pad-card.playing {
+  border-color: #10b981 !important;
+  background: linear-gradient(180deg, #064e3b 0%, #022c22 100%) !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.6) !important;
+  animation: sfxPlayingPulse 1.2s infinite alternate ease-in-out;
+}
+
+@keyframes sfxPlayingPulse {
+  0% { box-shadow: 0 0 8px rgba(16, 185, 129, 0.35); }
+  100% { box-shadow: 0 0 18px rgba(16, 185, 129, 0.85), inset 0 0 6px rgba(52, 211, 153, 0.4); }
+}
+
+.sfx-pad-icon {
+  font-size: 1.15rem;
+  margin-bottom: 2px;
+  line-height: 1;
+}
+
+.sfx-pad-name {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #f8fafc;
+  margin-bottom: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.sfx-pad-desc {
+  display: none;
+}
+
+.sfx-trigger-btn {
+  display: none;
+}
+
+/* ==========================================================================
+   SOUNDGIG STAGE SUITE: REGISTRATION MEMORY & RECORDER & VISUALIZER
+   ========================================================================== */
+
+/* 1. Stage Registration Memory Bar in HUD */
+.hud-registration-unit {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: linear-gradient(180deg, #181d29 0%, #0e1219 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-top-color: rgba(255, 255, 255, 0.22);
+  border-radius: var(--radius-sm);
+  padding: 1px 4px;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.reg-bank-selector {
+  display: flex;
+  gap: 1px;
+}
+
+.reg-bank-btn {
+  background: #232938;
+  color: #94a3b8;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  font-size: 0.54rem;
+  font-weight: 900;
+  padding: 1px 4px;
+  cursor: pointer;
+}
+
+.reg-bank-btn.active {
+  background: var(--accent-amber);
+  color: #000;
+  border-color: #ea580c;
+  box-shadow: 0 0 6px var(--accent-amber-glow);
+}
+
+.reg-slots-bar {
+  display: flex;
+  gap: 1px;
+}
+
+.reg-slot-btn {
+  background: #1c222e;
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  font-size: 0.54rem;
+  font-weight: 800;
+  width: 16px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.reg-slot-btn:hover {
+  background: #2f384c;
+  color: #fff;
+}
+
+.reg-slot-btn.active {
+  background: #00d2ff;
+  color: #000;
+  border-color: #00b4d8;
+  box-shadow: 0 0 8px rgba(0, 210, 255, 0.6);
+}
+
+.reg-name-display {
+  font-size: 0.54rem;
+  font-weight: 800;
+  color: var(--accent-cyan);
+  max-width: 90px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 2px;
+}
+
+/* 2. Master Lossless WAV Recorder Button */
+.hud-rec-btn {
+  background: linear-gradient(180deg, #241416 0%, #170a0c 100%);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #f87171;
+  border-radius: var(--radius-sm);
+  padding: 2px 6px;
+  font-size: 0.55rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.hud-rec-btn .rec-dot {
+  width: 6px;
+  height: 6px;
+  background: #ef4444;
+  border-radius: 50%;
+  box-shadow: 0 0 4px #ef4444;
+}
+
+.hud-rec-btn:hover {
+  background: #381215;
+  border-color: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
+}
+
+.hud-rec-btn.recording {
+  background: #ef4444 !important;
+  color: #000 !important;
+  border-color: #fff !important;
+  animation: recPulse 1s infinite alternate ease-in-out;
+}
+
+.hud-rec-btn.recording .rec-dot {
+  background: #000 !important;
+  box-shadow: none !important;
+}
+
+@keyframes recPulse {
+  0% { transform: scale(1); box-shadow: 0 0 4px #ef4444; }
+  100% { transform: scale(1.04); box-shadow: 0 0 14px #ef4444; }
+}
+
+/* 3. Real-time Canvas Mini Visualizer in HUD */
+.hud-visualizer-container {
+  background: #090b10;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-sm);
+  padding: 1px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.hud-visualizer-canvas {
+  width: 90px;
+  height: 20px;
+  border-radius: 2px;
+  display: block;
+}
+
+/* 4. Stage Daylight Styling */
+
+body.stage-sunlight-mode {
+  background: #252b3b !important;
+}
+
+body.stage-sunlight-mode #app-root {
+  background: #1e2433 !important;
+}
+
+body.stage-sunlight-mode .studio-stage-deck {
+  background: #1a202c !important;
+}
+
+body.stage-sunlight-mode .gig-hud-bar {
+  background: #2d3748 !important;
+  border-color: #fbbf24 !important;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6) !important;
+}
+
+body.stage-sunlight-mode .brand-logo {
+  color: #ffffff !important;
+}
+
+body.stage-sunlight-mode .text-secondary {
+  color: #e2e8f0 !important;
+}
+
+/* 5. MIDI Learn Active Highlight */
+[data-midi-param] {
+  transition: box-shadow 0.2s, outline 0.2s;
+}
+
+.midi-learning-active {
+  outline: 2px dashed #ff8c00 !important;
+  outline-offset: 2px !important;
+  animation: midiLearnBreath 1s infinite alternate ease-in-out !important;
+}
+
+.midi-learn-success {
+  outline: 2px solid #00e676 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 12px #00e676 !important;
+}
+
+@keyframes midiLearnBreath {
+  0% { box-shadow: 0 0 4px #ff8c00; }
+  100% { box-shadow: 0 0 16px #ff8c00, inset 0 0 8px #ff8c00; }
+}
+

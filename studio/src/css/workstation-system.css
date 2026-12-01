@@ -1,0 +1,488 @@
+/* =========================================================================
+   CUSTOM MODAL SYSTEM
+   ========================================================================= */
+.custom-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 12, 16, 0.85);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100000;
+  animation: fadeIn 0.15s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.custom-modal-card {
+  background: #181b24;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 24px;
+  width: 90%;
+  max-width: 400px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideUp {
+  from { transform: translateY(20px) scale(0.95); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.custom-modal-title {
+  margin: 0;
+  font-size: 16px;
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.custom-modal-message {
+  margin: 0;
+  font-size: 14px;
+  color: #aaa;
+  line-height: 1.5;
+}
+
+.custom-modal-input {
+  background: #0a0c10;
+  border: 1px solid #444;
+  border-radius: 4px;
+  padding: 12px;
+  color: #fff;
+  font-size: 14px;
+  outline: none;
+  font-family: inherit;
+}
+
+.custom-modal-input:focus {
+  border-color: #ff764d;
+  box-shadow: 0 0 0 2px rgba(255, 118, 77, 0.2);
+}
+
+.custom-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.custom-modal-btn {
+  border: none;
+  padding: 10px 16px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.custom-modal-btn.secondary {
+  background: #2a2d36;
+  color: #ccc;
+}
+.custom-modal-btn.secondary:hover {
+  background: #3a3d46;
+  color: #fff;
+}
+
+.custom-modal-btn.primary {
+  background: #ff764d;
+  color: #000;
+}
+.custom-modal-btn.primary:hover {
+  background: #ff8b66;
+}
+
+.custom-modal-btn.danger {
+  background: #e74c3c;
+  color: #fff;
+}
+.custom-modal-btn.danger:hover {
+  background: #ff6b5b;
+}
+
+/* =========================================================================
+   ANDROID NATIVE WEBVIEW GPU ACCELERATION (120Hz/144Hz Snappy Touch & Scroll)
+   Disables expensive full-screen backdrop-filter GPU readbacks on Android only.
+   ========================================================================= */
+html.sg-android-native *,
+html.sg-android-native *::before,
+html.sg-android-native *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.sg-android-native .ws-panel,
+html.sg-android-native .triton-panel,
+html.sg-android-native .triton-modal,
+html.sg-android-native .custom-modal-overlay {
+  will-change: auto !important;
+}
+html.sg-android-native .piano-key,
+html.sg-android-native .white-key,
+html.sg-android-native .black-key {
+  box-shadow: none !important;
+  transform: none !important;
+}
+html.sg-android-native .white-key.active,
+html.sg-android-native .black-key.active {
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+/* =========================================================================
+   ACCESSIBILITY: RESPECT SYSTEM REDUCED-MOTION PREFERENCE
+   ========================================================================= */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ==========================================================================
+   Performance Logger Console (CSP-safe external stylesheet)
+   ========================================================================== */
+.logger-console {
+  background: linear-gradient(180deg, #0c1018 0%, #090c13 100%);
+  color: #e5e7eb;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.logger-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.logger-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.logger-badge {
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+  color: #090c13;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.logger-badge-crash {
+  background: linear-gradient(135deg, #ef4444 0%, #f87171 100%);
+  color: #090c13;
+}
+
+.logger-chip {
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.logger-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.logger-btn {
+  background: #172030;
+  border: 1px solid #2b3a54;
+  color: #e2e8f0;
+  padding: 6px 11px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  touch-action: manipulation;
+}
+
+.logger-btn:hover {
+  background: #223048;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.logger-btn-accent {
+  background: rgba(249, 115, 22, 0.18);
+  border-color: rgba(249, 115, 22, 0.55);
+  color: #fdba74;
+}
+
+.logger-btn-accent:hover {
+  background: rgba(249, 115, 22, 0.32);
+  border-color: #fb923c;
+  color: #ffffff;
+}
+
+.logger-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+}
+
+.logger-console .stat-card {
+  background: linear-gradient(180deg, #131a28 0%, #0f1522 100%);
+  border: 1px solid #1f2b42;
+  border-top: 2px solid rgba(56, 189, 248, 0.45);
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.logger-console .stat-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+.logger-console .stat-value {
+  font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+  font-weight: 800;
+  color: #f8fafc;
+  margin: 3px 0 2px;
+}
+
+.logger-console .stat-sub {
+  font-size: 9.5px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.logger-log {
+  border: 1px solid #1f2b42;
+  border-radius: 9px;
+  background: #0d1320;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.logger-log-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #121a2a;
+  border-bottom: 1px solid #1f2b42;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.logger-log-title {
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #cbd5e1;
+}
+
+.logger-search {
+  flex: 1;
+  max-width: 280px;
+  background: #0a0f1a;
+  border: 1px solid #2b3a54;
+  color: #e5e7eb;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.logger-search::placeholder {
+  color: #64748b;
+}
+
+.logger-search:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+}
+
+.logger-count-pill {
+  margin-left: auto;
+  background: #1b2538;
+  border: 1px solid #2b3a54;
+  color: #94a3b8;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.logger-log-body {
+  overflow-y: auto;
+  flex: 1;
+}
+
+.logger-row {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 12px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11.5px;
+  border-bottom: 1px solid rgba(31, 43, 66, 0.65);
+  cursor: pointer;
+}
+
+.logger-row:hover {
+  background: rgba(56, 189, 248, 0.07);
+}
+
+.logger-ts {
+  color: #64748b;
+  min-width: 78px;
+  flex-shrink: 0;
+}
+
+.logger-msg {
+  word-break: break-word;
+}
+
+.logger-info {
+  color: #38bdf8;
+}
+
+.logger-warn {
+  color: #fbbf24;
+}
+
+.logger-error {
+  color: #f87171;
+}
+
+.logger-chart {
+  background: #0d1320;
+  border: 1px solid #1f2b42;
+  border-radius: 9px;
+  padding: 6px 10px;
+  flex-shrink: 0;
+}
+
+.logger-chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-bottom: 4px;
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.legend-heap {
+  background: #ff764d;
+}
+
+.legend-lat {
+  background: #22d3ee;
+  margin-left: 10px;
+}
+
+.logger-chart canvas {
+  width: 100%;
+  height: 82px;
+  display: block;
+}
+
+.logger-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 15, 0.78);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+.logger-modal.open {
+  display: flex;
+}
+
+.logger-modal-content {
+  background: #0f1624;
+  border: 1px solid #334155;
+  color: #e5e7eb;
+  padding: 18px 20px;
+  border-radius: 10px;
+  max-width: min(760px, 90vw);
+  max-height: 80vh;
+  overflow: auto;
+  position: relative;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+}
+
+.logger-modal-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.logger-modal-close:hover {
+  color: #ffffff;
+}
+
+
+
+
+
+
+
+

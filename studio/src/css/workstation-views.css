@@ -1,0 +1,334 @@
+/* ==========================================================================
+   WORKSPACE VIEW MODES
+   ========================================================================== */
+
+/* Default: Hide FX rack unless view-fx is active */
+/* ==========================================================================
+   WORKSPACE VIEW SWITCHER DISPLAY RULES (ZERO SCROLLING)
+   ========================================================================== */
+
+#multi-layer-mount,
+#split-console-mount,
+#fx-rack-mount,
+#middle-grid-section,
+#media-player-mount {
+  display: none;
+}
+
+/* 0. ALL VIEW (Everything stacked & scrollable in workstation bay) */
+#app-root.view-all #triton-workstation-mount,
+#app-root.view-all #multi-layer-mount,
+#app-root.view-all #split-console-mount,
+#app-root.view-all #fx-rack-mount {
+  display: flex !important;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+#app-root.view-all #middle-grid-section {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+/* 1. Triton Workstation View Mode */
+#app-root.view-triton #triton-workstation-mount {
+  display: flex !important;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+#app-root.view-triton #multi-layer-mount,
+#app-root.view-triton #split-console-mount,
+#app-root.view-triton #fx-rack-mount,
+#app-root.view-triton #middle-grid-section,
+#app-root.view-triton #groove-station-mount,
+#app-root.view-triton #demo-station-mount,
+#app-root.view-triton #media-player-mount {
+  display: none !important;
+}
+
+/* 2. Combi Multi-Layer View Mode (4-Timbre Mixer & Stacker) */
+#app-root.view-combi #multi-layer-mount {
+  display: flex !important;
+  flex-direction: column;
+  flex: 1 1 100%;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden !important;
+}
+#app-root.view-combi #triton-workstation-mount,
+#app-root.view-combi #split-console-mount,
+#app-root.view-combi #fx-rack-mount,
+#app-root.view-combi #middle-grid-section,
+#app-root.view-combi #groove-station-mount,
+#app-root.view-combi #media-player-mount {
+  display: none !important;
+}
+
+/* 3. Ableton FX Rack View Mode (100% inside bay, compact & readable!) */
+#app-root.view-fx #fx-rack-mount {
+  display: flex !important;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  justify-content: flex-start;
+}
+#app-root.view-fx #triton-workstation-mount,
+#app-root.view-fx #multi-layer-mount,
+#app-root.view-fx #split-console-mount,
+#app-root.view-fx #middle-grid-section,
+#app-root.view-fx #groove-station-mount,
+#app-root.view-fx #media-player-mount {
+  display: none !important;
+}
+
+#app-root.view-fx .fx-rack-strip {
+  margin: 0;
+  height: 100%;
+}
+
+/* 4. Chord Pads & Looper View Mode */
+#app-root.view-chords #middle-grid-section {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+}
+#app-root.view-chords #triton-workstation-mount,
+#app-root.view-chords #multi-layer-mount,
+#app-root.view-chords #split-console-mount,
+#app-root.view-chords #fx-rack-mount,
+#app-root.view-chords #groove-station-mount,
+#app-root.view-chords #media-player-mount {
+  display: none !important;
+}
+
+/* 4c. SPLIT KEYBOARD View Mode (assign lower + upper halves, big & obvious) */
+#app-root.view-split #split-console-mount {
+  display: flex !important;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+#app-root.view-split #triton-workstation-mount,
+#app-root.view-split #multi-layer-mount,
+#app-root.view-split #fx-rack-mount,
+#app-root.view-split #middle-grid-section,
+#app-root.view-split #groove-station-mount,
+#app-root.view-split #media-player-mount {
+  display: none !important;
+}
+
+/* 4b. Groove Station & SFX Soundboard View Mode */
+#app-root.view-grooves #groove-station-mount {
+  display: flex !important;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+#app-root.view-grooves #triton-workstation-mount,
+#app-root.view-grooves #multi-layer-mount,
+#app-root.view-grooves #split-console-mount,
+#app-root.view-grooves #fx-rack-mount,
+#app-root.view-grooves #middle-grid-section,
+#app-root.view-grooves #media-player-mount,
+#app-root.view-grooves #demo-station-mount {
+  display: none !important;
+}
+
+/* 4c. Demo Station View Mode: 30s Interactive Song Clips */
+#app-root.view-demo #demo-station-mount {
+  display: flex !important;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+#app-root.view-demo #triton-workstation-mount,
+#app-root.view-demo #multi-layer-mount,
+#app-root.view-demo #split-console-mount,
+#app-root.view-demo #fx-rack-mount,
+#app-root.view-demo #middle-grid-section,
+#app-root.view-demo #groove-station-mount,
+#app-root.view-demo #media-player-mount {
+  display: none !important;
+}
+
+/* 4d. Media Player Deck View Mode: Audio/Video Playback Station */
+#app-root.view-player #media-player-mount {
+  display: flex !important;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+#app-root.view-player #triton-workstation-mount,
+#app-root.view-player #multi-layer-mount,
+#app-root.view-player #split-console-mount,
+#app-root.view-player #fx-rack-mount,
+#app-root.view-player #middle-grid-section,
+#app-root.view-player #groove-station-mount,
+#app-root.view-player #demo-station-mount {
+  display: none !important;
+}
+
+
+/* 5. Keys Only Mode */
+#app-root.view-keys #studio-workstation-bay {
+  display: none !important;
+}
+
+#app-root.view-keys .studio-keyboard-deck {
+  flex: 1;
+}
+
+#app-root.view-keys .piano-bed {
+  height: calc(100vh - 110px) !important;
+}
+
+#app-root.view-keys .piano-roll-container.zoom-touch .white-key {
+  min-width: 62px;
+  height: calc(100vh - 130px) !important;
+}
+
+#app-root.view-keys .piano-roll-container.zoom-touch .black-key {
+  width: 38px;
+  height: calc((100vh - 130px) * 0.65) !important;
+  margin-left: -19px;
+  margin-right: -19px;
+}
+
+#app-root.view-keys .piano-roll-container.zoom-wide .white-key {
+  height: calc(100vh - 130px) !important;
+}
+
+#app-root.view-keys .piano-roll-container.zoom-wide .black-key {
+  height: calc((100vh - 130px) * 0.64) !important;
+}
+
+/* =========================================================================
+   MOBILE ONLY: HIDE PIANO KEYBOARD ON ALL TABS EXCEPT MAIN (TRITON)
+   Expands Combi, Split, FX, Chords, Grooves, and Player to 100% full screen
+   ========================================================================= */
+@media (max-width: 960px), (max-height: 560px) {
+  #app-root.view-combi .hud-panic-fallback,
+  #app-root.view-split .hud-panic-fallback,
+  #app-root.view-fx .hud-panic-fallback,
+  #app-root.view-chords .hud-panic-fallback,
+  #app-root.view-grooves .hud-panic-fallback,
+  #app-root.view-player .hud-panic-fallback,
+  #app-root.view-demo .hud-panic-fallback {
+    display: inline-flex !important;
+  }
+
+  #app-root.view-combi #studio-keyboard-deck,
+  #app-root.view-split #studio-keyboard-deck,
+  #app-root.view-fx #studio-keyboard-deck,
+  #app-root.view-chords #studio-keyboard-deck,
+  #app-root.view-grooves #studio-keyboard-deck,
+  #app-root.view-player #studio-keyboard-deck,
+  #app-root.view-demo #studio-keyboard-deck {
+    display: none !important;
+  }
+
+  #app-root.view-combi #studio-workstation-bay,
+  #app-root.view-split #studio-workstation-bay,
+  #app-root.view-fx #studio-workstation-bay,
+  #app-root.view-chords #studio-workstation-bay,
+  #app-root.view-grooves #studio-workstation-bay,
+  #app-root.view-player #studio-workstation-bay,
+  #app-root.view-demo #studio-workstation-bay {
+    height: 100% !important;
+    flex: 1 1 100% !important;
+    min-height: 0 !important;
+  }
+}
+
+/* Mobile Screens (Phones & Small Tablets) */
+@media (max-width: 768px) {
+  .studio-main-viewport {
+    padding: 6px;
+    gap: 8px;
+  }
+
+  .gig-hud-bar {
+    padding: 2px 6px;
+    gap: 4px;
+  }
+
+  .brand-logo {
+    font-size: 1.1rem;
+  }
+
+  .patch-quick-strip {
+    width: 100%;
+  }
+
+  .patch-touch-card {
+    min-width: 95px;
+    padding: 5px 8px;
+  }
+
+  .workstation-modes {
+    display: none; /* Accessible from menu */
+  }
+
+  .chord-pads-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .chord-pad {
+    padding: 8px 4px;
+  }
+
+  .pad-name {
+    font-size: 0.75rem;
+  }
+
+  .looper-tracks-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Mobile Landscape (Primary stage performance orientation) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .studio-main-viewport {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+
+  .gig-hud-bar {
+    padding: 2px 6px;
+  }
+
+  .patch-quick-strip {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .patch-touch-card {
+    min-width: 85px;
+    padding: 4px 6px;
+  }
+
+  .patch-name {
+    font-size: 0.7rem;
+  }
+
+  .keyboard-controls-bar {
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+  }
+
+  .piano-bed {
+    height: 180px;
+  }
+}
+

@@ -195,7 +195,7 @@ export const DEFAULT_COMBI_FX_PRESETS = {
 export const COMBI_PRESETS = {
   rnb_ballad_one_last_cry: {
     id: "rnb_ballad_one_last_cry",
-    name: "🎹 90s R&B Ballad Grand (One Last Cry)",
+    name: "90s R&B Ballad Grand (One Last Cry)",
     category: "Signature Ballad",
     layers: [
       {
@@ -250,7 +250,7 @@ export const COMBI_PRESETS = {
   },
   sunday_worship_shimmer_piano: {
     id: "sunday_worship_shimmer_piano",
-    name: "⛪ Sunday Keys Shimmer Grand",
+    name: "Sunday Keys Shimmer Grand",
     category: "Worship Keys",
     layers: [
       {
@@ -305,7 +305,7 @@ export const COMBI_PRESETS = {
   },
   sunday_worship_ambient_cloud: {
     id: "sunday_worship_ambient_cloud",
-    name: "☁️ Ambient Cloud Pad",
+    name: "Ambient Cloud Pad",
     category: "Worship Keys",
     layers: [
       {
@@ -360,7 +360,7 @@ export const COMBI_PRESETS = {
   },
   sunday_worship_pulse_lead: {
     id: "sunday_worship_pulse_lead",
-    name: "⚡ Modern Worship Pulse",
+    name: "Modern Worship Pulse",
     category: "Worship Keys",
     layers: [
       {
@@ -415,7 +415,7 @@ export const COMBI_PRESETS = {
   },
   roland_d50_masterpiece: {
     id: "roland_d50_masterpiece",
-    name: "👑 Roland D-50 Masterpiece Stack",
+    name: "Roland D-50 Masterpiece Stack",
     category: "Roland Legendary Signature",
     layers: [
       {
@@ -470,7 +470,7 @@ export const COMBI_PRESETS = {
   },
   roland_ballad_power_ep: {
     id: "roland_ballad_power_ep",
-    name: "🎹 Roland 90s Ballad Power EP",
+    name: "Roland 90s Ballad Power EP",
     category: "Roland Legendary Signature",
     layers: [
       {
@@ -525,7 +525,7 @@ export const COMBI_PRESETS = {
   },
   roland_cyberpunk_soundtrack: {
     id: "roland_cyberpunk_soundtrack",
-    name: "⚡ Roland Cyberpunk Soundtrack Stack",
+    name: "Roland Cyberpunk Soundtrack Stack",
     category: "Roland Legendary Signature",
     layers: [
       {
@@ -580,7 +580,7 @@ export const COMBI_PRESETS = {
   },
   roland_enigma_chillout: {
     id: "roland_enigma_chillout",
-    name: "🎋 Roland Enigma Ambient Chillout",
+    name: "Roland Enigma Ambient Chillout",
     category: "Roland Legendary Signature",
     layers: [
       {
@@ -635,7 +635,7 @@ export const COMBI_PRESETS = {
   },
   synthesizer_you_surf: {
     id: "synthesizer_you_surf",
-    name: "🏄 Synthesizer You - 80s Surf & Beach Rock Stack",
+    name: "Synthesizer You - 80s Surf & Beach Rock Stack",
     category: "Synthesizer You Signature",
     layers: [
       {
@@ -690,7 +690,7 @@ export const COMBI_PRESETS = {
   },
   synthesizer_you_pad: {
     id: "synthesizer_you_pad",
-    name: "✨ Synthesizer You - Lush Juno & Vocal Echo Stack",
+    name: "Synthesizer You - Lush Juno & Vocal Echo Stack",
     category: "Synthesizer You Signature",
     layers: [
       {
@@ -745,7 +745,7 @@ export const COMBI_PRESETS = {
   },
   animal_festival_stack: {
     id: "animal_festival_stack",
-    name: "★ Stadium EDM Anthems (Festival Pluck + Saw Lead + Sub)",
+    name: "Stadium EDM Anthems (Festival Pluck + Saw Lead + Sub)",
     category: "Electronic Stage",
     layers: [
       {
@@ -800,7 +800,7 @@ export const COMBI_PRESETS = {
   },
   bloom_future_bass_stack: {
     id: "bloom_future_bass_stack",
-    name: "★ Modern Future Pop (Vocal Lead + Lush Saw + Warm Pad + Reese)",
+    name: "Modern Future Pop (Vocal Lead + Lush Saw + Warm Pad + Reese)",
     category: "Modern Pop / Synth",
     layers: [
       {
@@ -855,7 +855,7 @@ export const COMBI_PRESETS = {
   },
   whitney_ballad: {
     id: "whitney_ballad",
-    name: "★ Whitney 1992 - I Have Nothing (Foster Rig)",
+    name: "Whitney 1992 - I Have Nothing (Foster Rig)",
     category: "Power Ballad",
     layers: [
       {
@@ -910,7 +910,7 @@ export const COMBI_PRESETS = {
   },
   ballad_master: {
     id: "ballad_master",
-    name: "★ Ballad Master (Synthage + Triton Strings + Tine)",
+    name: "Ballad Master (Synthage + Triton Strings + Tine)",
     category: "Worship / Ballad",
     layers: [
       {
@@ -965,7 +965,7 @@ export const COMBI_PRESETS = {
   },
   celestial_worship: {
     id: "celestial_worship",
-    name: "★ Celestial Worship (Piano + Universe + Choir)",
+    name: "Celestial Worship (Piano + Universe + Choir)",
     category: "Worship / Ambient",
     layers: [
       {
@@ -1020,7 +1020,7 @@ export const COMBI_PRESETS = {
   },
   m1_90s_house: {
     id: "m1_90s_house",
-    name: "★ 90s House Anthem (M1 Piano 16' + Organ 2 + Strings)",
+    name: "90s House Anthem (M1 Piano 16' + Organ 2 + Strings)",
     category: "90s Dance / House",
     layers: [
       {
@@ -1075,7 +1075,7 @@ export const COMBI_PRESETS = {
   },
   clean_electric_piano: {
     id: "clean_electric_piano",
-    name: "★ Clean Stage Electric Piano (Suit & Stage EP + Bell)",
+    name: "Clean Stage Electric Piano (Suit & Stage EP + Bell)",
     category: "Electric Piano",
     layers: [
       {
@@ -1131,7 +1131,7 @@ export const COMBI_PRESETS = {
   },
   smooth_rnb: {
     id: "smooth_rnb",
-    name: "★ Smooth R&B Soul (Stage EP + Breathy Sax + Strings)",
+    name: "Smooth R&B Soul (Stage EP + Breathy Sax + Strings)",
     category: "R&B / Soul",
     layers: [
       {
@@ -1186,7 +1186,7 @@ export const COMBI_PRESETS = {
   },
   rooftop_cathedral: {
     id: "rooftop_cathedral",
-    name: "★ 1985 DX7 E.Piano 1 (FM Bell + Dimension Chorus + Hall)",
+    name: "1985 DX7 E.Piano 1 (FM Bell + Dimension Chorus + Hall)",
     category: "Electric Piano",
     fxPreset: "rooftop_cathedral",
     layers: [
@@ -1242,7 +1242,7 @@ export const COMBI_PRESETS = {
   },
   neo_soul_chill: {
     id: "neo_soul_chill",
-    name: "★ Neo-Soul Chill (Studio Rhodes + Universe Pad + Nylon + Sub)",
+    name: "Neo-Soul Chill (Studio Rhodes + Universe Pad + Nylon + Sub)",
     category: "R&B / Neo-Soul",
     layers: [
       {
@@ -1298,7 +1298,7 @@ export const COMBI_PRESETS = {
   },
   reggae_bubble: {
     id: "reggae_bubble",
-    name: "★ Kingston Bubble & Reggae Skank (B3 + Piano + Guitar)",
+    name: "Kingston Bubble & Reggae Skank (B3 + Piano + Guitar)",
     category: "Reggae & Dub",
     fxPreset: "reggae_dub",
     layers: [
@@ -1354,7 +1354,7 @@ export const COMBI_PRESETS = {
   },
   shimmer_worship_celestial: {
     id: "shimmer_worship_celestial",
-    name: "★ Celestial Shimmer & Grand (Octave Reverb)",
+    name: "Celestial Shimmer & Grand (Octave Reverb)",
     category: "Worship & Ambient",
     fxPreset: "shimmer_ethereal",
     layers: [
@@ -1410,7 +1410,7 @@ export const COMBI_PRESETS = {
   },
   talkbox_funk_master: {
     id: "talkbox_funk_master",
-    name: "★ Roger Troutman Talkbox Lead (Zapp & Roger)",
+    name: "Roger Troutman Talkbox Lead (Zapp & Roger)",
     category: "Funk & Groove",
     fxPreset: "talkbox_vocal",
     layers: [
@@ -1466,7 +1466,7 @@ export const COMBI_PRESETS = {
   },
   lofi_vinyl_ep: {
     id: "lofi_vinyl_ep",
-    name: "★ Lo-Fi Vintage Tape Rhodes (Vintage EP + Kalimba + Wow & Flutter)",
+    name: "Lo-Fi Vintage Tape Rhodes (Vintage EP + Kalimba + Wow & Flutter)",
     category: "Lo-Fi & Vintage",
     layers: [
       {
@@ -1522,7 +1522,7 @@ export const COMBI_PRESETS = {
   },
   gospel_praise: {
     id: "gospel_praise",
-    name: "★ Gospel Praise (Grand Piano + B3 Organ + Brass)",
+    name: "Gospel Praise (Grand Piano + B3 Organ + Brass)",
     category: "Gospel & Praise",
     layers: [
       {
@@ -1577,7 +1577,7 @@ export const COMBI_PRESETS = {
   },
   ambient_space: {
     id: "ambient_space",
-    name: "★ Deep Space Ambient (Universe + Fresh Air + Choir)",
+    name: "Deep Space Ambient (Universe + Fresh Air + Choir)",
     category: "Ambient / Cinematic",
     layers: [
       {
@@ -1632,7 +1632,7 @@ export const COMBI_PRESETS = {
   },
   stadium_synth: {
     id: "stadium_synth",
-    name: "★ 80s Stadium Anthem (Fat Brass + Dyno EP + Bass)",
+    name: "80s Stadium Anthem (Fat Brass + Dyno EP + Bass)",
     category: "Pop & Synth",
     layers: [
       {
@@ -1687,7 +1687,7 @@ export const COMBI_PRESETS = {
   },
   hard_rock_shred: {
     id: "hard_rock_shred",
-    name: "★ Hard Rock Shred (Distortion Lead + Overdrive + Bass)",
+    name: "Hard Rock Shred (Distortion Lead + Overdrive + Bass)",
     category: "Rock / Metal",
     layers: [
       {
@@ -1742,7 +1742,7 @@ export const COMBI_PRESETS = {
   },
   smooth_latin_jazz: {
     id: "smooth_latin_jazz",
-    name: "★ Smooth Latin Jazz (Nylon Guitar + Breathy Sax + Grand)",
+    name: "Smooth Latin Jazz (Nylon Guitar + Breathy Sax + Grand)",
     category: "Jazz / Fusion",
     layers: [
       {
@@ -1797,7 +1797,7 @@ export const COMBI_PRESETS = {
   },
   synthwave_80s_drive: {
     id: "synthwave_80s_drive",
-    name: "★ Cyberpunk Synthwave (Fat Brass + FM Tine + Moog Bass)",
+    name: "Cyberpunk Synthwave (Fat Brass + FM Tine + Moog Bass)",
     category: "Synthwave / Retro",
     layers: [
       {
@@ -1852,7 +1852,7 @@ export const COMBI_PRESETS = {
   },
   acoustic_cafe_lounge: {
     id: "acoustic_cafe_lounge",
-    name: "★ Acoustic Cafe Lounge (Nylon Guitar + Sax + Upright)",
+    name: "Acoustic Cafe Lounge (Nylon Guitar + Sax + Upright)",
     category: "Acoustic / Lounge",
     layers: [
       {
@@ -1907,7 +1907,7 @@ export const COMBI_PRESETS = {
   },
   vintage_funk_fusion: {
     id: "vintage_funk_fusion",
-    name: "★ Vintage Funk Fusion (M1 Slap Bass + Rock Organ + Strat)",
+    name: "Vintage Funk Fusion (M1 Slap Bass + Rock Organ + Strat)",
     category: "Funk / Fusion",
     layers: [
       {
@@ -1962,7 +1962,7 @@ export const COMBI_PRESETS = {
   },
   power_ballad_1989: {
     id: "power_ballad_1989",
-    name: "★ Power Ballad 1989 (Foster Piano + Dyno EP + Warm Strings)",
+    name: "Power Ballad 1989 (Foster Piano + Dyno EP + Warm Strings)",
     category: "Power Ballad",
     layers: [
       {
@@ -2017,7 +2017,7 @@ export const COMBI_PRESETS = {
   },
   gospel_cathedral: {
     id: "gospel_cathedral",
-    name: "★ Gospel Cathedral (M1 Organ 2 + Choir + Grand)",
+    name: "Gospel Cathedral (M1 Organ 2 + Choir + Grand)",
     category: "Gospel & Praise",
     layers: [
       {
@@ -2072,7 +2072,7 @@ export const COMBI_PRESETS = {
   },
   cyberpunk_arena: {
     id: "cyberpunk_arena",
-    name: "★ Cyberpunk 2077 Arena (Distortion + Moog Bass + Fresh Air)",
+    name: "Cyberpunk 2077 Arena (Distortion + Moog Bass + Fresh Air)",
     category: "Rock / Synth",
     layers: [
       {
@@ -2127,7 +2127,7 @@ export const COMBI_PRESETS = {
   },
   cinematic_symphony: {
     id: "cinematic_symphony",
-    name: "★ Cinematic Symphony (Stereo Strings + Fat Brass + Grand)",
+    name: "Cinematic Symphony (Stereo Strings + Fat Brass + Grand)",
     category: "Cinematic / Film",
     layers: [
       {
@@ -2182,7 +2182,7 @@ export const COMBI_PRESETS = {
   },
   chicago_blues_rock: {
     id: "chicago_blues_rock",
-    name: "★ Chicago Blues & Rock (Clean Strat + B3 Organ + Bass)",
+    name: "Chicago Blues & Rock (Clean Strat + B3 Organ + Bass)",
     category: "Blues / Rock",
     layers: [
       {
@@ -2237,7 +2237,7 @@ export const COMBI_PRESETS = {
   },
   tokyo_city_pop: {
     id: "tokyo_city_pop",
-    name: "★ Tokyo City Pop (FM Piano + Clean Strat + Sax + EP)",
+    name: "Tokyo City Pop (FM Piano + Clean Strat + Sax + EP)",
     category: "Pop / Funk",
     layers: [
       {
@@ -2292,7 +2292,7 @@ export const COMBI_PRESETS = {
   },
   neo_classical_ambient: {
     id: "neo_classical_ambient",
-    name: "★ Neo-Classical Ambient (Grand + Nylon + Strings)",
+    name: "Neo-Classical Ambient (Grand + Nylon + Strings)",
     category: "Neo-Classical",
     layers: [
       {
@@ -2512,7 +2512,7 @@ export const COMBI_PRESETS = {
   },
   bossa_nova_sunset: {
     id: "bossa_nova_sunset",
-    name: "★ Bossa Nova Sunset (Nylon Guitar + Grand + Vibraphone)",
+    name: "Bossa Nova Sunset (Nylon Guitar + Grand + Vibraphone)",
     category: "Latin / Bossa Nova",
     layers: [
       {
@@ -2626,7 +2626,7 @@ export const COMBI_PRESETS = {
   },
   acid_jazz_afterhours: {
     id: "acid_jazz_afterhours",
-    name: "★ Acid Jazz Groove (Rhodes + B3 Rotary + Slap Bass)",
+    name: "Acid Jazz Groove (Rhodes + B3 Rotary + Slap Bass)",
     category: "Jazz / Acid Jazz",
     layers: [
       {
@@ -2683,7 +2683,7 @@ export const COMBI_PRESETS = {
   },
   bebop_quartet: {
     id: "bebop_quartet",
-    name: "★ Blue Note Trio (Upright + Nylon + Upright Bass)",
+    name: "Blue Note Trio (Upright + Nylon + Upright Bass)",
     category: "Jazz / Blue Note",
     layers: [
       {
@@ -2959,7 +2959,7 @@ export const COMBI_PRESETS = {
   },
   lofi_study_beats: {
     id: "lofi_study_beats",
-    name: "★ Lo-Fi Study Beats (Felt Upright Piano + Vibraphone + Upright Bass)",
+    name: "Lo-Fi Study Beats (Felt Upright Piano + Vibraphone + Upright Bass)",
     category: "Lo-Fi / Chill",
     layers: [
       {
@@ -3402,7 +3402,7 @@ export const COMBI_PRESETS = {
 
   synthesizer_you: {
     id: "synthesizer_you",
-    name: "★ Synthesizer You (Neo-Soul Rhodes Bed)",
+    name: "Synthesizer You (Neo-Soul Rhodes Bed)",
     category: "Neo-Soul / Chill",
     layers: [
       {
@@ -3459,7 +3459,7 @@ export const COMBI_PRESETS = {
 
   final_countdown: {
     id: "final_countdown",
-    name: "🎸 The Final Countdown (Europe - Synth Lead & Pad)",
+    name: "The Final Countdown (Europe - Synth Lead & Pad)",
     category: "Synthesizer / Retro",
     layers: [
       {
@@ -3515,7 +3515,7 @@ export const COMBI_PRESETS = {
 
   europe_ambient: {
     id: "europe_ambient",
-    name: "🪐 Europe Ambient (Choir Shimmer Pad)",
+    name: "Europe Ambient (Choir Shimmer Pad)",
     category: "Synthesizer / Ambient",
     layers: [
       {
@@ -3571,7 +3571,7 @@ export const COMBI_PRESETS = {
 
   afro_cuban_congas: {
     id: "afro_cuban_congas",
-    name: "🪘 Afro-Cuban Congas & Latin Percussion Stack",
+    name: "Afro-Cuban Congas & Latin Percussion Stack",
     category: "Percussion & Drums",
     layers: [
       {
@@ -3627,7 +3627,7 @@ export const COMBI_PRESETS = {
 
   analog_synth_drum_space: {
     id: "analog_synth_drum_space",
-    name: "🥁 Simmons SDSV Analog Synth Drum (80s Space)",
+    name: "Simmons SDSV Analog Synth Drum (80s Space)",
     category: "Percussion & Drums",
     layers: [
       {
@@ -3683,7 +3683,7 @@ export const COMBI_PRESETS = {
 
   studio_acoustic_kit: {
     id: "studio_acoustic_kit",
-    name: "🥁 Real Studio Acoustic Drum Kit (Low-Latency)",
+    name: "Real Studio Acoustic Drum Kit (Low-Latency)",
     category: "Percussion & Drums",
     layers: [
       {

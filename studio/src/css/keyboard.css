@@ -1530,3 +1530,8 @@ body.mobile-stage-keys .wheel-track {
   }
 }
 
+/* Hide Velocity Curve strip (LIN / PUNCH / SOFT) on Android touchscreens */
+html.sg-android-native .velocity-curve-unit {
+  display: none !important;
+}
+
