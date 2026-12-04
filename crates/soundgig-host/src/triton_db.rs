@@ -1371,6 +1371,35 @@ fn resolve_bank_id_inner(inst: &str, all: &[&str]) -> Option<String> {
     if lower.is_empty() {
         return None;
     }
+
+    // Priority quality overrides: bypass low-keycount / repeating-loop `juno_*` .sgig banks
+    // whenever a clean full-range replacement bank is present on disk.
+    let quality_overrides: &[(&str, &str)] = &[
+        ("juno_80s_polysynth", "sf_x5d_layersynth"),
+        ("juno_90s_lead", "sf_x5d_analog_king"),
+        ("juno_tape_pad", "sf_roland_sc55_warm_pad"),
+        ("juno_jazz_strings", "sf_string_ensemble_1"),
+        ("juno_organ_80s", "sf_rock_organ"),
+        ("juno_house_piano", "sf_x5d_fat_pianos"),
+        ("juno_lofi_ep", "sc55_vintage_ep"),
+        ("juno_jazz_ep", "sf_x5d_super_ep"),
+        ("juno_lofi_clav", "sf_x5d_chorusclavi"),
+        ("juno_80s_synthbass", "sf_synth_bass_1"),
+        ("juno_vibes_vibraphone", "sf_vibraphone"),
+        ("juno_vibes_bell", "sf_x5d_ice_bells"),
+        ("juno_vibes_dream", "sf_x5d_java_bells"),
+        ("juno_vibes_harp", "sf_x5d_warm_koto"),
+        ("juno_jazz_guitar", "sf_electric_guitar_clean"),
+        ("juno_kalimba_lofi", "sf_acoustic_kalimba"),
+    ];
+    for &(from, to) in quality_overrides {
+        if lower == from {
+            if let Some(&hit) = all.iter().find(|&&id| id == to) {
+                return Some(hit.to_string());
+            }
+        }
+    }
+
     let candidates = [
         lower.clone(),
         format!("sf_{lower}"),
@@ -1797,5 +1826,84 @@ mod tests {
             assert_eq!(err.requested, bogus);
             assert!(err.to_string().contains(bogus));
         }
+
+        // Verify R&B E.Piano (A015) uses sf_electric_piano_2 (distinct from A020 sf_electric_piano_1)
+        let a015 = user_a
+            .programs
+            .iter()
+            .find(|p| p.id == "A015")
+            .expect("A015");
+        assert_eq!(
+            resolve_bank_id(
+                a015.resolved_inst.as_deref().unwrap(),
+                available.iter().map(|s| s.as_str())
+            )
+            .as_deref(),
+            Some("sf_electric_piano_2")
+        );
+
+        // Verify Solo Violin (A052) exists in USER_A and resolves to sf_violin
+        let a052 = user_a
+            .programs
+            .iter()
+            .find(|p| p.id == "A052")
+            .expect("A052 Solo Violin");
+        assert_eq!(a052.name, "Solo Violin");
+        assert_eq!(
+            resolve_bank_id(
+                a052.resolved_inst.as_deref().unwrap(),
+                available.iter().map(|s| s.as_str())
+            )
+            .as_deref(),
+            Some("sf_violin")
+        );
+
+        // Verify priority quality overrides bypass broken low-keycount repeating juno_* banks
+        let with_juno_and_clean = [
+            "juno_80s_polysynth",
+            "juno_tape_pad",
+            "juno_90s_lead",
+            "juno_jazz_guitar",
+            "sf_x5d_layersynth",
+            "sf_roland_sc55_warm_pad",
+            "sf_x5d_analog_king",
+            "sf_electric_guitar_clean",
+        ];
+        assert_eq!(
+            resolve_bank_id("juno_80s_polysynth", with_juno_and_clean.into_iter()).as_deref(),
+            Some("sf_x5d_layersynth")
+        );
+        assert_eq!(
+            resolve_bank_id("juno_tape_pad", with_juno_and_clean.into_iter()).as_deref(),
+            Some("sf_roland_sc55_warm_pad")
+        );
+        assert_eq!(
+            resolve_bank_id("juno_90s_lead", with_juno_and_clean.into_iter()).as_deref(),
+            Some("sf_x5d_analog_king")
+        );
+        assert_eq!(
+            resolve_bank_id("juno_jazz_guitar", with_juno_and_clean.into_iter()).as_deref(),
+            Some("sf_electric_guitar_clean")
+        );
+
+        // Verify Combi 009 & 010 no longer contain melodic-key drum kit or novelty vocal shout
+        let surf = db
+            .combis
+            .iter()
+            .find(|c| c.id == "synthesizer_you_surf")
+            .expect("synthesizer_you_surf");
+        assert!(
+            surf.layers.iter().all(|l| l.inst != "tr808_kit"),
+            "synthesizer_you_surf must not layer tr808_kit across melodic keys"
+        );
+        let pad = db
+            .combis
+            .iter()
+            .find(|c| c.id == "synthesizer_you_pad")
+            .expect("synthesizer_you_pad");
+        assert!(
+            pad.layers.iter().all(|l| l.inst != "vox_yeah"),
+            "synthesizer_you_pad must not layer vox_yeah vocal shout across melodic keys"
+        );
     }
 }

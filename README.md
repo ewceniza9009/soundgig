@@ -3,11 +3,11 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.0)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.0)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.1)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.1)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.4.0](https://img.shields.io/badge/Version-v2.4.0-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.0)
+[![Version: v2.4.1](https://img.shields.io/badge/Version-v2.4.1-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.1)
 
 ---
 
@@ -41,13 +41,13 @@ The details below are there when you want them — you do not need to read the w
 
 ---
 
-## 🚀 Official Production Downloads (`v2.4.0`)
+## 🚀 Official Production Downloads (`v2.4.1`)
 
 | Package / Distribution | Target Platform | Architecture | Notes | Download |
 | :--- | :--- | :---: | :--- | :---: |
-| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.4.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.0) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.4.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.0) |
-| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.4.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.0) |
+| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.4.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.1) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.4.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.1) |
+| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.4.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.1) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 342 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -58,7 +58,19 @@ The details below are there when you want them — you do not need to read the w
 Expand a version to see what changed.
 
 <details open>
-<summary>🆕 v2.4.0 — current release</summary>
+<summary>🆕 v2.4.1 — current release</summary>
+
+Patch and combi sound-quality release on top of `v2.4.0`. The native Rust audio core, shared `2.2` master-gain contract, limiter/soft-clip stages, and real-time audio/MIDI callbacks remain untouched.
+
+- **Distinct R&B E.Piano (`A015`):** Routed to full 88-key `electric_piano_2` (`sf_electric_piano_2.sgig`) so it is unmistakably distinct from Studio Stage EP (`A020`, `sf_electric_piano_1.sgig`).
+- **Juno Patch Overhaul:** Converted `YEOS43` (*Pd:80s Poly Synth*), `YEOS44` (*Ld:90s Lead*), `YEOS46` (*Pd:80s Tape Pad*), and `AMB04` (*Juno Tape Pad*) to the native VA synth engine (zero repeating sample loops, smooth sustain across all 88 keys) and added priority full-range bank overrides for remaining `juno_*` IDs in `soundgig-host`.
+- **Playable Combi 009 & 010:** Removed the full-keyboard `tr808_kit` drum layer from Combi 009 (`synthesizer_you_surf`, replaced with 80s Shimmer Tine EP) and replaced the `vox_yeah` vocal shout and choppy tremolo bass in Combi 010 (`synthesizer_you_pad`) with Lush Vocal Choir Pad and Warm Analog Strings Bed.
+- **New `Solo Violin` (`A052`) Program:** Exposed the existing 88-key `sf_violin.sgig` bank in `USER_A`.
+
+</details>
+
+<details>
+<summary>v2.4.0</summary>
 
 Major live-stage UX, visual design, FX history, and maintainability release on top of `v2.3.4`. The native Rust audio core, shared `2.2` master-gain contract, limiter/soft-clip stages, and real-time audio/MIDI callbacks remain untouched.
 

@@ -142,7 +142,7 @@ export function resolvePcmByProgram(prog) {
   // Electric Pianos
   if (name.includes("phantom of tine") || prog.id === "A025") return "eos_tx816";
   if (name.includes("fm piano") || prog.id === "A043") return "abletunes_fm_piano";
-  if (name.includes("r&b") || prog.id === "A015") return "eos_deeproads";
+  if (name.includes("r&b") || prog.id === "A015") return "electric_piano_2";
   if (name.includes("studio stage") || prog.id === "A020") return "electric_piano_1";
   if (name.includes("suit") || name.includes("stage ep") || prog.id === "A028") return "x5d_velo_roads";
   if (name.includes("super keys") || prog.id === "X5D_29") return "x5d_superkeys";
