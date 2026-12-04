@@ -20,7 +20,7 @@ hmac = "0.12"
 sha2 = "0.10"
 cpal = { version = "0.15", optional = true }
 midir = { version = "0.10", optional = true }
-symphonia = { version = "0.5", features = ["mp3", "flac", "pcm", "wav", "ogg", "vorbis"], optional = true }
+symphonia = { version = "0.6", features = ["mp3", "flac", "pcm", "wav", "ogg", "vorbis"], optional = true }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
