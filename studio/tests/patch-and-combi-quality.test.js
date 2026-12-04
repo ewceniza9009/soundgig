@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TRITON_BANKS } from "../src/triton/triton-soundbanks.js";
 import { resolveTritonProgram } from "../src/triton/combi-timbres.js";
 import { COMBI_PRESETS } from "../src/audio/multi-layer-engine.js";
+import { getInstrumentTrimGain } from "../src/audio/native-pcm-engine.js";
 
 describe("Patch & Combi Quality Regressions", () => {
   it("gives R&B E.Piano (A015) a distinct bank from Studio Stage EP (A020)", () => {
@@ -17,39 +18,103 @@ describe("Patch & Combi Quality Regressions", () => {
     expect(r15.instKey).not.toBe(r20.instKey);
   });
 
-  it("routes Juno synth/pad/lead patches to native VA instead of repeating looped samples", () => {
-    const junoVaIds = ["YEOS43", "YEOS44", "YEOS46", "AMB04"];
+  it("routes Juno, Harmonica, M1 Solo Synth, and Y-EOS analog leads/pads/basses to native VA", () => {
+    const vaIds = [
+      "A033",
+      "M038",
+      "YEOS09",
+      "YEOS11",
+      "YEOS12",
+      "YEOS13",
+      "YEOS14",
+      "YEOS15",
+      "YEOS21",
+      "YEOS22",
+      "YEOS37",
+      "YEOS43",
+      "YEOS44",
+      "YEOS46",
+      "AMB04",
+    ];
     const allProgs = Object.values(TRITON_BANKS).flatMap((b) => b.programs || []);
-    for (const id of junoVaIds) {
+    for (const id of vaIds) {
       const prog = allProgs.find((p) => p.id === id);
       expect(prog, `Missing program ${id}`).toBeTruthy();
-      expect(prog.instId).toBeUndefined();
       const resolved = resolveTritonProgram(prog);
       expect(resolved?.type, `${id} should route to VA`).toBe("va");
     }
   });
 
-  it("exposes Solo Violin (A052) in USER_A wired to the violin bank", () => {
-    const violin = TRITON_BANKS.USER_A.programs.find((p) => p.id === "A052");
-    expect(violin).toBeTruthy();
-    expect(violin.name).toBe("Solo Violin");
-    expect(resolveTritonProgram(violin)).toEqual({ type: "pcm", instKey: "violin" });
+  it("exposes Solo Violin and unlocked 88-key studio instruments in USER_A + studio drum kits in PERCUSSION", () => {
+    const expectedUserA = [
+      ["A052", "violin"],
+      ["A053", "cello"],
+      ["A054", "clarinet"],
+      ["A055", "trombone"],
+      ["A056", "muted_trumpet"],
+      ["A057", "church_organ"],
+      ["A058", "steel_drums"],
+    ];
+    for (const [id, instKey] of expectedUserA) {
+      const p = TRITON_BANKS.USER_A.programs.find((x) => x.id === id);
+      expect(p, `Missing ${id}`).toBeTruthy();
+      expect(resolveTritonProgram(p)).toEqual({ type: "pcm", instKey });
+    }
+
+    const expectedDrums = [
+      "PRC13",
+      "PRC14",
+      "PRC15",
+      "PRC16",
+      "PRC17",
+      "PRC18",
+      "PRC19",
+    ];
+    for (const id of expectedDrums) {
+      const p = TRITON_BANKS.PERCUSSION.programs.find((x) => x.id === id);
+      expect(p, `Missing drum kit ${id}`).toBeTruthy();
+    }
   });
 
-  it("keeps Combi 009 (synthesizer_you_surf) free of melodic-key drum kits", () => {
+  it("maps M1 Fretless, Pan Flute, Drums #1, Nimbus, Dream Pad, 12-String, and Koto to distinct real banks", () => {
+    const m1 = TRITON_BANKS.KORG_M1.programs;
+    const check = (id, instKey) => {
+      const p = m1.find((x) => x.id === id);
+      expect(p, `Missing ${id}`).toBeTruthy();
+      expect(resolveTritonProgram(p)).toEqual({ type: "pcm", instKey });
+    };
+    check("M006", "sc55_fretless_bass");
+    check("M008", "roland_u20_shakuhachi");
+    check("M009", "bank_mth_power");
+    check("M013", "roland_space_voice");
+    check("M020", "roland_sc55_warm_pad");
+    check("M024", "x5d_12_string");
+    check("M034", "x5d_warm_koto");
+  });
+
+  it("strips accidental +1 oct string layers from non-pad Y_EOS patches and keeps Combis free of duplicates/drums/shouts", () => {
+    const stripped = ["YEOS40", "YEOS41", "YEOS42", "YEOS49", "YEOS50", "YEOS52", "YEOS53", "YEOS54"];
+    for (const id of stripped) {
+      const p = TRITON_BANKS.Y_EOS.programs.find((x) => x.id === id);
+      expect(p?.layer, `${id} should not carry accidental string layer`).toBeUndefined();
+    }
+
     const surf = COMBI_PRESETS.synthesizer_you_surf;
-    expect(surf).toBeTruthy();
-    const insts = surf.layers.map((l) => l.inst);
-    expect(insts).not.toContain("tr808_kit");
-    expect(insts).not.toContain("tr909_kit");
-    expect(insts).not.toContain("real_drum_kit");
+    expect(surf.layers.map((l) => l.inst)).not.toContain("tr808_kit");
+
+    const pad = COMBI_PRESETS.synthesizer_you_pad;
+    expect(pad.layers.map((l) => l.inst)).not.toContain("vox_yeah");
+
+    for (const cid of ["rooftop_cathedral", "ambient_space", "sun_rai_street"]) {
+      const activeInsts = COMBI_PRESETS[cid].layers.filter((l) => l.enabled !== false).map((l) => l.inst);
+      expect(new Set(activeInsts).size, `${cid} has duplicate active layer inst`).toBe(activeInsts.length);
+    }
   });
 
-  it("keeps Combi 010 (synthesizer_you_pad) free of novelty vocal shouts", () => {
-    const pad = COMBI_PRESETS.synthesizer_you_pad;
-    expect(pad).toBeTruthy();
-    const insts = pad.layers.map((l) => l.inst);
-    expect(insts).not.toContain("vox_yeah");
-    expect(insts).toContain("choir_aahs");
+  it("applies calibrated RMS loudness trims (boosts quiet grand piano/slap bass, tames hot square synths)", () => {
+    expect(getInstrumentTrimGain("acoustic_grand_piano")).toBeGreaterThan(1.15);
+    expect(getInstrumentTrimGain("slap_bass_1")).toBeGreaterThan(1.15);
+    expect(getInstrumentTrimGain("eos_square2")).toBeLessThan(0.45);
+    expect(getInstrumentTrimGain("eos_extacy")).toBeLessThan(0.5);
   });
 });

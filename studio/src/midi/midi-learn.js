@@ -97,12 +97,14 @@ export class MidiLearnManager {
 
     if (paramId === "master_vol") {
       const pct = Math.round(normalized * 100);
-      multiLayerEngine.masterVolumePct = pct;
-      audioCore.setMasterVolume(normalized);
+      multiLayerEngine.setMasterVolumePct(pct);
       if (typeof document !== "undefined") {
         const slider = document.getElementById("hud-master-vol");
         const readout = document.getElementById("hud-master-vol-val");
-        if (slider) slider.value = pct;
+        if (slider) {
+          slider.value = pct;
+          slider.setAttribute("aria-valuenow", String(pct));
+        }
         if (readout) readout.innerText = `${pct}%`;
       }
     } else if (paramId.startsWith("layer_") && paramId.endsWith("_vol")) {

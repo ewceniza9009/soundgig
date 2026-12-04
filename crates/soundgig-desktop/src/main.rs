@@ -47,7 +47,7 @@ fn master_gain_from_norm(norm: f32) -> f32 {
     } else {
         0.0
     };
-    let gain = 1.1 * (2.0 * x + 2.4 * x * (1.0 - x).powi(2));
+    let gain = (MAX_MASTER_GAIN * 0.5) * (2.0 * x + 2.4 * x * (1.0 - x).powi(2));
     gain.clamp(0.0, MAX_MASTER_GAIN)
 }
 

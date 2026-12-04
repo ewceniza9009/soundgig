@@ -1,6 +1,6 @@
 # SoundGig Studio — UI Module Boundaries & Host Gain-Cap Parity
 
-> Reference for Batch B5 (`M-5`, `M-6`). Documents frontend component ownership, native-bridge boundaries, CSS partial structure, test locations, and the cross-host `2.2` master-gain contract so future edits stay predictable and drift-free.
+> Reference for Batch B5 (`M-5`, `M-6`). Documents frontend component ownership, native-bridge boundaries, CSS partial structure, test locations, and the cross-host `3.4` master-gain contract so future edits stay predictable and drift-free.
 
 ## 1. Frontend UI Module Ownership (`M-5`)
 
@@ -39,17 +39,17 @@ Design tokens live in `studio/src/css/theme.css` (Dark Studio + Sunlight Light `
 
 ## 4. Cross-Host Master Gain-Cap Parity Contract (`M-6`)
 
-The shared `2.2` master-gain ceiling is a hard contract across every host and must never be changed casually or allowed to drift on a single platform:
+The shared `3.4` master-gain ceiling is a hard contract across every host and must never be changed casually or allowed to drift on a single platform:
 
 | Layer / Host | File | Constant / Clamp |
 |---|---|---|
-| Rust DSP core (canonical) | `crates/soundgig-core/src/dsp.rs` | `pub const MAX_MASTER_GAIN: f32 = 2.2;` (re-exported in `crates/soundgig-core/src/lib.rs`) |
-| Rust C-ABI / FFI | `crates/soundgig-ffi/src/lib.rs` | `finite_clamp(gain, 0.0, MAX_MASTER_GAIN, 0.92)` and config clamp `0.0..=MAX_MASTER_GAIN` |
+| Rust DSP core (canonical) | `crates/soundgig-core/src/dsp.rs` | `pub const MAX_MASTER_GAIN: f32 = 3.4;` (re-exported in `crates/soundgig-core/src/lib.rs`) |
+| Rust C-ABI / FFI | `crates/soundgig-ffi/src/lib.rs` | `finite_clamp(gain, 0.0, MAX_MASTER_GAIN, 2.85056)` and config clamp `0.0..=MAX_MASTER_GAIN` |
 | Windows Tauri host | `crates/soundgig-tauri/src/main.rs` | `gain.clamp(0.0, MAX_MASTER_GAIN)` |
 | Desktop native host | `crates/soundgig-desktop/src/main.rs` | `gain.clamp(0.0, MAX_MASTER_GAIN)` |
-| Android JNI bridge | `android/app/src/main/java/com/soundgig/app/MainActivity.kt` | `clampFinite(args.optDouble("gain", 0.92).toFloat(), 0f, 2.2f, 0.92f)` |
-| Studio JS frontend | `studio/src/audio/master-volume.js` | `export const MASTER_GAIN_MAX = 2.2;` (`masterGainFromNorm`, `masterGainFromPercent`, verified by `studio/tests/master-volume.test.js`) |
+| Android JNI bridge | `android/app/src/main/java/com/soundgig/app/MainActivity.kt` | `clampFinite(args.optDouble("gain", 2.85056).toFloat(), 0f, NativeAudio.MAX_MASTER_GAIN, 2.85056f)` (`MAX_MASTER_GAIN = 3.4f`) |
+| Studio JS frontend | `studio/src/audio/master-volume.js` | `export const MASTER_GAIN_MAX = 3.4;` (`masterGainFromNorm`, `masterGainFromPercent`, verified by `studio/tests/master-volume.test.js`) |
 
 **Guardrails (do not violate without explicit owner approval):**
-- Never change gain mapping, the `2.2` ceiling, limiter/soft-clip behavior, or real-time audio/MIDI callbacks (`Engine::render`, Oboe `onAudioReady`, WASAPI callback).
+- Never change gain mapping, the `3.4` ceiling, limiter/soft-clip behavior, or real-time audio/MIDI callbacks (`Engine::render`, Oboe `onAudioReady`, WASAPI callback).
 - Any future adjustment to master gain must update all six rows above together and pass `studio/tests/master-volume.test.js` plus Rust workspace tests.

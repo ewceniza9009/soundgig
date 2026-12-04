@@ -41,7 +41,7 @@ fn sanitize_fx(cfg: &mut FxConfig) {
     cfg.reverb_decay = finite_clamp(cfg.reverb_decay, 0.1, 0.96, 0.72);
     cfg.shimmer_mix = finite_clamp(cfg.shimmer_mix, 0.0, 1.0, 0.0);
     cfg.stereo_width = finite_clamp(cfg.stereo_width, 0.0, 2.0, 1.0);
-    cfg.master_gain = finite_clamp(cfg.master_gain, 0.0, MAX_MASTER_GAIN, 0.92);
+    cfg.master_gain = finite_clamp(cfg.master_gain, 0.0, MAX_MASTER_GAIN, 2.85056);
     cfg.eq_low_db = finite_clamp(cfg.eq_low_db, -15.0, 15.0, 0.0);
     cfg.eq_mid_db = finite_clamp(cfg.eq_mid_db, -15.0, 15.0, 0.0);
     cfg.eq_high_db = finite_clamp(cfg.eq_high_db, -15.0, 15.0, 0.0);
@@ -304,8 +304,11 @@ pub extern "C" fn soundgig_engine_create(sample_rate: f32) -> *mut SgEngine {
         available_banks: Mutex::new(Vec::new()),
         deferred_drops: Mutex::new(Vec::new()),
         triton: TritonDatabase::load_embedded(),
-        fx: Mutex::new(FxConfig::default()),
-        master_gain: Mutex::new(0.92),
+        fx: Mutex::new(FxConfig {
+            master_gain: 2.85056,
+            ..FxConfig::default()
+        }),
+        master_gain: Mutex::new(2.85056),
         tick: Mutex::new(1),
         ram_bytes: AtomicUsize::new(0),
         max_ram_bytes: 512 * 1024 * 1024, // 512 MB lossless i16 cache (= 1 GB f32 equivalent, MIUI LMK safe)
@@ -449,7 +452,7 @@ pub unsafe extern "C" fn soundgig_set_master_volume(ptr: *mut SgEngine, gain: f3
         return;
     }
     let sg = &*ptr;
-    let g = finite_clamp(gain, 0.0, MAX_MASTER_GAIN, 0.92);
+    let g = finite_clamp(gain, 0.0, MAX_MASTER_GAIN, 2.85056);
     if let Ok(mut mg) = sg.master_gain.lock() {
         *mg = g;
     }
@@ -836,7 +839,7 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
             vel_low,
             vel_high,
             transpose: lp.oct.clamp(-4, 4).saturating_mul(12),
-            volume: finite_clamp(lp.gain * trim, 0.0, 2.2, 0.85),
+            volume: finite_clamp(lp.gain * trim, 0.0, MAX_MASTER_GAIN, 0.85),
             pan: finite_clamp(lp.pan, -1.0, 1.0, 0.0),
             sustain_enabled: lp.sustain_enabled,
             fx_bypass: lp.fx_bypass,
@@ -889,7 +892,12 @@ pub unsafe extern "C" fn soundgig_play_bank_note(
     let Some(bank) = load_or_cache_bank(sg, &bank_id, dir_path, &keep) else {
         return false;
     };
-    let eff_gain = finite_clamp(gain * instrument_trim_gain(&bank_id), 0.05, 2.2, 0.85);
+    let eff_gain = finite_clamp(
+        gain * instrument_trim_gain(&bank_id),
+        0.05,
+        MAX_MASTER_GAIN,
+        0.85,
+    );
     sg.handle
         .trigger_one_shot(bank, note.min(127), velocity.clamp(1, 127), eff_gain);
     true

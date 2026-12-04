@@ -32,7 +32,7 @@ Use this skill at the start of every implementation task in this repository, inc
 - One concern per PR. Do not fold unrelated cleanup, formatting, or "while I'm here" fixes into an implementation PR.
 - Behavior first, refactor second. Add or update a regression test with every bug fix and name the exact test in the PR description.
 - Preserve existing contracts unless the owner explicitly asked to change them.
-- Never change gain mapping / shared "2.2 gain", limiter or soft-clip, signing material, or published release assets without explicit approval.
+- Never change gain mapping / shared "3.4 gain", limiter or soft-clip, signing material, or published release assets without explicit approval.
 - Do not implement `N-1` noise ideas by intuition. Follow section 4.
 - Keep `untracked/` local-only: read it for direction, never delete it, never make clean-clone builds depend on it.
 

@@ -33,7 +33,7 @@ Every floating-point input entering `soundgig-ffi` (directly or deserialized fro
 | 12 | `soundgig_filter_cutoff_scale` | `ptr == null` = no-op | N/A | `finite_clamp(0.05..=4.0, 1.0)` | Control / MIDI thread |
 | 13 | `soundgig_pitch_bend` | `ptr == null` = no-op | N/A | `finite_clamp(-24.0..=24.0, 0.0)` | Control / MIDI thread |
 | 14 | `soundgig_panic` | `ptr == null` = no-op | N/A | N/A | Control thread |
-| 15 | `soundgig_set_master_volume` | `ptr == null` = no-op | N/A | `finite_clamp(0.0..=2.2, 0.92)` | Control thread (`master_gain` + `fx` mutexes) |
+| 15 | `soundgig_set_master_volume` | `ptr == null` = no-op | N/A | `finite_clamp(0.0..=MAX_MASTER_GAIN, 2.85056)` (`MAX_MASTER_GAIN = 3.4`) | Control thread (`master_gain` + `fx` mutexes) |
 | 16 | `soundgig_set_fx` | `ptr == null` = no-op | N/A | All 11 floats passed through `sanitize_fx`; syncs `master_gain` | Control thread |
 | 17 | `soundgig_set_fx_json` | Null `ptr`/`fx_json` -> `false` | `cstr_bounded(..., MAX_FFI_JSON_BYTES)`, UTF-8 validated | Malformed JSON -> `false`; valid JSON sanitized via `sanitize_fx` | Control thread |
 | 18 | `soundgig_set_drone` | `ptr == null` = no-op | `root_note.min(127)` | `volume` (`0..=1.5`, `0.45`), `brightness_hz` (`120..=18000`, `950`) | Control thread |
@@ -43,7 +43,7 @@ Every floating-point input entering `soundgig-ffi` (directly or deserialized fro
 | 22 | `soundgig_resolve_patch_banks` | Null `ptr`/`payload_json`/`out_buf` -> `0` | `out_cap == 0` -> `0`; writes `<= out_cap - 1` bytes + NUL; max 8 layers | `cstr_bounded(..., MAX_FFI_JSON_BYTES)`, strict JSON parse | Control / IO thread |
 | 23 | `soundgig_resolve_bank_for_inst` | Null `ptr`/`inst`/`out_buf` -> `0` | `out_cap == 0` -> `0`; `inst <= 4096` bytes; writes `<= out_cap - 1` + NUL | Strict bank resolver (`resolve_bank_id`) | Control / IO thread |
 | 24 | `soundgig_sync_studio_patch` | Null `ptr`/`payload_json`/`banks_dir` -> `false` | `payload_json <= 512 KiB`, `banks_dir <= 4096`, `layers.take(MAX_LAYERS)`, `key/vel` clamped `0..=127`/`1..=127`, `oct` clamped `-4..=4` | All layer & `vaSpec` floats via `finite_clamp`; `fx` via `sanitize_fx` | IO thread; frees prior `deferred_drops` off-RT |
-| 25 | `soundgig_play_bank_note` | Null `ptr`/`inst`/`banks_dir` -> `false` | `inst`/`banks_dir <= 4096`, `note.min(127)`, `velocity.clamp(1, 127)` | `gain * trim` via `finite_clamp(0.05..=2.2, 0.85)` | IO thread |
+| 25 | `soundgig_play_bank_note` | Null `ptr`/`inst`/`banks_dir` -> `false` | `inst`/`banks_dir <= 4096`, `note.min(127)`, `velocity.clamp(1, 127)` | `gain * trim` via `finite_clamp(0.05..=MAX_MASTER_GAIN, 0.85)` | IO thread |
 | 26 | `soundgig_stop_bank_note` | `ptr == null` = no-op | `note.min(127)` | N/A | Control thread |
 | 27 | `soundgig_stop_one_shots` | `ptr == null` = no-op | N/A | N/A | Control thread |
 | 28 | `soundgig_swap_patch_json` | Null `ptr`/`patch_json`/`banks_dir` -> `false` | `patch_json <= 512 KiB`, `banks_dir <= 4096`, `layers.take(MAX_LAYERS)`, `key` `0..=127`, `transpose` `-48..=48` | All layer floats via `finite_clamp`; `fx` via `sanitize_fx` | IO thread |

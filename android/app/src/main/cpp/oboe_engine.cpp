@@ -150,6 +150,7 @@ private:
                     if (!mLastFxJson.empty()) {
                         soundgig_set_fx_json(mEngine, mLastFxJson.c_str());
                     }
+                    soundgig_set_master_volume(mEngine, mLastMasterGain);
                 }
             }
         }
@@ -305,6 +306,14 @@ public:
         return soundgig_set_fx_json(mEngine, fxJson);
     }
 
+    void setMasterVolumeAndCache(float gain) {
+        std::unique_lock<std::shared_mutex> elock(mEngineLock);
+        mLastMasterGain = gain;
+        if (mEngine) {
+            soundgig_set_master_volume(mEngine, gain);
+        }
+    }
+
 private:
     void stopLocked() {
         closeStreamLocked();
@@ -323,6 +332,7 @@ private:
     std::string mLastPatchJson;
     std::string mLastBanksDir;
     std::string mLastFxJson;
+    float mLastMasterGain = 2.85056f;
     int32_t mSampleRate = 48000;
     int32_t mBufferFrames = 192;
     uint32_t mMaxSupportedFrames = 16384;
@@ -464,10 +474,7 @@ Java_com_soundgig_app_NativeAudio_panic(JNIEnv*, jobject) {
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_setMasterVolume(JNIEnv*, jobject, jfloat gain) {
-    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
-    if (auto* eng = gOboe.engine()) {
-        soundgig_set_master_volume(eng, gain);
-    }
+    gOboe.setMasterVolumeAndCache(gain);
 }
 
 JNIEXPORT void JNICALL

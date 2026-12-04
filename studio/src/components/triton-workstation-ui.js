@@ -2229,7 +2229,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "fretless") {
       // ★ 06 Fretless: Singing fretless bass with expressive chorus mwah
-      multiLayerEngine.setSingleInstrument("acoustic_bass");
+      multiLayerEngine.setSingleInstrument("sc55_fretless_bass");
       if (fx) {
         fx.chorus.setBypass(false);
         fx.chorus.setMix(0.42);
@@ -2253,7 +2253,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "pan_flute") {
       // ★ 08 Pan Flute: Breathy Andean pan pipes with echo
-      multiLayerEngine.setSingleInstrument("flute");
+      multiLayerEngine.setSingleInstrument("roland_u20_shakuhachi");
       if (fx) {
         fx.delay.setBypass(false);
         fx.delay.setMix(0.30);
@@ -2266,7 +2266,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "drums1") {
       // ★ 09 Drums #1: 16-bit gated drum kit
-      multiLayerEngine.setSingleInstrument("synth_bass_1");
+      multiLayerEngine.setSingleInstrument("bank_mth_power");
       if (fx) {
         fx.reverb.setBypass(false);
         fx.reverb.setMix(0.15);
@@ -2294,7 +2294,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "nimbus") {
       // ★ 13 Nimbus: Deep celestial cloud pad with shimmer
-      multiLayerEngine.setSingleInstrument("string_ensemble_1");
+      multiLayerEngine.setSingleInstrument("roland_space_voice");
       if (fx) {
         fx.phaser.setBypass(false);
         fx.phaser.setMix(0.35);
@@ -2352,7 +2352,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "dream_pad") {
       // ★ 20 Dream Pad: Lush warm analog pad with slow chorus swell
-      multiLayerEngine.setSingleInstrument("string_ensemble_1");
+      multiLayerEngine.setSingleInstrument("roland_sc55_warm_pad");
       if (fx) {
         fx.phaser.setBypass(false);
         fx.phaser.setRate(0.22);
@@ -2384,7 +2384,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "string12") {
       // ★ 24 12-String: Shimmering doubled 12-string acoustic guitar
-      multiLayerEngine.setSingleInstrument("acoustic_guitar_steel");
+      multiLayerEngine.setSingleInstrument("x5d_12_string");
       if (fx) {
         fx.chorus.setBypass(false);
         fx.chorus.setMix(0.52);
@@ -2420,7 +2420,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "koto") {
       // ★ 34 Koto Trem: Japanese plucked zither with rapid tremolo
-      multiLayerEngine.setSingleInstrument("harpsichord");
+      multiLayerEngine.setSingleInstrument("x5d_warm_koto");
       if (fx) {
         fx.tremolo.setBypass(false);
         fx.tremolo.setRate(8.0);
@@ -2442,8 +2442,19 @@ export class TritonWorkstationUI {
         fx.reverb.setMix(0.35);
         fx.reverb.setDecay(3.5);
       }
-    } else if (mType === "synth_bass1" || mType === "slapbass") {
-      // ★ 36 Synth Bass 1 / Slap Bass: Punchy analog synth bass
+    } else if (mType === "slapbass") {
+      // ★ Slap Bass: Snappy 88-key electric slap bass
+      multiLayerEngine.setSingleInstrument("slap_bass_1");
+      if (fx) {
+        fx.tube.setBypass(true);
+        fx.reverb.setBypass(false);
+        fx.reverb.setMix(0.10);
+        fx.reverb.setDecay(0.9);
+        fx.masterEq.setLowGain(2.2);
+        fx.masterEq.setHighGain(1.8);
+      }
+    } else if (mType === "synth_bass1") {
+      // ★ 36 Synth Bass 1: Punchy analog synth bass
       multiLayerEngine.setSingleInstrument("synth_bass_1");
       if (fx) {
         fx.tube.setBypass(true);
@@ -2454,8 +2465,22 @@ export class TritonWorkstationUI {
         fx.masterEq.setHighGain(1.0);
       }
     } else if (mType === "solo_synth") {
-      // ★ 38 Solo Synth: Singing analog lead synth with delay
-      multiLayerEngine.setSingleInstrument("brass_section");
+      // ★ 38 Solo Synth: Singing analog VA lead synth with delay
+      multiLayerEngine.setTritonVaProgram({
+        ...prog,
+        osc1: "sawtooth",
+        osc2: "square",
+        r1: 1.0,
+        r2: 1.005,
+        gain1: 0.56,
+        gain2: 0.40,
+        cutoff: prog.cutoff || 6400,
+        Q: prog.Q || 2.4,
+        attack: prog.attack ?? 0.008,
+        decay: prog.decay ?? 2.2,
+        sustain: prog.sustain ?? 0.85,
+        release: prog.release ?? 0.35,
+      });
       if (fx) {
         fx.delay.setBypass(false);
         fx.delay.setMix(0.28);

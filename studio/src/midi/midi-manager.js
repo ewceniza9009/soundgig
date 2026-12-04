@@ -377,8 +377,18 @@ export class MidiManager {
           multiLayerEngine.setModWheel(modNorm);
           getComponent("virtualKeyboard")?.syncModWheel?.(modNorm);
         } else if (ccNumber === 7) {
-          // Volume CC: Control master audio core volume
-          audioCore.setMasterVolume(ccValue / 127);
+          // Volume CC: Control master audio core & native engine volume
+          const pct = Math.round((ccValue / 127) * 100);
+          multiLayerEngine.setMasterVolumePct(pct);
+          if (typeof document !== "undefined") {
+            const slider = document.getElementById("hud-master-vol");
+            const readout = document.getElementById("hud-master-vol-val");
+            if (slider) {
+              slider.value = String(pct);
+              slider.setAttribute("aria-valuenow", String(pct));
+            }
+            if (readout) readout.innerText = `${pct}%`;
+          }
         } else if (ccNumber === 10) {
           // Pan CC (0 = Left, 64 = Center, 127 = Right)
           const pan = Math.max(-1, Math.min(1, (ccValue - 64) / 63));
