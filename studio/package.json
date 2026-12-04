@@ -1,6 +1,6 @@
 {
   "name": "soundgig-studio",
-  "version": "2.4.1",
+  "version": "2.4.2",
   "private": true,
   "description": "SoundGig Studio Ã¢â‚¬â€ Native Rust + Original Workstation UI",
   "type": "module",
