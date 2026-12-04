@@ -121,7 +121,7 @@ Hard-won consequences:
 
 ## 4. Hard invariants — do not break without explicit approval
 
-1. No changes to gain mapping or the shared **"2.2 gain"** contract.
+1. No changes to gain mapping or the shared **"3.4 gain"** contract.
 2. No changes to limiter or soft-clip behavior.
 3. No allocation, locks, or logging in real-time callbacks. Preserve SPSC rings and deferred-drop reclamation.
 4. FFI untrusted floats go through `finite_clamp(v, lo, hi, fallback)` or `sanitize_fx`. Raw `.clamp()` is forbidden because `f32::NAN.clamp(lo, hi)` returns `NaN`.
@@ -267,7 +267,7 @@ If `untracked/` is missing, use this guide plus committed docs and say so; do no
 3. **Classify the change.** RT/DSP/FFI, control-plane/state sync, UI/accessibility, or docs/release — apply that class's rules.
 4. **Small, single-concern changes.** One PR per issue; regression test with every bug fix; name the test in the PR; preserve behavior unless asked.
 5. **Verify with exact gates and report exact commands/results.** Never claim success from a subset.
-6. **Respect hard guardrails.** No gain/2.2, limiter, soft-clip, RT allocation/locks/logging, secrets, private local state, or unrequested publishing.
+6. **Respect hard guardrails.** No gain/3.4, limiter, soft-clip, RT allocation/locks/logging, secrets, private local state, or unrequested publishing.
 7. **Tool discipline.** Prefer dedicated tools over shell; parallelize independent reads; background long builds and wait for completion instead of polling; verify after every action.
 8. **Honest communication.** Flag blocked work, state assumptions, ask when ambiguous, and never claim completion before verification.
 

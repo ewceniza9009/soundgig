@@ -21,30 +21,29 @@ const M1_INST = {
   brass1: "brass_section",
   guitar1: "acoustic_guitar_steel",
   bottle_bell: "vibraphone",
-  fretless: "acoustic_bass",
+  fretless: "sc55_fretless_bass",
   symphonic: "string_ensemble_1",
   strings: "string_ensemble_1",
-  pan_flute: "flute",
-  drums1: "synth_bass_1",
+  pan_flute: "roland_u20_shakuhachi",
+  drums1: "bank_mth_power",
   epiano: "electric_piano_2",
   trumpet: "trumpet",
-  nimbus: "string_ensemble_1",
+  nimbus: "roland_space_voice",
   dist_guitar: "distortion_guitar",
   vibes: "vibraphone",
   pick_bass: "slap_bass_1",
   flute: "flute",
-  dream_pad: "string_ensemble_1",
+  dream_pad: "roland_sc55_warm_pad",
   magic_piano: "acoustic_grand_piano",
-  string12: "acoustic_guitar_steel",
+  string12: "x5d_12_string",
   kalimba: "kalimba",
   abass: "acoustic_bass",
-  koto: "harpsichord",
+  koto: "x5d_warm_koto",
   bell_ring: "vibraphone",
   synth_bass1: "synth_bass_1",
-  slapbass: "synth_bass_1",
-  solo_synth: "brass_section",
+  slapbass: "slap_bass_1",
   organ2: "drawbar_organ",
-  magician: "string_ensemble_1",
+  magician: "roland_d50_fantasia",
   lore: "alto_sax",
   freshair: "electric_piano_1",
 };
@@ -181,6 +180,9 @@ export function resolvePcmByProgram(prog) {
 // Resolve bank program -> either { type: "pcm", instKey } or { type: "va", prog }
 export function resolveTritonProgram(prog) {
   if (!prog) return null;
+  if (prog.resolvedVa || prog.m1Type === "solo_synth") {
+    return { type: "va", prog };
+  }
   if (prog.m1Type) {
     return { type: "pcm", instKey: M1_INST[prog.m1Type] || resolvePcmByProgram(prog) };
   }

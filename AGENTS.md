@@ -14,7 +14,7 @@ In OpenCode, load `skill(id: "soundgig-implementation")` for general/audio/relea
 
 ## Hard rules — never violate without explicit owner approval
 
-1. Do not change gain mapping or the shared "2.2 gain" contract.
+1. Do not change gain mapping or the shared "3.4 gain" contract.
 2. Do not change limiter or soft-clip behavior.
 3. Do not add allocation, locks, or logging to the real-time audio/MIDI callback path (`soundgig-core::Engine::render`, Oboe `onAudioReady`, WASAPI callback). Keep it lock-free and zero-allocation; preserve deferred-drop reclamation.
 4. Do not print, commit, or upload signing material. `untracked/.env` and keystore values are private.
@@ -73,7 +73,7 @@ Apply these habits on every task, including small fixes. They mirror section 10 
 3. **Classify the change.** RT/DSP/FFI, control-plane/state sync, UI/accessibility, or docs/release — then apply that class's rules.
 4. **Small, single-concern changes.** One concern per PR; add a regression test with every bug fix and name the test in the PR; preserve existing behavior unless explicitly asked; no unrelated cleanup or refactors.
 5. **Verify with exact gates, then report them.** Run the applicable commands above and report exact commands and results. Never claim success from a subset or from memory.
-6. **Respect hard guardrails.** No gain mapping / shared 2.2 gain, limiter, or soft-clip changes; no RT allocation, locks, or logging; no secrets printed, committed, or uploaded; `untracked/` stays local; no version bumps or asset publishing without explicit request.
+6. **Respect hard guardrails.** No gain mapping / shared 3.4 gain, limiter, or soft-clip changes; no RT allocation, locks, or logging; no secrets printed, committed, or uploaded; `untracked/` stays local; no version bumps or asset publishing without explicit request.
 7. **Tool discipline.** Prefer dedicated tools over shell; parallelize independent reads; background long builds and wait for completion instead of polling; verify after every action with a fresh read, status, or snapshot instead of assuming success.
 8. **Honest communication.** Flag blocked work, state assumptions, ask when ambiguous, and never claim completion before verification.
 

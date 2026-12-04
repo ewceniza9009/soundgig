@@ -29,7 +29,7 @@ fn clamp_master_gain(gain: f32) -> f32 {
     if gain.is_finite() {
         gain.clamp(0.0, MAX_MASTER_GAIN)
     } else {
-        0.92
+        2.85056
     }
 }
 
@@ -289,8 +289,11 @@ impl Default for EngineSnapshot {
             patch_payload: None,
             current_bank: None,
             one_shot_banks: Vec::new(),
-            fx: FxConfig::default(),
-            master_gain: 0.92,
+            fx: FxConfig {
+                master_gain: 2.85056,
+                ..FxConfig::default()
+            },
+            master_gain: 2.85056,
             drone: DroneSnapshot::default(),
             performance: PerformanceSnapshot::default(),
             arp: ArpConfig::default(),
@@ -740,7 +743,7 @@ impl AppBackend {
                 vel_low: lp.vel_low,
                 vel_high: lp.vel_high,
                 transpose: lp.oct.saturating_mul(12),
-                volume: (lp.gain * trim).clamp(0.0, 2.2),
+                volume: (lp.gain * trim).clamp(0.0, MAX_MASTER_GAIN),
                 pan: lp.pan.clamp(-1.0, 1.0),
                 sustain_enabled: lp.sustain_enabled,
                 fx_bypass: lp.fx_bypass,
@@ -865,7 +868,7 @@ fn sg_play_bank_note(
         }
         b.one_shot_banks.push(bid.clone());
     }
-    let eff_gain = (gain * instrument_trim_gain(&bid)).clamp(0.05, 2.2);
+    let eff_gain = (gain * instrument_trim_gain(&bid)).clamp(0.05, MAX_MASTER_GAIN);
     let safe_note = note.min(127);
     let safe_vel = velocity.clamp(1, 127);
     if let Some(bank) = b.cache.get_cached(&bid) {

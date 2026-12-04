@@ -52,11 +52,11 @@ describe("RustNativeBridge", () => {
 
     rustBridge.setMasterVolumePct(80);
     let call = mockAndroid.invoke.mock.calls.find(([cmd]) => cmd === "sg_set_master_volume");
-    expect(JSON.parse(call[1]).gain).toBeCloseTo(1.84448, 4);
+    expect(JSON.parse(call[1]).gain).toBeCloseTo(2.85056, 4);
 
     rustBridge.setMasterVolumePct(100);
     call = mockAndroid.invoke.mock.calls.findLast(([cmd]) => cmd === "sg_set_master_volume");
-    expect(JSON.parse(call[1]).gain).toBeCloseTo(2.2, 4);
+    expect(JSON.parse(call[1]).gain).toBeCloseTo(3.4, 4);
   });
 
   it("maps Workstation Device Rack knobs and toggles accurately in syncFxNow", async () => {

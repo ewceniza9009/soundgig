@@ -9,7 +9,7 @@
  * the separate Web Audio fallback and do not enable this bridge.
  */
 
-import { masterGainFromPercent } from "./master-volume.js";
+import { MASTER_GAIN_MAX, masterGainFromPercent } from "./master-volume.js";
 
 const DRONE_NOTE_MAP = {
   C: 36,
@@ -275,7 +275,7 @@ class RustNativeBridge {
     if (!this.enabled || !inst) return false;
     const n = Math.max(0, Math.min(127, Math.round(note)));
     const v = Math.max(1, Math.min(127, Math.round(velocity)));
-    const g = Number.isFinite(gain) ? Math.max(0.05, Math.min(2.2, gain)) : 1.0;
+    const g = Number.isFinite(gain) ? Math.max(0.05, Math.min(MASTER_GAIN_MAX, gain)) : 1.0;
     this._schedule(when, ctxTime, () => {
       this._invoke("sg_play_bank_note", {
         inst: String(inst),
@@ -356,6 +356,11 @@ class RustNativeBridge {
 
     if (mle.isTritonVaMode && mle.activeTritonVaProg) {
       const p = mle.activeTritonVaProg;
+      const o1 = String(p.osc1 || "sawtooth").toLowerCase();
+      const o2 = String(p.osc2 || "sawtooth").toLowerCase();
+      const isSoftWave =
+        (o1 === "sine" || o1 === "triangle") &&
+        (o2 === "sine" || o2 === "triangle");
       out.push({
         name: p.name || p.id || "Triton VA",
         inst: null,
@@ -364,7 +369,7 @@ class RustNativeBridge {
         enabled: true,
         mute: false,
         solo: false,
-        gain: 0.9,
+        gain: isSoftWave ? 1.24 : 1.0,
         pan: 0,
         oct: 0,
         keyLow,
@@ -715,7 +720,7 @@ class RustNativeBridge {
       reverb_decay: reverbDecayNorm,
       shimmer_mix: Math.max(0, Math.min(0.95, shimmerAmt)),
       stereo_width: Math.max(1.0, Math.min(2.0, widthVal)),
-      master_gain: 0.92,
+      master_gain: masterGainFromPercent(this._engineRef?._masterPct ?? 80),
       eq_low_db: Math.max(-12, Math.min(12, eqLow)),
       eq_mid_db: Math.max(-12, Math.min(12, eqMid)),
       eq_high_db: Math.max(-12, Math.min(12, eqHigh)),

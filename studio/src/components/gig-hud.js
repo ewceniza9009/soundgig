@@ -1465,9 +1465,11 @@ export class GigHudUI {
       }
     });
 
-    // 8. Master Volume Slider
+    // 8. Master Volume Slider (sync persisted/default volume to native + Web Audio immediately on boot)
     const volSlider = document.getElementById("hud-master-vol");
     const volReadout = document.getElementById("hud-master-vol-val");
+    const initialVolPct = multiLayerEngine.settings?.masterVolumePct ?? 80;
+    multiLayerEngine.setMasterVolumePct(initialVolPct);
     volSlider?.addEventListener("input", (e) => {
       const val = parseInt(e.target.value);
       audioCore.ensureRunning();
