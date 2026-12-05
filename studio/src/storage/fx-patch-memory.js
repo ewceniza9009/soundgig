@@ -1,3 +1,4 @@
+// @ts-check
 /** Per-patch FX snapshots and explicitly saved history. */
 
 import {
@@ -7,6 +8,40 @@ import {
   normalizeFxSnapshot,
 } from "../audio/fx-rack-snapshot.js";
 
+/**
+ * @typedef {import("../audio/fx-rack-snapshot.js").FxSnapshot} FxSnapshot
+ * @typedef {{
+ *   customPatchId?: string | null,
+ *   tritonProgram?: { id?: string, name?: string } | null,
+ *   isTritonVaMode?: boolean,
+ *   activeTritonVaProg?: { id?: string, name?: string } | null,
+ *   isCombiMode?: boolean,
+ *   activeCombi?: { id?: string, name?: string } | null,
+ *   synthPatchId?: string | null,
+ *   activeSingleInst?: string | null
+ * }} FxPatchIdentityState
+ * @typedef {{
+ *   id: string,
+ *   label: string,
+ *   createdAt: number,
+ *   snapshot: FxSnapshot,
+ *   retained: boolean
+ * }} FxHistoryEntry
+ * @typedef {{
+ *   label: string,
+ *   updatedAt: number,
+ *   history: FxHistoryEntry[]
+ * }} FxPatchRecord
+ * @typedef {{
+ *   version: number,
+ *   patches: Record<string, FxPatchRecord>
+ * }} FxPatchMemoryData
+ * @typedef {{
+ *   getItem(key: string): string | null,
+ *   setItem(key: string, value: string): void
+ * }} StorageLike
+ */
+
 export const FX_PATCH_MEMORY_KEY = "soundgig_patch_fx_memories_v1";
 const FX_PATCH_MEMORY_VERSION = 1;
 const MAX_PATCHES = 50;
@@ -15,6 +50,10 @@ const MAX_UNRETAINED_HISTORY = 20;
 let historyIdSequence = 0;
 
 export class FxPatchMemoryStorageError extends Error {
+  /**
+   * @param {string} message
+   * @param {unknown} [cause]
+   */
   constructor(message, cause) {
     super(message);
     this.name = "FxPatchMemoryStorageError";
@@ -22,6 +61,10 @@ export class FxPatchMemoryStorageError extends Error {
   }
 }
 
+/**
+ * @param {number} now
+ * @returns {string}
+ */
 function createHistoryId(now) {
   const uuid = globalThis.crypto?.randomUUID?.();
   if (uuid) return uuid;
@@ -29,6 +72,7 @@ function createHistoryId(now) {
   return `fx-${Number(now).toString(36)}-${historyIdSequence.toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** @returns {StorageLike | null} */
 function defaultStorage() {
   try {
     return typeof localStorage !== "undefined" ? localStorage : null;
@@ -37,7 +81,11 @@ function defaultStorage() {
   }
 }
 
-/** Resolve a stable, user-facing identity for FX memory. */
+/**
+ * Resolve a stable, user-facing identity for FX memory.
+ * @param {FxPatchIdentityState} [state]
+ * @returns {string}
+ */
 export function resolveFxPatchKey(state = {}) {
   if (state.customPatchId) return `custom:${state.customPatchId}`;
 
@@ -57,7 +105,11 @@ export function resolveFxPatchKey(state = {}) {
   return "default";
 }
 
-/** Human-readable label for the current FX memory chip. */
+/**
+ * Human-readable label for the current FX memory chip.
+ * @param {FxPatchIdentityState} [state]
+ * @returns {string}
+ */
 export function describeFxPatchIdentity(state = {}) {
   const prog = state.tritonProgram;
   if (prog?.name) return prog.name;
@@ -70,16 +122,22 @@ export function describeFxPatchIdentity(state = {}) {
 }
 
 export class FxPatchMemoryStore {
+  /** @param {StorageLike | null} [storage] */
   constructor(storage = defaultStorage()) {
+    /** @type {StorageLike | null} */
     this.storage = storage;
+    /** @type {unknown} */
     this._readError = null;
+    /** @type {FxPatchMemoryData} */
     this._data = this._read();
   }
 
+  /** @returns {FxPatchMemoryData} */
   _emptyData() {
     return { version: FX_HISTORY_VERSION, patches: {} };
   }
 
+  /** @returns {FxPatchMemoryData} */
   _read() {
     let raw = null;
     try {
@@ -99,6 +157,7 @@ export class FxPatchMemoryStore {
         return this._emptyData();
       }
 
+      /** @type {Record<string, FxPatchRecord>} */
       const patches = {};
       for (const [key, entry] of Object.entries(parsed.patches)) {
         if (typeof key !== "string" || !entry || typeof entry !== "object") continue;
@@ -148,10 +207,12 @@ export class FxPatchMemoryStore {
     }
   }
 
+  /** @returns {FxPatchMemoryData} */
   _cloneData() {
     return JSON.parse(JSON.stringify(this._data));
   }
 
+  /** @param {FxPatchMemoryData} nextData */
   _persist(nextData) {
     try {
       if (this._readError) {
@@ -172,6 +233,7 @@ export class FxPatchMemoryStore {
     this._data = nextData;
   }
 
+  /** @param {FxHistoryEntry[]} history */
   _pruneHistoryEntries(history) {
     while (history.filter((entry) => !entry.retained).length > MAX_UNRETAINED_HISTORY) {
       let oldestIndex = -1;
@@ -189,6 +251,10 @@ export class FxPatchMemoryStore {
     }
   }
 
+  /**
+   * @param {FxPatchMemoryData} data
+   * @param {string} protectedKey
+   */
   _prunePatches(data, protectedKey) {
     while (Object.keys(data.patches).length > MAX_PATCHES) {
       const candidates = Object.entries(data.patches)
@@ -205,24 +271,45 @@ export class FxPatchMemoryStore {
     }
   }
 
+  /**
+   * @param {string} key
+   * @returns {boolean}
+   */
   has(key) {
     return this.history(key).length > 0;
   }
 
+  /**
+   * @param {string} key
+   * @returns {FxSnapshot | null}
+   */
   load(key) {
     return this.history(key)[0]?.snapshot || null;
   }
 
+  /**
+   * @param {string} key
+   * @returns {FxHistoryEntry[]}
+   */
   history(key) {
     const history = key ? this._data.patches[key]?.history : null;
     return Array.isArray(history)
-      ? history.map((entry) => ({
-          ...entry,
-          snapshot: normalizeFxSnapshot(entry.snapshot),
-        }))
+      ? history
+          .map((entry) => ({
+            ...entry,
+            snapshot: normalizeFxSnapshot(entry.snapshot),
+          }))
+          .filter((entry) => entry.snapshot !== null)
       : [];
   }
 
+  /**
+   * @param {string} key
+   * @param {string} label
+   * @param {any} snapshot
+   * @param {number} [now]
+   * @returns {boolean}
+   */
   save(key, label, snapshot, now = Date.now()) {
     if (!key || !snapshot) return false;
     const clean = normalizeFxSnapshot(snapshot);
@@ -250,6 +337,12 @@ export class FxPatchMemoryStore {
     return true;
   }
 
+  /**
+   * @param {string} key
+   * @param {string} id
+   * @param {boolean} retained
+   * @returns {boolean}
+   */
   setRetained(key, id, retained) {
     const current = key ? this._data.patches[key] : null;
     if (!current) return false;
@@ -262,6 +355,11 @@ export class FxPatchMemoryStore {
     return true;
   }
 
+  /**
+   * @param {string} key
+   * @param {string} id
+   * @returns {boolean}
+   */
   deleteHistory(key, id) {
     const current = key ? this._data.patches[key] : null;
     if (!current) return false;
@@ -280,6 +378,10 @@ export class FxPatchMemoryStore {
     return true;
   }
 
+  /**
+   * @param {string} key
+   * @returns {boolean}
+   */
   clear(key) {
     if (!key || !this._data.patches[key]) return false;
     const nextData = this._cloneData();
@@ -291,12 +393,21 @@ export class FxPatchMemoryStore {
 
 /** Thin controller used by the FX rack UI. */
 export class FxPatchMemoryController {
+  /**
+   * @param {{
+   *   fxRack: Record<string, any> | null | undefined,
+   *   store?: FxPatchMemoryStore,
+   *   getIdentity?: () => FxPatchIdentityState,
+   *   now?: () => number
+   * }} options
+   */
   constructor({ fxRack, store = new FxPatchMemoryStore(), getIdentity = () => ({}), now = Date.now }) {
     this.fxRack = fxRack;
     this.store = store;
     this.getIdentity = getIdentity;
     this.now = now;
     this.enabled = true;
+    /** @type {FxSnapshot | null} */
     this._preOffSnapshot = null;
   }
 

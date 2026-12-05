@@ -27,8 +27,8 @@ Document hierarchy, highest authority first:
 ## 1. Project identity and current state
 
 - Product: **SoundGig Studio** — portable live keyboard workstation UI over a native Rust audio engine (Windows WASAPI + Android Oboe/AAudio, with browser Web Audio fallback).
-- Active code & release baseline: **v2.4.0** on `main` at `fad42a6` (tag `v2.4.0`, PRs #18–#26 merged). Do not push follow-up commits to merged PRs; use new PRs.
-- Runtime metadata: `APP_VERSION = "2.4.0"`, `BUILD_NUMBER = 13`, `BUILD_DATE = "2026-12-01"` (`studio/src/version.js`); Android `versionCode = 20400`.
+- Active code & release baseline: release tag **v2.4.0** (PRs #18–#26 merged); current `main` workspace is **v2.4.2**. Do not push follow-up commits to merged PRs; use new PRs.
+- Runtime metadata: `APP_VERSION = "2.4.2"`, `BUILD_NUMBER = 15`, `BUILD_DATE = "2026-12-05"` (`studio/src/version.js`); Android `versionCode = 20402`.
 - Public release: `v2.4.0` is published on GitHub with all three installers (`SoundGig-Studio-v2.4.0-win64-setup.exe`, `SoundGig-Studio-v2.4.0-win64-portable.7z`, signed `SoundGig-Studio-v2.4.0-android-arm64.apk`) plus `SHA256SUMS-v2.4.0.txt` and `RELEASE_NOTES-v2.4.0.md`.
 - Licensing & legal boundaries: Root `LICENSE` (source-available, all rights reserved — portfolio review, learning, personal evaluation, welcome contributions; prohibits unauthorized redistribution/rebranding/license bypass) and `NOTICE.md` (explicit code-vs-audio separation, no `.sgig` banks in Git, trademark disclaimer, third-party dependency notice).
 - Shipped in `v2.4.0` (hardened baseline):
@@ -309,13 +309,14 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 - Jobs: Studio JS tests + Vite build (Node 22); Rust fmt/clippy/tests for `soundgig-core`, `soundgig-ffi`, `soundgig-packer` on Ubuntu; a security job (npm audit high, RustSec audit, `Cargo.lock` must be tracked, forbids keystores/`untracked/` in the git index and private-key text outside `SECURITY.md`/the workflow itself); and a Windows full-workspace job that builds `studio` first, then fmt/clippy/tests.
 - `release-windows.yml` triggers on `v*` tags and `workflow_dispatch`; it always runs a companion Android APK job, so tagging runs Android CI even for a Windows-only release. `nightly.yml` exists for scheduled heavy runs.
 
-### Studio test inventory (`studio/tests/`, 19 files)
+### Studio test inventory (`studio/tests/`, 23 files)
 
 | Group | Tests |
 |---|---|
-| FX / patch state | `fx-rack-snapshot`, `fx-preset-switch-cleanup`, `fx-patch-memory`, `fx-patch-memory-ui` |
+| FX / patch state | `fx-rack-snapshot`, `fx-preset-switch-cleanup`, `fx-patch-memory`, `fx-patch-memory-ui`, `patch-and-combi-quality` |
 | Regression fixes | `demo-visual-timer-cleanup`, `master-volume`, `looper-sustain-and-replay`, `arpeggiator` |
 | Engines | `media-player-engine`, `groove-sfx-native`, `rust-native-bridge` |
+| UI / workflow / maintainability | `b3-hud-workflow`, `b4-visual-design`, `b5-maintainability-char` |
 | Security / licensing | `security-csp-xss`, `licensing-security` |
 | Docs / consistency / structure | `docs-and-version-consistency`, `version`, `branding-migration`, `no-orphaned-modules` |
 | Accessibility / performance | `a11y-shortcuts-dedup`, `pf1-hud-perf` |

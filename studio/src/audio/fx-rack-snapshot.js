@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Serializable FX rack snapshots for per-patch FX memory.
  *
@@ -5,8 +6,21 @@
  * schedulers, worklets, or native realtime callbacks.
  */
 
+/**
+ * @typedef {number | string} FxParamValue
+ * @typedef {{ enabled: boolean, params: Record<string, FxParamValue> }} FxEffectSnapshot
+ * @typedef {{
+ *   schema: number,
+ *   capturedAt: number,
+ *   presetTrim: number,
+ *   effects: Record<string, FxEffectSnapshot>
+ * }} FxSnapshot
+ * @typedef {{ batch?: boolean }} ApplyFxSnapshotOptions
+ */
+
 export const FX_SNAPSHOT_SCHEMA = 1;
 
+/** @type {ReadonlyArray<[string, ReadonlyArray<[string, string]>]>} */
 const EFFECT_ADAPTERS = [
   [
     "pianoAcoustics",
@@ -60,6 +74,7 @@ const EFFECT_ADAPTERS = [
   ["tapeSat", [["drive", "setDrive"], ["warmth", "setWarmth"], ["mix", "setMix"]]],
 ];
 
+/** @type {ReadonlyArray<[string, string]>} */
 const MASTER_EQ_PARAMS = [
   ["lowDb", "setLowGain"],
   ["midDb", "setMidGain"],
@@ -68,24 +83,42 @@ const MASTER_EQ_PARAMS = [
 
 const STRING_PARAMS = new Set(["lidPosition", "speedMode"]);
 
+/**
+ * @param {number} value
+ * @param {number} min
+ * @param {number} max
+ * @returns {number}
+ */
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
+/**
+ * @param {string} prop
+ * @param {unknown} value
+ * @returns {FxParamValue | null}
+ */
 function sanitizeValue(prop, value) {
   if (STRING_PARAMS.has(prop)) return typeof value === "string" ? value : null;
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   return value;
 }
 
-/** Capture a plain, serializable snapshot of the shared master FX rack. */
+/**
+ * Capture a plain, serializable snapshot of the shared master FX rack.
+ * @param {Record<string, any> | null | undefined} fxRack
+ * @param {number} [now]
+ * @returns {FxSnapshot | null}
+ */
 export function captureFxSnapshot(fxRack, now = Date.now()) {
   if (!fxRack) return null;
 
+  /** @type {Record<string, FxEffectSnapshot>} */
   const effects = {};
   for (const [key, params] of EFFECT_ADAPTERS) {
     const effect = fxRack[key];
     if (!effect) continue;
+    /** @type {Record<string, FxParamValue>} */
     const values = {};
     for (const [prop] of params) {
       const value = sanitizeValue(prop, effect[prop]);
@@ -95,6 +128,7 @@ export function captureFxSnapshot(fxRack, now = Date.now()) {
   }
 
   if (fxRack.masterEq) {
+    /** @type {Record<string, FxParamValue>} */
     const values = {};
     for (const [prop] of MASTER_EQ_PARAMS) {
       const value = sanitizeValue(prop, fxRack.masterEq[prop]);
@@ -112,16 +146,22 @@ export function captureFxSnapshot(fxRack, now = Date.now()) {
   };
 }
 
-/** Validate/normalize persisted data. Unknown keys are ignored. */
+/**
+ * Validate/normalize persisted data. Unknown keys are ignored.
+ * @param {any} snapshot
+ * @returns {FxSnapshot | null}
+ */
 export function normalizeFxSnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== "object" || snapshot.schema !== FX_SNAPSHOT_SCHEMA) return null;
 
+  /** @type {Record<string, FxEffectSnapshot>} */
   const effects = {};
   const sourceEffects = snapshot.effects && typeof snapshot.effects === "object" ? snapshot.effects : {};
 
   for (const [key, params] of EFFECT_ADAPTERS) {
     const source = sourceEffects[key];
     if (!source || typeof source !== "object") continue;
+    /** @type {Record<string, FxParamValue>} */
     const values = {};
     for (const [prop] of params) {
       const value = sanitizeValue(prop, source.params?.[prop]);
@@ -132,6 +172,7 @@ export function normalizeFxSnapshot(snapshot) {
 
   const eqSource = sourceEffects.masterEq;
   if (eqSource && typeof eqSource === "object") {
+    /** @type {Record<string, FxParamValue>} */
     const values = {};
     for (const [prop] of MASTER_EQ_PARAMS) {
       const value = sanitizeValue(prop, eqSource.params?.[prop]);
@@ -152,6 +193,10 @@ export function normalizeFxSnapshot(snapshot) {
 /**
  * Apply a snapshot through existing set* methods. This preserves the Rust
  * native-sync wrappers and batches all bypass changes into one chain rebuild.
+ * @param {Record<string, any> | null | undefined} fxRack
+ * @param {any} snapshot
+ * @param {ApplyFxSnapshotOptions} [options]
+ * @returns {boolean}
  */
 export function applyFxSnapshot(fxRack, snapshot, options = {}) {
   const clean = normalizeFxSnapshot(snapshot);
@@ -200,7 +245,11 @@ export function applyFxSnapshot(fxRack, snapshot, options = {}) {
   return true;
 }
 
-/** Bypass every rack unit without changing any parameter values. */
+/**
+ * Bypass every rack unit without changing any parameter values.
+ * @param {Record<string, any> | null | undefined} fxRack
+ * @returns {boolean}
+ */
 export function bypassFxForPatch(fxRack) {
   if (!fxRack) return false;
   const batched = typeof fxRack.beginFxStateUpdate === "function";

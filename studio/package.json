@@ -2,15 +2,19 @@
   "name": "soundgig-studio",
   "version": "2.4.2",
   "private": true,
-  "description": "SoundGig Studio Ã¢â‚¬â€ Native Rust + Original Workstation UI",
+  "description": "SoundGig Studio — Native Rust + Original Workstation UI",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 3000",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "biome check src tests",
+    "typecheck": "tsc -p jsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "typescript": "^7.0.2",
     "vite": "^6.2.0",
     "vitest": "^5.1.2"
   }

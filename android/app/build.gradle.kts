@@ -73,6 +73,21 @@ android {
     }
 }
 
+val syncTritonProgramsAsset by tasks.registering(Copy::class) {
+    val sourceFile = rootProject.projectDir.parentFile.resolve("assets/triton_programs.json")
+    doFirst {
+        if (!sourceFile.isFile) {
+            throw GradleException("Missing single-source catalog asset: ${sourceFile.absolutePath}")
+        }
+    }
+    from(sourceFile)
+    into(layout.projectDirectory.dir("src/main/assets"))
+}
+
+tasks.named("preBuild") {
+    dependsOn(syncTritonProgramsAsset)
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.11.00"))
     implementation("androidx.compose.ui:ui")

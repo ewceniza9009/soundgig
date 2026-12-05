@@ -1,0 +1,118 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "files": {
+    "includes": ["src/**/*.js", "tests/**/*.js"]
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "correctness": {
+        "noConstAssign": "error",
+        "noInvalidUseBeforeDeclaration": "error",
+        "noSetterReturn": "error",
+        "noUndeclaredVariables": "error",
+        "noUnreachable": "error",
+        "noUnsafeFinally": "error",
+        "noUnusedVariables": "warn",
+        "useIsNan": "error",
+        "useValidTypeof": "error"
+      },
+      "suspicious": {
+        "noCompareNegZero": "error",
+        "noDuplicateCase": "error",
+        "noDuplicateObjectKeys": "error",
+        "noDuplicateParameters": "error",
+        "noSelfCompare": "error",
+        "noShadowRestrictedNames": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/audio/soundbanks.js"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noDuplicateObjectKeys": "warn"
+          }
+        }
+      }
+    }
+  ],
+  "javascript": {
+    "globals": [
+      "window",
+      "document",
+      "navigator",
+      "location",
+      "localStorage",
+      "sessionStorage",
+      "performance",
+      "requestAnimationFrame",
+      "cancelAnimationFrame",
+      "ResizeObserver",
+      "MutationObserver",
+      "IntersectionObserver",
+      "CustomEvent",
+      "Event",
+      "EventTarget",
+      "HTMLElement",
+      "HTMLCanvasElement",
+      "HTMLInputElement",
+      "HTMLButtonElement",
+      "Element",
+      "Node",
+      "AudioContext",
+      "OfflineAudioContext",
+      "AudioWorkletNode",
+      "AudioWorkletProcessor",
+      "registerProcessor",
+      "currentFrame",
+      "currentTime",
+      "sampleRate",
+      "Blob",
+      "File",
+      "FileReader",
+      "URL",
+      "URLSearchParams",
+      "FormData",
+      "AbortController",
+      "TextEncoder",
+      "TextDecoder",
+      "crypto",
+      "fetch",
+      "Headers",
+      "Request",
+      "Response",
+      "WebSocket",
+      "Worker",
+      "MessageChannel",
+      "structuredClone",
+      "atob",
+      "btoa",
+      "getComputedStyle",
+      "matchMedia",
+      "screen",
+      "alert",
+      "confirm",
+      "prompt",
+      "devicePixelRatio",
+      "CSS",
+      "DOMParser",
+      "Image",
+      "MIDIInput",
+      "MIDIOutput",
+      "MIDIAccess",
+      "process",
+      "Buffer",
+      "global"
+    ]
+  }
+}
