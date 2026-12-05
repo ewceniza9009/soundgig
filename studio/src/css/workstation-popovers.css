@@ -714,13 +714,14 @@ select.midi-out-select[multiple] option:disabled {
   text-shadow: 0 0 6px rgba(255, 118, 77, 0.6);
 }
 
-/* Memory Logger pill — live decoded-RAM vs budget readout in the tab bar */
+/* Memory Logger pill — live decoded-RAM vs budget readout in Stage Tools */
 .hud-mem-logger {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: 6px;
-  padding: 4px 8px;
+  padding: 0 6px;
+  height: 26px;
+  box-sizing: border-box;
   border-radius: var(--radius-sm);
   font-family: var(--font-family-studio);
   font-size: 0.58rem;
