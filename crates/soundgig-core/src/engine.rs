@@ -646,6 +646,11 @@ pub struct Engine {
     kaoss_lp_l: SvfFilter,
     kaoss_lp_r: SvfFilter,
     kaoss_cutoff_smooth: f32,
+    fx_mix_smoothing_coeff: f32,
+    chorus_mix_smooth: f32,
+    delay_mix_smooth: f32,
+    reverb_mix_smooth: f32,
+    shimmer_mix_smooth: f32,
     poly_scale: f32,
 }
 
@@ -701,6 +706,11 @@ impl Engine {
             kaoss_lp_l: SvfFilter::default(),
             kaoss_lp_r: SvfFilter::default(),
             kaoss_cutoff_smooth: 18000.0,
+            fx_mix_smoothing_coeff: 1.0 - (-1.0 / (0.025 * sample_rate)).exp(),
+            chorus_mix_smooth: FxConfig::default().chorus_mix,
+            delay_mix_smooth: FxConfig::default().delay_mix,
+            reverb_mix_smooth: FxConfig::default().reverb_mix,
+            shimmer_mix_smooth: FxConfig::default().shimmer_mix,
             poly_scale: 0.78,
         };
         let handle = EngineHandle {
@@ -845,13 +855,32 @@ impl Engine {
             }
 
             let (il, ir) = self.insert_fx.process(sum_l, sum_r, &fx);
-            let (cl, cr) = self.chorus.process(il + dry_l, ir + dry_r, fx.chorus_mix);
-            let (dl, dr) = self
-                .delay
-                .process(cl, cr, fx.delay_ms, fx.delay_feedback, fx.delay_mix);
-            let (rl, rr) =
-                self.reverb
-                    .process(dl, dr, fx.reverb_decay, fx.reverb_mix, fx.shimmer_mix);
+            self.chorus_mix_smooth += (sanitize_unit_mix(fx.chorus_mix) - self.chorus_mix_smooth)
+                * self.fx_mix_smoothing_coeff;
+            let (cl, cr) = self
+                .chorus
+                .process(il + dry_l, ir + dry_r, self.chorus_mix_smooth);
+            self.delay_mix_smooth += (sanitize_unit_mix(fx.delay_mix) - self.delay_mix_smooth)
+                * self.fx_mix_smoothing_coeff;
+            let (dl, dr) = self.delay.process(
+                cl,
+                cr,
+                fx.delay_ms,
+                fx.delay_feedback,
+                self.delay_mix_smooth,
+            );
+            self.reverb_mix_smooth += (sanitize_unit_mix(fx.reverb_mix) - self.reverb_mix_smooth)
+                * self.fx_mix_smoothing_coeff;
+            self.shimmer_mix_smooth += (sanitize_unit_mix(fx.shimmer_mix)
+                - self.shimmer_mix_smooth)
+                * self.fx_mix_smoothing_coeff;
+            let (rl, rr) = self.reverb.process(
+                dl,
+                dr,
+                fx.reverb_decay,
+                self.reverb_mix_smooth,
+                self.shimmer_mix_smooth,
+            );
             let (loop_l, loop_r) = self.looper.process_sample(rl, rr);
             let (med_l, med_r) = self.media.render_sample(self.sample_rate);
 
@@ -1330,5 +1359,75 @@ impl Engine {
             }
         }
         self.sostenuto_down = down;
+    }
+}
+
+#[inline]
+fn sanitize_unit_mix(v: f32) -> f32 {
+    if v.is_finite() {
+        v.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn live_fx_mix_changes_are_smoothed() {
+        let (mut engine, handle) = Engine::new(48_000.0);
+        let fx = FxConfig {
+            chorus_mix: 0.6,
+            delay_mix: 0.5,
+            reverb_mix: 0.9,
+            shimmer_mix: 0.7,
+            ..FxConfig::default()
+        };
+        handle.set_fx(fx);
+
+        let mut output = [0.0; 512];
+        engine.render(&mut output);
+
+        assert!(engine.chorus_mix_smooth > FxConfig::default().chorus_mix);
+        assert!(engine.chorus_mix_smooth < fx.chorus_mix);
+        assert!(engine.delay_mix_smooth > FxConfig::default().delay_mix);
+        assert!(engine.delay_mix_smooth < fx.delay_mix);
+        assert!(engine.reverb_mix_smooth > FxConfig::default().reverb_mix);
+        assert!(engine.reverb_mix_smooth < fx.reverb_mix);
+        assert!(engine.shimmer_mix_smooth > 0.0);
+        assert!(engine.shimmer_mix_smooth < fx.shimmer_mix);
+
+        for _ in 0..64 {
+            engine.render(&mut output);
+        }
+
+        assert!((engine.chorus_mix_smooth - fx.chorus_mix).abs() < 0.001);
+        assert!((engine.delay_mix_smooth - fx.delay_mix).abs() < 0.001);
+        assert!((engine.reverb_mix_smooth - fx.reverb_mix).abs() < 0.001);
+        assert!((engine.shimmer_mix_smooth - fx.shimmer_mix).abs() < 0.001);
+    }
+
+    #[test]
+    fn non_finite_fx_mix_never_latches_nan_in_smoothers() {
+        let (mut engine, handle) = Engine::new(48_000.0);
+        let bad_fx = FxConfig {
+            chorus_mix: f32::NAN,
+            delay_mix: f32::INFINITY,
+            reverb_mix: f32::NAN,
+            shimmer_mix: f32::NEG_INFINITY,
+            ..FxConfig::default()
+        };
+        handle.set_fx(bad_fx);
+
+        let mut output = [0.0; 512];
+        engine.render(&mut output);
+
+        assert!(engine.chorus_mix_smooth.is_finite());
+        assert!(engine.delay_mix_smooth.is_finite());
+        assert!(engine.reverb_mix_smooth.is_finite());
+        assert!(engine.shimmer_mix_smooth.is_finite());
+        assert!(output.iter().all(|s| s.is_finite()));
     }
 }
