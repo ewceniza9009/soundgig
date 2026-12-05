@@ -112,6 +112,10 @@ export class MidiManager {
     // Update MIDI OUT outputs
     midiOutManager.updateOutputList();
 
+    if (this.connectedDevices.length > 0) {
+      midiLearnManager.onControllerDetected(this.connectedDevices[0].name);
+    }
+
     this.bindInputs();
   }
 

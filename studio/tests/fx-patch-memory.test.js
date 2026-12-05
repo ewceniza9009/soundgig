@@ -306,6 +306,54 @@ describe("per-patch FX memory", () => {
     expect(rack.beginProgramFxUpdate).toHaveBeenCalledTimes(1);
     expect(rack.endProgramFxUpdate).toHaveBeenCalledTimes(1);
   });
+
+  it("clears stale OFF state on patch switch and auto-recalls saved FX on return or app reopen", () => {
+    const storage = fakeStorage();
+    const store = new FxPatchMemoryStore(storage);
+    let identity = { tritonProgram: { id: "A044", name: "Abletunes Upright Studio" } };
+    const rack = fakeRack();
+    const controller = new FxPatchMemoryController({
+      fxRack: rack,
+      store,
+      getIdentity: () => identity,
+      now: () => 5000,
+    });
+
+    // Save custom FX on A044, then toggle FX OFF
+    rack.reverb.mix = 0.44;
+    rack.compressor.threshold = -15;
+    controller.save("Warm Upright");
+    controller.setEnabled(false);
+    expect(controller.enabled).toBe(false);
+
+    // Switch to another unsaved patch B001: OFF state and pre-off snapshot must clear
+    identity = { tritonProgram: { id: "B001", name: "Clean Grand" } };
+    rack.reverb.mix = 0.12;
+    const sw1 = controller.syncForCurrentPatch();
+    expect(sw1).toEqual({ changed: true, recalled: false, key: "triton:B001" });
+    expect(controller.enabled).toBe(true);
+    expect(rack.reverb.mix).toBe(0.12);
+
+    // Switch back to A044: saved FX auto-recalls
+    identity = { tritonProgram: { id: "A044", name: "Abletunes Upright Studio" } };
+    const sw2 = controller.syncForCurrentPatch();
+    expect(sw2).toEqual({ changed: true, recalled: true, key: "triton:A044" });
+    expect(rack.reverb.mix).toBe(0.44);
+    expect(rack.compressor.threshold).toBe(-15);
+
+    // Simulate closing and reopening the app with a fresh store + controller
+    const reopenedRack = fakeRack();
+    reopenedRack.reverb.mix = 0.1;
+    const reopenedController = new FxPatchMemoryController({
+      fxRack: reopenedRack,
+      store: new FxPatchMemoryStore(storage),
+      getIdentity: () => identity,
+    });
+    const bootSync = reopenedController.syncForCurrentPatch();
+    expect(bootSync).toEqual({ changed: true, recalled: true, key: "triton:A044" });
+    expect(reopenedRack.reverb.mix).toBe(0.44);
+    expect(reopenedRack.compressor.threshold).toBe(-15);
+  });
 });
 
 function captureSnapshot(rack) {
