@@ -533,23 +533,23 @@ export class GigHudUI {
                   GIG
                 </button>
 
-                <!-- Floating Anchored Latency Pill (Click or Enter/Space for analysis popover) -->
-                <div class="latency-hud-pill interactive" id="hud-latency-pill" role="button" tabindex="0" aria-label="Audio Output Latency and Buffer Control" aria-haspopup="dialog" title="Audio output latency (browser-reported) — tap for analysis">
-                  <span class="latency-dot" aria-hidden="true"></span>
-                  <span id="hud-latency-val">--</span>
-                </div>
-
                 <!-- MIDI Status Pill -->
                 <div class="midi-status-pill" id="hud-midi-pill" role="button" tabindex="0" aria-label="Hardware MIDI Status and Cockpit" aria-haspopup="dialog" title="Hardware MIDI Status">
                   <span class="midi-indicator" aria-hidden="true"></span>
                   <span>MIDI</span>
                 </div>
 
-                <!-- Memory / Performance Logger Pill (always reachable on tablet & desktop) -->
-                <span class="hud-mem-logger" id="hud-mem-logger" role="button" tabindex="0" aria-label="Memory Usage and Performance Logger" title="Memory Logger: decoded sample RAM vs budget (green = healthy, yellow = warning, red = over budget)">MEM --</span>
+                <div class="hud-system-status" role="group" aria-label="System Status">
+                  <!-- Latency opens the existing analysis popover. -->
+                  <div class="latency-hud-pill interactive" id="hud-latency-pill" role="button" tabindex="0" aria-label="Audio Output Latency and Buffer Control" aria-haspopup="dialog" title="Audio output latency (browser-reported) — tap for analysis">
+                    <span class="latency-dot" aria-hidden="true"></span>
+                    <span class="system-status-label" aria-hidden="true">LAT</span>
+                    <span id="hud-latency-val">--</span>
+                  </div>
 
-                <!-- License Activation Button (always reachable in Stage Tools) -->
-                <button type="button" class="ws-tab-btn hud-license-drawer-btn" id="hud-license-btn" aria-label="License Status and Activation" title="Open License Status & Activation">${sgIcon("key", 11)} <span>PRO</span></button>
+                  <!-- Memory opens the existing Performance Logger. -->
+                  <span class="hud-mem-logger" id="hud-mem-logger" role="button" tabindex="0" aria-label="Memory Usage and Performance Logger" title="Memory Logger: decoded sample RAM vs budget (green = healthy, yellow = warning, red = over budget)">MEM --</span>
+                </div>
 
                 <!-- Hardware Theme & Stage Contrast Capsule Switch -->
                 <button class="hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}" id="hud-sunlight-btn" title="Toggle Theme (Dark / Light)" aria-label="Toggle Theme (Dark or Light)" aria-pressed="${isLight ? "true" : "false"}">
@@ -1173,14 +1173,7 @@ export class GigHudUI {
       });
     }
 
-    // 1. License modal
-    document
-      .getElementById("hud-license-btn")
-      ?.addEventListener("click", () => {
-        if (this.onOpenLicenseModal) this.onOpenLicenseModal();
-      });
-
-    // 2. Performance Stacks & Signature Sounds Picker
+    // 1. Performance Stacks & Signature Sounds Picker
     const perfSelect = document.getElementById("hud-perf-select");
     perfSelect?.addEventListener("change", (e) => {
       this.applySelectedSound(e.target.value);

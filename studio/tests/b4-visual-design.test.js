@@ -23,6 +23,7 @@ const lightAppCss = fs.readFileSync(
   "utf8",
 );
 const appJs = fs.readFileSync(path.join(STUDIO_SRC, "app.js"), "utf8");
+const studioHtml = fs.readFileSync(path.resolve(STUDIO_SRC, "../index.html"), "utf8");
 
 describe("B4 Visual Design Tokens, Contrast & Non-Overlap Guards", () => {
   it("V-3: defines stage HUD design tokens for both Dark Studio and Sunlight Light modes", () => {
@@ -68,13 +69,20 @@ describe("B4 Visual Design Tokens, Contrast & Non-Overlap Guards", () => {
     expect(appJs).toContain("if (saved.top < 96)");
   });
 
-  it("V-5 / V-6: keeps MEM logger and License activation button reachable in Stage Tools on tablet & desktop", () => {
+  it("V-5 / V-6: keeps the floating license pill and hides redundant Android controls", () => {
     const hudSrc = fs.readFileSync(
       path.join(STUDIO_SRC, "components/gig-hud.js"),
       "utf8",
     );
     expect(hudSrc).toContain('id="hud-mem-logger"');
-    expect(hudSrc).toContain('id="hud-license-btn"');
+    expect(hudSrc).toMatch(
+      /class="hud-system-status"[\s\S]*id="hud-latency-pill"[\s\S]*id="hud-mem-logger"/,
+    );
+    expect(hudSrc).not.toContain('id="hud-license-btn"');
+    expect(studioHtml).toContain('id="floating-license-btn"');
+    expect(workstationCss).toMatch(
+      /html\.sg-android-native\s+#btn-toggle-fullscreen\s*\{\s*display:\s*none\s*!important;/,
+    );
     expect(workstationCss).not.toContain(".ws-tabs-buttons .hud-mem-logger");
     expect(workstationCss).toContain(".hud-active-rig-chip::after");
     expect(workstationCss).toContain(".hud-panic-fallback::after");

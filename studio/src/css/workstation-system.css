@@ -137,6 +137,9 @@ html.sg-android-native .black-key.active {
   box-shadow: none !important;
   transform: none !important;
 }
+html.sg-android-native #btn-toggle-fullscreen {
+  display: none !important;
+}
 
 /* =========================================================================
    ACCESSIBILITY: RESPECT SYSTEM REDUCED-MOTION PREFERENCE

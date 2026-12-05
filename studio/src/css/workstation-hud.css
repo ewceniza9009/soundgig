@@ -102,7 +102,6 @@ body.piano-collapsed .keyboard-controls-bar {
 }
 
 .keys-toggle-btn,
-.hud-license-drawer-btn,
 .rig-save-btn {
   display: inline-flex;
   align-items: center;
@@ -1042,6 +1041,26 @@ body.piano-collapsed .keyboard-controls-bar {
   display: flex;
   align-items: center;
   gap: 3px;
+}
+
+.hud-system-status {
+  display: flex;
+  align-items: center;
+  gap: var(--hud-gap-compact, 4px);
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.system-status-label {
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 960px) {
+  .system-status-label {
+    display: none;
+  }
 }
 
 .gig-mode-btn {
