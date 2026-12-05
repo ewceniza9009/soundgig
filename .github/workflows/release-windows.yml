@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SOUNDGIG_KEYSTORE_FILE: ${{ github.workspace }}/release.keystore
+      SOUNDGIG_RELEASE_KEYSTORE_BASE64: ${{ secrets.SOUNDGIG_RELEASE_KEYSTORE_BASE64 }}
       SOUNDGIG_KEYSTORE_PASSWORD: ${{ secrets.SOUNDGIG_KEYSTORE_PASSWORD }}
       SOUNDGIG_KEY_ALIAS: ${{ secrets.SOUNDGIG_KEY_ALIAS }}
       SOUNDGIG_KEY_PASSWORD: ${{ secrets.SOUNDGIG_KEY_PASSWORD }}
@@ -32,7 +33,7 @@ jobs:
         if: ${{ env.SOUNDGIG_KEYSTORE_PASSWORD != '' && env.SOUNDGIG_KEY_ALIAS != '' && env.SOUNDGIG_KEY_PASSWORD != '' && env.SOUNDGIG_RELEASE_KEYSTORE_BASE64 != '' }}
         shell: bash
         run: |
-          echo "${{ secrets.SOUNDGIG_RELEASE_KEYSTORE_BASE64 }}" | base64 --decode > "$SOUNDGIG_KEYSTORE_FILE"
+          echo "$SOUNDGIG_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$SOUNDGIG_KEYSTORE_FILE"
 
       - uses: actions/setup-node@v4
         with:
