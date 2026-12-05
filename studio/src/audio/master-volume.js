@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Shared master-volume mapping for every SoundGig host.
  *
@@ -10,6 +11,11 @@
 export const MASTER_GAIN_MAX = 3.4;
 export const DEFAULT_MASTER_VOLUME_PCT = 80;
 
+/**
+ * Convert a normalized `[0, 1]` slider position into the shared linear master gain.
+ * @param {number} norm
+ * @returns {number}
+ */
 export function masterGainFromNorm(norm) {
   const x = Math.max(0, Math.min(1, Number(norm) || 0));
   // Perceptual taper: lifts the middle of the slider while preserving a
@@ -18,6 +24,11 @@ export function masterGainFromNorm(norm) {
   return Math.max(0, Math.min(MASTER_GAIN_MAX, gain));
 }
 
+/**
+ * Convert a `[0, 100]` master-volume percentage into the shared linear master gain.
+ * @param {number} pct
+ * @returns {number}
+ */
 export function masterGainFromPercent(pct) {
   return masterGainFromNorm((Number(pct) || 0) / 100);
 }

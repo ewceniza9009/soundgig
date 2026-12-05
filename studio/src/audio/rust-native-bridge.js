@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * SoundGig Native Rust Audio & MIDI Bridge (Tauri v2 and Android)
  *
@@ -11,6 +12,48 @@
 
 import { MASTER_GAIN_MAX, masterGainFromPercent } from "./master-volume.js";
 
+/**
+ * @typedef {{
+ *   invoke(cmd: string, argsJson?: string): string | null | undefined,
+ *   noteOn?: (note: number, velocity: number) => void,
+ *   noteOff?: (note: number) => void,
+ *   sustain?: (down: boolean) => void,
+ *   pitchBend?: (semitones: number) => void,
+ *   modWheel?: (amount: number) => void,
+ *   filterCutoff?: (scale: number) => void
+ * }} AndroidBridge
+ * @typedef {Window & {
+ *   __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<any> },
+ *   __SOUNDGIG_ANDROID__?: AndroidBridge,
+ *   __SOUNDGIG_NATIVE__?: boolean,
+ *   rustBridge?: RustNativeBridge
+ * }} SoundGigWindow
+ * @typedef {{
+ *   midiPill: HTMLElement | null,
+ *   latVal: HTMLElement | null,
+ *   latPill: HTMLElement | null,
+ *   memPill: HTMLElement | null
+ * }} HudRefs
+ * @typedef {{
+ *   heldNotesLo?: number,
+ *   heldNotesHi?: number,
+ *   heldNotes2?: number,
+ *   heldNotes3?: number,
+ *   midiActivity?: boolean,
+ *   loading?: boolean,
+ *   activeVoices?: number,
+ *   sustainEvent?: number,
+ *   midiConnected?: boolean,
+ *   midiDevice?: string,
+ *   latencyMs?: number,
+ *   audioDevice?: string,
+ *   renderUs?: number,
+ *   ramMb?: number,
+ *   ramBudgetMb?: number
+ * }} TelemetrySnapshot
+ */
+
+/** @type {Record<string, number>} */
 const DRONE_NOTE_MAP = {
   C: 36,
   "C#": 37,
@@ -70,25 +113,29 @@ export const ALLOWED_NATIVE_COMMANDS = new Set([
   "clear_license",
 ]);
 
+/** @returns {((cmd: string, args?: Record<string, unknown>) => Promise<any>) | null} */
 function getTauriInvoke() {
   if (typeof window === "undefined") return null;
+  const win = /** @type {SoundGigWindow} */ (window);
   // S-1: withGlobalTauri is disabled; route exclusively via internal Tauri v2 IPC.
-  return typeof window.__TAURI_INTERNALS__?.invoke === "function"
-    ? window.__TAURI_INTERNALS__.invoke
+  return typeof win.__TAURI_INTERNALS__?.invoke === "function"
+    ? win.__TAURI_INTERNALS__.invoke
     : null;
 }
 
+/** @returns {AndroidBridge | null} */
 function getAndroidBridge() {
   if (typeof window === "undefined") return null;
-  return window.__SOUNDGIG_ANDROID__ && typeof window.__SOUNDGIG_ANDROID__.invoke === "function"
-    ? window.__SOUNDGIG_ANDROID__
+  const win = /** @type {SoundGigWindow} */ (window);
+  return win.__SOUNDGIG_ANDROID__ && typeof win.__SOUNDGIG_ANDROID__.invoke === "function"
+    ? win.__SOUNDGIG_ANDROID__
     : null;
 }
 
 export const isNativeRust = !!(getTauriInvoke() || getAndroidBridge());
 
 if (typeof window !== "undefined") {
-  window.__SOUNDGIG_NATIVE__ = isNativeRust;
+  /** @type {SoundGigWindow} */ (window).__SOUNDGIG_NATIVE__ = isNativeRust;
   if (getAndroidBridge() && typeof document !== "undefined") {
     document.documentElement.classList.add("sg-android-native");
   }
@@ -97,17 +144,23 @@ if (typeof window !== "undefined") {
 class RustNativeBridge {
   constructor() {
     this.enabled = isNativeRust;
+    /** @type {TelemetrySnapshot | null} */
     this.telemetry = null;
     this._patchQueued = false;
     this._fxQueued = false;
+    /** @type {Set<ReturnType<typeof setTimeout>>} */
     this._scheduledTimers = new Set();
     this._prevHeld = [0, 0, 0, 0];
     this._pollInFlight = false;
+    /** @type {ReturnType<typeof setTimeout> | null} */
     this._pollTimer = null;
     this._pollRunning = false;
+    /** @type {ReturnType<typeof setTimeout> | null} */
     this._midiActivityTimer = null;
     this._lastActivityAt = 0;
+    /** @type {HudRefs | null} */
     this._hudRefs = null;
+    /** @type {{ midiConnected: boolean | null, midiTitle: string | null, latText: string | null, latWarm: boolean | null, latHot: boolean | null, latTitle: string | null, memText: string | null, memState: string | null }} */
     this._lastHudState = {
       midiConnected: null,
       midiTitle: null,
@@ -118,12 +171,21 @@ class RustNativeBridge {
       memText: null,
       memState: null,
     };
+    /** @type {(() => void) | null} */
     this._visibilityHandler = null;
+    /** @type {any} */
     this._engineRef = null;
+    /** @type {any} */
     this._fxRackRef = null;
+    /** @type {Set<(snapshot: TelemetrySnapshot) => void>} */
     this._telemetryListeners = new Set();
   }
 
+  /**
+   * @param {string} cmd
+   * @param {Record<string, unknown>} [args]
+   * @returns {Promise<any>}
+   */
   _invoke(cmd, args) {
     if (typeof cmd !== "string" || !ALLOWED_NATIVE_COMMANDS.has(cmd)) {
       console.warn(`[SoundGig Native Bridge] Blocked non-allowlisted command: ${String(cmd)}`);
@@ -1018,5 +1080,5 @@ class RustNativeBridge {
 
 export const rustBridge = new RustNativeBridge();
 if (typeof window !== "undefined") {
-  window.rustBridge = rustBridge;
+  /** @type {SoundGigWindow} */ (window).rustBridge = rustBridge;
 }
