@@ -7,6 +7,63 @@ import android.media.midi.MidiOutputPort
 import android.media.midi.MidiReceiver
 import android.os.Handler
 import android.os.Looper
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicIntegerArray
+
+/**
+ * Lock-free, bounded MIDI-to-UI control feedback ring for Android.
+ * Enqueue (`pushCc`, `recordSustain`, `recordProgramChange`) performs zero heap
+ * allocations on the MIDI receiver thread; `drainCcs` runs on the telemetry bridge thread.
+ */
+internal class MidiControlFeedback(private val capacity: Int = 128) {
+    private val ring = AtomicIntegerArray(capacity)
+    private val head = AtomicInteger(0)
+    private val tail = AtomicInteger(0)
+    private val sustainEvent = AtomicInteger(-1)
+    private val programChange = AtomicInteger(-1)
+
+    fun pushCc(cc: Int, value: Int) {
+        val h = head.get()
+        val t = tail.get()
+        if (h - t >= capacity) return
+        val packed = ((cc and 0x7F) shl 8) or (value and 0x7F)
+        ring.set(h % capacity, packed)
+        head.lazySet(h + 1)
+    }
+
+    fun drainCcs(): List<Pair<Int, Int>> {
+        var t = tail.get()
+        val h = head.get()
+        val count = (h - t).coerceIn(0, capacity)
+        if (count == 0) return emptyList()
+        val out = ArrayList<Pair<Int, Int>>(count)
+        for (i in 0 until count) {
+            val packed = ring.get(t % capacity)
+            out.add(Pair((packed ushr 8) and 0x7F, packed and 0x7F))
+            t += 1
+        }
+        tail.lazySet(t)
+        return out
+    }
+
+    fun recordSustain(down: Boolean) {
+        sustainEvent.set(if (down) 1 else 0)
+    }
+
+    fun takeSustainEvent(): Int = sustainEvent.getAndSet(-1)
+
+    fun recordProgramChange(program: Int) {
+        programChange.set(program and 0x7F)
+    }
+
+    fun takeProgramChange(): Int = programChange.getAndSet(-1)
+
+    fun reset() {
+        tail.set(head.get())
+        sustainEvent.set(-1)
+        programChange.set(-1)
+    }
+}
 
 class MidiInputManager(
     context: Context,
@@ -16,6 +73,7 @@ class MidiInputManager(
     private val midiManager = context.getSystemService(Context.MIDI_SERVICE) as? MidiManager
     private val handler = Handler(Looper.getMainLooper())
     private val openPorts = mutableListOf<MidiOutputPort>()
+    internal val feedback = MidiControlFeedback()
 
     private val callback = object : MidiManager.DeviceCallback() {
         override fun onDeviceAdded(device: MidiDeviceInfo) = openDevice(device)
@@ -37,6 +95,7 @@ class MidiInputManager(
         midiManager?.unregisterDeviceCallback(callback)
         openPorts.forEach { runCatching { it.close() } }
         openPorts.clear()
+        feedback.reset()
     }
 
     private fun openDevice(info: MidiDeviceInfo) {
@@ -65,15 +124,24 @@ class MidiInputManager(
                             val cc = msg[offset + 1].toInt() and 0x7F
                             val val7 = msg[offset + 2].toInt() and 0x7F
                             val norm = val7 / 127f
+                            feedback.pushCc(cc, val7)
                             when (cc) {
                                 1 -> NativeAudio.modWheel(norm)
                                 7, 11 -> NativeAudio.expression(norm)
-                                64 -> NativeAudio.sustain(val7 >= 64)
+                                64 -> {
+                                    val down = val7 >= 64
+                                    feedback.recordSustain(down)
+                                    NativeAudio.sustain(down)
+                                }
                                 66 -> NativeAudio.sostenuto(val7 >= 64)
                                 67 -> NativeAudio.softPedal(val7 >= 64)
                                 74 -> NativeAudio.filterCutoffScale(0.25f + norm * 1.5f)
                                 120, 123 -> NativeAudio.panic()
                             }
+                        }
+                        0xC0 -> if (count >= 2) {
+                            val program = msg[offset + 1].toInt() and 0x7F
+                            feedback.recordProgramChange(program)
                         }
                         0xE0 -> if (count >= 3) {
                             val lsb = msg[offset + 1].toInt() and 0x7F

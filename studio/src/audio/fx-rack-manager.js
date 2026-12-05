@@ -339,47 +339,85 @@ export class FxRackManager {
 
     // Reset compressor
     this.compressor?.setThreshold(-20);
+    this.compressor?.setKnee?.(12);
     this.compressor?.setRatio(4);
     this.compressor?.setAttack(0.003);
     this.compressor?.setRelease(0.1);
+    this.compressor?.setMakeup?.(0);
+    this.compressor?.setMix?.(0);
 
     // Reset drive / saturation
     this.tube?.setDrive(0);
+    this.tube?.setTone?.(12000);
+    this.tube?.setMix?.(0);
     this.tapeSat?.setDrive(0);
+    this.tapeSat?.setWarmth?.(0.6);
+    this.tapeSat?.setMix?.(0);
     this.bitcrusher?.setBits(16);
+    this.bitcrusher?.setDownsample?.(20000);
+    this.bitcrusher?.setDrive?.(1.0);
+    this.bitcrusher?.setMix?.(0);
 
     // Reset modulation — zero all wet/dry and rate
     this.chorus?.setMix(0);
+    this.chorus?.setRate?.(1.4);
+    this.chorus?.setDepth?.(0.5);
     this.phaser?.setMix(0);
+    this.phaser?.setRate?.(0.6);
     this.flanger?.setMix(0);
+    this.flanger?.setRate?.(0.5);
+    this.flanger?.setDepth?.(0.5);
+    this.flanger?.setFeedback?.(0);
     this.rotary?.setSpeed("brake");
+    this.rotary?.setMix?.(0);
     this.tremolo?.setDepth(0);
+    this.tremolo?.setRate?.(4.5);
+    this.tremolo?.setMix?.(0);
     this.autopan?.setMix(0);
+    this.autopan?.setRate?.(2.0);
+    this.autopan?.setDepth?.(0);
     this.autoWah?.setMix(0);
+    this.autoWah?.setResonance?.(2.0);
+    this.autoWah?.setSensitivity?.(0.5);
 
     // Reset delays — flush feedback buffers instantly
     this.delay?.flush();
+    this.delay?.setFeedback?.(0);
+    this.delay?.setDivision?.(0.375);
     this.delay?.setMix(0);
+    this.slapback?.setDelayTime?.(0.095);
+    this.slapback?.setTone?.(3400);
     this.slapback?.setMix(0);  // slapback has no feedback param (zero-feedback by design)
     this.dubEcho?.flush();
     this.dubEcho?.setFeedback(0);
     this.dubEcho?.setMix(0);
 
     // Reset reverbs — zero wet gains to kill tails instantly
+    this.reverb?.setDecay?.(1.6);
     this.reverb?.setMix(0);
+    this.springReverb?.setTone?.(3200);
+    this.springReverb?.setDecay?.(2.2);
     this.springReverb?.setMix(0);
+    this.shimmerReverb?.setDecay?.(3.0);
     this.shimmerReverb?.setShimmer(0);
     this.shimmerReverb?.setMix(0);
+    this.gatedReverb?.setGateTime?.(180);
     this.gatedReverb?.setMix(0);
 
     // Reset special FX
     this.talkbox?.setMix(0);
+    this.vinylLoFi?.setWobble?.(0);
     this.vinylLoFi?.setMix(0);
+    this.stereoWidener?.setWidth?.(1.0);
+    this.stereoWidener?.setHaasDelay?.(12);
     this.stereoWidener?.setMix(0);
 
     // Reset piano acoustics
     this.pianoAcoustics?.setSympatheticResonance(0);
     this.pianoAcoustics?.setSoundboardBloom(0);
+    this.pianoAcoustics?.setHammerHardness?.(0.5);
+    this.pianoAcoustics?.setPedalNoise?.(0);
+    this.pianoAcoustics?.setLidPosition?.("open");
   }
 
   // Start a synchronous program-specific FX rebuild. This invalidates any
@@ -393,6 +431,7 @@ export class FxRackManager {
     this._bypassBatchQueue = [];
     this.resetAllEffects();
     this._chainEffects.forEach((effect) => effect.setBypass(true));
+    this.masterEq?.setBypass(false);
   }
 
   endProgramFxUpdate() {
@@ -442,21 +481,9 @@ export class FxRackManager {
       // Reset all effect parameters to safe defaults before enabling new ones
       this.resetAllEffects();
 
-      // Reset all modulation/time-based units (batched)
-      this.compressor.setBypass(true);
-      this.autoWah.setBypass(true);
-      this.talkbox.setBypass(true);
-      this.bitcrusher.setBypass(true);
-      this.vinylLoFi.setBypass(true);
-      this.stereoWidener.setBypass(true);
-      this.flanger.setBypass(true);
-      this.tremolo.setBypass(true);
-      this.slapback.setBypass(true);
-      this.dubEcho.setBypass(true);
-      this.springReverb.setBypass(true);
-      this.shimmerReverb.setBypass(true);
-      this.gatedReverb.setBypass(true);
-      this.tapeSat.setBypass(true);
+      // Bypass EVERY chain effect unit (batched) so no prior preset unit can bleed
+      this._chainEffects.forEach((effect) => effect.setBypass(true));
+      this.masterEq?.setBypass(false);
 
       // Yield to main thread to prevent blocking
       await new Promise(r => setTimeout(r, 0));

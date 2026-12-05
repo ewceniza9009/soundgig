@@ -409,6 +409,8 @@ export class FxPatchMemoryController {
     this.enabled = true;
     /** @type {FxSnapshot | null} */
     this._preOffSnapshot = null;
+    /** @type {string | null} */
+    this._lastPatchKey = null;
   }
 
   get key() {
@@ -428,7 +430,31 @@ export class FxPatchMemoryController {
     return this.store.history(this.key);
   }
 
+  /**
+   * Synchronize controller state whenever the active patch changes (or on boot).
+   * Resets stale OFF/pre-off state from the previous patch and automatically
+   * recalls the latest saved FX version for the newly selected patch if one exists.
+   *
+   * @param {{ autoRecall?: boolean }} [options]
+   * @returns {{ changed: boolean, recalled: boolean, key: string }}
+   */
+  syncForCurrentPatch(options = {}) {
+    const currentKey = this.key;
+    if (currentKey === this._lastPatchKey) {
+      return { changed: false, recalled: false, key: currentKey };
+    }
+    this._lastPatchKey = currentKey;
+    this.enabled = true;
+    this._preOffSnapshot = null;
+    if (options.autoRecall !== false && this.store.has(currentKey)) {
+      const recalled = this.recall();
+      return { changed: true, recalled, key: currentKey };
+    }
+    return { changed: true, recalled: false, key: currentKey };
+  }
+
   save(label = this.label) {
+    this._lastPatchKey = this.key;
     const now = this.now();
     const snapshot = this.enabled
       ? captureFxSnapshot(this.fxRack, now)
@@ -437,6 +463,7 @@ export class FxPatchMemoryController {
   }
 
   recall() {
+    this._lastPatchKey = this.key;
     const snapshot = this.store.load(this.key);
     if (!snapshot) return false;
     applyFxSnapshot(this.fxRack, snapshot);
@@ -446,6 +473,7 @@ export class FxPatchMemoryController {
   }
 
   restoreHistory(id) {
+    this._lastPatchKey = this.key;
     const snapshot = this.store.history(this.key).find((entry) => entry.id === id)?.snapshot;
     if (!snapshot) return false;
     applyFxSnapshot(this.fxRack, snapshot);

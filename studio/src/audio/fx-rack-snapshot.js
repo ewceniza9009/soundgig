@@ -209,7 +209,11 @@ export function applyFxSnapshot(fxRack, snapshot, options = {}) {
     for (const [key, params] of EFFECT_ADAPTERS) {
       const effect = fxRack[key];
       const saved = clean.effects[key];
-      if (!effect || !saved) continue;
+      if (!effect) continue;
+      if (!saved) {
+        if (typeof effect.setBypass === "function") effect.setBypass(true);
+        continue;
+      }
       if (typeof effect.setBypass === "function") effect.setBypass(!saved.enabled);
       for (const [prop, setter] of params) {
         const value = saved.params[prop];

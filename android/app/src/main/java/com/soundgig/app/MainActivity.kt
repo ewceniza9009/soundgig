@@ -624,8 +624,16 @@ class MainActivity : ComponentActivity() {
                     base.put("midiDevice", midiName)
                     base.put("midiConnected", connected)
                     base.put("midiActivity", midiActivityPulse.getAndSet(false))
-                    base.put("sustainEvent", -1)
-                    base.put("programChange", -1)
+                    val fb = midiManager?.feedback
+                    val ccArr = org.json.JSONArray()
+                    if (fb != null) {
+                        for ((cc, v) in fb.drainCcs()) {
+                            ccArr.put(org.json.JSONArray().put(cc).put(v))
+                        }
+                    }
+                    base.put("sustainEvent", fb?.takeSustainEvent() ?: -1)
+                    base.put("programChange", fb?.takeProgramChange() ?: -1)
+                    base.put("ccEvents", ccArr)
                     base.put("loading", patchWorkerScheduled.get())
                     base.put("recording", false)
                     base.toString()

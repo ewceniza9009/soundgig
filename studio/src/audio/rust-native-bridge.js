@@ -43,6 +43,8 @@ import { MASTER_GAIN_MAX, masterGainFromPercent } from "./master-volume.js";
  *   loading?: boolean,
  *   activeVoices?: number,
  *   sustainEvent?: number,
+ *   programChange?: number,
+ *   ccEvents?: Array<[number, number]>,
  *   midiConnected?: boolean,
  *   midiDevice?: string,
  *   latencyMs?: number,
@@ -179,6 +181,14 @@ class RustNativeBridge {
     this._fxRackRef = null;
     /** @type {Set<(snapshot: TelemetrySnapshot) => void>} */
     this._telemetryListeners = new Set();
+    /** @type {{ handleControlChange?: (ch: number, cc: number, val: number) => boolean, handleProgramChange?: (p: number) => boolean, onControllerDetected?: (name: string) => any, isLearningActive?: () => boolean } | null} */
+    this._midiControlSink = null;
+    this._lastDetectedMidiDevice = "";
+  }
+
+  /** @param {any} sink */
+  setMidiControlSink(sink) {
+    this._midiControlSink = sink || null;
   }
 
   /**
@@ -919,6 +929,33 @@ class RustNativeBridge {
       }
     }
 
+    // 2b. Smart controller auto-detect + hardware CC / Program Change dispatch (Android & Windows)
+    const sink = this._midiControlSink;
+    if (sink) {
+      const detectedName = t.midiConnected && t.midiDevice ? String(t.midiDevice) : "";
+      if (detectedName !== this._lastDetectedMidiDevice) {
+        this._lastDetectedMidiDevice = detectedName;
+        try {
+          sink.onControllerDetected?.(detectedName);
+        } catch (e) {}
+      }
+      if (Array.isArray(t.ccEvents) && t.ccEvents.length > 0) {
+        this.wakeTelemetry();
+        for (const pair of t.ccEvents) {
+          if (Array.isArray(pair) && pair.length >= 2) {
+            try {
+              sink.handleControlChange?.(0, Number(pair[0]) & 0x7f, Number(pair[1]) & 0x7f);
+            } catch (e) {}
+          }
+        }
+      }
+      if (typeof t.programChange === "number" && t.programChange >= 0 && t.programChange <= 127) {
+        try {
+          sink.handleProgramChange?.(t.programChange);
+        } catch (e) {}
+      }
+    }
+
     // 3. Diff-only updates to cached HUD pills (zero DOM writes when unchanged)
     const refs = this._getHudRefs();
     const last = this._lastHudState;
@@ -1004,8 +1041,11 @@ class RustNativeBridge {
   }
 
   _nextPollIntervalMs() {
-    // Android @JavascriptInterface is synchronous -> stay at 4 Hz (250 ms).
-    if (getAndroidBridge()) return 250;
+    // Android @JavascriptInterface is synchronous -> 60 ms during active MIDI Learn,
+    // otherwise stay at 4 Hz (250 ms).
+    if (getAndroidBridge()) {
+      return this._midiControlSink?.isLearningActive?.() ? 60 : 250;
+    }
     // Desktop Tauri IPC: stay responsive (33 ms) during active MIDI/notes/loading,
     // then back off to a low-frequency 250 ms fallback while idle.
     const now =

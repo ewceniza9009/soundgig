@@ -58,9 +58,11 @@ export class FxRackUI {
       : null;
 
     let customPatchId = null;
-    try {
-      customPatchId = localStorage.getItem("soundgig_active_patch_id") || null;
-    } catch (e) {}
+    if (!tritonProgram && !multiLayerEngine.isCombiMode && !multiLayerEngine.isTritonVaMode) {
+      try {
+        customPatchId = localStorage.getItem("soundgig_active_patch_id") || null;
+      } catch (e) {}
+    }
 
     return {
       tritonProgram,
@@ -1127,6 +1129,18 @@ export class FxRackUI {
     if (!audioCore.fxRack || !this.container) return;
     const fx = audioCore.fxRack;
 
+    // On patch switch or app startup, clear stale OFF state from the previous
+    // patch and auto-recall any saved FX version for the newly active patch.
+    if (!this._syncingPatchMemory) {
+      this._syncingPatchMemory = true;
+      try {
+        const controller = this._ensureFxPatchMemory();
+        controller?.syncForCurrentPatch?.({ autoRecall: true });
+      } finally {
+        this._syncingPatchMemory = false;
+      }
+    }
+
     // Active-preset + per-layer FX display: makes the rack VISIBLY respond to
     // preset switches (the master-chain state alone looks identical for most
     // presets). Reads the engine's active combi + layer FX on every sync.
@@ -1195,6 +1209,12 @@ export class FxRackUI {
     }
 
     // Sync all knob parameters
+    if (fx.pianoAcoustics) {
+      this.updateKnobVisual("piano-sympathetic", fx.pianoAcoustics.sympatheticAmount);
+      this.updateKnobVisual("piano-soundboard", fx.pianoAcoustics.soundboardAmount);
+      this.updateKnobVisual("piano-hammer", fx.pianoAcoustics.hammerHardness);
+      this.updateKnobVisual("piano-pedal-noise", fx.pianoAcoustics.pedalNoiseAmount);
+    }
     if (fx.compressor) {
       this.updateKnobVisual("comp-thresh", fx.compressor.threshold);
       this.updateKnobVisual("comp-ratio", fx.compressor.ratio);
@@ -1221,6 +1241,7 @@ export class FxRackUI {
     if (fx.chorus) {
       this.updateKnobVisual("chorus-mix", fx.chorus.mix);
       this.updateKnobVisual("chorus-rate", fx.chorus.rate);
+      this.updateKnobVisual("chorus-depth", fx.chorus.depth);
     }
     if (fx.reverb) {
       this.updateKnobVisual("reverb-mix", fx.reverb.mix);
@@ -1229,6 +1250,7 @@ export class FxRackUI {
     if (fx.delay) {
       this.updateKnobVisual("delay-mix", fx.delay.mix);
       this.updateKnobVisual("delay-feedback", fx.delay.feedback);
+      this.updateKnobVisual("delay-time", fx.delay.division);
     }
     if (fx.rotary) {
       this.updateKnobVisual("rotary-mix", fx.rotary.mix);
@@ -1264,6 +1286,11 @@ export class FxRackUI {
       this.updateKnobVisual("tape-drive", fx.tapeSat.drive);
       this.updateKnobVisual("tape-warmth", fx.tapeSat.warmth);
       this.updateKnobVisual("tape-mix", fx.tapeSat.mix);
+    }
+    if (fx.masterEq) {
+      this.updateKnobVisual("eq-low", fx.masterEq.lowDb);
+      this.updateKnobVisual("eq-mid", fx.masterEq.midDb);
+      this.updateKnobVisual("eq-high", fx.masterEq.highDb);
     }
 
     this._syncFxPatchMemory();

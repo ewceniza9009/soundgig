@@ -1226,32 +1226,23 @@ export class TritonWorkstationUI {
     const name = (prog.name || "").toLowerCase();
     const cat = (prog.category || "").toLowerCase();
 
-    // Batch all setBypass calls under the bootstrapping guard so the audio
-    // chain is rebuilt exactly ONCE at the end, not 20+ times per switch.
-    fx._bootstrapping = true;
+    try {
+      localStorage.removeItem("soundgig_active_patch_id");
+    } catch (e) {}
+
+    // Batch all setBypass calls under beginProgramFxUpdate so in-flight async
+    // presets are invalidated, every FX unit (incl. shimmer & piano acoustics)
+    // is cleanly bypassed/reset, and native Rust syncs once at the end.
+    if (typeof fx.beginProgramFxUpdate === "function") {
+      fx.beginProgramFxUpdate();
+    } else {
+      fx._bootstrapping = true;
+      fx.resetAllEffects?.();
+    }
     try {
 
-    // Healthy default trim & disengage all series units to keep processing lean
+    // Healthy default trim & subtle studio hall baseline
     fx.setPresetTrim(1.0);
-    fx.compressor?.setBypass(true);
-    fx.autoWah?.setBypass(true);
-    fx.talkbox?.setBypass(true);
-    fx.tube?.setBypass(true);
-    fx.bitcrusher?.setBypass(true);
-    fx.vinylLoFi?.setBypass(true);
-    fx.stereoWidener?.setBypass(true);
-    fx.autopan?.setBypass(true);
-    fx.phaser?.setBypass(true);
-    fx.flanger?.setBypass(true);
-    fx.chorus?.setBypass(true);
-    fx.rotary?.setBypass(true);
-    fx.tremolo?.setBypass(true);
-    fx.slapback?.setBypass(true);
-    fx.dubEcho?.setBypass(true);
-    fx.delay?.setBypass(true);
-    fx.springReverb?.setBypass(true);
-    fx.gatedReverb?.setBypass(true);
-    fx.tapeSat?.setBypass(true);
     fx.reverb?.setBypass(false);
     fx.reverb?.setMix(0.12);
     fx.reverb?.setDecay(1.6);
@@ -1575,8 +1566,12 @@ export class TritonWorkstationUI {
     }
 
     } finally {
-      fx._bootstrapping = false;
-      fx._updateChainRouting();
+      if (typeof fx.endProgramFxUpdate === "function") {
+        fx.endProgramFxUpdate();
+      } else {
+        fx._bootstrapping = false;
+        fx._updateChainRouting();
+      }
     }
 
     this.syncFxPowerButtons();
