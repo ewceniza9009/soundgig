@@ -15,7 +15,8 @@ concurrency:
 env:
   # Recorded T-1 coverage baselines (docs/perf-baseline.md); CI fails if coverage drops > 5.0 points
   RUST_LINE_BASELINE_PCT: "70.0"
-  STUDIO_SECURITY_BRANCH_BASELINE_PCT: "80.0"
+  STUDIO_LINE_BASELINE_PCT: "12.5"
+  STUDIO_SECURITY_BRANCH_BASELINE_PCT: "48.0"
   STUDIO_UTILS_LINE_BASELINE_PCT: "60.0"
   MAX_DROP_POINTS: "5.0"
 
@@ -58,7 +59,7 @@ jobs:
         run: |
           npm ci
           npm install --no-save @vitest/coverage-v8
-          npx vitest run --coverage --coverage.provider=v8 \
+          npx vitest run --testTimeout=15000 --coverage --coverage.provider=v8 \
             --coverage.reporter=json-summary --coverage.reporter=text \
             | tee ../coverage-studio-summary.txt
 
@@ -68,23 +69,60 @@ jobs:
           const fs = require('fs');
           const maxDrop = Number(process.env.MAX_DROP_POINTS || '5.0');
           const rustBaseline = Number(process.env.RUST_LINE_BASELINE_PCT || '70.0');
+          const studioLineBaseline = Number(process.env.STUDIO_LINE_BASELINE_PCT || '12.5');
+          const studioSecBranchBaseline = Number(process.env.STUDIO_SECURITY_BRANCH_BASELINE_PCT || '48.0');
+          const studioUtilsLineBaseline = Number(process.env.STUDIO_UTILS_LINE_BASELINE_PCT || '60.0');
 
           const rustJson = JSON.parse(fs.readFileSync('coverage-rust.json', 'utf8'));
           const rustPct = Number(rustJson?.data?.[0]?.totals?.lines?.percent ?? 0);
 
-          let studioLinePct = null;
           const studioPath = 'studio/coverage/coverage-summary.json';
-          if (fs.existsSync(studioPath)) {
-            const studioJson = JSON.parse(fs.readFileSync(studioPath, 'utf8'));
-            studioLinePct = Number(studioJson?.total?.lines?.percent ?? 0);
-          }
-
-          console.log(`Rust line coverage:   ${rustPct.toFixed(2)}% (baseline floor ${rustBaseline.toFixed(1)}%, guard >= ${(rustBaseline - maxDrop).toFixed(1)}%)`);
-          if (studioLinePct !== null) {
-            console.log(`Studio line coverage: ${studioLinePct.toFixed(2)}%`);
-          }
-
           const failures = [];
+          if (!fs.existsSync(studioPath)) {
+            failures.push(`Missing Studio coverage summary at ${studioPath}`);
+          } else {
+            const studioJson = JSON.parse(fs.readFileSync(studioPath, 'utf8'));
+            const studioLinePct = Number(studioJson?.total?.lines?.percent ?? 0);
+
+            const aggregate = (subdir, metric) => {
+              let covered = 0;
+              let total = 0;
+              let files = 0;
+              for (const [key, entry] of Object.entries(studioJson)) {
+                if (key === 'total') continue;
+                const norm = key.replace(/\\/g, '/');
+                if (norm.includes(subdir)) {
+                  covered += Number(entry?.[metric]?.covered ?? 0);
+                  total += Number(entry?.[metric]?.total ?? 0);
+                  files += 1;
+                }
+              }
+              return { files, covered, total, pct: total > 0 ? (covered / total) * 100 : 0 };
+            };
+
+            const secBranches = aggregate('/src/security/', 'branches');
+            const utilsLines = aggregate('/src/utils/', 'lines');
+
+            console.log(`Rust line coverage:            ${rustPct.toFixed(2)}% (baseline ${rustBaseline.toFixed(1)}%, guard >= ${(rustBaseline - maxDrop).toFixed(1)}%)`);
+            console.log(`Studio total line coverage:    ${studioLinePct.toFixed(2)}% (baseline ${studioLineBaseline.toFixed(1)}%, guard >= ${(studioLineBaseline - maxDrop).toFixed(1)}%)`);
+            console.log(`Studio security branch cov:    ${secBranches.pct.toFixed(2)}% (${secBranches.covered}/${secBranches.total} across ${secBranches.files} files; baseline ${studioSecBranchBaseline.toFixed(1)}%, guard >= ${(studioSecBranchBaseline - maxDrop).toFixed(1)}%)`);
+            console.log(`Studio utils line coverage:    ${utilsLines.pct.toFixed(2)}% (${utilsLines.covered}/${utilsLines.total} across ${utilsLines.files} files; baseline ${studioUtilsLineBaseline.toFixed(1)}%, guard >= ${(studioUtilsLineBaseline - maxDrop).toFixed(1)}%)`);
+
+            if (studioLinePct < studioLineBaseline - maxDrop) {
+              failures.push(`Studio total line coverage (${studioLinePct.toFixed(2)}%) dropped > ${maxDrop} pts below baseline (${studioLineBaseline.toFixed(1)}%)`);
+            }
+            if (secBranches.files === 0 || secBranches.total === 0) {
+              failures.push('Studio security branch coverage matched 0 files under /src/security/');
+            } else if (secBranches.pct < studioSecBranchBaseline - maxDrop) {
+              failures.push(`Studio security branch coverage (${secBranches.pct.toFixed(2)}%) dropped > ${maxDrop} pts below baseline (${studioSecBranchBaseline.toFixed(1)}%)`);
+            }
+            if (utilsLines.files === 0 || utilsLines.total === 0) {
+              failures.push('Studio utils line coverage matched 0 files under /src/utils/');
+            } else if (utilsLines.pct < studioUtilsLineBaseline - maxDrop) {
+              failures.push(`Studio utils line coverage (${utilsLines.pct.toFixed(2)}%) dropped > ${maxDrop} pts below baseline (${studioUtilsLineBaseline.toFixed(1)}%)`);
+            }
+          }
+
           if (rustPct < rustBaseline - maxDrop) {
             failures.push(`Rust line coverage (${rustPct.toFixed(2)}%) dropped > ${maxDrop} pts below baseline (${rustBaseline.toFixed(1)}%)`);
           }

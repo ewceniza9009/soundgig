@@ -59,6 +59,10 @@ New-Item -ItemType Directory -Force -Path $studioAssets | Out-Null
 robocopy $studioDist $studioAssets /E /NFL /NDL /NJH /NJS /NC /NS | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "robocopy studio dist failed" }
 
+$sourceTritonJson = Join-Path $root "assets\triton_programs.json"
+if (-not (Test-Path $sourceTritonJson)) { throw "Missing single-source catalog: $sourceTritonJson" }
+Copy-Item $sourceTritonJson (Join-Path $androidDir "app\src\main\assets\triton_programs.json") -Force
+
 Write-Host "2/4 Building libsoundgig_ffi.so (arm64-v8a release)..." -ForegroundColor Cyan
 Push-Location $root
 cargo build --release --locked -p soundgig-ffi --target aarch64-linux-android

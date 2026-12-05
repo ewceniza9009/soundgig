@@ -248,4 +248,51 @@ describe("M-4 & M-5: Required Documentation Presence, Link Integrity, and Hygien
       `Private licensing/operator internals leaked into public tracked docs:\n${leaks.join("\n")}`,
     ).toEqual([]);
   });
+
+  it("enforces P1/P2 repo hygiene: Cargo license-file, single-source triton_programs.json, and active nightly coverage guards", () => {
+    // 1. Cargo.toml must match root LICENSE via license-file (not MIT)
+    const cargoToml = fs.readFileSync(path.join(REPO_ROOT, "Cargo.toml"), "utf8");
+    expect(cargoToml).toMatch(/^\s*license-file\s*=\s*"LICENSE"/m);
+    expect(cargoToml).not.toMatch(/^\s*license\s*=\s*"MIT"/m);
+
+    // 2. studio/package.json description must not contain UTF-8 mojibake
+    const studioPkg = JSON.parse(
+      fs.readFileSync(path.join(STUDIO_ROOT, "package.json"), "utf8"),
+    );
+    expect(studioPkg.description).not.toMatch(/Ã|â€/);
+
+    // 3. Single-source assets/triton_programs.json + gitignored Android copy + sync wiring
+    const canonicalCatalogPath = path.join(REPO_ROOT, "assets", "triton_programs.json");
+    expect(fs.existsSync(canonicalCatalogPath), "assets/triton_programs.json must exist").toBe(true);
+    const catalog = JSON.parse(fs.readFileSync(canonicalCatalogPath, "utf8"));
+    expect(catalog && typeof catalog === "object").toBe(true);
+
+    const gitignore = fs.readFileSync(path.join(REPO_ROOT, ".gitignore"), "utf8");
+    expect(gitignore).toContain("/android/app/src/main/assets/triton_programs.json");
+    expect(gitignore).toContain("/dist-release/");
+
+    const gradleKts = fs.readFileSync(path.join(REPO_ROOT, "android", "app", "build.gradle.kts"), "utf8");
+    expect(gradleKts).toContain("syncTritonProgramsAsset");
+    expect(gradleKts).toContain("assets/triton_programs.json");
+
+    const buildAndroidPs1 = fs.readFileSync(path.join(REPO_ROOT, "build-android.ps1"), "utf8");
+    expect(buildAndroidPs1).toContain("triton_programs.json");
+
+    const androidYml = fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "android.yml"), "utf8");
+    expect(androidYml).toContain("assets/triton_programs.json");
+
+    const releaseWinYml = fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "release-windows.yml"), "utf8");
+    expect(releaseWinYml).toContain("assets/triton_programs.json");
+
+    // 4. Every *_BASELINE_PCT env var in nightly.yml must be consumed by the guard script (no dead env vars)
+    const nightlyYml = fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "nightly.yml"), "utf8");
+    const envMatches = [...nightlyYml.matchAll(/^\s{2}([A-Z0-9_]+_BASELINE_PCT):/gm)].map((m) => m[1]);
+    expect(envMatches.length).toBeGreaterThanOrEqual(4);
+    for (const envName of envMatches) {
+      expect(
+        nightlyYml,
+        `nightly.yml defines ${envName} but does not read process.env.${envName}`,
+      ).toContain(`process.env.${envName}`);
+    }
+  });
 });

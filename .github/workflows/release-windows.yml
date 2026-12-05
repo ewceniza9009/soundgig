@@ -47,6 +47,7 @@ jobs:
           npm run build
           mkdir -p ../android/app/src/main/assets/studio
           cp -r dist/* ../android/app/src/main/assets/studio/
+          cp ../assets/triton_programs.json ../android/app/src/main/assets/triton_programs.json
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

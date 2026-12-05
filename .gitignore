@@ -11,6 +11,7 @@
 /assets/banks/*.sgig
 /android/app/src/main/assets/banks/
 /android/app/src/main/assets/studio/
+/android/app/src/main/assets/triton_programs.json
 /android/app/src/main/jniLibs/
 
 # Android Gradle & CMake caches

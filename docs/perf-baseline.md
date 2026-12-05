@@ -102,3 +102,16 @@ Record separate test conditions and results before publishing such figures:
 
 No values in this document should be read as a cross-platform latency or
 throughput guarantee.
+
+## 5. Coverage baselines (T-1 nightly drop guard)
+
+`.github/workflows/nightly.yml` enforces a `> 5.0`-point drop guard against the
+recorded baselines below using `cargo llvm-cov` (Rust) and Vitest v8
+`coverage-summary.json` (Studio):
+
+| Metric | Recorded baseline | Guard floor (`-5.0` pts) | Scope / notes |
+|---|---:|---:|---|
+| `RUST_LINE_BASELINE_PCT` | `70.0%` | `>= 65.0%` | `soundgig-core`, `soundgig-ffi`, `soundgig-host --all-features` |
+| `STUDIO_LINE_BASELINE_PCT` | `12.5%` | `>= 7.5%` | Total `studio/src/` lines (observed `12.96%` across 23 test files / 99 tests) |
+| `STUDIO_SECURITY_BRANCH_BASELINE_PCT` | `48.0%` | `>= 43.0%` | Aggregate branch coverage under `studio/src/security/` (observed `48.62%`; `setlist-validation.js` is currently uncovered) |
+| `STUDIO_UTILS_LINE_BASELINE_PCT` | `60.0%` | `>= 55.0%` | Aggregate line coverage under `studio/src/utils/` (observed `65.46%`) |
