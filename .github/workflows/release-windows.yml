@@ -89,7 +89,7 @@ jobs:
           ./android/gradlew -p android assembleRelease --no-daemon
 
       - name: Upload Release APK for packaging verification
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-android-apk
           path: android/app/build/outputs/apk/release/*.apk
@@ -250,7 +250,7 @@ jobs:
           Write-Host "B-4 Release Packaging Gate PASSED (4/4 assets verified, all < 2 GiB)."
 
       - name: Upload verified release staging bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: soundgig-verified-release-assets
           path: release-staging/*
