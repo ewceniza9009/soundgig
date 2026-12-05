@@ -53,6 +53,23 @@ The details below are there when you want them — you do not need to read the w
 
 ---
 
+## 🖼️ Studio in Pictures
+
+SoundGig Studio brings the browser-style workstation workflow to a compact, performance-ready live interface.
+
+| Screen | Description |
+| :---: | :--- |
+| <img src="docs/screenshots/main-triton-sound-library.png" alt="MAIN Triton sound library" width="560"> | **MAIN — Triton Sound Library**<br>Browse 823 Triton programs, Quick Start categories, and 342 lossless instrument banks from a single patch search surface. |
+| <img src="docs/screenshots/stage-4-timbre-combi.png" alt="STAGE 4-timbre Combi mixer" width="560"> | **STAGE — 4-Timbre Combi Mixer**<br>Stack and balance four live layers with independent tone, volume, panning, key ranges, and ambient send controls. |
+| <img src="docs/screenshots/dual-zone-split-console.png" alt="Dual-zone split keyboard console" width="560"> | **SPLIT — Dual-Zone Console**<br>Divide the 88-key keyboard into lower and upper zones with separate instruments, effects, octave offsets, and volumes. |
+| <img src="docs/screenshots/studio-fx-rack.png" alt="Studio master FX rack" width="560"> | **FX — Studio Rack**<br>Shape the full rig with insert effects, master compression, chorus, delay, reverb, tremolo, EQ, saturation, and safety limiting. |
+| <img src="docs/screenshots/chord-harmony-looper.png" alt="Chord Harmony pads and clip looper" width="560"> | **CHORDS — Harmony Pads & Looper**<br>Trigger chord voicings from a 4×4 pad grid while building ideas with the four-track session clip looper. |
+| <img src="docs/screenshots/grooves-sfx-soundboard.png" alt="Groove player and live SFX soundboard" width="560"> | **GROOVES / DEMO — Live Rhythm Tools**<br>Play synchronized backing grooves, live drum kits, and categorized SFX cues without leaving the performance workspace. |
+| <img src="docs/screenshots/interactive-piano-tutor.png" alt="Interactive piano tutor" width="560"> | **DEMO — Interactive Piano Tutor**<br>Follow visual key rolls, wait/play modes, tempo controls, hand guidance, and accuracy feedback for built-in song clips. |
+| <img src="docs/screenshots/media-deck.png" alt="Media Deck backing track player" width="560"> | **PLAYER — Media Deck**<br>Load and play backing-track audio or video in a full-height deck with playlist management and live master routing. |
+
+---
+
 ## 📜 Release Notes
 
 Expand a version to see what changed.
