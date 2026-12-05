@@ -48,7 +48,7 @@ jobs:
             -p soundgig-core -p soundgig-ffi -p soundgig-host --all-features \
             --summary-only | tee coverage-rust-summary.txt
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -188,7 +188,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
