@@ -37,9 +37,7 @@ export class FxRackUI {
     this.bindToggles();
 
     if (audioCore.fxRack) {
-      audioCore.fxRack.onPresetChangeCallback = () => {
-        this.syncWithRack();
-      };
+      this._attachRackCallback();
       this.syncWithRack();
     }
     this._bindFxPatchMemoryControls();
@@ -47,18 +45,32 @@ export class FxRackUI {
     this._syncFxPatchMemory();
   }
 
+  _attachRackCallback() {
+    if (audioCore.fxRack && !audioCore.fxRack._fxUiCallbackAttached) {
+      audioCore.fxRack._fxUiCallbackAttached = true;
+      audioCore.fxRack.onPresetChangeCallback = () => {
+        this.syncWithRack();
+      };
+    }
+  }
+
   _currentFxPatchState() {
+    const isCombi = !!multiLayerEngine.isCombiMode;
+    const isVa = !!multiLayerEngine.isTritonVaMode;
     const triton = getComponent("tritonConsole");
-    const tritonProgram = triton?.activeProg
-      ? {
-          id: triton.activeProg.id,
-          name: triton.activeProg.name,
-          bank: triton.activeBankId,
-        }
-      : null;
+    // Only use Triton program identity when NOT in Combi or VA mode — otherwise
+    // a stale triton.activeProg hijacks every Combi's FX memory key.
+    const tritonProgram =
+      !isCombi && !isVa && triton?.activeProg
+        ? {
+            id: triton.activeProg.id,
+            name: triton.activeProg.name,
+            bank: triton.activeBankId,
+          }
+        : null;
 
     let customPatchId = null;
-    if (!tritonProgram && !multiLayerEngine.isCombiMode && !multiLayerEngine.isTritonVaMode) {
+    if (!tritonProgram && !isCombi && !isVa) {
       try {
         customPatchId = localStorage.getItem("soundgig_active_patch_id") || null;
       } catch (e) {}
@@ -66,9 +78,9 @@ export class FxRackUI {
 
     return {
       tritonProgram,
-      isTritonVaMode: multiLayerEngine.isTritonVaMode,
+      isTritonVaMode: isVa,
       activeTritonVaProg: multiLayerEngine.activeTritonVaProg,
-      isCombiMode: multiLayerEngine.isCombiMode,
+      isCombiMode: isCombi,
       activeCombi: multiLayerEngine.activeCombi,
       activeSingleInst: multiLayerEngine.activeSingleInst,
       synthPatchId: synthEngine.activePatch?.id || null,
@@ -77,9 +89,10 @@ export class FxRackUI {
   }
 
   _ensureFxPatchMemory() {
-    if (this.fxPatchMemory) return this.fxPatchMemory;
     if (!audioCore.fxRack) audioCore.init();
     if (!audioCore.fxRack) return null;
+    this._attachRackCallback();
+    if (this.fxPatchMemory) return this.fxPatchMemory;
     this.fxPatchMemory = new FxPatchMemoryController({
       fxRack: audioCore.fxRack,
       getIdentity: () => this._currentFxPatchState(),
@@ -220,14 +233,15 @@ export class FxRackUI {
     bindings.forEach(([id, action]) => {
       const btn = this.container?.querySelector(`#${id}`);
       if (!btn) return;
-      let lastHandled = 0;
-      const handle = async (e) => {
-        const now = performance.now();
-        if (now - lastHandled < 250) return;
-        lastHandled = now;
-        if (e.cancelable && e.type === "touchstart") e.preventDefault();
+      let busy = false;
+      const handle = async () => {
+        if (busy) return;
+        busy = true;
         const controller = this._ensureFxPatchMemory();
-        if (!controller) return;
+        if (!controller) {
+          busy = false;
+          return;
+        }
         try {
           const message = await action(controller);
           if (!message) return;
@@ -239,9 +253,11 @@ export class FxRackUI {
             "FX History Error",
             error instanceof Error ? error.message : "The FX history action failed.",
           );
+        } finally {
+          busy = false;
         }
       };
-      btn.addEventListener("touchstart", handle, { passive: false });
+      // Use click (not touchstart) so scrolling on Android never accidentally triggers Reset/Off/Save/Recall.
       btn.addEventListener("click", handle);
     });
   }
@@ -307,11 +323,14 @@ export class FxRackUI {
     const pointer = knob.querySelector(".knob-pointer");
     const valEl = knob.querySelector(".knob-value");
 
+    const clamped = Math.max(min, Math.min(max, v));
+    // Persist synced value on the DOM node so bindKnobs() never jumps to a stale closure value!
+    knob.setAttribute("data-val", String(clamped));
     const range = max - min;
-    const norm = range === 0 ? 0 : Math.max(0, Math.min(1, (v - min) / range));
+    const norm = range === 0 ? 0 : Math.max(0, Math.min(1, (clamped - min) / range));
     const deg = -140 + norm * 280;
     if (pointer) pointer.style.transform = `rotate(${deg}deg)`;
-    if (valEl) valEl.innerText = formatKnobValue(v, unit);
+    if (valEl) valEl.innerText = formatKnobValue(clamped, unit);
   }
 
   render() {
@@ -805,57 +824,92 @@ export class FxRackUI {
       const param = knob.getAttribute("data-param");
       const min = parseFloat(knob.getAttribute("data-min"));
       const max = parseFloat(knob.getAttribute("data-max"));
-      let val = parseFloat(knob.getAttribute("data-val"));
       const unit = knob.getAttribute("data-unit");
       const pointer = knob.querySelector(".knob-pointer");
       const valEl = knob.querySelector(".knob-value");
 
+      const readCurrentVal = () => {
+        const parsed = parseFloat(knob.getAttribute("data-val"));
+        return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : min;
+      };
+
       const updateKnobUi = v => {
-        const norm = (v - min) / (max - min);
+        const clamped = Math.max(min, Math.min(max, v));
+        knob.setAttribute("data-val", String(clamped));
+        const range = max - min;
+        const norm = range === 0 ? 0 : (clamped - min) / range;
         const deg = -140 + norm * 280; // -140 deg to +140 deg
         if (pointer) pointer.style.transform = `rotate(${deg}deg)`;
-        if (valEl) valEl.innerText = formatKnobValue(v, unit);
+        if (valEl) valEl.innerText = formatKnobValue(clamped, unit);
       };
 
-      updateKnobUi(val);
+      updateKnobUi(readCurrentVal());
 
       let isDragging = false;
+      let dragLocked = false;
+      let isTouch = false;
+      let startX = 0;
       let startY = 0;
-      let startVal = val;
+      let startVal = readCurrentVal();
 
-      const onMouseDown = e => {
-        if (e.cancelable && e.type === "touchstart") e.preventDefault();
+      const onPointerStart = e => {
+        isTouch = e.type === "touchstart";
+        const pt = isTouch ? e.touches?.[0] : e;
+        if (!pt) return;
+        // Read fresh data-val synced from audioCore.fxRack so touching a knob never jumps to a stale value
+        startVal = readCurrentVal();
+        startX = pt.clientX;
+        startY = pt.clientY;
         isDragging = true;
-        startY = e.clientY !== undefined ? e.clientY : (e.touches && e.touches[0].clientY);
-        startVal = val;
-        window.addEventListener("mousemove", onMouseMove);
-        window.addEventListener("mouseup", onMouseUp);
-        window.addEventListener("touchmove", onMouseMove, { passive: false });
-        window.addEventListener("touchend", onMouseUp);
+        // Mouse drags immediately; touch waits for clear vertical intent so horizontal scrolling never twists knobs
+        dragLocked = !isTouch;
+        if (isTouch) {
+          window.addEventListener("touchmove", onPointerMove, { passive: false });
+          window.addEventListener("touchend", onPointerEnd);
+          window.addEventListener("touchcancel", onPointerEnd);
+        } else {
+          window.addEventListener("mousemove", onPointerMove);
+          window.addEventListener("mouseup", onPointerEnd);
+        }
       };
 
-      const onMouseMove = e => {
+      const onPointerMove = e => {
         if (!isDragging) return;
+        const pt = e.type === "touchmove" ? e.touches?.[0] : e;
+        if (!pt) return;
+        const dx = pt.clientX - startX;
+        const dy = startY - pt.clientY; // Up is positive
+
+        if (!dragLocked) {
+          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+          if (Math.abs(dx) >= Math.abs(dy)) {
+            // User is scrolling the rack horizontally — abort knob drag cleanly
+            onPointerEnd();
+            return;
+          }
+          dragLocked = true;
+        }
+
         if (e.cancelable && e.type === "touchmove") e.preventDefault();
-        const currentY = e.clientY !== undefined ? e.clientY : (e.touches && e.touches[0].clientY);
-        const delta = startY - currentY; // Up is positive
         const sensitivity = 0.005;
         const range = max - min;
-        val = Math.max(min, Math.min(max, startVal + delta * range * sensitivity));
-        updateKnobUi(val);
-        this.dispatchParam(param, val);
+        const nextVal = Math.max(min, Math.min(max, startVal + dy * range * sensitivity));
+        updateKnobUi(nextVal);
+        this.dispatchParam(param, nextVal);
       };
 
-      const onMouseUp = () => {
+      const onPointerEnd = () => {
         isDragging = false;
-        window.removeEventListener("mousemove", onMouseMove);
-        window.removeEventListener("mouseup", onMouseUp);
-        window.removeEventListener("touchmove", onMouseMove);
-        window.removeEventListener("touchend", onMouseUp);
+        dragLocked = false;
+        window.removeEventListener("mousemove", onPointerMove);
+        window.removeEventListener("mouseup", onPointerEnd);
+        window.removeEventListener("touchmove", onPointerMove);
+        window.removeEventListener("touchend", onPointerEnd);
+        window.removeEventListener("touchcancel", onPointerEnd);
       };
 
-      knob.addEventListener("mousedown", onMouseDown);
-      knob.addEventListener("touchstart", onMouseDown, { passive: false });
+      knob.addEventListener("mousedown", onPointerStart);
+      knob.addEventListener("touchstart", onPointerStart, { passive: true });
     });
   }
 
@@ -1041,13 +1095,7 @@ export class FxRackUI {
   bindToggles() {
     const powerBtns = this.container.querySelectorAll(".dev-power-btn");
     powerBtns.forEach(btn => {
-      let lastHandled = 0;
-      const handleToggle = e => {
-        const now = performance.now();
-        if (now - lastHandled < 250) return;
-        lastHandled = now;
-        if (e.cancelable && e.type === "touchstart") e.preventDefault();
-
+      const handleToggle = () => {
         const dev = btn.getAttribute("data-dev");
         const isActive = btn.classList.toggle("active");
         btn.innerText = isActive ? "ON" : "OFF";
@@ -1080,22 +1128,22 @@ export class FxRackUI {
         if (dev === "reverb") fx.reverb?.setBypass(bypassed);
         if (dev === "tape-sat") fx.tapeSat?.setBypass(bypassed);
         if (dev === "eq") fx.masterEq?.setBypass(bypassed);
+        if (isActive && this.fxPatchMemory && !this.fxPatchMemory.enabled) {
+          this.fxPatchMemory.enabled = true;
+          this.fxPatchMemory._preOffSnapshot = null;
+          this._syncFxPatchMemory();
+        }
         if (rustBridge.enabled) {
           rustBridge.queueFxSync(fx);
         }
       };
 
-      btn.addEventListener("touchstart", handleToggle, { passive: false });
+      // Use click (not touchstart) so scrolling the FX rack on Android never randomly flips FX power buttons!
       btn.addEventListener("click", handleToggle);
     });
 
     const lidBtn = document.getElementById("piano-lid-btn");
-    let lastLid = 0;
-    const handleLid = e => {
-      const now = performance.now();
-      if (now - lastLid < 250) return;
-      lastLid = now;
-      if (e.cancelable && e.type === "touchstart") e.preventDefault();
+    const handleLid = () => {
       if (audioCore.fxRack && audioCore.fxRack.pianoAcoustics) {
         const cur = audioCore.fxRack.pianoAcoustics.lidPosition;
         const next = cur === "open" ? "half" : cur === "half" ? "closed" : "open";
@@ -1103,16 +1151,10 @@ export class FxRackUI {
         lidBtn.innerText = `LID: ${next.toUpperCase()}`;
       }
     };
-    lidBtn?.addEventListener("touchstart", handleLid, { passive: false });
     lidBtn?.addEventListener("click", handleLid);
 
     const rotaryBtn = document.getElementById("rotary-speed-btn");
-    let lastRotary = 0;
-    const handleRotary = e => {
-      const now = performance.now();
-      if (now - lastRotary < 250) return;
-      lastRotary = now;
-      if (e.cancelable && e.type === "touchstart") e.preventDefault();
+    const handleRotary = () => {
       if (audioCore.fxRack) {
         audioCore.fxRack.rotary.toggleSpeed();
         rotaryBtn.innerText = `SPEED: ${audioCore.fxRack.rotary.speedMode.toUpperCase()}`;
@@ -1121,7 +1163,6 @@ export class FxRackUI {
         }
       }
     };
-    rotaryBtn?.addEventListener("touchstart", handleRotary, { passive: false });
     rotaryBtn?.addEventListener("click", handleRotary);
   }
 
