@@ -134,7 +134,7 @@ jobs:
           EOF
 
       - name: Upload coverage artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: soundgig-coverage-reports
           path: |
@@ -166,7 +166,7 @@ jobs:
           cargo test --locked -p soundgig-host --all-features --test perf_and_samplerate -- --nocapture | tee fuzz-host-10k.txt
 
       - name: Upload 10k fuzz reports
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: soundgig-nightly-fuzz-10k
           path: |
@@ -218,7 +218,7 @@ jobs:
           } | tee perf-budget-report.md
 
       - name: Upload performance budget report artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: soundgig-perf-budget-report
           path: perf-budget-report.md
