@@ -358,6 +358,7 @@ powershell -ExecutionPolicy Bypass -File .\build-android.ps1
 Copyright © 2026 **Erwin Wilson Ceniza**. All rights reserved.
 
 - **Source code:** Source-available for portfolio review, learning, and welcome contributions — see [LICENSE](LICENSE) for full terms and permission-based usage.
+- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) for development tools, repository areas, and pull request guidance.
 - **Audio assets & trademarks:** This repository contains code and synthetic CI fixtures only (no `.sgig` banks). All third-party synth/instrument names are used for descriptive reference only and belong to their respective owners — see [NOTICE.md](NOTICE.md).
 
 Built with Rust, Tauri v2, Vite, and Google Oboe.
