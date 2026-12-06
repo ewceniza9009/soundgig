@@ -1,6 +1,7 @@
 # Rust build artifacts
 /target/
 **/target/
+/crates/soundgig-tauri/gen/schemas/
 
 # Node / Vite frontend
 /studio/node_modules/
