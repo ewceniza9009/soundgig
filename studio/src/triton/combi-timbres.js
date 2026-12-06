@@ -139,7 +139,7 @@ export function resolvePcmByProgram(prog) {
   if (cat.includes("organ") || name.includes("organ")) return "drawbar_organ";
 
   // Electric Pianos
-  if (name.includes("phantom of tine") || prog.id === "A025") return "eos_tx816";
+  if (name.includes("phantom of tine") || prog.id === "A025") return "sc55_phantom_ep";
   if (name.includes("fm piano") || prog.id === "A043") return "abletunes_fm_piano";
   if (name.includes("r&b") || prog.id === "A015") return "electric_piano_2";
   if (name.includes("studio stage") || prog.id === "A020") return "electric_piano_1";

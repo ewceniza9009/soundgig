@@ -276,7 +276,7 @@ const PROTECT_MS = 3 * 60 * 1000;
 const INST_TRIM_GAINS = {
   // Acoustic Pianos — reference level (~0.85)
   acoustic_grand_piano: 0.85,
-  abletunes_upright: 0.85,
+  abletunes_upright: 0.78,
   m1_piano_16: 0.85,
 
   // Electric Pianos — reference level (~0.85)
@@ -588,7 +588,7 @@ const INST_TRIM_GAINS = {
  */
 const CALIBRATED_SGIG_TRIMS = {
   abletunes_fm_piano: 0.65,
-  abletunes_upright_piano: 0.98,
+  abletunes_upright_piano: 0.78,
   animal_anthem_drone: 0.90,
   animal_anthem_lead_c4: 0.92,
   animal_attack_bass: 0.85,

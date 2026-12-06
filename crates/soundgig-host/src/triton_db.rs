@@ -1235,7 +1235,7 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
 /// Measured RMS loudness trim table across 274 melodic `.sgig` banks (sorted for binary search).
 const CALIBRATED_BANK_TRIMS: &[(&str, f32)] = &[
     ("abletunes_fm_piano", 0.65),
-    ("abletunes_upright_piano", 0.98),
+    ("abletunes_upright_piano", 0.78),
     ("animal_anthem_drone", 0.90),
     ("animal_anthem_lead_c4", 0.92),
     ("animal_attack_bass", 0.85),
@@ -2271,6 +2271,8 @@ mod tests {
         assert!(instrument_trim_gain("sf_slap_bass_1") > 1.15);
         assert!(instrument_trim_gain("eos_square2") < 0.45);
         assert!(instrument_trim_gain("eos_extacy") < 0.50);
+        let upright_trim = instrument_trim_gain("abletunes_upright_piano");
+        assert!(upright_trim <= 0.80 && (upright_trim - 0.78).abs() < 1e-5);
 
         // Verify newly unlocked 88-key studio instruments in USER_A resolve cleanly
         for (prog_id, expected_bank) in [
