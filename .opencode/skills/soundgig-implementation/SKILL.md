@@ -12,7 +12,7 @@ Use this skill at the start of every implementation task in this repository, inc
 ## 0. Orientation — do this before editing
 
 1. Read `docs/LLM_PROJECT_GUIDE.md` in full. It is the single source of truth for accumulated project knowledge; this skill is only the implementation workflow, not a replacement for the guide.
-2. Read `AGENTS.md` (auto-loaded). It carries the never-violate rules and the **v2.4.0** public release / **v2.4.2** active workspace baseline.
+2. Read `AGENTS.md` (auto-loaded). It carries the never-violate rules and the **v2.4.0** public release / **v2.5.0** active workspace baseline.
 3. If the task touches Studio UI, HUD, CSS, SVG icons, or touch-keyboard / Kaoss X/Y behavior, also load `.opencode/skills/soundgig-studio-ui/SKILL.md` and `docs/ui-module-boundaries.md`.
 4. If the task touches FX, noise, patches, or Android audio, read `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` (if present) and `references/audio-symptom-evidence.md`. If `untracked/` does not exist (fresh clone), use the committed docs in section 6 and state the limitation.
 5. Confirm git state and target version from `Cargo.toml`, `studio/package.json`, `studio/src/version.js`, `crates/soundgig-tauri/tauri.conf.json`, `android/app/build.gradle.kts`, and `README.md`. Version drift is release-blocking and is checked by `studio/tests/docs-and-version-consistency.test.js`.

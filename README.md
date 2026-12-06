@@ -3,11 +3,11 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.2)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.2)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.4.2](https://img.shields.io/badge/Version-v2.4.2-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.2)
+[![Version: v2.5.0](https://img.shields.io/badge/Version-v2.5.0-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0)
 
 ---
 
@@ -41,13 +41,13 @@ The details below are there when you want them — you do not need to read the w
 
 ---
 
-## 🚀 Official Production Downloads (`v2.4.2`)
+## 🚀 Official Production Downloads (`v2.5.0`)
 
 | Package / Distribution | Target Platform | Architecture | Notes | Download |
 | :--- | :--- | :---: | :--- | :---: |
-| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.4.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.2) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.4.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.2) |
-| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.4.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.4.2) |
+| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
+| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 342 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -73,6 +73,40 @@ SoundGig Studio brings the browser-style workstation workflow to a compact, perf
 ## 📜 Release Notes
 
 Expand a version to see what changed.
+
+<details open>
+<summary>🆕 v2.5.0 — current release</summary>
+
+Feature, audio-quality, FX-workflow, and release-engineering release on top of `v2.4.2` (Build 16, `2026-12-06`, Android `versionCode = 20500`). The shared `3.4` master-gain contract, limiter/soft-clip stages, and real-time zero-allocation audio/MIDI callbacks remain untouched.
+
+### 🎹 MIDI & Live Performance Controls
+- **MIDI Smart Auto-Learn & FX Controls:** Added guided Smart Auto-Learn hardware CC mapping (`midi-learn.js`), telemetry CC event/program-change forwarding across Android/Windows, and improved live FX controls (PR #34).
+- **Stage HUD & Triton LCD Polish:** Grouped `LAT`/`MEM` system status readouts, removed the duplicate `PRO` button, hid the fullscreen toggle on Android (PR #33), and prevented Triton LCD text overlap with workstation branding.
+
+### 🎛️ Audio Engine & Per-Patch FX Workflow
+- **Saved FX Settings Workflow & Isolation:** Rewrote per-patch Saved FX Settings (`fx-patch-memory.js` v2) with `SAVE NEW`, in-place `UPDATE SAVED`, `RENAME`, Keep retention protection, confirmed deletion, strict patch-key isolation on switches, and `beginProgramFxUpdate()`/`endProgramFxUpdate()` across M1/EOS/User Bank/Combi/Custom Patch switches (PR #40).
+- **Live FX Mix Smoothing:** Added smooth parameter ramping with NaN guarding for live chorus, delay, reverb, and shimmer mix changes in `soundgig-core` (PR #32).
+- **FX Rack Touch & Memory Wiring:** Fixed FX rack touch interactions and per-patch memory synchronization (PR #36).
+
+### 🔊 Patch, Bank & Crackle Fixes
+- **Phantom Of Tine (`A025`) & Abletunes Upright Studio (`A044`) Crackle Fix:** Added unconditional 24-sample raised-cosine onset de-clicking in `soundgig-packer` (`apply_onset_declick`) for samples with immediate non-zero starts, lowered `abletunes_upright` / `abletunes_upright_piano` trim (`0.98 → 0.78`) across Rust and JS for chord headroom, moderated Haas stereo widener on Upright (`width: 1.25`, `mix: 0.55`) and Stereo Chorus on `A025` (`mix: 0.24`), and updated `A025` fallback resolution to `sc55_phantom_ep` (PR #42).
+- **Catalog & Bank Quality Sweep:** Added `soundgig-packer --single`, removed leftover `SYNTH YOU FX` references from Grooves, and fixed silent/misrouted `triton_db.rs`, `triton-soundbanks.js`, and `multi-layer-engine.js` mappings (PR #40).
+
+### 🧱 CI, Docs & Dependencies
+- **Static Analysis & Asset Integrity:** Added Biome linting (`npm run lint`), targeted `@ts-check` (`npm run typecheck`), single-source `assets/triton_programs.json`, Cargo `license-file` alignment, and nightly coverage guards (PR #31); added README Studio screenshot gallery (PR #35).
+- **Build & Workflow Hardening:** Gitignored and untracked auto-generated Tauri `gen/schemas` (PR #41), audited docs/skills/consistency guards, fixed `release-windows.yml` keystore secret condition, and removed the duplicate `SOUNDGIG_RELEASE_KEYSTORE_BASE64` env key (PR #43).
+- **Dependency Updates:** Upgraded Vite to `8.4.1` (PR #38), `rtrb` to `0.4.1` (PR #7), Rust minor/patch crates (PR #27), and GitHub Actions (`actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`).
+
+</details>
+
+<details>
+<summary>v2.4.2</summary>
+
+Maintenance release on top of `v2.4.1` (Build 15, `2026-12-05`, Android `versionCode = 20402`).
+
+- **Master-gain sync & shared `3.4` ceiling:** Android/Oboe bridge caches and reapplies master gain across stream restarts; MIDI CC7 volume follows the shared mapping; shared master ceiling raised `2.2 → 3.4` across JS, Rust DSP/FFI, Tauri, desktop, and Android with recalibrated patch/combi trims.
+
+</details>
 
 <details>
 <summary>v2.4.1</summary>

@@ -27,8 +27,8 @@ Document hierarchy, highest authority first:
 ## 1. Project identity and current state
 
 - Product: **SoundGig Studio** — portable live keyboard workstation UI over a native Rust audio engine (Windows WASAPI + Android Oboe/AAudio, with browser Web Audio fallback).
-- Active code & release baseline: release tag **v2.4.0** (PRs #18–#26 merged); current `main` workspace is **v2.4.2** (PRs through #40 merged, plus Vite 8 & `rtrb 0.4.1`). Do not push follow-up commits to merged PRs; use new PRs.
-- Runtime metadata: `APP_VERSION = "2.4.2"`, `BUILD_NUMBER = 15`, `BUILD_DATE = "2026-12-05"` (`studio/src/version.js`); Android `versionCode = 20402`.
+- Active code & release baseline: release tag **v2.4.0** (PRs #18–#26 merged); current `main` workspace is **v2.5.0** (PRs through #43 merged, plus Vite 8 & `rtrb 0.4.1`). Do not push follow-up commits to merged PRs; use new PRs.
+- Runtime metadata: `APP_VERSION = "2.5.0"`, `BUILD_NUMBER = 16`, `BUILD_DATE = "2026-12-06"` (`studio/src/version.js`); Android `versionCode = 20500`.
 - Public release: `v2.4.0` is published on GitHub with all three installers (`SoundGig-Studio-v2.4.0-win64-setup.exe`, `SoundGig-Studio-v2.4.0-win64-portable.7z`, signed `SoundGig-Studio-v2.4.0-android-arm64.apk`) plus `SHA256SUMS-v2.4.0.txt` and `RELEASE_NOTES-v2.4.0.md`.
 - Licensing & legal boundaries: Root `LICENSE` (source-available, all rights reserved — portfolio review, learning, personal evaluation, welcome contributions; prohibits unauthorized redistribution/rebranding/license bypass) and `NOTICE.md` (explicit code-vs-audio separation, no `.sgig` banks in Git, trademark disclaimer, third-party dependency notice).
 - Shipped baseline (`v2.4.0` + post-`v2.4.0` PRs on `main`):
