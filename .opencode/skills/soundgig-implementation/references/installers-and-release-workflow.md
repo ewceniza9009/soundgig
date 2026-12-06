@@ -17,7 +17,7 @@ macOS/Linux packages are not currently part of the supported release set. Do not
 - **Signed release test APK (`dist-apk-test\`):**
   - Always load `untracked\.env` silently (never print secrets) and verify with `apksigner verify --print-certs` that the signer cert matches the release key (`ffe74061e9c9f35a638c04d5506575c87d0495440bb03a5502609e0284b1d05e`) — never hand over a debug-signed APK.
   - Name the APK clearly after what is being built or tested:
-    - `dist-apk-test\SoundGig-Studio-vX.Y.Z-<context>-test.apk` (e.g. `dist-apk-test\SoundGig-Studio-v2.3.4-B3-UX-test.apk`, `dist-apk-test\SoundGig-Studio-v2.3.4-FX-history-PR22-test.apk`).
+    - `dist-apk-test\SoundGig-Studio-vX.Y.Z-<context>-test.apk` (e.g. `dist-apk-test\SoundGig-Studio-v2.4.2-patch-fx-sfx-test.apk`, `dist-apk-test\SoundGig-Studio-v2.4.2-midi-learn-test.apk`).
   - Do not leave redundant generic `SoundGig-Studio-release.apk` duplicates in `dist-apk-test\`.
 - **Windows test installer / portable (`dist-windows-test\`):**
   - When the owner asks for a Windows installer or `.exe` / portable build for testing, place it in `dist-windows-test\` with the same context-aware naming convention:
@@ -51,6 +51,8 @@ Before packaging anything, run the applicable gates from section 3 of `SKILL.md`
 ```powershell
 cd studio
 npm ci
+npm run lint
+npm run typecheck
 npm test
 npm run build
 npm audit --audit-level=high
@@ -93,6 +95,12 @@ Full one-command signed release build:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build-android.ps1
+```
+
+If Gradle's default 4 GiB daemon hits an out-of-memory error while packaging the ~1.9 GiB release APK, assemble directly with a 6 GiB single-use heap after steps 1–3 (`studio/dist`, `libsoundgig_ffi.so`, `.sgig` sync) complete:
+
+```powershell
+.\android\gradlew.bat -p android assembleRelease --no-daemon "-Dorg.gradle.jvmargs=-Xmx6144m -XX:MaxMetaspaceSize=512m"
 ```
 
 Required signing environment, supplied locally and never committed or echoed:

@@ -136,10 +136,15 @@ describe("M-4 & M-5: Required Documentation Presence, Link Integrity, and Hygien
     }
   });
 
-  it("verifies every relative markdown link in README.md, SECURITY.md, and docs/**/*.md resolves on disk", () => {
+  it("verifies every relative markdown link in README.md, SECURITY.md, agent entry points, skills, and docs/**/*.md resolves on disk", () => {
     const mdFiles = [
       path.join(REPO_ROOT, "README.md"),
       path.join(REPO_ROOT, "SECURITY.md"),
+      path.join(REPO_ROOT, "AGENTS.md"),
+      path.join(REPO_ROOT, "CLAUDE.md"),
+      path.join(REPO_ROOT, "antigravity.md"),
+      path.join(REPO_ROOT, ".github", "copilot-instructions.md"),
+      ...walkMarkdownFiles(path.join(REPO_ROOT, ".opencode", "skills")),
       ...walkMarkdownFiles(path.join(REPO_ROOT, "docs")),
     ].filter((p) => fs.existsSync(p));
 
@@ -180,10 +185,15 @@ describe("M-4 & M-5: Required Documentation Presence, Link Integrity, and Hygien
     expect(brokenLinks, `Found broken relative markdown links:\n${brokenLinks.join("\n")}`).toEqual([]);
   });
 
-  it("prevents tracked docs from linking to untracked/ paths or embedding hardcoded machine paths", () => {
+  it("prevents tracked docs, entry points, and skills from linking to untracked/ paths or embedding hardcoded machine paths", () => {
     const mdFiles = [
       path.join(REPO_ROOT, "README.md"),
       path.join(REPO_ROOT, "SECURITY.md"),
+      path.join(REPO_ROOT, "AGENTS.md"),
+      path.join(REPO_ROOT, "CLAUDE.md"),
+      path.join(REPO_ROOT, "antigravity.md"),
+      path.join(REPO_ROOT, ".github", "copilot-instructions.md"),
+      ...walkMarkdownFiles(path.join(REPO_ROOT, ".opencode", "skills")),
       ...walkMarkdownFiles(path.join(REPO_ROOT, "docs")),
     ].filter((p) => fs.existsSync(p));
 
@@ -293,6 +303,49 @@ describe("M-4 & M-5: Required Documentation Presence, Link Integrity, and Hygien
         nightlyYml,
         `nightly.yml defines ${envName} but does not read process.env.${envName}`,
       ).toContain(`process.env.${envName}`);
+    }
+  });
+
+  it("hardens canonical docs and skills against stale gain-cap drift, dead obsolete-plan pointers, and missing CI lint/typecheck gates", () => {
+    const orientationDocs = [
+      "AGENTS.md",
+      ".github/copilot-instructions.md",
+      "docs/ui-module-boundaries.md",
+      "docs/LLM_PROJECT_GUIDE.md",
+      ".opencode/skills/soundgig-implementation/SKILL.md",
+    ];
+    for (const rel of orientationDocs) {
+      const text = fs.readFileSync(path.join(REPO_ROOT, rel), "utf8");
+      expect(text, `${rel} must not contain stale 2.2 gain-cap references`).not.toMatch(/2\.2\s*(?:gain|master|ceiling|x)/i);
+      expect(text, `${rel} must reference the shared 3.4 gain contract`).toContain("3.4");
+    }
+
+    const trackedGuidesAndSkills = [
+      path.join(REPO_ROOT, "AGENTS.md"),
+      path.join(REPO_ROOT, "CLAUDE.md"),
+      path.join(REPO_ROOT, "antigravity.md"),
+      path.join(REPO_ROOT, ".github", "copilot-instructions.md"),
+      ...walkMarkdownFiles(path.join(REPO_ROOT, "docs")),
+      ...walkMarkdownFiles(path.join(REPO_ROOT, ".opencode", "skills")),
+    ].filter((p) => fs.existsSync(p));
+    for (const filePath of trackedGuidesAndSkills) {
+      const rel = path.relative(REPO_ROOT, filePath).replace(/\\/g, "/");
+      const text = fs.readFileSync(filePath, "utf8");
+      expect(text, `${rel} must not point to deleted OBSOLETE_* plans/reviews`).not.toMatch(/OBSOLETE_/);
+      expect(text, `${rel} must not point to deleted untracked/plans/`).not.toMatch(/untracked\/plans\//);
+    }
+
+    const gateDocs = [
+      "AGENTS.md",
+      "docs/LLM_PROJECT_GUIDE.md",
+      "docs/runbook.md",
+      ".opencode/skills/soundgig-implementation/SKILL.md",
+      ".opencode/skills/soundgig-studio-ui/SKILL.md",
+    ];
+    for (const rel of gateDocs) {
+      const text = fs.readFileSync(path.join(REPO_ROOT, rel), "utf8");
+      expect(text, `${rel} must document npm run lint (Biome)`).toContain("npm run lint");
+      expect(text, `${rel} must document npm run typecheck (tsc)`).toContain("npm run typecheck");
     }
   });
 });

@@ -4,4 +4,4 @@ Before any implementation, bug fix, refactor, investigation, or release work, re
 
 Then follow `AGENTS.md` at the repository root for the non-negotiable rules and always-on context. OpenCode prefers `AGENTS.md` when both files exist, so these two files must stay consistent.
 
-For implementation tasks, also read `.opencode/skills/soundgig-implementation/SKILL.md` and its `references/audio-symptom-evidence.md` when the work touches audio symptoms.
+For implementation tasks, also read `.opencode/skills/soundgig-implementation/SKILL.md` (and `.opencode/skills/soundgig-implementation/references/audio-symptom-evidence.md` when touching audio symptoms), and `.opencode/skills/soundgig-studio-ui/SKILL.md` when touching Studio UI, HUD, CSS, or touch-keyboard code.

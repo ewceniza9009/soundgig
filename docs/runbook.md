@@ -23,6 +23,8 @@ Run these commands from the repository root before opening a PR or cutting a rel
 ```powershell
 cd studio
 npm ci
+npm run lint
+npm run typecheck
 npm test
 npm run build
 npm audit --audit-level=high
@@ -75,6 +77,8 @@ git archive HEAD | tar -x -C $dst
 
 Push-Location (Join-Path $dst "studio")
 npm ci
+npm run lint
+npm run typecheck
 npm test
 npm run build
 Pop-Location
@@ -121,9 +125,11 @@ powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
 # $env:SOUNDGIG_KEY_PASSWORD = "..."
 powershell -ExecutionPolicy Bypass -File .\build-android.ps1
 # Output: dist-apk\SoundGig-Studio-release.apk
+# If Gradle's default 4 GiB daemon hits OOM on large (~1.9 GiB) APK assembly after steps 1–3:
+# .\android\gradlew.bat -p android assembleRelease --no-daemon "-Dorg.gradle.jvmargs=-Xmx6144m -XX:MaxMetaspaceSize=512m"
 ```
 
-An owner-requested Android test build may use the current code without changing the app version. Keep it local and out of the published v2.3.4 Windows-only release; verify the release signature, package/version metadata, size, and SHA-256 before handing it off. Record test APK identity in the local-only plan rather than treating it as a release asset.
+An owner-requested Android test build may use the current code without changing the app version. Keep it local under `dist-apk-test\` (never in published release assets); verify the release signature (`ffe74061…`), package/version metadata, size (`< 2 GiB`), and SHA-256 before handing it off.
 
 ### 4.3 Generate & Verify `SHA256SUMS.txt`
 

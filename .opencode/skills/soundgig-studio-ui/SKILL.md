@@ -37,6 +37,7 @@ Reference: `docs/ui-module-boundaries.md`.
     8. `workstation-system.css`
   - Add new styles to the matching responsibility partial — never reorder the `@import` sequence casually.
 - **Module graph reachability:** Every JS file under `studio/src/` must be reachable from `studio/src/app.js` or `studio/src/shims/desktop-stubs.js` (enforced by `studio/tests/no-orphaned-modules.test.js`).
+- **Per-patch Saved FX Settings workflow (`studio/src/storage/fx-patch-memory.js`, `studio/src/components/fx-rack-ui.js`, `studio/src/css/fx-rack.css`):** Keep saved settings strictly scoped to the active patch key (`SAVE NEW`, `UPDATE SAVED`, `RENAME`, `LOAD`, `KEEP/UNKEEP`, confirmed `DELETE`), collapse/re-render cleanly on patch switches, guard async modals against mid-modal patch changes (`controller.key === targetKey`), and wrap program switches (`applyIfxMfx`, `applyM1Program`, `applyYamahaEosProgram`, `applyUserBankProgram`, custom patch loads) in `beginProgramFxUpdate()` / `endProgramFxUpdate()` with `onPresetChangeCallback()` sync.
 - **Single bridge gateway:** UI components must never reference `window.__TAURI__` directly (enforced by `studio/tests/security-csp-xss.test.js`). Route native calls through audio engines or `studio/src/audio/rust-native-bridge.js`.
 
 ## 3. Multi-Touch Keybed, Kaoss X/Y & Android Ergonomics
@@ -65,6 +66,8 @@ Whenever touching Studio UI, HUD, CSS, or keyboard code, run:
 
 ```powershell
 cd studio
+npm run lint
+npm run typecheck
 npx vitest run tests/b3-hud-workflow.test.js tests/b4-visual-design.test.js tests/b5-maintainability-char.test.js tests/pf1-hud-perf.test.js tests/no-orphaned-modules.test.js tests/security-csp-xss.test.js tests/a11y-shortcuts-dedup.test.js tests/docs-and-version-consistency.test.js
 npm run build
 cd ..

@@ -6,8 +6,8 @@ In OpenCode, load `skill(id: "soundgig-implementation")` for general/audio/relea
 
 ## Current direction — source of truth
 
-- **Canonical orientation:** `docs/LLM_PROJECT_GUIDE.md`, this file, `docs/ui-module-boundaries.md`, and `.opencode/skills/` are the primary sources of truth. The earlier v2.3.3→v2.4.0 plans (`untracked/plans/OBSOLETE_*.md`) are **archived/obsolete** — do not use them as an active roadmap.
-- **Active code & release baseline:** release tag **v2.4.0** (published on GitHub with all three installers: `win64-setup.exe`, `win64-portable.7z`, signed `android-arm64.apk`, plus `SHA256SUMS-v2.4.0.txt` and `RELEASE_NOTES-v2.4.0.md`); current `main` workspace is **v2.4.2** (Android `versionCode = 20402`, Build `15`, `2026-12-05`). Root `LICENSE` (source-available, all rights reserved) and `NOTICE.md` (audio asset boundaries & trademark disclaimer) are committed. All future changes require new PRs; do not push commits to merged PRs.
+- **Canonical orientation:** `docs/LLM_PROJECT_GUIDE.md`, this file, `docs/ui-module-boundaries.md`, and `.opencode/skills/` are the primary sources of truth.
+- **Active code & release baseline:** release tag **v2.4.0** (published on GitHub with all three installers: `win64-setup.exe`, `win64-portable.7z`, signed `android-arm64.apk`, plus `SHA256SUMS-v2.4.0.txt` and `RELEASE_NOTES-v2.4.0.md`); current `main` workspace is **v2.4.2** (Android `versionCode = 20402`, Build `15`, `2026-12-05`) with PRs through #40 merged (Biome + `@ts-check` CI, single-source `assets/triton_programs.json`, MIDI Smart Auto-Learn, rewritten per-patch Saved FX Settings workflow, FX switching isolation, patch/bank quality fixes, Vite 8, and `rtrb 0.4.1`). Root `LICENSE` (source-available, all rights reserved) and `NOTICE.md` (audio asset boundaries & trademark disclaimer) are committed. All future changes require new PRs; do not push commits to merged PRs.
 - **Open issue `N-1` (evidence-gated):** patch-specific "old speaker static / crackle" is reported on Android. Owner evidence: some combis and the DeepRoads / R&B EP / Stage EP family; audible only while notes are held; lower keys and 3 held keys are worse, 1–2 keys are clean, and the owner says it is not FX. The same low/multi-key content is noisy on Xiaomi Pad 6 speakers but clean on a midrange Samsung speaker, favoring a Pad 6 output/transducer interaction. Source notes are in `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` §§2.7–2.14. Current Oboe output uses the Android system default and exposes no route identity/type to SoundGig. An opt-in Android Speaker Relief is proposal-only; no audio change is authorized without explicit approval. Do not request patch inventories, a new APK, or repeated FX checks. Any fix must preserve clean external-speaker output.
 - **Optional future follow-ups (not active unless owner asks):** Android `REC` (`sg_recorder_toggle` wiring in `MainActivity.kt`), manual NVDA/TalkBack packaged-build verification (`docs/accessibility-audit.md`, currently deferred by owner decision), and verified public audio-asset attributions in `NOTICE.md`.
 - If `untracked/` is missing (fresh clone), follow the skills and committed docs below. Never recreate or commit private local state.
@@ -43,7 +43,7 @@ Docs are source evidence, not claims. If a doc and code disagree, investigate be
 From the repository root, in this order:
 
 ```powershell
-cd studio; npm ci; npm test; npm run build; npm audit --audit-level=high; cd ..
+cd studio; npm ci; npm run lint; npm run typecheck; npm test; npm run build; npm audit --audit-level=high; cd ..
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --jobs 2

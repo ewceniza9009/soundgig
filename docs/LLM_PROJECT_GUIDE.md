@@ -20,22 +20,23 @@ Document hierarchy, highest authority first:
 4. Project skills under `.opencode/skills/` (implementation workflow, Studio UI/touch invariants, release workflow, and audio-symptom protocol).
 5. Source code and checked-in docs (`docs/`, `LICENSE`, `NOTICE.md`) — when a doc and code disagree, investigate before changing either.
 
-`untracked/` is gitignored and will not exist in a fresh clone. Earlier v2.3.3→v2.4.0 plans in `untracked/plans/OBSOLETE_*.md` are archived history only — never treat them as active direction, never depend on `untracked/` for builds, and never commit it.
+`untracked/` is gitignored and will not exist in a fresh clone — never treat it as active build input, never depend on `untracked/` for builds, and never commit it.
 
 ---
 
 ## 1. Project identity and current state
 
 - Product: **SoundGig Studio** — portable live keyboard workstation UI over a native Rust audio engine (Windows WASAPI + Android Oboe/AAudio, with browser Web Audio fallback).
-- Active code & release baseline: release tag **v2.4.0** (PRs #18–#26 merged); current `main` workspace is **v2.4.2**. Do not push follow-up commits to merged PRs; use new PRs.
+- Active code & release baseline: release tag **v2.4.0** (PRs #18–#26 merged); current `main` workspace is **v2.4.2** (PRs through #40 merged, plus Vite 8 & `rtrb 0.4.1`). Do not push follow-up commits to merged PRs; use new PRs.
 - Runtime metadata: `APP_VERSION = "2.4.2"`, `BUILD_NUMBER = 15`, `BUILD_DATE = "2026-12-05"` (`studio/src/version.js`); Android `versionCode = 20402`.
 - Public release: `v2.4.0` is published on GitHub with all three installers (`SoundGig-Studio-v2.4.0-win64-setup.exe`, `SoundGig-Studio-v2.4.0-win64-portable.7z`, signed `SoundGig-Studio-v2.4.0-android-arm64.apk`) plus `SHA256SUMS-v2.4.0.txt` and `RELEASE_NOTES-v2.4.0.md`.
 - Licensing & legal boundaries: Root `LICENSE` (source-available, all rights reserved — portfolio review, learning, personal evaluation, welcome contributions; prohibits unauthorized redistribution/rebranding/license bypass) and `NOTICE.md` (explicit code-vs-audio separation, no `.sgig` banks in Git, trademark disclaimer, third-party dependency notice).
-- Shipped in `v2.4.0` (hardened baseline):
-  - **Per-patch FX history (PR #22):** versioned `fx-patch-memory.js` with v1 migration, preview/restore, Keep protection, confirmed deletion.
+- Shipped baseline (`v2.4.0` + post-`v2.4.0` PRs on `main`):
+  - **Per-patch FX history (PR #22) & Saved FX Settings workflow (PR #40):** versioned `fx-patch-memory.js` (`v1`→`v2` migration) with `SAVE NEW`, in-place `UPDATE SAVED` (`updateHistory`), `RENAME` (`renameHistory`), active/modified tracking, Keep protection, confirmed deletion, strict patch-key isolation on switches, and `beginProgramFxUpdate()`/`endProgramFxUpdate()` across M1/EOS/User Bank/Combi/Custom Patch switches.
   - **Stage HUD & Patch Search Sheet (PR #23):** active-rig chip (`#hud-active-rig-chip`), sticky `PANIC` + mobile-tab fallback, named `TOOLS` active state, top-anchored `visualViewport`-aware Patch Search Sheet (`#triton-search-sheet`).
   - **Visual Design Polish & SVG Icons (PR #24):** Dark Studio & Sunlight Light design tokens (`theme.css` / `light-app.css`), crisp `:focus-visible`, unified stroke SVG icon library (`studio/src/utils/icons.js`), tactile MPC Chords pads, live 88-key Split diagram, Stage Mixer fader wells, compact backlit FX Rack, OLED Media Deck, 12 Groove Loops, and 4×4 MPC finger-drumming Drum Kits grid.
-  - **Maintainability & Tablet Ergonomics (PR #25):** characterization tests (`b5-maintainability-char.test.js`, 22 files / 93 tests), `hud-preset-catalog.js`, `multilayer-helpers.js`, 8 ordered `workstation-*.css` partials with byte-for-byte cascade parity, `docs/ui-module-boundaries.md`, Kaoss X/Y touch bleed-through fix, mini Pitch/Mod-Air removal, Android Velocity Curve hide, and Combi Bank SVG icons.
+  - **Maintainability & Tablet Ergonomics (PR #25):** characterization tests (`b5-maintainability-char.test.js`), `hud-preset-catalog.js`, `multilayer-helpers.js`, 8 ordered `workstation-*.css` partials with byte-for-byte cascade parity, `docs/ui-module-boundaries.md`, Kaoss X/Y touch bleed-through fix, mini Pitch/Mod-Air removal, Android Velocity Curve hide, and Combi Bank SVG icons.
+  - **Engineering Hygiene, MIDI Smart Learn & Patch Quality (PR #31–#40):** Biome lint (`npm run lint`) + `tsc --noEmit` (`npm run typecheck`) in CI, single-source `assets/triton_programs.json`, MIDI Smart Auto-Learn (`midi-learn.js`), `soundgig-packer --single`, and patch/bank quality fixes across `triton_db.rs`, `triton-soundbanks.js`, and `multi-layer-engine.js` (`SYNTH YOU FX` removed from Grooves tab).
 - Open owner issue (**N-1**, evidence-gated): patch-specific "old speaker static / crackle" on Xiaomi Pad 6 speakers (lower keys / 3 held keys; clean on 1–2 keys and clean on a midrange Samsung speaker). Notes live in `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` §§2.7–2.14. An opt-in Android Speaker Relief is proposal-only; no audio change is authorized without explicit approval.
 - Optional future items (inactive unless requested): Android `REC` (`sg_recorder_toggle` in `MainActivity.kt`), manual NVDA/TalkBack matrices (`docs/accessibility-audit.md`, deferred by owner decision; automated `a11y-shortcuts-dedup.test.js` passes 11/11).
 
@@ -72,7 +73,7 @@ Version drift is a release-blocking bug. Never bump versions or publish assets w
 - `studio/` — Vite ES6 + CSS3 workstation UI. Entry: `studio/src/app.js`. Key areas:
   - `studio/src/audio/` — `audio-core.js`, `multi-layer-engine.js`, `rust-native-bridge.js`, `fx-rack-manager.js`, `fx-rack-snapshot.js`, `native-pcm-engine.js`, PCM/sample engines, output bridge.
   - `studio/src/components/` — HUD, Triton workstation, FX rack, multi-layer UI, grooves, demo station, keyboard, media player.
-  - `studio/src/storage/fx-patch-memory.js` — per-patch FX history in localStorage. Schema v2 migrates the existing v1 single snapshot; only explicit SAVE creates entries; up to 20 unretained entries per patch are kept, with retained entries protected from pruning and a 50-patch cap. Storage failures are surfaced. This remains UI/control-plane state and is not used by realtime or note paths.
+  - `studio/src/storage/fx-patch-memory.js` — per-patch Saved FX Settings in localStorage. Schema v2 migrates the existing v1 single snapshot; explicit saves (`save`), in-place edits (`updateHistory`, `renameHistory`), and active-entry/dirty state are strictly scoped to the active patch key; up to 20 unretained entries per patch are kept, with retained entries protected from pruning and a 50-patch cap. Storage failures are surfaced. This remains UI/control-plane state and is not used by realtime or note paths.
   - `studio/tests/` — Vitest suites including security, docs/version consistency, and `pf1-hud-perf`.
 - `android/app/src/main/java/com/soundgig/app/` — `MainActivity.kt` (`@JavascriptInterface`, JNI commands), `NativeAudio.kt`.
 - `android/app/src/main/cpp/oboe_engine.cpp` — Oboe/AAudio stream, cached patch/FX JSON, bank extraction, native render bridge.
@@ -127,7 +128,7 @@ Hard-won consequences:
 4. FFI untrusted floats go through `finite_clamp(v, lo, hi, fallback)` or `sanitize_fx`. Raw `.clamp()` is forbidden because `f32::NAN.clamp(lo, hi)` returns `NaN`.
 5. Preserve C-ABI bounds: `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`, `MAX_FFI_JSON_BYTES = 524_288`, sample rate `4_000..=384_000`; all pointer/length null checks and 38 exported symbols behave as documented in `docs/ffi-invariants.md`.
 6. Never print, commit, or upload signing material. `untracked/.env`, keystores, and passwords stay local.
-7. Never publish binary assets or bump versions without an explicit request. v2.3.4 stays Windows-only.
+7. Never publish binary assets or bump versions without an explicit request.
 8. `untracked/` stays local: read it for direction, never delete it, never make clean-clone builds depend on it.
 9. One concern per PR. No unrelated cleanup, formatting, or refactors.
 
@@ -194,6 +195,8 @@ From `docs/runbook.md` (CI parity) and `build-windows.ps1`. Run from repository 
 # Frontend first: Tauri generate_context! needs studio/dist to exist
 cd studio
 npm ci
+npm run lint
+npm run typecheck
 npm test
 npm run build
 npm audit --audit-level=high
@@ -250,9 +253,8 @@ Gitignored. Never commit, never delete, never rely on it for clean-clone builds.
 |---|---|
 | `.env` | Private signing credentials read by build scripts. Never print values. |
 | `INDEX.md` | Index of local documents. |
-| `plans/OBSOLETE_*.md` | Archived v2.3.3→v2.4.0 plans (superseded by shipped `v2.4.0`). Historical context only; do not use as active direction. |
 | `docs/261130_Android_FX_Static_Noise_Investigation.md` | Focused N-1 crackle investigation plus catalog metadata sweep and Pad 6 cross-device evidence; remains evidence-gated. |
-| `reviews/OBSOLETE_*.md` | Archived prior reviews. Do not use as current status or roadmap. |
+| `docs/security/`, `docs/adr/003-provider-issued-entitlement.md` | Private security, licensing, threat-model, and device-signoff notes. |
 | `license-issuer/`, `START-LICENSE-ISSUER.cmd` | Local licensing tool and launcher. |
 | `audit-secrets.ps1`, `verify-clean-clone.ps1` | Local verification helpers. |
 
@@ -306,16 +308,16 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 ### CI shape (`.github/workflows/ci.yml`)
 
 - Triggers: push to `main` and all pull requests.
-- Jobs: Studio JS tests + Vite build (Node 22); Rust fmt/clippy/tests for `soundgig-core`, `soundgig-ffi`, `soundgig-packer` on Ubuntu; a security job (npm audit high, RustSec audit, `Cargo.lock` must be tracked, forbids keystores/`untracked/` in the git index and private-key text outside `SECURITY.md`/the workflow itself); and a Windows full-workspace job that builds `studio` first, then fmt/clippy/tests.
+- Jobs: Studio Biome lint + `tsc --noEmit` typecheck + Vitest + Vite build (Node 22); Rust fmt/clippy/tests for `soundgig-core`, `soundgig-ffi`, `soundgig-packer` on Ubuntu; a security job (npm audit high, RustSec audit, `Cargo.lock` must be tracked, forbids keystores/`untracked/` in the git index and private-key text outside `SECURITY.md`/the workflow itself); and a Windows full-workspace job that builds `studio` first, then fmt/clippy/tests.
 - `release-windows.yml` triggers on `v*` tags and `workflow_dispatch`; it always runs a companion Android APK job, so tagging runs Android CI even for a Windows-only release. `nightly.yml` exists for scheduled heavy runs.
 
-### Studio test inventory (`studio/tests/`, 23 files)
+### Studio test inventory (`studio/tests/`, 24 files)
 
 | Group | Tests |
 |---|---|
 | FX / patch state | `fx-rack-snapshot`, `fx-preset-switch-cleanup`, `fx-patch-memory`, `fx-patch-memory-ui`, `patch-and-combi-quality` |
 | Regression fixes | `demo-visual-timer-cleanup`, `master-volume`, `looper-sustain-and-replay`, `arpeggiator` |
-| Engines | `media-player-engine`, `groove-sfx-native`, `rust-native-bridge` |
+| Engines & MIDI | `media-player-engine`, `groove-sfx-native`, `rust-native-bridge`, `midi-smart-learn` |
 | UI / workflow / maintainability | `b3-hud-workflow`, `b4-visual-design`, `b5-maintainability-char` |
 | Security / licensing | `security-csp-xss`, `licensing-security` |
 | Docs / consistency / structure | `docs-and-version-consistency`, `version`, `branding-migration`, `no-orphaned-modules` |
@@ -337,7 +339,9 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 | Always-on rules | `AGENTS.md` |
 | Implementation workflow | `.opencode/skills/soundgig-implementation/SKILL.md` |
 | Audio evidence template | `.opencode/skills/soundgig-implementation/references/audio-symptom-evidence.md` |
-| Owner direction (local) | `untracked/plans/261130_OpenCode_Improvement_Plan.md` |
+| UI module boundaries | `docs/ui-module-boundaries.md` |
+| Studio UI & Touch Invariants | `.opencode/skills/soundgig-studio-ui/SKILL.md` |
+| Installer / release workflow | `.opencode/skills/soundgig-implementation/references/installers-and-release-workflow.md` |
 | Static-noise investigation (local) | `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` |
 | Architecture / signal flow | `docs/architecture.md`, `docs/audio-path-matrix.md` |
 | FFI invariants | `docs/ffi-invariants.md` |

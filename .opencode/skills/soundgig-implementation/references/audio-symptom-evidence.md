@@ -19,11 +19,11 @@ If the owner volunteers a pitch/polyphony pattern or cross-output comparison, re
 
 ## 2. FX rack state
 
-- Chip text: `PATCH FX: FACTORY` / `PATCH FX: SAVED` / `PATCH FX: OFF`
+- Chip text: `PATCH FX: FACTORY` / `PATCH FX: SAVED` / `PATCH FX: MODIFIED` / `PATCH FX: OFF`
 - FX power state; enabled state and values for Vinyl LoFi, Tape Sat, Reverb, Delay, Dub Echo, Compressor, Chorus
 - Relevant localStorage keys: `soundgig_patch_fx_memories_v1`, `soundgig_active_patch_id`
 - Resolved FX memory key using the priority rules in `studio/src/storage/fx-patch-memory.js`
-- Which of RESET / RECALL / SAVE / FX OFF→ON were used?
+- Which of `FACTORY RESET` / `RECALL` / `SAVE NEW` / `UPDATE SAVED` / `FX OFF→ON` were used?
 
 ## 3. Continuous sources
 
