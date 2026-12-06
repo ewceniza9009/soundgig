@@ -67,6 +67,18 @@ describe("FX patch memory UI wiring", () => {
     }
   });
 
+  it("prevents Android touch-scroll misfires, stale knob jumps, and Combi FX key collisions", () => {
+    const ui = read("src/components/fx-rack-ui.js");
+    // Power buttons & FX memory bar must use click (not touchstart) so scrolling never flips effects
+    expect(ui).not.toContain('btn.addEventListener("touchstart", handleToggle');
+    expect(ui).not.toContain('btn.addEventListener("touchstart", handle,');
+    // updateKnobVisual must persist data-val and bindKnobs must read fresh data-val on pointer start
+    expect(ui).toContain('knob.setAttribute("data-val", String(clamped))');
+    expect(ui).toContain("startVal = readCurrentVal()");
+    // Combi / VA mode must not be hijacked by stale triton.activeProg
+    expect(ui).toContain("!isCombi && !isVa && triton?.activeProg");
+  });
+
   it("runs CI gates on stacked pull requests", () => {
     for (const workflow of [
       ".github/workflows/ci.yml",
