@@ -1241,9 +1241,6 @@ export class GroovePlayerUI {
         this.sfxGen.stopAll();
       } catch (e) {}
     }
-    try {
-      synthesizerYouEngine.stopAll?.();
-    } catch (e) {}
     if (this.container) {
       this.container
         .querySelectorAll(".sfx-pad-card.playing")
@@ -1260,11 +1257,6 @@ export class GroovePlayerUI {
     if (!this._isNative()) {
       if (!this.sfxGen) this.initSfx();
       if (!this.sfxGen) return;
-    }
-
-    if (sfxId.startsWith("sy_")) {
-      synthesizerYouEngine.trigger(sfxId, 115, 1.0);
-      return;
     }
 
     // Handle drum kit pads: dkit_${kitId}_${key}
