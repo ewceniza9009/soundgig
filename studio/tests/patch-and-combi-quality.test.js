@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { TRITON_BANKS } from "../src/triton/triton-soundbanks.js";
 import { resolveTritonProgram } from "../src/triton/combi-timbres.js";
-import { COMBI_PRESETS } from "../src/audio/multi-layer-engine.js";
+import { COMBI_PRESETS, MultiLayerEngine } from "../src/audio/multi-layer-engine.js";
 import { getInstrumentTrimGain } from "../src/audio/native-pcm-engine.js";
+import { getPerformancePresetGroups } from "../src/components/hud/hud-preset-catalog.js";
 
 describe("Patch & Combi Quality Regressions", () => {
   it("gives R&B E.Piano (A015) a distinct bank from Studio Stage EP (A020)", () => {
@@ -116,5 +117,40 @@ describe("Patch & Combi Quality Regressions", () => {
     expect(getInstrumentTrimGain("slap_bass_1")).toBeGreaterThan(1.15);
     expect(getInstrumentTrimGain("eos_square2")).toBeLessThan(0.45);
     expect(getInstrumentTrimGain("eos_extacy")).toBeLessThan(0.5);
+  });
+
+  it("preserves dedicated banks, differentiates duplicate programs/combis, and keeps HUD presets unique", () => {
+    const resolveBankKey = MultiLayerEngine.prototype.resolveBankKey;
+    expect(resolveBankKey("x5d_east_africa")).toBe("x5d_east_africa");
+    expect(resolveBankKey("juno_kalimba_lofi")).toBe("kalimba");
+
+    const allProgs = Object.values(TRITON_BANKS).flatMap((b) => b.programs || []);
+    const byId = (id) => allProgs.find((p) => p.id === id);
+
+    expect(resolveTritonProgram(byId("KX_SAMBA_03"))).toEqual({ type: "pcm", instKey: "sc55_samba_ep" });
+    expect(resolveTritonProgram(byId("KX_LOFI_01"))).toEqual({ type: "pcm", instKey: "sc55_lofi_rhodes" });
+    expect(resolveTritonProgram(byId("YEOS36"))).toEqual({ type: "pcm", instKey: "sf_x5d_rock_organ" });
+    expect(resolveTritonProgram(byId("B001"))?.instKey).not.toBe("sf_x5d_rock_organ");
+    expect(byId("AMB04").osc2).not.toBe(byId("YEOS46").osc2);
+
+    const activeInsts = (id) => COMBI_PRESETS[id].layers.filter((l) => l.enabled !== false).map((l) => l.inst);
+    expect(activeInsts("ballad_master")).not.toEqual(activeInsts("whitney_ballad"));
+    expect(activeInsts("shimmer_worship_celestial")).not.toEqual(activeInsts("celestial_worship"));
+    expect(activeInsts("shreddage_arena")).not.toEqual(activeInsts("hard_rock_shred"));
+
+    const hudIds = getPerformancePresetGroups().flatMap((g) => g.items.map((item) => item.id));
+    expect(new Set(hudIds).size).toBe(hudIds.length);
+
+    // Keep 88-key looped SF banks (avoid chopped/repeating/sluggish SC-55 & Juno banks) and verified smooth EP upgrades
+    expect(resolveBankKey("sax_genuine_solo")).toBe("alto_sax");
+    expect(resolveBankKey("sax_sensual")).toBe("tenor_sax");
+    expect(resolveBankKey("sax_funk_stab")).toBe("alto_sax");
+    expect(resolveBankKey("sax_fall")).toBe("soprano_sax");
+    expect(resolveBankKey("sax_scoop")).toBe("alto_sax");
+    expect(resolveTritonProgram(byId("A025"))).toEqual({ type: "pcm", instKey: "sc55_phantom_ep" });
+    expect(resolveTritonProgram(byId("A006"))).toEqual({ type: "pcm", instKey: "sc55_vintage_ep" });
+    expect(resolveTritonProgram(byId("KX_STUDIO_02"))).toEqual({ type: "pcm", instKey: "rhodes_stage_mp3" });
+    expect(resolveTritonProgram(byId("KX_JAZZ_03"))).toEqual({ type: "pcm", instKey: "vibraphone" });
+    expect(resolveTritonProgram(byId("KX_SAMBA_01"))).toEqual({ type: "pcm", instKey: "acoustic_guitar_nylon" });
   });
 });

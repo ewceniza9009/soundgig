@@ -30,13 +30,27 @@ describe("FX patch memory UI wiring", () => {
     const ui = read("src/components/fx-rack-ui.js");
     const memory = read("src/storage/fx-patch-memory.js");
     expect(ui).toContain('id="fx-history-panel"');
+    expect(ui).toContain('id="fx-update-btn"');
     expect(ui).toContain("snapshot.effects");
     expect(ui).toContain("CustomModal.confirm");
     expect(ui).toContain("restoreHistory");
+    expect(ui).toContain("updateHistory");
+    expect(ui).toContain("renameHistory");
     expect(ui).toContain("setHistoryRetained");
     expect(ui).toContain("deleteHistory");
     expect(memory).not.toContain("tags");
     expect(memory).not.toMatch(/favorite/i);
+  });
+
+  it("resets full FX rack across M1, User Bank, EOS, and custom patch switches", () => {
+    const triton = read("src/components/triton-workstation-ui.js");
+    const rack = read("src/audio/fx-rack-manager.js");
+    const custom = read("src/components/custom-patch-browser.js");
+    // beginProgramFxUpdate must be used across applyIfxMfx, applyM1Program, applyYamahaEosProgram, applyUserBankProgram
+    const beginCount = (triton.match(/beginProgramFxUpdate\(/g) || []).length;
+    expect(beginCount).toBeGreaterThanOrEqual(4);
+    expect(rack).toContain("this.onPresetChangeCallback()");
+    expect(custom).toContain("beginProgramFxUpdate");
   });
 
   it("batches snapshot restores to one chain rebuild and one native sync", () => {

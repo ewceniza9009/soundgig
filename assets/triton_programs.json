@@ -116,7 +116,8 @@
           "release": 0.35,
           "ifx": "Parametric EQ",
           "mfx": "Concert Hall",
-          "resolvedInst": "electric_piano_1"
+          "resolvedInst": "sc55_vintage_ep",
+          "instId": "sc55_vintage_ep"
         },
         {
           "id": "A007",
@@ -404,7 +405,7 @@
           "num": "025",
           "name": "Phantom Of Tine",
           "category": "Electric Piano",
-          "instId": "eos_tx816",
+          "instId": "sc55_phantom_ep",
           "osc1": "sine",
           "osc2": "sine",
           "r1": 1,
@@ -417,7 +418,7 @@
           "release": 0.4,
           "ifx": "Stereo Chorus",
           "mfx": "Hall Reverb",
-          "resolvedInst": "eos_tx816"
+          "resolvedInst": "sc55_phantom_ep"
         },
         {
           "id": "A026",
@@ -2124,20 +2125,20 @@
           "num": "115",
           "name": "🎹 X5D Samba Rhodes Chords",
           "category": "Electric Piano",
-          "instId": "electric_piano_1",
-          "ifx": "1973 Suitcase Auto-Pan",
+          "instId": "sc55_samba_ep",
+          "ifx": "Dimension D Stereo Chorus",
           "mfx": "Studio Plate Reverb",
-          "resolvedInst": "electric_piano_1"
+          "resolvedInst": "sc55_samba_ep"
         },
         {
           "id": "KX_LOFI_01",
           "num": "116",
           "name": "☕ X5D Lo-Fi Midnight Rhodes",
           "category": "Electric Piano",
-          "instId": "rhodes_stage_mp3",
+          "instId": "sc55_lofi_rhodes",
           "ifx": "Vinyl Warm Flutter",
           "mfx": "Space Dub Echo",
-          "resolvedInst": "rhodes_stage_mp3"
+          "resolvedInst": "sc55_lofi_rhodes"
         },
         {
           "id": "KX_LOFI_02",
@@ -2635,11 +2636,10 @@
           "num": "36",
           "name": "Or:Triton Rock Organ",
           "category": "House / Organ",
-          "userType": "korg_organ",
-          "instId": "korg_techno_organ",
-          "ifx": "Rotary Speaker (Fast)",
-          "mfx": "Plate Reverb",
-          "resolvedInst": "korg_techno_organ"
+          "instId": "sf_x5d_rock_organ",
+          "ifx": "Tube Warmth + Leslie 122",
+          "mfx": "Studio Plate Reverb",
+          "resolvedInst": "sf_x5d_rock_organ"
         },
         {
           "id": "YEOS37",
@@ -2957,10 +2957,10 @@
           "name": "Ep:Juno Jazz EP",
           "category": "Electric Piano",
           "eosType": "cp80",
-          "instId": "juno_jazz_ep",
+          "instId": "sc55_vintage_ep",
           "ifx": "Stage Shimmer Chorus",
           "mfx": "Warm Room Reverb",
-          "resolvedInst": "juno_jazz_ep"
+          "resolvedInst": "sc55_vintage_ep"
         },
         {
           "id": "YEOS54",
@@ -4268,19 +4268,19 @@
           "name": "Juno Tape Pad",
           "category": "Synth Pad",
           "osc1": "sawtooth",
-          "osc2": "triangle",
+          "osc2": "square",
           "r1": 1,
-          "r2": 0.501,
-          "gain1": 0.48,
-          "gain2": 0.44,
-          "cutoff": 2400,
-          "Q": 1.2,
-          "attack": 0.35,
-          "decay": 3.5,
-          "sustain": 0.88,
-          "release": 1.6,
+          "r2": 0.502,
+          "gain1": 0.46,
+          "gain2": 0.36,
+          "cutoff": 1950,
+          "Q": 1.8,
+          "attack": 0.45,
+          "decay": 3.8,
+          "sustain": 0.86,
+          "release": 2.1,
           "ifx": "Roland Juno Stereo Chorus",
-          "mfx": "Cathedral Hall",
+          "mfx": "Warm Cathedral Hall",
           "resolvedVa": true
         }
       ]
@@ -7252,11 +7252,10 @@
           "num": "36",
           "name": "Or:Triton Rock Organ",
           "category": "House / Organ",
-          "userType": "korg_organ",
-          "instId": "korg_techno_organ",
-          "ifx": "Rotary Speaker (Fast)",
-          "mfx": "Plate Reverb",
-          "resolvedInst": "korg_techno_organ"
+          "instId": "sf_x5d_rock_organ",
+          "ifx": "Tube Warmth + Leslie 122",
+          "mfx": "Studio Plate Reverb",
+          "resolvedInst": "sf_x5d_rock_organ"
         },
         {
           "id": "YEOS37",
@@ -7574,10 +7573,10 @@
           "name": "Ep:Juno Jazz EP",
           "category": "Electric Piano",
           "eosType": "cp80",
-          "instId": "juno_jazz_ep",
+          "instId": "sc55_vintage_ep",
           "ifx": "Stage Shimmer Chorus",
           "mfx": "Warm Room Reverb",
-          "resolvedInst": "juno_jazz_ep"
+          "resolvedInst": "sc55_vintage_ep"
         },
         {
           "id": "YEOS54",
@@ -8811,20 +8810,20 @@
           "num": "115",
           "name": "🎹 X5D Samba Rhodes Chords",
           "category": "Electric Piano",
-          "instId": "electric_piano_1",
-          "ifx": "1973 Suitcase Auto-Pan",
+          "instId": "sc55_samba_ep",
+          "ifx": "Dimension D Stereo Chorus",
           "mfx": "Studio Plate Reverb",
-          "resolvedInst": "electric_piano_1"
+          "resolvedInst": "sc55_samba_ep"
         },
         {
           "id": "KX_LOFI_01",
           "num": "116",
           "name": "☕ X5D Lo-Fi Midnight Rhodes",
           "category": "Electric Piano",
-          "instId": "rhodes_stage_mp3",
+          "instId": "sc55_lofi_rhodes",
           "ifx": "Vinyl Warm Flutter",
           "mfx": "Space Dub Echo",
-          "resolvedInst": "rhodes_stage_mp3"
+          "resolvedInst": "sc55_lofi_rhodes"
         },
         {
           "id": "KX_LOFI_02",
@@ -9114,19 +9113,19 @@
           "name": "Juno Tape Pad",
           "category": "Synth Pad",
           "osc1": "sawtooth",
-          "osc2": "triangle",
+          "osc2": "square",
           "r1": 1,
-          "r2": 0.501,
-          "gain1": 0.48,
-          "gain2": 0.44,
-          "cutoff": 2400,
-          "Q": 1.2,
-          "attack": 0.35,
-          "decay": 3.5,
-          "sustain": 0.88,
-          "release": 1.6,
+          "r2": 0.502,
+          "gain1": 0.46,
+          "gain2": 0.36,
+          "cutoff": 1950,
+          "Q": 1.8,
+          "attack": 0.45,
+          "decay": 3.8,
+          "sustain": 0.86,
+          "release": 2.1,
           "ifx": "Roland Juno Stereo Chorus",
-          "mfx": "Cathedral Hall",
+          "mfx": "Warm Cathedral Hall",
           "resolvedVa": true
         }
       ]
@@ -9397,19 +9396,19 @@
           "name": "Juno Tape Pad",
           "category": "Synth Pad",
           "osc1": "sawtooth",
-          "osc2": "triangle",
+          "osc2": "square",
           "r1": 1,
-          "r2": 0.501,
-          "gain1": 0.48,
-          "gain2": 0.44,
-          "cutoff": 2400,
-          "Q": 1.2,
-          "attack": 0.35,
-          "decay": 3.5,
-          "sustain": 0.88,
-          "release": 1.6,
+          "r2": 0.502,
+          "gain1": 0.46,
+          "gain2": 0.36,
+          "cutoff": 1950,
+          "Q": 1.8,
+          "attack": 0.45,
+          "decay": 3.8,
+          "sustain": 0.86,
+          "release": 2.1,
           "ifx": "Roland Juno Stereo Chorus",
-          "mfx": "Cathedral Hall",
+          "mfx": "Warm Cathedral Hall",
           "resolvedVa": true
         }
       ]
@@ -9680,19 +9679,19 @@
           "name": "Juno Tape Pad",
           "category": "Synth Pad",
           "osc1": "sawtooth",
-          "osc2": "triangle",
+          "osc2": "square",
           "r1": 1,
-          "r2": 0.501,
-          "gain1": 0.48,
-          "gain2": 0.44,
-          "cutoff": 2400,
-          "Q": 1.2,
-          "attack": 0.35,
-          "decay": 3.5,
-          "sustain": 0.88,
-          "release": 1.6,
+          "r2": 0.502,
+          "gain1": 0.46,
+          "gain2": 0.36,
+          "cutoff": 1950,
+          "Q": 1.8,
+          "attack": 0.45,
+          "decay": 3.8,
+          "sustain": 0.86,
+          "release": 2.1,
           "ifx": "Roland Juno Stereo Chorus",
-          "mfx": "Cathedral Hall",
+          "mfx": "Warm Cathedral Hall",
           "resolvedVa": true
         }
       ]
@@ -9963,19 +9962,19 @@
           "name": "Juno Tape Pad",
           "category": "Synth Pad",
           "osc1": "sawtooth",
-          "osc2": "triangle",
+          "osc2": "square",
           "r1": 1,
-          "r2": 0.501,
-          "gain1": 0.48,
-          "gain2": 0.44,
-          "cutoff": 2400,
-          "Q": 1.2,
-          "attack": 0.35,
-          "decay": 3.5,
-          "sustain": 0.88,
-          "release": 1.6,
+          "r2": 0.502,
+          "gain1": 0.46,
+          "gain2": 0.36,
+          "cutoff": 1950,
+          "Q": 1.8,
+          "attack": 0.45,
+          "decay": 3.8,
+          "sustain": 0.86,
+          "release": 2.1,
           "ifx": "Roland Juno Stereo Chorus",
-          "mfx": "Cathedral Hall",
+          "mfx": "Warm Cathedral Hall",
           "resolvedVa": true
         }
       ]

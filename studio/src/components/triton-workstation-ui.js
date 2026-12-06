@@ -1116,6 +1116,7 @@ export class TritonWorkstationUI {
       if (prog.instId === "sax_funk_stab") {
         // Real Funk Horn Section: 88-key Alto Sax + Brass Section punch
         multiLayerEngine.isCombiMode = true;
+        multiLayerEngine.activeCombi = null;
         multiLayerEngine.isSynthMode = false;
         multiLayerEngine.isTritonVaMode = false;
         multiLayerEngine.layers = [
@@ -2112,6 +2113,15 @@ export class TritonWorkstationUI {
     const fx = audioCore.fxRack;
     const mType = prog.m1Type || "";
 
+    try {
+      localStorage.removeItem("soundgig_active_patch_id");
+    } catch (e) {}
+
+    // Batch full FX reset so no prior patch FX can bleed into M1 programs
+    if (fx && typeof fx.beginProgramFxUpdate === "function") {
+      fx.beginProgramFxUpdate();
+    }
+    try {
     // Reset all FX to clean baseline first to prevent unwanted bleed
     if (fx) {
       fx.tube.setBypass(true);
@@ -2155,6 +2165,7 @@ export class TritonWorkstationUI {
     } else if (mType === "universe") {
       // ★ 00 Universe: Ethereal composite texture (Vocal Choir + Warm Strings + Crystal Bell Chimes)
       multiLayerEngine.isCombiMode = true;
+      multiLayerEngine.activeCombi = null;
       multiLayerEngine.isSynthMode = false;
       multiLayerEngine.layers = [
         { id: 0, name: "M1 Ooh-Ahh Vocal Choir", inst: "choir_aahs", fx: "chorus_lush", gain: 0.75, pan: -0.05, oct: 0, minVel: 1, maxVel: 127, enabled: true },
@@ -2190,7 +2201,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "brass1") {
       // ★ 02 Brass 1: Punchy 80s/90s analog horn section
-      multiLayerEngine.setSingleInstrument("brass_section");
+      multiLayerEngine.setSingleInstrument("korg_brass_section");
       if (fx) {
         fx.chorus.setBypass(false);
         fx.chorus.setMix(0.28);
@@ -2237,7 +2248,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "symphonic" || mType === "strings") {
       // ★ 07 Symphonic / 27 Strings: Full orchestral strings
-      multiLayerEngine.setSingleInstrument("string_ensemble_1");
+      multiLayerEngine.setSingleInstrument("korg_string_ensemble_1");
       if (fx) {
         fx.chorus.setBypass(false);
         fx.chorus.setMix(0.35);
@@ -2487,7 +2498,7 @@ export class TritonWorkstationUI {
       }
     } else if (mType === "organ2") {
       // ★ 39 Pop (Organ 2): Robin S "Show Me Love" Organ Bass
-      multiLayerEngine.setSingleInstrument("drawbar_organ");
+      multiLayerEngine.setSingleInstrument("korg_drawbar_organ");
       if (fx) {
         fx.tube.setBypass(false);
         fx.tube.setDrive(0.22);
@@ -2502,6 +2513,7 @@ export class TritonWorkstationUI {
     } else if (mType === "magician") {
       // ★ 40 Magician: Fantasy motion soundscape with breath & bells
       multiLayerEngine.isCombiMode = true;
+      multiLayerEngine.activeCombi = null;
       multiLayerEngine.isSynthMode = false;
       multiLayerEngine.layers = [
         { id: 0, name: "Breathy Woodwind Flute", inst: "flute", fx: "clean", gain: 0.85, pan: -0.05, oct: 0, minVel: 1, maxVel: 127, enabled: true },
@@ -2521,18 +2533,23 @@ export class TritonWorkstationUI {
         fx.reverb.setDecay(3.8);
       }
     } else if (mType === "lore") {
-      multiLayerEngine.setSingleInstrument("alto_sax");
+      multiLayerEngine.setSingleInstrument("korg_alto_sax");
       if (fx) {
         fx.reverb.setBypass(false);
         fx.reverb.setMix(0.20);
         fx.reverb.setDecay(2.2);
       }
     } else if (mType === "freshair") {
-      multiLayerEngine.setSingleInstrument("electric_piano_1");
+      multiLayerEngine.setSingleInstrument("korg_electric_piano_1");
       if (fx) {
         fx.reverb.setBypass(false);
         fx.reverb.setMix(0.25);
         fx.reverb.setDecay(2.4);
+      }
+    }
+    } finally {
+      if (fx && typeof fx.endProgramFxUpdate === "function") {
+        fx.endProgramFxUpdate();
       }
     }
   }
@@ -2541,6 +2558,10 @@ export class TritonWorkstationUI {
     const fx = audioCore.fxRack;
     const eosType = prog.eosType || "";
     const instId = prog.instId || (eosType.startsWith("eos_") ? eosType : "eos_" + eosType);
+
+    try {
+      localStorage.removeItem("soundgig_active_patch_id");
+    } catch (e) {}
 
     // Crucial: Load the unique PCM instrument for each preset
     multiLayerEngine.setSingleInstrument(instId);
@@ -2905,9 +2926,18 @@ export class TritonWorkstationUI {
     const userType = prog.userType || "";
     const instId = prog.instId || "edm_house_piano";
 
+    try {
+      localStorage.removeItem("soundgig_active_patch_id");
+    } catch (e) {}
+
     // Route PCM multisample into engine
     multiLayerEngine.setSingleInstrument(instId);
 
+    if (!fx) return;
+    if (typeof fx.beginProgramFxUpdate === "function") {
+      fx.beginProgramFxUpdate();
+    }
+    try {
     // Reset FX rack baseline to clean slate
     if (fx) {
       fx.tube?.setBypass(true);
@@ -3386,6 +3416,11 @@ export class TritonWorkstationUI {
       fx.reverb?.setDecay(2.5);
       fx.masterEq?.setLowGain(0.5);
       fx.masterEq?.setHighGain(1.0);
+    }
+    } finally {
+      if (typeof fx.endProgramFxUpdate === "function") {
+        fx.endProgramFxUpdate();
+      }
     }
   }
 }

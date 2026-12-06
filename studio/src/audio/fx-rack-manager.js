@@ -440,6 +440,9 @@ export class FxRackManager {
     this._bypassBatch = false;
     this._flushBypassBatch();
     if (rustBridge.enabled) rustBridge.queueFxSync(this);
+    if (this.onPresetChangeCallback) {
+      try { this.onPresetChangeCallback(); } catch (e) {}
+    }
     this._unmuteTimer = setTimeout(() => {
       this._unmuteTimer = null;
       this.unmuteOutput();
@@ -787,6 +790,19 @@ export class FxRackManager {
           this.reverb.setBypass(false);
           this.reverb.setMix(0.12);
           this.reverb.setDecay(1.5);
+          break;
+
+        case "grand": // Studio Concert Grand Piano
+          this.setPresetTrim(1.0);
+          this.pianoAcoustics?.setBypass(false);
+          this.pianoAcoustics?.setSympatheticResonance?.(0.35);
+          this.pianoAcoustics?.setSoundboardBloom?.(0.45);
+          this.reverb.setBypass(false);
+          this.reverb.setMix(0.16);
+          this.reverb.setDecay(1.8);
+          this.masterEq.setLowGain(0.8);
+          this.masterEq.setMidGain(0.0);
+          this.masterEq.setHighGain(1.4);
           break;
 
         default: // Acoustic Concert Grand Piano
