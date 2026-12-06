@@ -4,6 +4,12 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish staged assets to a GitHub Release (only when full verified banks are present)"
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: release-windows-${{ github.ref }}
@@ -114,7 +120,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Install Tauri CLI
-        run: cargo install tauri-cli --locked
+        run: cargo install tauri-cli --version "=2.11.4" --locked
 
       - name: Install Studio dependencies
         working-directory: studio
@@ -255,10 +261,14 @@ jobs:
           path: release-staging/*
           retention-days: 14
 
+  # SAFETY: this job is opt-in. Real .sgig banks (~2 GB, gitignored) do not exist on GitHub runners,
+  # so tag builds here contain synthetic CI fixtures only. Publishing them would replace the real
+  # owner-built release assets. Only run via manual workflow_dispatch on a v* tag with
+  # inputs.publish_release=true if the runner is provisioned with the full verified bank corpus.
   publish-github-release:
-    name: Publish GitHub Release (CD)
+    name: Publish GitHub Release (CD, opt-in)
     needs: package-and-verify-windows
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -285,7 +295,8 @@ jobs:
           fi
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" "${assets[@]}" --clobber
+            echo "Release $TAG_NAME already exists; refusing to overwrite its assets (no --clobber)." >&2
+            exit 1
           else
             prerelease=false
             if [[ "$TAG_NAME" == *-* ]]; then prerelease=true; fi

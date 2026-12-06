@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "format": "SGIG0001",
-  "expected_bank_count": 342,
-  "android_expected_bank_count": 344,
+  "expected_bank_count": 343,
+  "android_expected_bank_count": 343,
   "canonical_sample_rate_hz": 48000,
   "supported_sample_rate_range_hz": [8000, 384000],
   "codec_policy": {
@@ -12,7 +12,7 @@
   },
   "reproducibility_policy": {
     "pr_ci": "Use lightweight deterministic synthetic fixtures via scripts/generate-assets.ps1 -SyntheticFixture (never regenerate the 2.4 GB corpus on ordinary pushes).",
-    "release_tags_and_nightly": "Regenerate full 342-bank corpus deterministically via scripts/generate-assets.ps1 -SourcePublicDir <path> or validate existing corpus via -VerifyOnly.",
+    "release_tags_and_nightly": "Regenerate full 343-bank corpus deterministically via scripts/generate-assets.ps1 -SourcePublicDir <path> or validate existing corpus via -VerifyOnly.",
     "generator_script": "scripts/generate-assets.ps1",
     "packer_crate": "soundgig-packer"
   },

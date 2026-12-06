@@ -27,9 +27,9 @@ Document hierarchy, highest authority first:
 ## 1. Project identity and current state
 
 - Product: **SoundGig Studio** — portable live keyboard workstation UI over a native Rust audio engine (Windows WASAPI + Android Oboe/AAudio, with browser Web Audio fallback).
-- Active code & release baseline: release tag **v2.4.0** (PRs #18–#26 merged); current `main` workspace is **v2.5.0** (PRs through #43 merged, plus Vite 8 & `rtrb 0.4.1`). Do not push follow-up commits to merged PRs; use new PRs.
+- Active code & release baseline: release tag **v2.5.0** (PR #44 merged; tag published with all three installers); `main` is the v2.5.0 baseline (PRs through #44 merged, including Vite 8 & `rtrb 0.4.1`). Do not push follow-up commits to merged PRs; use new PRs.
 - Runtime metadata: `APP_VERSION = "2.5.0"`, `BUILD_NUMBER = 16`, `BUILD_DATE = "2026-12-06"` (`studio/src/version.js`); Android `versionCode = 20500`.
-- Public release: `v2.4.0` is published on GitHub with all three installers (`SoundGig-Studio-v2.4.0-win64-setup.exe`, `SoundGig-Studio-v2.4.0-win64-portable.7z`, signed `SoundGig-Studio-v2.4.0-android-arm64.apk`) plus `SHA256SUMS-v2.4.0.txt` and `RELEASE_NOTES-v2.4.0.md`.
+- Public release: `v2.5.0` is published on GitHub with all three installers (`SoundGig-Studio-v2.5.0-win64-setup.exe`, `SoundGig-Studio-v2.5.0-win64-portable.7z`, signed `SoundGig-Studio-v2.5.0-android-arm64.apk`) plus `SHA256SUMS-v2.5.0.txt` and `RELEASE_NOTES-v2.5.0.md`. Earlier releases (`v2.4.x`) followed the same asset set.
 - Licensing & legal boundaries: Root `LICENSE` (source-available, all rights reserved — portfolio review, learning, personal evaluation, welcome contributions; prohibits unauthorized redistribution/rebranding/license bypass) and `NOTICE.md` (explicit code-vs-audio separation, no `.sgig` banks in Git, trademark disclaimer, third-party dependency notice).
 - Shipped baseline (`v2.4.0` + post-`v2.4.0` PRs on `main`):
   - **Per-patch FX history (PR #22) & Saved FX Settings workflow (PR #40):** versioned `fx-patch-memory.js` (`v1`→`v2` migration) with `SAVE NEW`, in-place `UPDATE SAVED` (`updateHistory`), `RENAME` (`renameHistory`), active/modified tracking, Keep protection, confirmed deletion, strict patch-key isolation on switches, and `beginProgramFxUpdate()`/`endProgramFxUpdate()` across M1/EOS/User Bank/Combi/Custom Patch switches.
@@ -107,7 +107,7 @@ Hard-won consequences:
 - UI/WebView main thread: DOM, input, control dispatch.
 - Native control/IPC threads: Tauri command pool (Windows), `ioExec` / `sfxExec` (Android), JSON validation, bank loading, media decode, telemetry.
 - Dedicated WASAPI host thread owns the `!Send` `cpal::Stream`; `EngineSnapshot::restore()` replays state after device teardown/reopen.
-- Real-time callback (`cpal` WASAPI / Oboe `onAudioReady`) calls `Engine::render` / `soundgig_engine_render`.
+- Real-time callback (`cpal` WASAPI / Oboe `onAudioReady`) calls `Engine::render` / `soundgig_engine_render`. Rust `Engine::render` is lock-free and zero-allocation; Oboe's C++ `onAudioReady` wrapper uses non-blocking `std::shared_lock(..., std::try_to_lock)` on `mEngineLock` (zero-filling on contention) so it never blocks.
 - Hardware MIDI callback uses a dedicated SPSC ring, lock-free `[AtomicU16; 128]` CC table, no mutexes, no `Arc` drops, no `drain_garbage()` on callback.
 - WAV writer thread drains an `rtrb::Producer<f32>` tap; `reattach_tap()` + `wait_for_reattach()` give zero-sample-loss device switches.
 
@@ -124,7 +124,7 @@ Hard-won consequences:
 
 1. No changes to gain mapping or the shared **"3.4 gain"** contract.
 2. No changes to limiter or soft-clip behavior.
-3. No allocation, locks, or logging in real-time callbacks. Preserve SPSC rings and deferred-drop reclamation.
+3. No allocation, blocking locks, or logging in real-time callbacks (Rust render/MIDI callbacks remain lock-free; Oboe C++ `onAudioReady` uses non-blocking `try_to_lock`). Preserve SPSC rings and deferred-drop reclamation.
 4. FFI untrusted floats go through `finite_clamp(v, lo, hi, fallback)` or `sanitize_fx`. Raw `.clamp()` is forbidden because `f32::NAN.clamp(lo, hi)` returns `NaN`.
 5. Preserve C-ABI bounds: `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`, `MAX_FFI_JSON_BYTES = 524_288`, sample rate `4_000..=384_000`; all pointer/length null checks and 38 exported symbols behave as documented in `docs/ffi-invariants.md`.
 6. Never print, commit, or upload signing material. `untracked/.env`, keystores, and passwords stay local.
@@ -239,7 +239,7 @@ Clean-clone reproduction procedure is in `docs/runbook.md` §3 (`git archive HEA
    - Full release ("build all installers and release all") → `dist-release\` containing `RELEASE_NOTES-vX.Y.Z.md`, `SHA256SUMS-vX.Y.Z.txt`, `SoundGig-Studio-vX.Y.Z-android-arm64.apk`, `SoundGig-Studio-vX.Y.Z-win64-portable.7z`, and `SoundGig-Studio-vX.Y.Z-win64-setup.exe`. If the version was bumped, delete old-version files in `dist-release\` and retain only the current version; if not bumped, replace all files in `dist-release\`.
 3. `powershell -ExecutionPolicy Bypass -File .\build-windows.ps1` — full preflight, Vite, Tauri NSIS, portable staging.
 4. Package portable archive `< 2 GiB`; copy/rename NSIS installer; generate `SHA256SUMS-vX.Y.Z.txt`; verify every asset size and re-hash.
-5. Publish deliberately. Remember that pushing a `v*` tag triggers `release-windows.yml`, which also has an Android companion job. Upload only the owner-approved artifacts (for `v2.4.0`: Windows setup `.exe`, Windows portable `.7z`, signed Android arm64 `.apk`, `SHA256SUMS-v2.4.0.txt`, `RELEASE_NOTES-v2.4.0.md`).
+5. Publish deliberately. Pushing a `v*` tag triggers `release-windows.yml` (including an Android companion job) as a packaging/verification gate only. Runners have no real `.sgig` corpus, so its `publish-github-release` job is opt-in (manual `workflow_dispatch` on a `v*` tag with `inputs.publish_release == true`) and never overwrites an existing release. Upload only the owner-approved artifacts manually (for `v2.5.0`: Windows setup `.exe`, Windows portable `.7z`, signed Android arm64 `.apk`, `SHA256SUMS-v2.5.0.txt`, `RELEASE_NOTES-v2.5.0.md`).
 6. Rollback: quarantine/pre-release the bad release, verify the last good tag, `git revert` on `main` (never force-push or rewrite tags), re-run all gates, cut a forward patch tag. See `docs/runbook.md` §5.
 7. Post-release cleanup: remove only generated/ignored bloat — `target/`, `android/app/build/`, duplicate APKs, stale `dist-windows/` stages. Preserve `untracked/`, archived docs, and verified local test APKs in `dist-apk-test/`.
 

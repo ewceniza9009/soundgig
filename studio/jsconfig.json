@@ -17,6 +17,7 @@
     "src/audio/rust-native-bridge.js",
     "src/storage/fx-patch-memory.js",
     "src/audio/fx-rack-snapshot.js",
-    "src/audio/master-volume.js"
+    "src/audio/master-volume.js",
+    "src/security/*.js"
   ]
 }

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Native-vault compatibility adapter.
  *
@@ -10,10 +11,10 @@
 import { rustBridge } from "../audio/rust-native-bridge.js";
 
 export const isNativeAndroid = () =>
-  typeof window !== "undefined" && !!window.__SOUNDGIG_ANDROID__;
+  typeof window !== "undefined" && !!/** @type {any} */ (window).__SOUNDGIG_ANDROID__;
 
 export const isTauriDesktop = () =>
-  typeof window !== "undefined" && !!window.__TAURI_INTERNALS__;
+  typeof window !== "undefined" && !!/** @type {any} */ (window).__TAURI_INTERNALS__;
 
 export async function loadPersistentTrialVault() {
   const status = await rustBridge._invoke("get_entitlement");

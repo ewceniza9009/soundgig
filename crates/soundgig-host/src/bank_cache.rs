@@ -615,4 +615,147 @@ mod tests {
 
         let _ = fs::remove_dir_all(&dir);
     }
+
+    fn unique_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "soundgig_host_bank_cache_{tag}_{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn wait_until(mut cond: impl FnMut() -> bool) -> bool {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while std::time::Instant::now() < deadline {
+            if cond() {
+                return true;
+            }
+            std::thread::yield_now();
+        }
+        cond()
+    }
+
+    #[test]
+    fn scan_missing_dir_reports_error_and_no_entries() {
+        let dir = std::env::temp_dir().join(format!(
+            "soundgig_host_bank_cache_missing_{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        let cache = BankCache::scan(&dir);
+        assert!(cache.entries.is_empty());
+        let err = cache
+            .last_error()
+            .expect("missing dir must surface an error");
+        assert!(err.contains("Failed to scan banks dir"), "{err}");
+    }
+
+    #[test]
+    fn scan_categorizes_by_prefix_ignores_non_sgig_and_sorts_by_display_name() {
+        let dir = unique_dir("scan");
+        for name in [
+            "abletunes_fm_piano.sgig",
+            "sf_acoustic_grand_piano.sgig",
+            "edm_lead_one.sgig",
+            "bank_mth_std1.sgig",
+            "notes.txt",
+            "readme.sgig.bak",
+        ] {
+            fs::write(dir.join(name), b"x").unwrap();
+        }
+        let cache = BankCache::scan(&dir);
+        assert!(cache.last_error().is_none());
+        assert_eq!(cache.entries.len(), 4, "only *.sgig files are banks");
+
+        let cat = |id: &str| cache.entries.iter().find(|e| e.id == id).unwrap().category;
+        assert_eq!(cat("abletunes_fm_piano"), BankCategory::Piano);
+        assert_eq!(cat("sf_acoustic_grand_piano"), BankCategory::SoundFont);
+        assert_eq!(cat("edm_lead_one"), BankCategory::Synth);
+        assert_eq!(cat("bank_mth_std1"), BankCategory::Bank);
+
+        let names: Vec<&str> = cache
+            .entries
+            .iter()
+            .map(|e| e.display_name.as_str())
+            .collect();
+        let mut sorted = names.clone();
+        sorted.sort();
+        assert_eq!(names, sorted, "entries must be sorted by display name");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn prettify_id_uses_friendly_names_and_title_cases_the_rest() {
+        assert_eq!(
+            prettify_id("sf_acoustic_grand_piano"),
+            "Concert Grand Piano"
+        );
+        assert_eq!(prettify_id("bank_mth_tr909"), "Roland TR-909 Drum Kit");
+        assert_eq!(prettify_id("sf_warm_pad"), "Warm Pad");
+        assert_eq!(prettify_id("sample_big__bell"), "Big Bell");
+        assert_eq!(prettify_id("plain"), "Plain");
+    }
+
+    #[test]
+    fn request_load_for_unknown_id_is_a_noop() {
+        let dir = unique_dir("unknown");
+        let cache = BankCache::scan(&dir);
+        cache.request_load("does_not_exist");
+        assert!(!cache.is_loading("does_not_exist"));
+        assert!(cache.get_cached_or_request("does_not_exist").is_none());
+        assert!(cache.status_snapshot().1.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn corrupt_bank_load_records_error_and_clears_loading_flag() {
+        let dir = unique_dir("corrupt");
+        fs::write(dir.join("sf_broken.sgig"), b"not a real sgig file").unwrap();
+        let cache = BankCache::scan(&dir);
+        let before = cache.version();
+        cache.request_load("sf_broken");
+        assert!(
+            wait_until(|| !cache.is_loading("sf_broken") && cache.last_error().is_some()),
+            "load failure must surface an error and release the loading slot"
+        );
+        assert!(cache.last_error().unwrap().contains("Failed to load"));
+        assert!(cache.get_cached("sf_broken").is_none());
+        assert!(cache.version() > before, "version bumps even on failure");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn background_load_populates_cache_and_fires_callback() {
+        let dir = unique_dir("bgload");
+        {
+            let mut writer = BankCache::scan(&dir);
+            let pcm: Vec<f32> = (0..128).map(|i| ((i as f32) * 0.2).sin() * 0.5).collect();
+            writer
+                .import_pcm_as_bank("Roundtrip", Arc::new(pcm), 1, 48_000, 60)
+                .unwrap();
+        }
+        let cache = BankCache::scan(&dir);
+        assert!(cache.get_cached("user_roundtrip").is_none(), "cold cache");
+
+        let (tx, rx) = mpsc::channel();
+        cache.request_load_with_callback("user_roundtrip", move |bank| {
+            let _ = tx.send(bank.samples.len());
+        });
+        let n = rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("callback must fire after background decode");
+        assert_eq!(n, 1);
+        assert!(wait_until(|| cache.get_cached("user_roundtrip").is_some()));
+        assert!(cache.total_ram_mb() >= 0.0);
+
+        // Warm path: callback fires synchronously from the RAM cache.
+        let (tx2, rx2) = mpsc::channel();
+        cache.request_load_with_callback("user_roundtrip", move |_| {
+            let _ = tx2.send(());
+        });
+        assert!(rx2.try_recv().is_ok(), "cached bank must call back inline");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

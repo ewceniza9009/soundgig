@@ -72,7 +72,7 @@ object NativeAudio {
      * Pure lazy on-demand bank setup:
      * - Uses a fresh clean versioned directory (`filesDir/banks_v3`) so truncated/corrupt files left
      *   behind by older crashed APKs can NEVER mute patches, and deletes legacy `filesDir/banks` in background.
-     * - Registers all 344 bank IDs into C++/Rust (persisted across Oboe stream restarts).
+     * - Registers every bank ID found in the APK assets into C++/Rust (persisted across Oboe stream restarts).
      */
     fun initBanksLazy(context: Context): File {
         val dir = File(context.filesDir, "banks_v3")

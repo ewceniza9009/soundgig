@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Frontend projection of the native entitlement authority.
  *

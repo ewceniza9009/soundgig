@@ -149,7 +149,8 @@ jobs:
       - name: Assemble Release APK
         run: |
           chmod +x android/gradlew
-          ./android/gradlew -p android assembleRelease --no-daemon
+          # CI verification build only: no release keystore here, so opt in to debug signing explicitly.
+          ./android/gradlew -p android assembleRelease --no-daemon -PallowDebugReleaseSigning=true
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v7

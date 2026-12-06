@@ -58,7 +58,7 @@ jobs:
         working-directory: studio
         run: |
           npm ci
-          npm install --no-save @vitest/coverage-v8
+          npm install --no-save @vitest/coverage-v8@5.1.2
           npx vitest run --testTimeout=15000 --coverage --coverage.provider=v8 \
             --coverage.reporter=json-summary --coverage.reporter=text \
             | tee ../coverage-studio-summary.txt

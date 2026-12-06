@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Pure setlist/registration shape validation. No DOM, no browser globals —
  * safe to import from unit tests (node:test) and from the Tauri webview.

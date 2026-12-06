@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * SoundGig Studio license facade.
  *

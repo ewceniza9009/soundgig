@@ -43,7 +43,9 @@ android {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
-            // Uses env-supplied release keystore when configured; falls back to debug key for local dev builds
+            // Uses the env-supplied release keystore. Without one, the debug key is only wired in so that
+            // configuration succeeds for lint/test; packaging a release APK then fails closed (see the
+            // taskGraph guard below) unless -PallowDebugReleaseSigning=true is passed explicitly.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
@@ -70,6 +72,22 @@ android {
 
     androidResources {
         noCompress += listOf("flac", "woff2")
+    }
+}
+
+// Fail closed: never produce a release artifact signed with the debug key by accident.
+val allowDebugReleaseSigning = providers.gradleProperty("allowDebugReleaseSigning").orNull == "true"
+gradle.taskGraph.whenReady {
+    val packagesRelease = allTasks.any {
+        it.project == project && it.name in setOf("assembleRelease", "bundleRelease", "packageRelease")
+    }
+    val hasReleaseKey = android.signingConfigs.findByName("release") != null
+    if (packagesRelease && !hasReleaseKey && !allowDebugReleaseSigning) {
+        throw GradleException(
+            "Release signing is not configured (SOUNDGIG_KEYSTORE_FILE missing or not found). " +
+                "Refusing to sign a release build with the debug key. Supply the release keystore env vars, " +
+                "or pass -PallowDebugReleaseSigning=true for a throwaway local/CI verification build."
+        )
     }
 }
 

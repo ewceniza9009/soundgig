@@ -10,7 +10,7 @@ SoundGig Studio is a **self-contained live keyboard instrument**. It is built fo
 
 The clearest statement of intent in this repository is [ADR-001](adr/001-native-audio-ownership.md):
 
-> "Live keyboard performance requires dependable low-latency audio, fast local patch switching across 342 lossless `.sgig` sample banks, continuous master WAV recording even if a performer switches audio output devices mid-set, and deterministic behavior across Windows (WASAPI) and Android (Oboe AAudio)."
+> "Live keyboard performance requires dependable low-latency audio, fast local patch switching across 343 lossless `.sgig` sample banks, continuous master WAV recording even if a performer switches audio output devices mid-set, and deterministic behavior across Windows (WASAPI) and Android (Oboe AAudio)."
 
 **Evidence tag:** `Configured goal:` exact end-to-end latency is measured per device and interface in [`docs/perf-baseline.md`](perf-baseline.md); a universal sub-10 ms claim is not made here.
 
@@ -21,7 +21,7 @@ The design follows directly from it:
 1. **Trust the sound.** The audio and MIDI hot paths are zero-allocation on the audited paths. `Measured:` [`docs/rt-audit.md`](rt-audit.md).
 2. **Play anywhere.** One native engine, one bank format, on Windows and Android. `Source invariant:`.
 3. **Be ready on downbeat.** Local sounds, fast startup, and cached lookup/catalog timings reported in [`docs/perf-baseline.md`](perf-baseline.md). `Measured:`.
-4. **Be the whole rig.** 342 banks, a VA synth, combis, splits, FX, grooves, looper, drone, recording and an 88-key multitouch keyboard in one app. `Source invariant:`.
+4. **Be the whole rig.** 343 banks, a VA synth, combis, splits, FX, grooves, looper, drone, recording and an 88-key multitouch keyboard in one app. `Source invariant:`.
 
 ---
 

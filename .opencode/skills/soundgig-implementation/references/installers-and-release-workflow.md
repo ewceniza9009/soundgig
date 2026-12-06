@@ -112,7 +112,7 @@ $env:SOUNDGIG_KEY_ALIAS = "..."
 $env:SOUNDGIG_KEY_PASSWORD = "..."
 ```
 
-If these are absent, Gradle falls back to the debug signing key. Do not hand that to the owner as a release APK. Do not print these values. Do not commit a keystore, password, or `.env`. Do not upload them.
+If these are absent, `assembleRelease` now fails closed with a clear error. Debug signing is only possible by explicitly passing `-PallowDebugReleaseSigning=true` (used by the `android.yml` verification build); never hand such an APK to the owner as a release APK. Do not print these values. Do not commit a keystore, password, or `.env`. Do not upload them.
 
 If building a local signed test APK for owner testing, move/rename into `dist-apk-test\` with a clear context name matching what is being tested, and remove the redundant generic copy:
 

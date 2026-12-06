@@ -57,3 +57,10 @@ Every floating-point input entering `soundgig-ffi` (directly or deserialized fro
 | 36 | `soundgig_looper_state` | Null `ptr` -> `0` (`Empty`) | Returns `u8` (`0..=4`) | N/A | Lock-free atomic load |
 | 37 | `soundgig_android_machine_code` | Null `android_id` / `out_buf` -> `0` | `android_id <= 64` bytes; `out_cap` leaves room for NUL or no write | Opaque native machine code; raw platform id never returned | Control / UI thread |
 | 38 | `soundgig_license_entitlement_json` | Null `vault_json` / `machine_code` / `out_buf` -> `0` | Vault JSON `<= 128 KiB`, Machine Code `<= 64` bytes, output `<= 16 KiB` | Strict schema + signature verification in shared native code; malformed vault degrades to Free | Control / UI thread; no network |
+
+
+## Panic & Unwind Policy
+
+- No exported symbol uses `catch_unwind`. Production paths return sentinel values (`false`, `0`, no-op) on bad input instead of panicking; every `unwrap()`/`expect()` in `soundgig-ffi` lives in `#[cfg(test)]` code.
+- Rust 1.81+ aborts the process when a panic would unwind out of an `extern "C"` function, so an unexpected internal panic is a **hard process abort — not undefined behavior and not a recoverable error**. On Android this surfaces as a native crash (tombstone); no panic ever reaches the JVM as an exception.
+- The release profile deliberately does not set `panic = "abort"` workspace-wide (it would also change host/Tauri/test behavior). If recoverable error reporting is ever required for a specific symbol, wrap that symbol's body in `std::panic::catch_unwind` and return its documented failure sentinel. Do this only with owner approval, and never on `soundgig_engine_render` (real-time path).

@@ -1917,6 +1917,107 @@ mod tests {
     use std::path::Path;
 
     #[test]
+    fn clean_display_name_strips_symbols_and_collapses_spaces() {
+        assert_eq!(clean_display_name("🎹  Grand   Piano"), "Grand Piano");
+        assert_eq!(clean_display_name("  Warm – Pad  "), "Warm – Pad");
+        // `ú` is outside the allowed set and is dropped; `é`/`ñ` are kept.
+        assert_eq!(clean_display_name("Café ñandú"), "Café ñand");
+        // Nothing renderable left: falls back to the trimmed raw input rather than "".
+        assert_eq!(clean_display_name(" 🎹🎹 "), "🎹🎹");
+        assert_eq!(clean_display_name(""), "");
+    }
+
+    #[test]
+    fn calibrated_bank_trims_are_sorted_unique_and_resolve_exactly() {
+        // `instrument_trim_gain` uses binary_search; an unsorted table silently misses entries.
+        for w in CALIBRATED_BANK_TRIMS.windows(2) {
+            assert!(
+                w[0].0 < w[1].0,
+                "table out of order at {} / {}",
+                w[0].0,
+                w[1].0
+            );
+        }
+        for &(id, gain) in CALIBRATED_BANK_TRIMS {
+            assert_eq!(instrument_trim_gain(id), gain, "{id}");
+            assert!(
+                gain > 0.0 && gain.is_finite(),
+                "{id} trim must be positive and finite"
+            );
+        }
+    }
+
+    #[test]
+    fn instrument_trim_gain_is_case_insensitive_and_has_safe_defaults() {
+        let (id, gain) = CALIBRATED_BANK_TRIMS[0];
+        assert_eq!(instrument_trim_gain(&id.to_uppercase()), gain);
+        assert_eq!(instrument_trim_gain(&format!("  {id}  ")), gain);
+        // Unknown ids fall back to the documented default and never produce 0/NaN.
+        assert_eq!(instrument_trim_gain("zz_unknown_thing"), 0.88);
+        assert_eq!(instrument_trim_gain(""), 0.88);
+        assert_eq!(instrument_trim_gain("juno_zz_pad"), 0.82);
+        assert_eq!(instrument_trim_gain("zz_string_section"), 0.62);
+    }
+
+    #[test]
+    fn strict_bank_resolution_never_guesses() {
+        let ids = [
+            "sf_acoustic_grand_piano",
+            "bank_mth_std1",
+            "abletunes_fm_piano",
+        ];
+        let r = |q: &str| resolve_bank_id_strict(q, ids.iter().copied());
+        assert_eq!(
+            r("sf_acoustic_grand_piano").as_deref(),
+            Some("sf_acoustic_grand_piano")
+        );
+        // Known prefixes are tried: sf_, bank_, abletunes_.
+        assert_eq!(
+            r("acoustic_grand_piano").as_deref(),
+            Some("sf_acoustic_grand_piano")
+        );
+        assert_eq!(r("mth_std1").as_deref(), Some("bank_mth_std1"));
+        assert_eq!(r("  FM_PIANO ").as_deref(), Some("abletunes_fm_piano"));
+        // Empty / unknown input is unmatched, not mapped to an arbitrary bank.
+        assert_eq!(r(""), None);
+        assert_eq!(r("   "), None);
+        assert_eq!(r("totally_unknown_instrument"), None);
+        assert_eq!(
+            resolve_bank_id("totally_unknown_instrument", ids.iter().copied()),
+            None
+        );
+        assert_eq!(resolve_bank_id_strict("anything", std::iter::empty()), None);
+    }
+
+    #[test]
+    fn checked_resolution_returns_typed_error_with_request() {
+        let ids = ["sf_acoustic_grand_piano"];
+        assert_eq!(
+            resolve_bank_id_checked("grand", ids.iter().copied()),
+            Err(BankResolutionError {
+                requested: "grand".into()
+            })
+        );
+        let err = resolve_bank_id_checked("nope", ids.iter().copied()).unwrap_err();
+        assert!(err.to_string().contains("'nope'"));
+        assert!(resolve_bank_id_checked("acoustic_grand_piano", ids.iter().copied()).is_ok());
+    }
+
+    #[test]
+    fn juno_quality_override_only_applies_when_replacement_is_present() {
+        let with = ["juno_tape_pad", "sf_roland_sc55_warm_pad"];
+        let without = ["juno_tape_pad"];
+        assert_eq!(
+            resolve_bank_id_strict("juno_tape_pad", with.iter().copied()).as_deref(),
+            Some("sf_roland_sc55_warm_pad")
+        );
+        assert_eq!(
+            resolve_bank_id_strict("juno_tape_pad", without.iter().copied()).as_deref(),
+            Some("juno_tape_pad")
+        );
+    }
+
+    #[test]
     fn zero_unmatched_pcm_programs_and_combi_layers() {
         let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let banks_dir = manifest_dir.join("../../assets/banks");
@@ -1948,7 +2049,7 @@ mod tests {
             "Embedded Triton DB must contain combis"
         );
 
-        // When the local 342-bank .sgig pack is present, enforce zero unmatched PCM programs & combis strictly.
+        // When the local 343-bank .sgig pack is present, enforce zero unmatched PCM programs & combis strictly.
         // On clean git clones / CI runners where binary .sgig packs are gitignored, still validate
         // strict resolution against representative canonical bank IDs + all DB/FX invariants below.
         let available: Vec<String> = if real_available.len() >= 340 {

@@ -19,7 +19,7 @@ In packaged Windows and Android builds, notes and `.sgig` samples are rendered b
 
 What it gives you:
 
-1. **Sounds that are there when you are.** 342 lossless `.sgig` banks and entitlement live locally in packaged builds, so the core rig is available without an online service.
+1. **Sounds that are there when you are.** 343 lossless `.sgig` banks and entitlement live locally in packaged builds, so the core rig is available without an online service.
 2. **A core made for steady playing.** The native engine is built around bounded, pre-allocated paths for synthesis, samples, effects, MIDI, and recording. Automated allocator audits are documented in [RT audit](docs/rt-audit.md).
 3. **One familiar rig on the machines you carry.** The same engine and bank format are used on Windows 10/11 (WASAPI) and Android 8+ ARM64 devices (Oboe AAudio), with native USB/OTG MIDI where supported.
 4. **The controls you reach for stay close.** Sounds, rigs, layers, master volume, recording, Panic, and note release live in one workstation instead of being scattered across separate tools.
@@ -32,7 +32,7 @@ What it gives you:
 The details below are there when you want them — you do not need to read the whole catalog to start playing.
 
 - ⚡ **Native Rust Audio in Packaged Builds** — Windows and Android native builds route note synthesis, instrument samples, and supported DSP through `soundgig-core`. Browser-only builds use the Web Audio fallback; native-mode UI and control logic still run in JavaScript.
-- 🎹 **342 Lossless 16-Bit `.sgig` Sample Banks** — Multi-velocity Concert Grand, Abletunes FM DX7 & Studio Upright pianos, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, 16 Drum Kits (RX7, TR-909, MTH), Genuine Saxophones, Choirs, Brass, Strings, EDM leads, and Studio SFX.
+- 🎹 **343 Lossless 16-Bit `.sgig` Sample Banks** — Multi-velocity Concert Grand, Abletunes FM DX7 & Studio Upright pianos, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, 16 Drum Kits (RX7, TR-909, MTH), Genuine Saxophones, Choirs, Brass, Strings, EDM leads, and Studio SFX.
 - 🔌 **Native USB/OTG MIDI Routing** — Hardware controllers use `midir` on Windows and `MidiInputManager -> JNI` on Android. The repository does not claim zero input latency; native telemetry also updates the on-screen keyboard.
 - 🎚️ **Tactile Stage Mixing & 4-Timbre Combis** — Real-time faders for Concert Grand, Warm Ambient Pad, Shimmer Strings, and Sub Bass with 8 Scene Snapshots per combi and per-layer FX bypass routing.
 - 🧘 **Native Continuous Tonic Drone Pad** — Dedicated ambient drone engine persisting smoothly across patch changes with live key & brightness tone control.
@@ -49,7 +49,7 @@ The details below are there when you want them — you do not need to read the w
 | **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
 | **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
 
-> **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 342 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
+> **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 343 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
 ---
 
@@ -59,7 +59,7 @@ SoundGig Studio brings the browser-style workstation workflow to a compact, perf
 
 |                                                     Screen                                                      | Description                                                                                                                                                      |
 | :-------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|     <img src="docs/screenshots/main-triton-sound-library.png" alt="MAIN Triton sound library" width="560">      | **MAIN — Triton Sound Library**<br>Browse 823 Triton programs, Quick Start categories, and 342 lossless instrument banks from a single patch search surface.     |
+|     <img src="docs/screenshots/main-triton-sound-library.png" alt="MAIN Triton sound library" width="560">      | **MAIN — Triton Sound Library**<br>Browse 823 Triton programs, Quick Start categories, and 343 lossless instrument banks from a single patch search surface.     |
 |       <img src="docs/screenshots/stage-4-timbre-combi.png" alt="STAGE 4-timbre Combi mixer" width="560">        | **STAGE — 4-Timbre Combi Mixer**<br>Stack and balance four live layers with independent tone, volume, panning, key ranges, and ambient send controls.            |
 |   <img src="docs/screenshots/dual-zone-split-console.png" alt="Dual-zone split keyboard console" width="560">   | **SPLIT — Dual-Zone Console**<br>Divide the 88-key keyboard into lower and upper zones with separate instruments, effects, octave offsets, and volumes.          |
 |             <img src="docs/screenshots/studio-fx-rack.png" alt="Studio master FX rack" width="560">             | **FX — Studio Rack**<br>Shape the full rig with insert effects, master compression, chorus, delay, reverb, tremolo, EQ, saturation, and safety limiting.         |
@@ -260,7 +260,7 @@ A major production-hardening release across the native Rust DSP core, Windows Ta
 
 ### 🎹 1. Dual-Core Native Rust Sound Engines
 
-- **Lossless `.sgig` Multi-Layer PCM Rompler**: 342 pre-decoded multi-velocity soundbanks (Acoustic Grand, Abletunes FM DX7 & Upright, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, EDM Festival/Melodic, Orchestral, Choirs, Saxes, Drums, SFX).
+- **Lossless `.sgig` Multi-Layer PCM Rompler**: 343 pre-decoded multi-velocity soundbanks (Acoustic Grand, Abletunes FM DX7 & Upright, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, EDM Festival/Melodic, Orchestral, Choirs, Saxes, Drums, SFX).
 - **Virtual Analog (VA) Subtractive Synth**: 3-oscillator + 5-voice SuperSaw unison detune, TPT State-Variable Filter (TVF), filter envelope, portamento glide, hard-sync leads, and expressive LFO modulation.
 
 ### 🎚️ 2. 4-Timbre Multi-Layer Combinations (Stage Combi) & Split Console
