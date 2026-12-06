@@ -82,7 +82,15 @@ jobs:
             failures.push(`Missing Studio coverage summary at ${studioPath}`);
           } else {
             const studioJson = JSON.parse(fs.readFileSync(studioPath, 'utf8'));
-            const studioLinePct = Number(studioJson?.total?.lines?.percent ?? 0);
+            const studioTotalLines = studioJson?.total?.lines;
+            const studioTotalCount = Number(studioTotalLines?.total ?? 0);
+            const studioTotalCovered = Number(studioTotalLines?.covered ?? 0);
+            const studioLinePct =
+              typeof studioTotalLines?.pct === 'number' && Number.isFinite(studioTotalLines.pct)
+                ? studioTotalLines.pct
+                : studioTotalCount > 0
+                  ? (studioTotalCovered / studioTotalCount) * 100
+                  : Number.NaN;
 
             const aggregate = (subdir, metric) => {
               let covered = 0;
@@ -103,12 +111,15 @@ jobs:
             const secBranches = aggregate('/src/security/', 'branches');
             const utilsLines = aggregate('/src/utils/', 'lines');
 
+            const studioLinePctText = Number.isFinite(studioLinePct) ? `${studioLinePct.toFixed(2)}%` : 'N/A';
             console.log(`Rust line coverage:            ${rustPct.toFixed(2)}% (baseline ${rustBaseline.toFixed(1)}%, guard >= ${(rustBaseline - maxDrop).toFixed(1)}%)`);
-            console.log(`Studio total line coverage:    ${studioLinePct.toFixed(2)}% (baseline ${studioLineBaseline.toFixed(1)}%, guard >= ${(studioLineBaseline - maxDrop).toFixed(1)}%)`);
+            console.log(`Studio total line coverage:    ${studioLinePctText} (${studioTotalCovered}/${studioTotalCount}; baseline ${studioLineBaseline.toFixed(1)}%, guard >= ${(studioLineBaseline - maxDrop).toFixed(1)}%)`);
             console.log(`Studio security branch cov:    ${secBranches.pct.toFixed(2)}% (${secBranches.covered}/${secBranches.total} across ${secBranches.files} files; baseline ${studioSecBranchBaseline.toFixed(1)}%, guard >= ${(studioSecBranchBaseline - maxDrop).toFixed(1)}%)`);
             console.log(`Studio utils line coverage:    ${utilsLines.pct.toFixed(2)}% (${utilsLines.covered}/${utilsLines.total} across ${utilsLines.files} files; baseline ${studioUtilsLineBaseline.toFixed(1)}%, guard >= ${(studioUtilsLineBaseline - maxDrop).toFixed(1)}%)`);
 
-            if (studioLinePct < studioLineBaseline - maxDrop) {
+            if (studioTotalCount === 0 || !Number.isFinite(studioLinePct)) {
+              failures.push('Studio total line coverage is missing or empty in coverage-summary.json');
+            } else if (studioLinePct < studioLineBaseline - maxDrop) {
               failures.push(`Studio total line coverage (${studioLinePct.toFixed(2)}%) dropped > ${maxDrop} pts below baseline (${studioLineBaseline.toFixed(1)}%)`);
             }
             if (secBranches.files === 0 || secBranches.total === 0) {

@@ -3,7 +3,7 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0)
+[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0)
 [![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
@@ -43,11 +43,11 @@ The details below are there when you want them — you do not need to read the w
 
 ## 🚀 Official Production Downloads (`v2.5.0`)
 
-| Package / Distribution | Target Platform | Architecture | Notes | Download |
-| :--- | :--- | :---: | :--- | :---: |
-| **Windows Portable Full Studio (`.7z`)** | Windows 10 / 11 | x64 | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click) | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11 | x64 | Standard Windows Start Menu / Desktop installer for `SoundGig Studio` | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
-| **Android Studio Release APK (`.apk`)** | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
+| Package / Distribution                    | Target Platform                                |    Architecture     | Notes                                                                                                  |                                     Download                                      |
+| :---------------------------------------- | :--------------------------------------------- | :-----------------: | :----------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------: |
+| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
+| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 342 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -57,16 +57,16 @@ The details below are there when you want them — you do not need to read the w
 
 SoundGig Studio brings the browser-style workstation workflow to a compact, performance-ready live interface.
 
-| Screen | Description |
-| :---: | :--- |
-| <img src="docs/screenshots/main-triton-sound-library.png" alt="MAIN Triton sound library" width="560"> | **MAIN — Triton Sound Library**<br>Browse 823 Triton programs, Quick Start categories, and 342 lossless instrument banks from a single patch search surface. |
-| <img src="docs/screenshots/stage-4-timbre-combi.png" alt="STAGE 4-timbre Combi mixer" width="560"> | **STAGE — 4-Timbre Combi Mixer**<br>Stack and balance four live layers with independent tone, volume, panning, key ranges, and ambient send controls. |
-| <img src="docs/screenshots/dual-zone-split-console.png" alt="Dual-zone split keyboard console" width="560"> | **SPLIT — Dual-Zone Console**<br>Divide the 88-key keyboard into lower and upper zones with separate instruments, effects, octave offsets, and volumes. |
-| <img src="docs/screenshots/studio-fx-rack.png" alt="Studio master FX rack" width="560"> | **FX — Studio Rack**<br>Shape the full rig with insert effects, master compression, chorus, delay, reverb, tremolo, EQ, saturation, and safety limiting. |
-| <img src="docs/screenshots/chord-harmony-looper.png" alt="Chord Harmony pads and clip looper" width="560"> | **CHORDS — Harmony Pads & Looper**<br>Trigger chord voicings from a 4×4 pad grid while building ideas with the four-track session clip looper. |
+|                                                     Screen                                                      | Description                                                                                                                                                      |
+| :-------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|     <img src="docs/screenshots/main-triton-sound-library.png" alt="MAIN Triton sound library" width="560">      | **MAIN — Triton Sound Library**<br>Browse 823 Triton programs, Quick Start categories, and 342 lossless instrument banks from a single patch search surface.     |
+|       <img src="docs/screenshots/stage-4-timbre-combi.png" alt="STAGE 4-timbre Combi mixer" width="560">        | **STAGE — 4-Timbre Combi Mixer**<br>Stack and balance four live layers with independent tone, volume, panning, key ranges, and ambient send controls.            |
+|   <img src="docs/screenshots/dual-zone-split-console.png" alt="Dual-zone split keyboard console" width="560">   | **SPLIT — Dual-Zone Console**<br>Divide the 88-key keyboard into lower and upper zones with separate instruments, effects, octave offsets, and volumes.          |
+|             <img src="docs/screenshots/studio-fx-rack.png" alt="Studio master FX rack" width="560">             | **FX — Studio Rack**<br>Shape the full rig with insert effects, master compression, chorus, delay, reverb, tremolo, EQ, saturation, and safety limiting.         |
+|   <img src="docs/screenshots/chord-harmony-looper.png" alt="Chord Harmony pads and clip looper" width="560">    | **CHORDS — Harmony Pads & Looper**<br>Trigger chord voicings from a 4×4 pad grid while building ideas with the four-track session clip looper.                   |
 | <img src="docs/screenshots/grooves-sfx-soundboard.png" alt="Groove player and live SFX soundboard" width="560"> | **GROOVES / DEMO — Live Rhythm Tools**<br>Play synchronized backing grooves, live drum kits, and categorized SFX cues without leaving the performance workspace. |
-| <img src="docs/screenshots/interactive-piano-tutor.png" alt="Interactive piano tutor" width="560"> | **DEMO — Interactive Piano Tutor**<br>Follow visual key rolls, wait/play modes, tempo controls, hand guidance, and accuracy feedback for built-in song clips. |
-| <img src="docs/screenshots/media-deck.png" alt="Media Deck backing track player" width="560"> | **PLAYER — Media Deck**<br>Load and play backing-track audio or video in a full-height deck with playlist management and live master routing. |
+|       <img src="docs/screenshots/interactive-piano-tutor.png" alt="Interactive piano tutor" width="560">        | **DEMO — Interactive Piano Tutor**<br>Follow visual key rolls, wait/play modes, tempo controls, hand guidance, and accuracy feedback for built-in song clips.    |
+|          <img src="docs/screenshots/media-deck.png" alt="Media Deck backing track player" width="560">          | **PLAYER — Media Deck**<br>Load and play backing-track audio or video in a full-height deck with playlist management and live master routing.                    |
 
 ---
 
@@ -80,19 +80,23 @@ Expand a version to see what changed.
 Feature, audio-quality, FX-workflow, and release-engineering release on top of `v2.4.2` (Build 16, `2026-12-06`, Android `versionCode = 20500`). The shared `3.4` master-gain contract, limiter/soft-clip stages, and real-time zero-allocation audio/MIDI callbacks remain untouched.
 
 ### 🎹 MIDI & Live Performance Controls
+
 - **MIDI Smart Auto-Learn & FX Controls:** Added guided Smart Auto-Learn hardware CC mapping (`midi-learn.js`), telemetry CC event/program-change forwarding across Android/Windows, and improved live FX controls (PR #34).
 - **Stage HUD & Triton LCD Polish:** Grouped `LAT`/`MEM` system status readouts, removed the duplicate `PRO` button, hid the fullscreen toggle on Android (PR #33), and prevented Triton LCD text overlap with workstation branding.
 
 ### 🎛️ Audio Engine & Per-Patch FX Workflow
+
 - **Saved FX Settings Workflow & Isolation:** Rewrote per-patch Saved FX Settings (`fx-patch-memory.js` v2) with `SAVE NEW`, in-place `UPDATE SAVED`, `RENAME`, Keep retention protection, confirmed deletion, strict patch-key isolation on switches, and `beginProgramFxUpdate()`/`endProgramFxUpdate()` across M1/EOS/User Bank/Combi/Custom Patch switches (PR #40).
 - **Live FX Mix Smoothing:** Added smooth parameter ramping with NaN guarding for live chorus, delay, reverb, and shimmer mix changes in `soundgig-core` (PR #32).
 - **FX Rack Touch & Memory Wiring:** Fixed FX rack touch interactions and per-patch memory synchronization (PR #36).
 
 ### 🔊 Patch, Bank & Crackle Fixes
+
 - **Phantom Of Tine (`A025`) & Abletunes Upright Studio (`A044`) Crackle Fix:** Added unconditional 24-sample raised-cosine onset de-clicking in `soundgig-packer` (`apply_onset_declick`) for samples with immediate non-zero starts, lowered `abletunes_upright` / `abletunes_upright_piano` trim (`0.98 → 0.78`) across Rust and JS for chord headroom, moderated Haas stereo widener on Upright (`width: 1.25`, `mix: 0.55`) and Stereo Chorus on `A025` (`mix: 0.24`), and updated `A025` fallback resolution to `sc55_phantom_ep` (PR #42).
 - **Catalog & Bank Quality Sweep:** Added `soundgig-packer --single`, removed leftover `SYNTH YOU FX` references from Grooves, and fixed silent/misrouted `triton_db.rs`, `triton-soundbanks.js`, and `multi-layer-engine.js` mappings (PR #40).
 
 ### 🧱 CI, Docs & Dependencies
+
 - **Static Analysis & Asset Integrity:** Added Biome linting (`npm run lint`), targeted `@ts-check` (`npm run typecheck`), single-source `assets/triton_programs.json`, Cargo `license-file` alignment, and nightly coverage guards (PR #31); added README Studio screenshot gallery (PR #35).
 - **Build & Workflow Hardening:** Gitignored and untracked auto-generated Tauri `gen/schemas` (PR #41), audited docs/skills/consistency guards, fixed `release-windows.yml` keystore secret condition, and removed the duplicate `SOUNDGIG_RELEASE_KEYSTORE_BASE64` env key (PR #43).
 - **Dependency Updates:** Upgraded Vite to `8.4.1` (PR #38), `rtrb` to `0.4.1` (PR #7), Rust minor/patch crates (PR #27), and GitHub Actions (`actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`).
@@ -100,7 +104,7 @@ Feature, audio-quality, FX-workflow, and release-engineering release on top of `
 </details>
 
 <details>
-<summary>v2.4.2</summary>
+<summary>🆕 v2.4.2</summary>
 
 Maintenance release on top of `v2.4.1` (Build 15, `2026-12-05`, Android `versionCode = 20402`).
 
@@ -109,32 +113,35 @@ Maintenance release on top of `v2.4.1` (Build 15, `2026-12-05`, Android `version
 </details>
 
 <details>
-<summary>v2.4.1</summary>
+<summary>🆕 v2.4.1</summary>
 
 Patch and combi sound-quality release on top of `v2.4.0`. The native Rust audio core, shared `2.2` master-gain contract, limiter/soft-clip stages, and real-time audio/MIDI callbacks remain untouched.
 
 - **Distinct R&B E.Piano (`A015`):** Routed to full 88-key `electric_piano_2` (`sf_electric_piano_2.sgig`) so it is unmistakably distinct from Studio Stage EP (`A020`, `sf_electric_piano_1.sgig`).
-- **Juno Patch Overhaul:** Converted `YEOS43` (*Pd:80s Poly Synth*), `YEOS44` (*Ld:90s Lead*), `YEOS46` (*Pd:80s Tape Pad*), and `AMB04` (*Juno Tape Pad*) to the native VA synth engine (zero repeating sample loops, smooth sustain across all 88 keys) and added priority full-range bank overrides for remaining `juno_*` IDs in `soundgig-host`.
+- **Juno Patch Overhaul:** Converted `YEOS43` (_Pd:80s Poly Synth_), `YEOS44` (_Ld:90s Lead_), `YEOS46` (_Pd:80s Tape Pad_), and `AMB04` (_Juno Tape Pad_) to the native VA synth engine (zero repeating sample loops, smooth sustain across all 88 keys) and added priority full-range bank overrides for remaining `juno_*` IDs in `soundgig-host`.
 - **Playable Combi 009 & 010:** Removed the full-keyboard `tr808_kit` drum layer from Combi 009 (`synthesizer_you_surf`, replaced with 80s Shimmer Tine EP) and replaced the `vox_yeah` vocal shout and choppy tremolo bass in Combi 010 (`synthesizer_you_pad`) with Lush Vocal Choir Pad and Warm Analog Strings Bed.
 - **New `Solo Violin` (`A052`) Program:** Exposed the existing 88-key `sf_violin.sgig` bank in `USER_A`.
 
 </details>
 
 <details>
-<summary>v2.4.0</summary>
+<summary>🆕 v2.4.0</summary>
 
 Major live-stage UX, visual design, FX history, and maintainability release on top of `v2.3.4`. The native Rust audio core, shared `2.2` master-gain contract, limiter/soft-clip stages, and real-time audio/MIDI callbacks remain untouched.
 
 ### 🎛️ Stage HUD, Workflow & FX History
+
 - **Per-patch FX version history** — bounded per-patch FX history with automatic v1 snapshot migration, live preview/restore, **Keep** retention protection, and confirmed permanent deletion (PR #22).
 - **Stage HUD workflow upgrade** — always-visible active-rig chip (`#hud-active-rig-chip`), sticky `PANIC` control with mobile-tab fallback, named active tools readout on `TOOLS`, and a top-anchored `visualViewport`-aware Patch Search Sheet (`#triton-search-sheet`) with 1-tap category chips (PR #23).
 
 ### 🎨 Visual Design Polish & Ergonomics
+
 - **Dark Studio & Sunlight Light design tokens** — semantic contrast tokens (`theme.css` / `light-app.css`), crisp `:focus-visible` outlines, and unified stroke SVG icon library (`studio/src/utils/icons.js`) replacing OS emojis across all HUD/workspace tabs, modals, and Combi Bank cards (PR #24, PR #25).
 - **Workspace upgrades** — tactile MPC/Push Chords pads, live 88-key Dual-Zone Split visual diagram, Stage Mixer recessed fader wells with LED channel bars, compact backlit FX Rack, full-height OLED Media Deck, **12 synchronized Groove Loops**, and an ergonomic **4×4 MPC finger-drumming Drum Kits pad grid** (PR #24).
 - **Android tablet ergonomics & Kaoss X/Y isolation** — fixed Kaoss X/Y Pad touch bleed-through onto scrolled keys behind the bay, removed redundant mini Pitch/Mod-Air strip in favor of the toggleable `WHEELS` panel, and hid the Velocity Curve strip on Android touchscreens (PR #25).
 
 ### 🧱 Maintainability, Licensing & Release Engineering
+
 - **Modular frontend boundaries** — extracted `hud-preset-catalog.js` and `multilayer-helpers.js`, split `workstation.css` into 8 ordered responsibility partials with byte-for-byte cascade parity, added characterization tests (`b5-maintainability-char.test.js`), and documented module ownership and cross-host `2.2` gain-cap parity in `docs/ui-module-boundaries.md` (PR #25).
 - **Repository licensing & notices** — added root `LICENSE` (source-available, all rights reserved) and `NOTICE.md` (audio asset separation & trademark disclaimer).
 - Android version code is `20400`; app build is 13.
@@ -147,11 +154,13 @@ Major live-stage UX, visual design, FX history, and maintainability release on t
 Workflow and FX memory update on top of `v2.3.3`. No gain, limiter, signing, or shipped-asset changes.
 
 ### 🎹 Playability & FX Workflow
+
 - **Demo ghost-key fix** — stale visual playback timers are cancelled when demo songs switch (PR #18).
 - **Deterministic FX switching** — preset and program switches invalidate stale async requests and clear FX state predictably (PR #19).
 - **Per-patch FX memory** — each sound has stable FX identity, FX ON/OFF, RESET, SAVE PATCH FX, and RECALL (PR #20).
 
 ### 🚀 Release Engineering
+
 - CI and Android workflows now run on stacked pull requests, so follow-on PRs get the same gates as PRs targeting `main` (PR #20).
 - Android version code is `20304`; app build is 12.
 
@@ -163,15 +172,18 @@ Workflow and FX memory update on top of `v2.3.3`. No gain, limiter, signing, or 
 Maintenance, output-level, and release-engineering update on top of `v2.3.2`. No new instruments, FX, or licensing changes.
 
 ### 🎚️ Unified Master Output
+
 - **One 2.2x ceiling everywhere** — Web Audio, Tauri/WASAPI, Android/Oboe, and the Windows UI now share the same master-gain contract. At 80% the master slider maps to ~1.84x; at 100% it maps to 2.2x before the limiter/soft-clip stages.
 - **Fuller sound at normal slider settings** — Patches remain more audible through real speakers and Bluetooth outputs while downstream protection is unchanged.
 
 ### 🤖 Android & UI Fixes
+
 - **Hidden Android shortcut help button** — The `?` shortcut button is hidden on Android while the internal shortcut handler remains intact.
 - **Triton LCD overlap fix** — Prevents brand/workstation text from overlapping the Triton LCD (PR #15).
 - **Media deck output boost** — Media-player output now uses a clamped Web Audio gain stage with limiter protection, default 175% / max 200% (PR #17).
 
 ### 🚀 Release Engineering
+
 - Automated GitHub Release publishing for `v*` tags and added `scripts/bump-version.ps1`.
 - Fixed an invalid release workflow `if:` expression that used `secrets` (PR #16).
 - Includes the audio-path/accessibility/evidence alignment and cargo-audit policy fix from earlier PRs.
@@ -187,9 +199,11 @@ Maintenance, output-level, and release-engineering update on top of `v2.3.2`. No
 Maintenance/bugfix release on top of `v2.3.1`. No new instruments, FX, or licensing changes.
 
 ### 🎹 Playability & Demos
+
 - **Demo/arpeggiator isolation** — Starting a demo now disables/stops the arpeggiator and demo stop/panic clears arp state, preventing runaway virtual-keyboard note animation when demos play.
 
 ### 🔊 Output Level
+
 - **Higher usable master output** — Increased Web Audio master bus headroom and adjusted the perceptual master-volume taper so patches are fuller and more audible through real output speakers at normal slider settings, while keeping downstream limiter/soft-clip protection.
 
 </details>
@@ -200,14 +214,17 @@ Maintenance/bugfix release on top of `v2.3.1`. No new instruments, FX, or licens
 Maintenance/bugfix release on top of `v2.3.0`. No new instruments, FX, or licensing changes.
 
 ### 🎹 Playability & Timing
+
 - **Arpeggiator keeps held notes** — Starting or restarting the arpeggiator no longer clears the keys you are holding; releasing the keys still stops it cleanly.
 - **Monotonic native audio clock** — Arpeggio scheduling and native note-on/off timings now use `audioCore.now()` (`performance.now()` in native mode) instead of `AudioContext.currentTime`, avoiding backwards clock jumps, missed steps, or silence when Web Audio is suspended. Covered by a new Vitest regression test.
 
 ### 📦 Android Build & Release CI
+
 - **Reliable `.sgig` bank sync** — Android builds now copy all current `.sgig` banks with `robocopy` instead of relying on a hard-coded 342-file count, so new or updated banks always reach the APK.
 - **Release workflow SDK setup** — Android SDK/NDK packages are passed to `setup-android@v3` as a single-line string, fixing multi-line YAML input handling in the release workflow.
 
 ### 🧩 Developer Contracts
+
 - Added a versioned Protocol Buffers schema at [`proto/soundgig/v1/soundgig.proto`](proto/soundgig/v1/soundgig.proto) describing entitlement, engine snapshots, MIDI events, and telemetry as a language-neutral interchange contract. It is schema-only; no runtime dependency or app behavior change.
 
 </details>
@@ -218,17 +235,20 @@ Maintenance/bugfix release on top of `v2.3.0`. No new instruments, FX, or licens
 A major production-hardening release across the native Rust DSP core, Windows Tauri host, Android Oboe runtime, and Studio UI:
 
 ### ⚡ Real-Time Audio, MIDI & Engine Reliability
+
 - **Proven Zero-Allocation Audio & MIDI Path** — Verified zero heap allocations or drops on the real-time audio and MIDI hotplug threads ([docs/rt-audit.md](docs/rt-audit.md)), with a shared bounded frame ceiling (`MAX_SUPPORTED_FRAMES`) and audited C-ABI FFI boundary ([docs/ffi-invariants.md](docs/ffi-invariants.md)).
 - **Complete Hardware MIDI State Machine** — Proper Running Status handling across interleaved real-time messages, Program Change, Polyphonic Aftertouch, and Channel Pressure routing without fallback port misrouting.
 - **Deterministic WAV Recorder & Device Switching** — Switching WASAPI output devices while recording preserves patch, FX, and active recording state deterministically via a lock-free reattach handshake.
 - **Strict Bank Resolution & Unified Sample-Rate Policy** — Consistent 44.1 / 48 kHz import & playback policy and strict `.sgig` bank resolution across all 342 lossless soundbanks and 823 Triton programs / 64 combis.
 
 ### 🖥️ Performance, Accessibility & Workstation Polish
+
 - **Event-Driven HUD & Keyed Updates** — Replaced full-DOM HUD re-renders and high-frequency polling with cached DOM references and keyed updates ([docs/perf-baseline.md](docs/perf-baseline.md)).
 - **Tactile MPC Drum Pad Grid** — Color-coded 4-column tablet-friendly drum pad layout (Kick, Snare/Clap, Hats, Toms, Cymbals, Percussion) across all 16 drum kits (`RX7 1987`, `ROOM 88`, `ROOM 55`, `TR-909`, `MTH` & `STUDIO`) with instant multi-touch trigger feedback and full vintage low-rate sample support.
 - **Keyboard Navigation, ARIA & Shortcuts Modal** — Full roving `tabindex` keyboard playability, `Escape` release/dismiss, screen-reader live announcements ([docs/accessibility-audit.md](docs/accessibility-audit.md)), and the new `?` Keyboard Shortcuts reference modal.
 
 ### 🔒 Security, Reproducible Builds & Engineering Docs
+
 - **Hardened WebView Sandbox** — Strict CSP, `withGlobalTauri: false`, explicit native command allow-lists on Windows and Android, per-file media grant revocation, and static XSS guards.
 - **Reproducible `--locked` Builds & Guarded Test Coverage** — Tracked `Cargo.lock`, exact local/CI gate parity (`cargo fmt`, `clippy -D warnings`, Rust + Vitest + Android Gradle lint/unit suites, golden audio and seeded property/fuzz tests), and architecture/runbook docs ([docs/architecture.md](docs/architecture.md), [docs/runbook.md](docs/runbook.md)).
 
@@ -239,23 +259,28 @@ A major production-hardening release across the native Rust DSP core, Windows Ta
 ## 🌟 Master Feature Catalog
 
 ### 🎹 1. Dual-Core Native Rust Sound Engines
+
 - **Lossless `.sgig` Multi-Layer PCM Rompler**: 342 pre-decoded multi-velocity soundbanks (Acoustic Grand, Abletunes FM DX7 & Upright, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, EDM Festival/Melodic, Orchestral, Choirs, Saxes, Drums, SFX).
 - **Virtual Analog (VA) Subtractive Synth**: 3-oscillator + 5-voice SuperSaw unison detune, TPT State-Variable Filter (TVF), filter envelope, portamento glide, hard-sync leads, and expressive LFO modulation.
 
 ### 🎚️ 2. 4-Timbre Multi-Layer Combinations (Stage Combi) & Split Console
+
 - **Up to 4 Simultaneous Stacked Layers** (up to 8 layers in native engine) with independent volume, pan, octave transposition, velocity range, key range, mute, solo, sustain toggle, and per-layer FX bypass.
 - **64 Signature Combi Presets** plus custom user stack saving, setlists, and 8 Scene Snapshots per combi.
 - **Dual-Zone Split Keyboard Console**: Split Lower/Upper zones at any key with independent instruments, octaves, and levels.
 
 ### 🎛️ 3. Master Studio FX Rack
+
 - Tube Drive, Tape Saturation, Vinyl Lo-Fi Wobble, Heil Formant Talkbox, 4-Stage Stereo Phaser, Leslie 122 Rotary Speaker (Chorale/Fast), Stereo Auto-Pan, Optical Tremolo, Mid/Side Stereo Widener, 3-Band Master EQ, Studio Glue Compressor, Dimension-D Stereo Chorus, Analog Ping-Pong Delay, 8-Comb Concert Hall Freeverb, +1-Octave Worship Shimmer Reverb, and transparent Soft-Clipper Safety Limiter.
 - **Master Kaoss X/Y Expression Pad**: Real-time lowpass filter sweep and space send control.
 
 ### 🥁 4. Sample Grooves, Drum Kits & Live SFX Soundboard
-- **6 Synchronized 4-Bar Backing Grooves**: *Synthesizer You (80s Surf & Synth-Pop)*, *90s House Anthem*, *Neo-Soul & Lo-Fi Chillhop*, *Cinematic Worship Ballad*, *70s Funk & Disco*, and *Modern Trap & 808* with live BPM and 16-step LED sync.
+
+- **6 Synchronized 4-Bar Backing Grooves**: _Synthesizer You (80s Surf & Synth-Pop)_, _90s House Anthem_, _Neo-Soul & Lo-Fi Chillhop_, _Cinematic Worship Ballad_, _70s Funk & Disco_, and _Modern Trap & 808_ with live BPM and 16-step LED sync.
 - **9 Live Soundboard Categories**: Genuine Sax, Synth You FX, Concert Crowd, Human Vox, Nature Sounds, Percussions, 16 Drum Kits (`RX7 1987`, `TR-909`, `MTH Std/Power/Jazz/Brush/Orch/Elec`), DJ & Cinematic, and Weird Sci-Fi.
 
 ### 💾 5. Stage Performance Suite
+
 - **32 Stage Rig Snapshots**: 4 Banks (A–D) × 8 Slots (1–8) with `F1`–`F8` recall and `.mkgig` JSON import/export.
 - **12-Pad Chord Harmony Matrix & Clip Looper**: 11 chord banks (Basic, Ambient Ballad, Neo-Soul, Gospel, 90s R&B, Jazz Fusion, Pop, City Pop, Lo-Fi, Bossa, Synthwave) + Scale Lock & Velocity Curves.
 - **Demo Station & Interactive Piano Tutor**: 20 built-in interactive song clips with visual key roll.
@@ -269,38 +294,42 @@ A major production-hardening release across the native Rust DSP core, Windows Ta
 Press `?` (`Shift+/`) or click the `?` button in the top HUD at any time to open the in-app **Keyboard Shortcuts** reference dialog.
 
 ### Piano QWERTY Play
-| Shortcut | Action |
-| :--- | :--- |
-| `Melody: Q–P / Z–/ / [ ]` | Play white keys |
-| `Melody: 2 3 5 6 7 9 0 = / S D G H J L ;` | Play black keys |
-| `DAW: A–' / Z–/` | Play white keys |
-| `DAW: W E T Y U O P [ ]` | Play black keys |
-| `Space` | Hold Damper / Sustain pedal (when no button is focused) |
-| `- / Shift+=` | Shift QWERTY octave down / up |
-| `` ` (Backquote) `` | Cycle Smart Chord voicing (Off, 7th, 9th, Dim) |
-| `\ (Backslash)` | Toggle QWERTY layout (Melody / DAW) |
+
+| Shortcut                                  | Action                                                  |
+| :---------------------------------------- | :------------------------------------------------------ |
+| `Melody: Q–P / Z–/ / [ ]`                 | Play white keys                                         |
+| `Melody: 2 3 5 6 7 9 0 = / S D G H J L ;` | Play black keys                                         |
+| `DAW: A–' / Z–/`                          | Play white keys                                         |
+| `DAW: W E T Y U O P [ ]`                  | Play black keys                                         |
+| `Space`                                   | Hold Damper / Sustain pedal (when no button is focused) |
+| `- / Shift+=`                             | Shift QWERTY octave down / up                           |
+| `` ` (Backquote) ``                       | Cycle Smart Chord voicing (Off, 7th, 9th, Dim)          |
+| `\ (Backslash)`                           | Toggle QWERTY layout (Melody / DAW)                     |
 
 ### Virtual Keyboard Navigation
-| Shortcut | Action |
-| :--- | :--- |
+
+| Shortcut                 | Action                                    |
+| :----------------------- | :---------------------------------------- |
 | `ArrowLeft / ArrowRight` | Move keyboard focus to adjacent piano key |
-| `Home / End` | Jump to first / last visible piano key |
-| `Enter / Space` | Play focused piano key |
-| `Escape` | Release all held keyboard notes (Panic) |
+| `Home / End`             | Jump to first / last visible piano key    |
+| `Enter / Space`          | Play focused piano key                    |
+| `Escape`                 | Release all held keyboard notes (Panic)   |
 
 ### Stage Rig Snapshots
-| Shortcut | Action |
-| :--- | :--- |
-| `F1–F8` | Recall Rig Slot 1–8 in active bank |
+
+| Shortcut      | Action                                   |
+| :------------ | :--------------------------------------- |
+| `F1–F8`       | Recall Rig Slot 1–8 in active bank       |
 | `Shift+F1–F8` | Store current sound & FX to Rig Slot 1–8 |
-| `F9–F12` | Switch Rig Banks A–D |
+| `F9–F12`      | Switch Rig Banks A–D                     |
 
 ### Workspace & Help
-| Shortcut | Action |
-| :--- | :--- |
-| `Ctrl+F4 / F4` | Toggle Piano Keys visibility |
-| `? (Shift+/)` | Open Keyboard Shortcuts dialog |
-| `Escape` | Close open dialog / popover or release held notes |
+
+| Shortcut       | Action                                            |
+| :------------- | :------------------------------------------------ |
+| `Ctrl+F4 / F4` | Toggle Piano Keys visibility                      |
+| `? (Shift+/)`  | Open Keyboard Shortcuts dialog                    |
+| `Escape`       | Close open dialog / popover or release held notes |
 
 ---
 
@@ -344,15 +373,17 @@ summarized in the [audio-path matrix](docs/audio-path-matrix.md).
 ## 📱 Android Tablet & Xiaomi HyperOS Tip
 
 Xiaomi tablets (MIUI / HyperOS) enable a 3-finger screenshot gesture by default that can interrupt 3+ note chords. To play full chords uninterrupted:
+
 1. Open **Settings** → **Additional settings** → **Gesture shortcuts**.
 2. Disable **Take a screenshot (Slide 3 fingers down)** and **Partial screenshot (Press and hold 3 fingers)**.
-3. *(Optional)* Add **SoundGig Studio** to **Game Turbo** and disable 3-finger gestures automatically during gigs.
+3. _(Optional)_ Add **SoundGig Studio** to **Game Turbo** and disable 3-finger gestures automatically during gigs.
 
 ---
 
 ## 💻 Building from Source
 
 ### Prerequisites
+
 - **Rust Toolchain**: `1.80+` with `x86_64-pc-windows-msvc` (Windows) and `aarch64-linux-android` (Android)
 - **Node.js**: `v20+` / `v22+`
 - **Tauri CLI v2**: `cargo install tauri-cli` (for Windows NSIS installer builds)

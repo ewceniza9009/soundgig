@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { APP_VERSION } from "../src/version.js";
@@ -42,7 +44,7 @@ function stripCodeBlocksAndInlineCode(markdown) {
 function extractMarkdownLinks(markdown) {
   const cleaned = stripCodeBlocksAndInlineCode(markdown);
   const links = [];
-  const rx = /!?\[[^\]]*\]\(([^)]+)\)/g;
+  const rx = /!?\[[^\]]*\]\((<[^>]+>|[^)]+)\)/g;
   let match;
   while ((match = rx.exec(cleaned)) !== null) {
     let rawTarget = match[1].trim();
@@ -346,6 +348,100 @@ describe("M-4 & M-5: Required Documentation Presence, Link Integrity, and Hygien
       const text = fs.readFileSync(path.join(REPO_ROOT, rel), "utf8");
       expect(text, `${rel} must document npm run lint (Biome)`).toContain("npm run lint");
       expect(text, `${rel} must document npm run typecheck (tsc)`).toContain("npm run typecheck");
+    }
+  });
+
+  it("parses Istanbul coverage-summary.json total.lines.pct in the nightly T-1 guard script", () => {
+    const nightlyYml = fs.readFileSync(
+      path.join(REPO_ROOT, ".github", "workflows", "nightly.yml"),
+      "utf8",
+    );
+    expect(nightlyYml).not.toMatch(/total\?\.lines\?\.percent/);
+
+    const scriptMatch = nightlyYml.match(
+      /node\s+-\s+<<'EOF'\r?\n([\s\S]*?)\r?\n[ \t]*EOF/,
+    );
+    expect(scriptMatch, "nightly.yml must embed the T-1 guard Node script").toBeTruthy();
+    const guardScript = scriptMatch[1];
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "soundgig-t1-guard-"));
+    const studioCoverageDir = path.join(tmpDir, "studio", "coverage");
+    fs.mkdirSync(studioCoverageDir, { recursive: true });
+
+    const env = {
+      ...process.env,
+      RUST_LINE_BASELINE_PCT: "70.0",
+      STUDIO_LINE_BASELINE_PCT: "12.5",
+      STUDIO_SECURITY_BRANCH_BASELINE_PCT: "48.0",
+      STUDIO_UTILS_LINE_BASELINE_PCT: "60.0",
+      MAX_DROP_POINTS: "5.0",
+    };
+
+    const writeFixtures = (totalLines) => {
+      fs.writeFileSync(
+        path.join(tmpDir, "coverage-rust.json"),
+        JSON.stringify({ data: [{ totals: { lines: { percent: 72.88 } } }] }),
+      );
+      fs.writeFileSync(
+        path.join(studioCoverageDir, "coverage-summary.json"),
+        JSON.stringify({
+          total: { lines: totalLines },
+          "/repo/studio/src/security/license-manager.js": {
+            branches: { total: 181, covered: 88, skipped: 0, pct: 48.62 },
+          },
+          "/repo/studio/src/utils/logger.js": {
+            lines: { total: 194, covered: 127, skipped: 0, pct: 65.46 },
+          },
+        }),
+      );
+    };
+
+    try {
+      writeFixtures({ total: 10000, covered: 1296, skipped: 0, pct: 12.96 });
+      const passOut = execFileSync(process.execPath, ["-e", guardScript], {
+        cwd: tmpDir,
+        encoding: "utf8",
+        env,
+      });
+      expect(passOut).toContain("Studio total line coverage:    12.96%");
+      expect(passOut).toContain("T-1 Coverage Drop Guard PASSED.");
+
+      writeFixtures({ total: 10000, covered: 500, skipped: 0, pct: 5.0 });
+      let dropErr;
+      try {
+        execFileSync(process.execPath, ["-e", guardScript], {
+          cwd: tmpDir,
+          encoding: "utf8",
+          env,
+          stdio: "pipe",
+        });
+      } catch (err) {
+        dropErr = err;
+      }
+      expect(dropErr, "guard should fail when Studio total line coverage drops > 5 pts").toBeTruthy();
+      expect(dropErr.status).not.toBe(0);
+      expect(String(dropErr.stderr)).toContain("T-1 COVERAGE GUARD FAILED");
+      expect(String(dropErr.stderr)).toContain("Studio total line coverage (5.00%)");
+
+      writeFixtures({ total: 0, covered: 0, skipped: 0, pct: "Unknown" });
+      let missingErr;
+      try {
+        execFileSync(process.execPath, ["-e", guardScript], {
+          cwd: tmpDir,
+          encoding: "utf8",
+          env,
+          stdio: "pipe",
+        });
+      } catch (err) {
+        missingErr = err;
+      }
+      expect(missingErr, "guard should fail when Studio total line coverage is empty").toBeTruthy();
+      expect(missingErr.status).not.toBe(0);
+      expect(String(missingErr.stderr)).toContain(
+        "Studio total line coverage is missing or empty in coverage-summary.json",
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });
