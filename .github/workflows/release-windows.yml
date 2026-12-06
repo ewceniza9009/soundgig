@@ -25,7 +25,6 @@ jobs:
       SOUNDGIG_KEYSTORE_PASSWORD: ${{ secrets.SOUNDGIG_KEYSTORE_PASSWORD }}
       SOUNDGIG_KEY_ALIAS: ${{ secrets.SOUNDGIG_KEY_ALIAS }}
       SOUNDGIG_KEY_PASSWORD: ${{ secrets.SOUNDGIG_KEY_PASSWORD }}
-      SOUNDGIG_RELEASE_KEYSTORE_BASE64: ${{ secrets.SOUNDGIG_RELEASE_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v7
 
