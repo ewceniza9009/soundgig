@@ -42,6 +42,26 @@ struct DecodedAudio {
     frames: u32,
 }
 
+fn apply_onset_declick(samples: &mut [f32], ch: usize) {
+    if ch == 0 || samples.len() < ch {
+        return;
+    }
+    if samples[..ch].iter().all(|s| s.abs() <= 0.001) {
+        return;
+    }
+    let remain_frames = samples.len() / ch;
+    let fade_len = 24usize.min(remain_frames);
+    if fade_len == 0 {
+        return;
+    }
+    for i in 0..fade_len {
+        let factor = 0.5 * (1.0 - (i as f32 / fade_len as f32 * std::f32::consts::PI).cos());
+        for c in 0..ch {
+            samples[i * ch + c] *= factor;
+        }
+    }
+}
+
 fn decode_bytes(bytes: Vec<u8>, ext: &str) -> Result<DecodedAudio, String> {
     let mss = MediaSourceStream::new(Box::new(Cursor::new(bytes)), Default::default());
     let mut hint = Hint::new();
@@ -183,17 +203,10 @@ fn decode_bytes(bytes: Vec<u8>, ext: &str) -> Result<DecodedAudio, String> {
         let trim_start = first_active.saturating_sub(16);
         if trim_start > 0 && trim_start < total_frames_before {
             all_samples.drain(0..trim_start * ch);
-            let remain_frames = all_samples.len() / ch;
-            let fade_len = 16usize.min(remain_frames);
-            for i in 0..fade_len {
-                let factor =
-                    0.5 * (1.0 - (i as f32 / fade_len as f32 * std::f32::consts::PI).cos());
-                for c in 0..ch {
-                    all_samples[i * ch + c] *= factor;
-                }
-            }
         }
     }
+    // Always smooth non-zero sample starts (even when first_active == 0) to prevent onset step clicks.
+    apply_onset_declick(&mut all_samples, ch);
 
     // Peak normalization (studio native-pcm-engine parity)
     let mut peak = 0.0_f32;
@@ -1542,4 +1555,22 @@ fn main() {
         ok_count.load(std::sync::atomic::Ordering::Relaxed),
         err_count.load(std::sync::atomic::Ordering::Relaxed)
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::apply_onset_declick;
+
+    #[test]
+    fn onset_declick_ramps_immediate_non_zero_start_without_altering_tail() {
+        let ch = 2usize;
+        let frames = 40usize;
+        let mut buf = vec![0.25_f32; frames * ch];
+        apply_onset_declick(&mut buf, ch);
+        assert_eq!(buf[0], 0.0);
+        assert_eq!(buf[1], 0.0);
+        assert!(buf[12 * ch] > 0.05 && buf[12 * ch] < 0.25);
+        assert!((buf[24 * ch] - 0.25).abs() < 1e-6);
+        assert!((buf[24 * ch + 1] - 0.25).abs() < 1e-6);
+    }
 }

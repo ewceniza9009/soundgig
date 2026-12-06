@@ -1427,9 +1427,16 @@ export class TritonWorkstationUI {
       cat.includes("choir")
     ) {
       fx.stereoWidener?.setBypass(false);
-      fx.stereoWidener?.setWidth(1.6);
-      fx.stereoWidener?.setHaasDelay(20);
-      fx.stereoWidener?.setMix(0.80);
+      if (prog.instId === "abletunes_upright" || name.includes("upright")) {
+        // Upright samples already carry strong L/R stereo spread; moderate width keeps chords out of soft_limit.
+        fx.stereoWidener?.setWidth(1.25);
+        fx.stereoWidener?.setHaasDelay(16);
+        fx.stereoWidener?.setMix(0.55);
+      } else {
+        fx.stereoWidener?.setWidth(1.6);
+        fx.stereoWidener?.setHaasDelay(20);
+        fx.stereoWidener?.setMix(0.80);
+      }
     }
 
     // 4. OVERDRIVE & TUBE SATURATION
@@ -1465,9 +1472,16 @@ export class TritonWorkstationUI {
     }
     if (has("chorus") || has("ensemble")) {
       fx.chorus?.setBypass(false);
-      fx.chorus?.setRate(0.85);
-      fx.chorus?.setDepth(0.75);
-      fx.chorus?.setMix(0.40);
+      if (prog.id === "A025" || prog.instId === "sc55_phantom_ep") {
+        // sc55_phantom_ep already carries wide baked-in stereo modulation; keep chorus subtle.
+        fx.chorus?.setRate(0.75);
+        fx.chorus?.setDepth(0.45);
+        fx.chorus?.setMix(0.24);
+      } else {
+        fx.chorus?.setRate(0.85);
+        fx.chorus?.setDepth(0.75);
+        fx.chorus?.setMix(0.40);
+      }
     }
     if (has("rotary")) {
       fx.rotary?.setBypass(false);
