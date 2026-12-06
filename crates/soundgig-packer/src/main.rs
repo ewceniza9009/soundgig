@@ -1142,6 +1142,25 @@ const BLOOM_EDM_MANIFEST: &[(&str, &str, &str, u8)] = &[
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(|s| s.as_str()) == Some("--single") {
+        if args.len() < 7 {
+            eprintln!("Usage: soundgig-packer --single <input_audio> <out_banks_dir> <bank_id> <display_name> <category> [root_midi]");
+            std::process::exit(1);
+        }
+        let file = PathBuf::from(&args[2]);
+        let out_dir = PathBuf::from(&args[3]);
+        let id = &args[4];
+        let name = &args[5];
+        let category = &args[6];
+        let root_midi: u8 = args.get(7).and_then(|s| s.parse().ok()).unwrap_or(60);
+        fs::create_dir_all(&out_dir).expect("create output dir");
+        if let Err(e) = pack_single_file_bank(&file, id, name, category, root_midi, &out_dir) {
+            eprintln!("ERROR packing {id}: {e}");
+            std::process::exit(1);
+        }
+        println!("Packed single bank {id}.sgig from {}", file.display());
+        return;
+    }
     if args.len() < 3 {
         eprintln!("Usage: soundgig-packer <X:\\midikey\\public> <out_banks_dir>");
         std::process::exit(1);

@@ -29,6 +29,58 @@ function formatKnobValue(v, unit) {
   return `${v.toFixed(1)}${unit}`;
 }
 
+const FX_DISPLAY_NAMES = {
+  pianoAcoustics: "Piano Acoustics",
+  compressor: "Compressor",
+  autoWah: "Auto-Wah",
+  talkbox: "Talkbox",
+  tube: "Tube Drive",
+  bitcrusher: "Bitcrusher",
+  vinylLoFi: "Vinyl Lo-Fi",
+  stereoWidener: "Stereo Widener",
+  autopan: "Auto-Pan",
+  phaser: "Phaser",
+  flanger: "Flanger",
+  chorus: "Chorus",
+  rotary: "Rotary",
+  tremolo: "Tremolo",
+  slapback: "Slapback",
+  dubEcho: "Dub Echo",
+  delay: "Delay",
+  springReverb: "Spring Reverb",
+  shimmerReverb: "Shimmer",
+  gatedReverb: "Gated Reverb",
+  reverb: "Reverb",
+  tapeSat: "Tape Sat",
+  masterEq: "EQ",
+};
+
+function summarizeFxSnapshot(snapshot) {
+  const effects = snapshot?.effects || {};
+  const parts = [];
+  for (const [key, effect] of Object.entries(effects)) {
+    if (!effect?.enabled) continue;
+    const name = FX_DISPLAY_NAMES[key] || key;
+    if (key === "masterEq") {
+      const low = Number(effect.params?.lowDb ?? 0);
+      const mid = Number(effect.params?.midDb ?? 0);
+      const high = Number(effect.params?.highDb ?? 0);
+      if (Math.abs(low) >= 0.1 || Math.abs(mid) >= 0.1 || Math.abs(high) >= 0.1) {
+        const fmt = (v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`;
+        parts.push(`EQ ${fmt(low)}/${fmt(mid)}/${fmt(high)}dB`);
+      }
+      continue;
+    }
+    const mix = effect.params?.mix;
+    if (typeof mix === "number" && Number.isFinite(mix)) {
+      parts.push(`${name} ${Math.round(Math.max(0, Math.min(1, mix)) * 100)}%`);
+    } else {
+      parts.push(name);
+    }
+  }
+  return parts.length > 0 ? parts.join(" · ") : "Clean / All FX Bypassed";
+}
+
 export class FxRackUI {
   constructor(containerId) {
     this.container = document.getElementById(containerId);
@@ -55,7 +107,7 @@ export class FxRackUI {
   }
 
   _currentFxPatchState() {
-    const isCombi = !!multiLayerEngine.isCombiMode;
+    const isCombi = !!(multiLayerEngine.isCombiMode && multiLayerEngine.activeCombi?.id);
     const isVa = !!multiLayerEngine.isTritonVaMode;
     const triton = getComponent("tritonConsole");
     // Only use Triton program identity when NOT in Combi or VA mode — otherwise
@@ -103,7 +155,14 @@ export class FxRackUI {
   _syncFxPatchMemory() {
     const controller = this._ensureFxPatchMemory();
     const chip = this.container?.querySelector("#fx-patch-chip");
-    if (chip && controller) chip.textContent = controller.chipText;
+    const activeEntry = controller?.activeEntry || null;
+    if (chip && controller) {
+      chip.textContent = controller.chipText;
+      chip.classList.toggle("modified", Boolean(controller.dirty && activeEntry));
+      chip.title = activeEntry
+        ? `Active saved setting for ${controller.label}: ${activeEntry.label}`
+        : `FX status for ${controller.label}`;
+    }
 
     const powerBtn = this.container?.querySelector("#fx-power-btn");
     if (powerBtn) {
@@ -112,6 +171,26 @@ export class FxRackUI {
       powerBtn.classList.toggle("active", enabled);
       powerBtn.setAttribute("aria-pressed", String(enabled));
     }
+
+    const updateBtn = this.container?.querySelector("#fx-update-btn");
+    if (updateBtn && controller) {
+      const canUpdate = Boolean(activeEntry);
+      updateBtn.disabled = !canUpdate;
+      updateBtn.classList.toggle("active", Boolean(canUpdate && controller.dirty));
+      updateBtn.title = canUpdate
+        ? `Overwrite "${activeEntry.label}" with the current FX knobs`
+        : "Load or save a setting for this patch first to update it";
+    }
+
+    const recallBtn = this.container?.querySelector("#fx-recall-btn");
+    if (recallBtn && controller) {
+      const hasSaved = controller.history.length > 0;
+      recallBtn.disabled = !hasSaved;
+      recallBtn.title = hasSaved
+        ? `Load the latest saved FX setting for ${controller.label}`
+        : `No saved FX settings yet for ${controller.label}`;
+    }
+
     if (controller) this._renderFxHistory(controller);
   }
 
@@ -120,60 +199,77 @@ export class FxRackUI {
     const list = this.container?.querySelector("#fx-history-list");
     if (!summary || !list) return;
 
+    const patchLabel = controller.label || "Current Patch";
     const entries = controller.history;
-    summary.textContent = `SAVED FX HISTORY (${entries.length})`;
+    const activeId = controller.activeEntryId;
+    summary.textContent = `SAVED FX SETTINGS · ${patchLabel} (${entries.length})`;
+    list.dataset.patchKey = controller.key;
     list.replaceChildren();
 
     if (entries.length === 0) {
       const empty = document.createElement("p");
       empty.className = "fx-history-empty";
-      empty.textContent = "No saved versions for this patch.";
+      empty.textContent = `No saved FX settings for "${patchLabel}" yet. Adjust any knobs below and tap SAVE NEW.`;
       list.appendChild(empty);
       return;
     }
 
     for (const entry of entries) {
-      const item = document.createElement("details");
-      item.className = "fx-history-entry";
+      const isActive = entry.id === activeId;
+      const item = document.createElement("div");
+      item.className = `fx-history-entry${isActive ? " is-active" : ""}`;
       item.dataset.historyId = entry.id;
       item.setAttribute("role", "listitem");
 
-      const heading = document.createElement("summary");
+      const heading = document.createElement("div");
       heading.className = "fx-history-entry-heading";
       const label = document.createElement("span");
       label.className = "fx-history-entry-label";
       label.textContent = entry.label;
+      heading.appendChild(label);
+
+      if (isActive) {
+        const activeBadge = document.createElement("span");
+        activeBadge.className = "fx-history-active-badge";
+        activeBadge.textContent = controller.dirty ? "ACTIVE · EDITED" : "ACTIVE";
+        heading.appendChild(activeBadge);
+      }
+
+      if (entry.retained) {
+        const retained = document.createElement("span");
+        retained.className = "fx-history-retained";
+        retained.textContent = "KEPT";
+        heading.appendChild(retained);
+      }
+
       const savedAt = document.createElement("time");
       savedAt.className = "fx-history-entry-time";
       const savedDate = new Date(entry.createdAt);
       if (!Number.isNaN(savedDate.getTime())) {
         savedAt.dateTime = savedDate.toISOString();
-        savedAt.textContent = savedDate.toLocaleString();
+        savedAt.textContent = savedDate.toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
       } else {
         savedAt.textContent = "Unknown date";
       }
-      const retained = document.createElement("span");
-      retained.className = "fx-history-retained";
-      retained.textContent = entry.retained ? "KEPT" : "";
-      heading.append(label, savedAt, retained);
+      heading.appendChild(savedAt);
       item.appendChild(heading);
 
-      const preview = document.createElement("pre");
-      preview.className = "fx-history-preview";
-      preview.textContent = Object.entries(entry.snapshot.effects)
-        .map(([name, effect]) => {
-          const params = Object.entries(effect.params || {})
-            .map(([key, value]) => `${key}: ${value}`)
-            .join(", ");
-          return `${name} ${effect.enabled ? "ON" : "OFF"}${params ? ` — ${params}` : ""}`;
-        })
-        .join("\n");
-      item.appendChild(preview);
+      const summaryLine = document.createElement("div");
+      summaryLine.className = "fx-history-summary-line";
+      summaryLine.textContent = summarizeFxSnapshot(entry.snapshot);
+      item.appendChild(summaryLine);
 
       const actions = document.createElement("div");
       actions.className = "fx-history-actions";
       actions.append(
-        this._createFxHistoryButton("restore", entry, "RESTORE"),
+        this._createFxHistoryButton("restore", entry, isActive ? "RELOAD" : "LOAD"),
+        this._createFxHistoryButton("update", entry, "UPDATE"),
+        this._createFxHistoryButton("rename", entry, "RENAME"),
         this._createFxHistoryButton(
           "keep",
           entry,
@@ -182,6 +278,26 @@ export class FxRackUI {
         this._createFxHistoryButton("delete", entry, "DELETE"),
       );
       item.appendChild(actions);
+
+      const details = document.createElement("details");
+      details.className = "fx-history-details";
+      const detailsToggle = document.createElement("summary");
+      detailsToggle.textContent = "Parameters";
+      const preview = document.createElement("pre");
+      preview.className = "fx-history-preview";
+      preview.textContent = Object.entries(entry.snapshot.effects)
+        .filter(([, effect]) => effect.enabled)
+        .map(([name, effect]) => {
+          const display = FX_DISPLAY_NAMES[name] || name;
+          const params = Object.entries(effect.params || {})
+            .map(([key, value]) => `${key}: ${value}`)
+            .join(", ");
+          return `${display} ON${params ? ` — ${params}` : ""}`;
+        })
+        .join("\n") || "All effects bypassed";
+      details.append(detailsToggle, preview);
+      item.appendChild(details);
+
       list.appendChild(item);
     }
   }
@@ -189,13 +305,19 @@ export class FxRackUI {
   _createFxHistoryButton(action, entry, label) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = `fx-history-btn${action === "delete" ? " danger" : ""}`;
+    const extraClass =
+      action === "delete"
+        ? " danger"
+        : action === "restore"
+          ? " primary"
+          : "";
+    button.className = `fx-history-btn${extraClass}`;
     button.dataset.fxHistoryAction = action;
     button.dataset.fxHistoryId = entry.id;
     button.textContent = label;
     button.setAttribute(
       "aria-label",
-      `${label.toLowerCase()} saved FX version ${entry.label}`,
+      `${label.toLowerCase()} saved FX setting ${entry.label}`,
     );
     return button;
   }
@@ -208,25 +330,43 @@ export class FxRackUI {
       }],
       ["fx-reset-btn", (controller) => {
         controller.reset();
-        return "FX reset to clean rack";
+        return "FX reset to factory baseline (saved settings kept)";
       }],
       ["fx-save-btn", async (controller) => {
+        const targetKey = controller.key;
+        const targetLabel = controller.label;
+        const defaultName =
+          controller.history.length > 0
+            ? `${targetLabel} #${controller.history.length + 1}`
+            : targetLabel;
         const label = await CustomModal.prompt(
-          "Save FX Version",
-          "Name this saved FX version.",
-          "FX version",
-          controller.label,
+          "Save New FX Setting",
+          `Save the current FX rack knobs for "${targetLabel}".`,
+          "e.g. Warm Hall, Dry Stage, Bright Lead",
+          defaultName,
         );
         if (!label) return null;
-        if (!controller.save(label)) {
+        if (controller.key !== targetKey) {
+          return "Patch changed while modal was open — save cancelled";
+        }
+        if (!controller.save(label, targetKey)) {
           throw new Error("The current FX settings could not be saved.");
         }
-        return `FX version saved for ${controller.label}`;
+        return `Saved "${label}" for ${targetLabel}`;
+      }],
+      ["fx-update-btn", async (controller) => {
+        const targetKey = controller.key;
+        const active = controller.activeEntry;
+        if (!active) return "Load or save an FX setting first";
+        if (!controller.updateHistory(active.id, targetKey)) {
+          throw new Error("Could not update the active FX setting.");
+        }
+        return `Updated "${active.label}" with current FX knobs`;
       }],
       ["fx-recall-btn", (controller) => {
         return controller.recall()
-          ? `FX recalled for ${controller.label}`
-          : `No saved FX for ${controller.label}`;
+          ? `Loaded saved FX for ${controller.label}`
+          : `No saved FX settings for ${controller.label}`;
       }],
     ];
 
@@ -250,8 +390,8 @@ export class FxRackUI {
           audioCore._diagToast?.(message);
         } catch (error) {
           await CustomModal.alert(
-            "FX History Error",
-            error instanceof Error ? error.message : "The FX history action failed.",
+            "FX Settings Error",
+            error instanceof Error ? error.message : "The FX settings action failed.",
           );
         } finally {
           busy = false;
@@ -269,26 +409,68 @@ export class FxRackUI {
       const controller = this._ensureFxPatchMemory();
       if (!controller) return;
 
+      const targetKey = controller.key;
       const { fxHistoryAction: action, fxHistoryId: id } = button.dataset;
       try {
         if (action === "restore") {
-          if (!controller.restoreHistory(id)) return;
+          const entry = controller.history.find((item) => item.id === id);
+          if (!entry || !controller.restoreHistory(id)) return;
           this.syncWithRack();
           this._syncFxPatchMemory();
-          audioCore._diagToast?.("Saved FX version restored");
+          audioCore._diagToast?.(`Loaded "${entry.label}"`);
+          return;
+        }
+
+        if (action === "update") {
+          const entry = controller.history.find((item) => item.id === id);
+          if (!entry) return;
+          if (controller.activeEntryId !== id) {
+            const confirmed = await CustomModal.confirm(
+              "Overwrite Saved FX Setting",
+              `Replace "${entry.label}" with the current FX rack knobs?`,
+            );
+            if (!confirmed) return;
+          }
+          if (controller.key !== targetKey) {
+            audioCore._diagToast?.("Patch changed — update cancelled");
+            return;
+          }
+          if (!controller.updateHistory(id, targetKey)) return;
+          this._syncFxPatchMemory();
+          audioCore._diagToast?.(`Updated "${entry.label}"`);
+          return;
+        }
+
+        if (action === "rename") {
+          const entry = controller.history.find((item) => item.id === id);
+          if (!entry) return;
+          const nextLabel = await CustomModal.prompt(
+            "Rename FX Setting",
+            `Enter a new name for "${entry.label}".`,
+            "FX setting name",
+            entry.label,
+          );
+          if (!nextLabel || nextLabel.trim() === entry.label) return;
+          if (controller.key !== targetKey) {
+            audioCore._diagToast?.("Patch changed — rename cancelled");
+            return;
+          }
+          if (!controller.renameHistory(id, nextLabel, targetKey)) return;
+          this._syncFxPatchMemory();
+          audioCore._diagToast?.(`Renamed to "${nextLabel.trim()}"`);
           return;
         }
 
         if (action === "keep") {
           const entry = controller.history.find((item) => item.id === id);
-          if (!entry || !controller.setHistoryRetained(id, !entry.retained)) return;
+          if (!entry || !controller.setHistoryRetained(id, !entry.retained, targetKey)) return;
           const stillExists = controller.history.some((item) => item.id === id);
           this._syncFxPatchMemory();
           const message = !entry.retained
-            ? "FX version kept"
+            ? `Kept "${entry.label}" (protected from auto-cleanup)`
             : stillExists
-              ? "FX version unkept"
-              : "FX version unkept; history cap applied";
+              ? `Unkept "${entry.label}"`
+              : `Unkept "${entry.label}"; saved list limit applied`;
           audioCore._diagToast?.(message);
           return;
         }
@@ -297,17 +479,22 @@ export class FxRackUI {
           const entry = controller.history.find((item) => item.id === id);
           if (!entry) return;
           const confirmed = await CustomModal.confirm(
-            "Permanently Delete FX Version",
-            `Delete "${entry.label}" permanently? This will not change the active FX settings.`,
+            "Delete Saved FX Setting",
+            `Delete "${entry.label}" permanently? Your current live FX sound will stay untouched.`,
           );
-          if (!confirmed || !controller.deleteHistory(id)) return;
+          if (!confirmed) return;
+          if (controller.key !== targetKey) {
+            audioCore._diagToast?.("Patch changed — delete cancelled");
+            return;
+          }
+          if (!controller.deleteHistory(id, targetKey)) return;
           this._syncFxPatchMemory();
-          audioCore._diagToast?.("Saved FX version permanently deleted");
+          audioCore._diagToast?.(`Deleted "${entry.label}"`);
         }
       } catch (error) {
         await CustomModal.alert(
-          "FX History Error",
-          error instanceof Error ? error.message : "The FX history action failed.",
+          "FX Settings Error",
+          error instanceof Error ? error.message : "The FX settings action failed.",
         );
       }
     });
@@ -343,15 +530,16 @@ export class FxRackUI {
           <span class="rack-tag">ZERO-BUFFER ARCHITECTURE</span>
           <span class="rack-preset-tag" id="rack-active-preset">MASTER FX: DEFAULT</span>
         </div>
-        <div class="fx-memory-bar" role="group" aria-label="Per-patch FX memory controls">
+        <div class="fx-memory-bar" role="group" aria-label="Per-patch FX settings controls">
           <span class="fx-patch-chip" id="fx-patch-chip">PATCH FX: FACTORY</span>
           <button class="fx-memory-btn" id="fx-power-btn" aria-pressed="true" title="Non-destructive FX bypass for this patch">FX ON</button>
-          <button class="fx-memory-btn" id="fx-reset-btn" title="Reset to the clean rack baseline">RESET</button>
-          <button class="fx-memory-btn" id="fx-save-btn" title="Save these FX settings for this patch">SAVE PATCH FX</button>
-          <button class="fx-memory-btn" id="fx-recall-btn" title="Recall saved FX settings for this patch">RECALL</button>
+          <button class="fx-memory-btn" id="fx-save-btn" title="Save current FX knobs as a new named setting for this patch">SAVE NEW</button>
+          <button class="fx-memory-btn" id="fx-update-btn" disabled title="Overwrite the active saved setting with your current FX knobs">UPDATE SAVED</button>
+          <button class="fx-memory-btn" id="fx-recall-btn" disabled title="Load the latest saved FX setting for this patch">RECALL</button>
+          <button class="fx-memory-btn" id="fx-reset-btn" title="Reset knobs to clean factory baseline (keeps your saved settings)">FACTORY RESET</button>
         </div>
         <details class="fx-history" id="fx-history-panel">
-          <summary id="fx-history-summary">SAVED FX HISTORY (0)</summary>
+          <summary id="fx-history-summary">SAVED FX SETTINGS (0)</summary>
           <div class="fx-history-list" id="fx-history-list" role="list"></div>
         </details>
         <div class="rack-layer-fx-line" id="rack-layer-fx-line"></div>
@@ -1087,6 +1275,11 @@ export class FxRackUI {
         break;
     }
 
+    if (this.fxPatchMemory && !this.fxPatchMemory.dirty) {
+      this.fxPatchMemory.markModified();
+      this._syncFxPatchMemory();
+    }
+
     if (rustBridge.enabled) {
       rustBridge.queueFxSync(fx);
     }
@@ -1131,6 +1324,9 @@ export class FxRackUI {
         if (isActive && this.fxPatchMemory && !this.fxPatchMemory.enabled) {
           this.fxPatchMemory.enabled = true;
           this.fxPatchMemory._preOffSnapshot = null;
+        }
+        if (this.fxPatchMemory) {
+          this.fxPatchMemory.markModified();
           this._syncFxPatchMemory();
         }
         if (rustBridge.enabled) {
@@ -1170,13 +1366,18 @@ export class FxRackUI {
     if (!audioCore.fxRack || !this.container) return;
     const fx = audioCore.fxRack;
 
-    // On patch switch or app startup, clear stale OFF state from the previous
-    // patch and auto-recall any saved FX version for the newly active patch.
+    // On patch switch or app startup, clear stale OFF/active-entry state from
+    // the previous patch, close any open settings panel from the old patch, and
+    // auto-recall any saved FX setting for the newly active patch.
     if (!this._syncingPatchMemory) {
       this._syncingPatchMemory = true;
       try {
         const controller = this._ensureFxPatchMemory();
-        controller?.syncForCurrentPatch?.({ autoRecall: true });
+        const syncResult = controller?.syncForCurrentPatch?.({ autoRecall: true });
+        if (syncResult?.changed) {
+          const panel = this.container.querySelector("#fx-history-panel");
+          if (panel && panel.open) panel.open = false;
+        }
       } finally {
         this._syncingPatchMemory = false;
       }

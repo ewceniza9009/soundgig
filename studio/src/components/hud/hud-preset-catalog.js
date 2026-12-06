@@ -124,12 +124,6 @@ export function getPerformancePresetGroups() {
       label: "STADIUM EDM & DANCE LEADS",
       items: [
         {
-          id: "combi:animal_festival_stack",
-          name: "Stadium Festival Anthem Stack",
-          type: "combi",
-          combiId: "animal_festival_stack",
-        },
-        {
           id: "inst:animal_drop_pluck_1",
           name: "Stadium Drop Pluck 1",
           type: "inst",
@@ -182,12 +176,6 @@ export function getPerformancePresetGroups() {
     {
       label: "MODERN FUTURE BASS & POP SYNTHS",
       items: [
-        {
-          id: "combi:bloom_future_bass_stack",
-          name: "Modern Future Bass Anthem Stack",
-          type: "combi",
-          combiId: "bloom_future_bass_stack",
-        },
         {
           id: "inst:bloom_closer_lead",
           name: "Future Pop Lead - Closer Style",

@@ -871,10 +871,21 @@ export class GigHudUI {
 
     if (selectedId.startsWith("inst:")) {
       const instId = selectedId.slice(5);
+      try { localStorage.removeItem("soundgig_active_patch_id"); } catch (e) {}
+      const triton = getComponent("tritonConsole");
+      if (triton) triton.activeProg = null;
       multiLayerEngine.setSingleInstrument(instId);
-      synthEngine.setPatch(instId);
+      const hadSynthPatch = synthEngine.setPatch(instId);
+      if (!hadSynthPatch && audioCore.fxRack) {
+        if (typeof audioCore.fxRack.beginProgramFxUpdate === "function") {
+          audioCore.fxRack.beginProgramFxUpdate();
+          audioCore.fxRack.endProgramFxUpdate();
+        } else {
+          audioCore.fxRack.onPresetChangeCallback?.();
+        }
+      }
       this.syncSoundDisplay();
-      getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+      triton?.syncLcdFromRigSelection?.();
       return;
     }
 
@@ -902,10 +913,21 @@ export class GigHudUI {
       this.syncSoundDisplay();
       return;
     }
+    try { localStorage.removeItem("soundgig_active_patch_id"); } catch (e) {}
+    const triton = getComponent("tritonConsole");
+    if (triton) triton.activeProg = null;
     multiLayerEngine.setSingleInstrument(selectedId);
-    synthEngine.setPatch(selectedId);
+    const hadSynthPatch = synthEngine.setPatch(selectedId);
+    if (!hadSynthPatch && audioCore.fxRack) {
+      if (typeof audioCore.fxRack.beginProgramFxUpdate === "function") {
+        audioCore.fxRack.beginProgramFxUpdate();
+        audioCore.fxRack.endProgramFxUpdate();
+      } else {
+        audioCore.fxRack.onPresetChangeCallback?.();
+      }
+    }
     this.syncSoundDisplay();
-    getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+    triton?.syncLcdFromRigSelection?.();
   }
 
   syncSoundDisplay() {

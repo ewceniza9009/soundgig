@@ -1774,6 +1774,8 @@ fn resolve_bank_id_inner(inst: &str, all: &[&str]) -> Option<String> {
         ("edm_k2500_oohs", "sf_voice_oohs"),
         ("edm_gus_voice", "sf_roland_space_voice"),
         ("vox_yeah", "sf_vox_yeah_r"),
+        ("vox_whoa", "sf_vox_yeah_r"),
+        ("vox_hey", "sf_vox_hey_r"),
         ("vox_crowd_cheer", "sf_dj_cheer_r"),
         ("vox_applause", "sf_applause"),
         ("vox_whisper", "sf_breath_noise"),
@@ -1827,13 +1829,18 @@ fn resolve_bank_id_inner(inst: &str, all: &[&str]) -> Option<String> {
         ("conga_low", "bank_mth_ethnic"),
         ("cowbell", "percussion_cowbell"),
         ("lightning_bolt", "sf_lightning_bolt"),
-        ("thunder_clap", "sf_lightning_bolt"),
+        ("thunder_clap", "sf_thunder_clap"),
         ("percussion_crash", "sf_drum_crash_r"),
-        ("fx_tapestop", "sample_synthesizer_you"),
+        ("fx_tapestop", "animal_fx_downlifter_1"),
         ("fx_cinema_braam", "animal_fx_impact_1"),
         ("fx_downlifter", "animal_fx_downlifter_1"),
         ("fx_sub_drop", "animal_fx_impact_1"),
         ("noise_riser", "animal_fx_riser_1"),
+        ("tubular_bells", "sf_x5d_lunar_bells"),
+        ("m1_piano_16", "sf_acoustic_grand_piano"),
+        ("m1_organ_2", "sf_drawbar_organ"),
+        ("m1_guitar_1", "sf_acoustic_guitar_steel"),
+        ("m1_bottle_bell", "sf_vibraphone"),
         // Complete HD_SOUNDBANKS / M1 / Nature / FX / Synthesizer You coverage (zero silent IDs)
         ("crystal_chimes", "sf_x5d_ice_bells"),
         ("dub_horn", "sf_dj_partyhorn_r"),
@@ -1879,14 +1886,18 @@ fn resolve_bank_id_inner(inst: &str, all: &[&str]) -> Option<String> {
         ("nature_ocean", "sf_seashore"),
         ("nature_rain", "sf_thunder_storm"),
         ("nature_wind", "sf_seashore"),
-        ("nature_thunder", "sf_lightning_bolt"),
-        ("spring_splash", "sample_synthesizer_you"),
-        ("sy_surf_spring", "sample_synthesizer_you"),
-        ("sy_surf_pluck_c4", "sample_synthesizer_you"),
-        ("sy_chorus_swell", "sample_synthesizer_you"),
-        ("sy_gated_snare_1", "sample_synthesizer_you"),
-        ("sy_kick_punch", "sample_synthesizer_you"),
-        ("sy_tape_drop", "sample_synthesizer_you"),
+        ("nature_thunder", "sf_thunder_clap"),
+        ("spring_splash", "sf_drum_crash_r"),
+        ("sy_surf_spring", "sf_electric_guitar_clean"),
+        ("sy_surf_pluck_c4", "animal_drop_pluck_1"),
+        ("sy_chorus_swell", "juno_tape_pad"),
+        ("sy_gated_snare_1", "sf_drum_snare_r"),
+        ("sy_kick_punch", "sf_drum_kick_r"),
+        ("sy_tape_drop", "animal_fx_downlifter_1"),
+        ("sy_bass_riff", "juno_80s_synthbass"),
+        ("sy_vox_slap_1", "sf_vox_hey_r"),
+        ("sy_vox_slap_3", "sf_vox_yeah_r"),
+        ("sy_riser_sweep", "animal_fx_riser_1"),
     ];
 
     for &(from, to) in exact {
@@ -2269,6 +2280,35 @@ mod tests {
                 )
                 .as_deref(),
                 Some(expected_bank)
+            );
+        }
+
+        // Verify previously silent HD_SOUNDBANKS, Split-Mode M1, and misrouted thunder/sy_* IDs resolve cleanly
+        for (inst_id, expected_bank) in [
+            ("tubular_bells", "sf_x5d_lunar_bells"),
+            ("vox_whoa", "sf_vox_yeah_r"),
+            ("vox_hey", "sf_vox_hey_r"),
+            ("sy_bass_riff", "juno_80s_synthbass"),
+            ("sy_vox_slap_1", "sf_vox_hey_r"),
+            ("sy_vox_slap_3", "sf_vox_yeah_r"),
+            ("sy_riser_sweep", "animal_fx_riser_1"),
+            ("m1_piano_16", "sf_acoustic_grand_piano"),
+            ("m1_organ_2", "sf_drawbar_organ"),
+            ("m1_guitar_1", "sf_acoustic_guitar_steel"),
+            ("m1_bottle_bell", "sf_vibraphone"),
+            ("nature_thunder", "sf_thunder_clap"),
+            ("thunder_clap", "sf_thunder_clap"),
+            ("sy_chorus_swell", "juno_tape_pad"),
+            ("sy_surf_spring", "sf_electric_guitar_clean"),
+            ("sy_surf_pluck_c4", "animal_drop_pluck_1"),
+            ("sy_gated_snare_1", "sf_drum_snare_r"),
+            ("sy_kick_punch", "sf_drum_kick_r"),
+            ("sy_tape_drop", "animal_fx_downlifter_1"),
+        ] {
+            assert_eq!(
+                resolve_bank_id(inst_id, available.iter().map(|s| s.as_str())).as_deref(),
+                Some(expected_bank),
+                "Expected {inst_id} to resolve to {expected_bank}"
             );
         }
     }

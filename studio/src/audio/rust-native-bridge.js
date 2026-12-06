@@ -567,9 +567,14 @@ class RustNativeBridge {
 
       if (lower && lower.inst && lower.inst !== "current_stack") {
         const vaId = lower.vaProg?.id || (lower.inst.startsWith("va:") ? lower.inst.slice(3) : null);
+        const resolvedLowerInst = vaId
+          ? null
+          : typeof mle.resolveBankKey === "function"
+            ? mle.resolveBankKey(lower.inst)
+            : lower.inst;
         layers.push({
           name: lower.name || lower.inst,
-          inst: vaId ? null : lower.inst,
+          inst: resolvedLowerInst,
           vaProgId: vaId,
           vaSpec: lower.vaProg ? this._extractVaSpec(lower.vaProg) : null,
           enabled: true,
@@ -594,9 +599,14 @@ class RustNativeBridge {
 
       if (upper && upper.inst && upper.inst !== "current_stack") {
         const vaId = upper.vaProg?.id || (upper.inst.startsWith("va:") ? upper.inst.slice(3) : null);
+        const resolvedUpperInst = vaId
+          ? null
+          : typeof mle.resolveBankKey === "function"
+            ? mle.resolveBankKey(upper.inst)
+            : upper.inst;
         layers.push({
           name: upper.name || upper.inst,
-          inst: vaId ? null : upper.inst,
+          inst: resolvedUpperInst,
           vaProgId: vaId,
           vaSpec: upper.vaProg ? this._extractVaSpec(upper.vaProg) : null,
           enabled: true,

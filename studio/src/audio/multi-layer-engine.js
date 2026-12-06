@@ -929,11 +929,11 @@ export const COMBI_PRESETS = {
       },
       {
         id: 1,
-        name: "Triton Warm Strings",
-        inst: "string_ensemble_1",
+        name: "Triton Full Strings",
+        inst: "eos_jp_strings",
         fx: "clean",
         gain: 0.65,
-        pan: 0,
+        pan: -0.06,
         oct: 0,
         minVel: 1,
         maxVel: 127,
@@ -941,11 +941,11 @@ export const COMBI_PRESETS = {
       },
       {
         id: 2,
-        name: "Dyno Bell Tine",
-        inst: "electric_piano_1",
+        name: "DX7 FM Bell Tine",
+        inst: "abletunes_fm_piano",
         fx: "clean",
         gain: 0.55,
-        pan: 0.05,
+        pan: 0.06,
         oct: 0,
         minVel: 30,
         maxVel: 127,
@@ -1356,14 +1356,14 @@ export const COMBI_PRESETS = {
   },
   shimmer_worship_celestial: {
     id: "shimmer_worship_celestial",
-    name: "Celestial Shimmer & Grand (Octave Reverb)",
+    name: "Celestial Shimmer & Felt Upright (Octave Reverb)",
     category: "Worship & Ambient",
     fxPreset: "shimmer_ethereal",
     layers: [
       {
         id: 0,
-        name: "Concert Grand Piano",
-        inst: "acoustic_grand_piano",
+        name: "Intimate Studio Upright",
+        inst: "abletunes_upright_piano",
         fx: "air_eq",
         gain: 1.0,
         pan: 0,
@@ -1374,11 +1374,11 @@ export const COMBI_PRESETS = {
       },
       {
         id: 1,
-        name: "Ethereal Shimmer Strings",
-        inst: "string_ensemble_1",
+        name: "Ethereal Sweep Pad",
+        inst: "eos_sweeppad",
         fx: "reverb_hall",
-        gain: 0.75,
-        pan: -0.05,
+        gain: 0.72,
+        pan: -0.08,
         oct: 0,
         minVel: 1,
         maxVel: 127,
@@ -1386,11 +1386,11 @@ export const COMBI_PRESETS = {
       },
       {
         id: 2,
-        name: "Dyno 80s Bell Tine",
-        inst: "electric_piano_1",
+        name: "Crystal FM EP Sparkle",
+        inst: "abletunes_fm_piano",
         fx: "clean",
-        gain: 0.5,
-        pan: 0.05,
+        gain: 0.48,
+        pan: 0.08,
         oct: 1,
         minVel: 30,
         maxVel: 127,
@@ -1398,7 +1398,7 @@ export const COMBI_PRESETS = {
       },
       {
         id: 3,
-        name: "Korg M1 Ooh-Ahh Formant",
+        name: "Cathedral Choir Aahs",
         inst: "choir_aahs",
         fx: "chorus_lush",
         gain: 0.45,
@@ -3357,7 +3357,7 @@ export const COMBI_PRESETS = {
         inst: "distortion_guitar",
         fx: "shred_stack",
         gain: 1.0,
-        pan: 0,
+        pan: 0.14,
         oct: 0,
         minVel: 1,
         maxVel: 127,
@@ -3365,11 +3365,11 @@ export const COMBI_PRESETS = {
       },
       {
         id: 1,
-        name: "Overdrive Rhythm Double",
-        inst: "overdriven_guitar",
+        name: "Wide Crunch Rhythm Double",
+        inst: "sf_x5d_guitarman",
         fx: "tube_warm",
         gain: 0.8,
-        pan: 0,
+        pan: -0.18,
         oct: 0,
         minVel: 1,
         maxVel: 127,
@@ -3378,7 +3378,7 @@ export const COMBI_PRESETS = {
       {
         id: 2,
         name: "Punch Arena Bass",
-        inst: "synth_bass_1",
+        inst: "slap_bass_1",
         fx: "punch_comp",
         gain: 0.85,
         pan: 0,
@@ -3390,7 +3390,7 @@ export const COMBI_PRESETS = {
       {
         id: 3,
         name: "Arena Rock Organ Pad",
-        inst: "drawbar_organ",
+        inst: "sf_x5d_rock_organ",
         fx: "clean",
         gain: 0.5,
         pan: 0,
@@ -4580,7 +4580,6 @@ export class MultiLayerEngine {
       m1_kalimba: "kalimba",
       kalimba: "kalimba",
       juno_kalimba_lofi: "kalimba",
-      x5d_east_africa: "kalimba",
       m1_12string: "x5d_12_string",
       m1_koto: "x5d_warm_koto",
       m1_bell_ring: "vibraphone",
@@ -4955,6 +4954,10 @@ export class MultiLayerEngine {
 
   async setCombiPreset(presetId, { seamless = true } = {}) {
     if (!COMBI_PRESETS[presetId]) return;
+
+    try {
+      localStorage.removeItem("soundgig_active_patch_id");
+    } catch (e) {}
 
     const newCombi = COMBI_PRESETS[presetId];
 

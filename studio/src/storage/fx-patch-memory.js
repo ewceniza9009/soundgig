@@ -338,6 +338,57 @@ export class FxPatchMemoryStore {
   }
 
   /**
+   * Update an existing saved entry's FX snapshot in place (scoped strictly to key).
+   * @param {string} key
+   * @param {string} id
+   * @param {any} snapshot
+   * @param {number} [now]
+   * @returns {boolean}
+   */
+  updateHistory(key, id, snapshot, now = Date.now()) {
+    const current = key ? this._data.patches[key] : null;
+    if (!current || !id || !snapshot) return false;
+    const clean = normalizeFxSnapshot(snapshot);
+    if (!clean) return false;
+    const savedAt = Number.isFinite(now) ? now : 0;
+    const nextData = this._cloneData();
+    const patch = nextData.patches[key];
+    const entry = patch.history.find((item) => item.id === id);
+    if (!entry) return false;
+    entry.snapshot = clean;
+    entry.createdAt = savedAt;
+    patch.history.sort((a, b) => b.createdAt - a.createdAt);
+    patch.label = patch.history[0].label;
+    patch.updatedAt = patch.history[0].createdAt;
+    this._persist(nextData);
+    return true;
+  }
+
+  /**
+   * Rename an existing saved entry (scoped strictly to key).
+   * @param {string} key
+   * @param {string} id
+   * @param {string} nextLabel
+   * @returns {boolean}
+   */
+  renameHistory(key, id, nextLabel) {
+    const current = key ? this._data.patches[key] : null;
+    if (!current || !id || typeof nextLabel !== "string") return false;
+    const cleanLabel = nextLabel.trim().slice(0, 120);
+    if (!cleanLabel) return false;
+    const nextData = this._cloneData();
+    const patch = nextData.patches[key];
+    const entry = patch.history.find((item) => item.id === id);
+    if (!entry || entry.label === cleanLabel) return false;
+    entry.label = cleanLabel;
+    if (patch.history[0]?.id === id) {
+      patch.label = cleanLabel;
+    }
+    this._persist(nextData);
+    return true;
+  }
+
+  /**
    * @param {string} key
    * @param {string} id
    * @param {boolean} retained
@@ -411,6 +462,10 @@ export class FxPatchMemoryController {
     this._preOffSnapshot = null;
     /** @type {string | null} */
     this._lastPatchKey = null;
+    /** @type {string | null} */
+    this.activeEntryId = null;
+    /** @type {boolean} */
+    this.dirty = false;
   }
 
   get key() {
@@ -421,8 +476,14 @@ export class FxPatchMemoryController {
     return describeFxPatchIdentity(this.getIdentity());
   }
 
+  get activeEntry() {
+    if (!this.activeEntryId) return null;
+    return this.history.find((entry) => entry.id === this.activeEntryId) || null;
+  }
+
   get chipText() {
     if (!this.enabled) return "PATCH FX: OFF";
+    if (this.dirty && this.activeEntry) return "PATCH FX: MODIFIED";
     return this.store.has(this.key) ? "PATCH FX: SAVED" : "PATCH FX: FACTORY";
   }
 
@@ -431,9 +492,17 @@ export class FxPatchMemoryController {
   }
 
   /**
+   * Mark live rack settings as edited since the last load/save.
+   */
+  markModified() {
+    this.dirty = true;
+  }
+
+  /**
    * Synchronize controller state whenever the active patch changes (or on boot).
-   * Resets stale OFF/pre-off state from the previous patch and automatically
-   * recalls the latest saved FX version for the newly selected patch if one exists.
+   * Resets stale OFF/pre-off/active-entry state from the previous patch and
+   * automatically recalls the latest saved FX setting for the newly selected patch
+   * if one exists. Never carries over entries or state from a previous patch.
    *
    * @param {{ autoRecall?: boolean }} [options]
    * @returns {{ changed: boolean, recalled: boolean, key: string }}
@@ -446,6 +515,8 @@ export class FxPatchMemoryController {
     this._lastPatchKey = currentKey;
     this.enabled = true;
     this._preOffSnapshot = null;
+    this.activeEntryId = null;
+    this.dirty = false;
     if (options.autoRecall !== false && this.store.has(currentKey)) {
       const recalled = this.recall();
       return { changed: true, recalled, key: currentKey };
@@ -453,41 +524,84 @@ export class FxPatchMemoryController {
     return { changed: true, recalled: false, key: currentKey };
   }
 
-  save(label = this.label) {
-    this._lastPatchKey = this.key;
+  save(label = this.label, expectedKey = null) {
+    const currentKey = this.key;
+    if (expectedKey && expectedKey !== currentKey) return false;
+    this._lastPatchKey = currentKey;
     const now = this.now();
     const snapshot = this.enabled
       ? captureFxSnapshot(this.fxRack, now)
       : this._preOffSnapshot || captureFxSnapshot(this.fxRack, now);
-    return this.store.save(this.key, label, snapshot, now);
+    const saved = this.store.save(currentKey, label, snapshot, now);
+    if (saved) {
+      this.activeEntryId = this.history[0]?.id || null;
+      this.dirty = false;
+    }
+    return saved;
+  }
+
+  updateHistory(id, expectedKey = null) {
+    const currentKey = this.key;
+    if (expectedKey && expectedKey !== currentKey) return false;
+    this._lastPatchKey = currentKey;
+    const now = this.now();
+    const snapshot = this.enabled
+      ? captureFxSnapshot(this.fxRack, now)
+      : this._preOffSnapshot || captureFxSnapshot(this.fxRack, now);
+    const updated = this.store.updateHistory(currentKey, id, snapshot, now);
+    if (updated) {
+      this.activeEntryId = id;
+      this.dirty = false;
+    }
+    return updated;
+  }
+
+  renameHistory(id, nextLabel, expectedKey = null) {
+    const currentKey = this.key;
+    if (expectedKey && expectedKey !== currentKey) return false;
+    return this.store.renameHistory(currentKey, id, nextLabel);
   }
 
   recall() {
     this._lastPatchKey = this.key;
-    const snapshot = this.store.load(this.key);
-    if (!snapshot) return false;
-    applyFxSnapshot(this.fxRack, snapshot);
+    const entries = this.store.history(this.key);
+    const latest = entries[0];
+    if (!latest?.snapshot) return false;
+    applyFxSnapshot(this.fxRack, latest.snapshot);
     this.enabled = true;
     this._preOffSnapshot = null;
+    this.activeEntryId = latest.id;
+    this.dirty = false;
     return true;
   }
 
   restoreHistory(id) {
     this._lastPatchKey = this.key;
-    const snapshot = this.store.history(this.key).find((entry) => entry.id === id)?.snapshot;
-    if (!snapshot) return false;
-    applyFxSnapshot(this.fxRack, snapshot);
+    const entry = this.store.history(this.key).find((item) => item.id === id);
+    if (!entry?.snapshot) return false;
+    applyFxSnapshot(this.fxRack, entry.snapshot);
     this.enabled = true;
     this._preOffSnapshot = null;
+    this.activeEntryId = entry.id;
+    this.dirty = false;
     return true;
   }
 
-  setHistoryRetained(id, retained) {
-    return this.store.setRetained(this.key, id, retained);
+  setHistoryRetained(id, retained, expectedKey = null) {
+    const currentKey = this.key;
+    if (expectedKey && expectedKey !== currentKey) return false;
+    return this.store.setRetained(currentKey, id, retained);
   }
 
-  deleteHistory(id) {
-    return this.store.deleteHistory(this.key, id);
+  deleteHistory(id, expectedKey = null) {
+    const currentKey = this.key;
+    if (expectedKey && expectedKey !== currentKey) return false;
+    const deleted = this.store.deleteHistory(currentKey, id);
+    if (deleted && this.activeEntryId === id) {
+      this.activeEntryId = null;
+      this.dirty = false;
+    }
+    return deleted;
   }
 
   reset() {
@@ -499,6 +613,8 @@ export class FxPatchMemoryController {
     }
     this.enabled = true;
     this._preOffSnapshot = null;
+    this.activeEntryId = null;
+    this.dirty = false;
     return true;
   }
 

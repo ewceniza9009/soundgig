@@ -12,17 +12,12 @@ import {
 import { SfxSoundGenerator } from "../audio/sfx-sound-generator.js";
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { audioCore } from "../audio/audio-core.js";
-import {
-  synthesizerYouEngine,
-  SYNTHESIZER_YOU_EFFECTS,
-} from "../audio/synthesizer-you-samples.js";
 import { MULTISAMPLE_BANKS } from "../audio/multisample-manifest.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
 
 export const SFX_CATEGORIES = [
   { id: "sax", icon: "wind", label: "GENUINE SAX" },
-  { id: "synthesizer_you", icon: "synth", label: "SYNTH YOU FX" },
   { id: "crowd", icon: "users", label: "CONCERT CROWD" },
   { id: "vox", icon: "mic", label: "HUMAN VOX" },
   { id: "nature", icon: "leaf", label: "NATURE SOUNDS" },
@@ -251,7 +246,6 @@ export class GroovePlayerUI {
           audioCore.ctx,
           audioCore.masterGain || audioCore.ctx.destination,
         );
-        synthesizerYouEngine.preload();
       }
     } catch (e) {
       console.warn("GroovePlayerUI sfxGen init:", e);
@@ -552,7 +546,6 @@ export class GroovePlayerUI {
           desc: "Deep expressive pitch scoop into warm acoustic reed sustain",
         },
       ],
-      synthesizer_you: SYNTHESIZER_YOU_EFFECTS,
       crowd: [
         {
           id: "applause_clapping",

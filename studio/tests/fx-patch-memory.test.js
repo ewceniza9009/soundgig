@@ -354,6 +354,60 @@ describe("per-patch FX memory", () => {
     expect(reopenedRack.reverb.mix).toBe(0.44);
     expect(reopenedRack.compressor.threshold).toBe(-15);
   });
+
+  it("supports editing (update + rename) saved settings and enforces strict patch isolation on switch", () => {
+    const storage = fakeStorage();
+    const store = new FxPatchMemoryStore(storage);
+    let identity = { tritonProgram: { id: "A025", name: "Phantom Of Tine" } };
+    const rack = fakeRack();
+    let tick = 1000;
+    const controller = new FxPatchMemoryController({
+      fxRack: rack,
+      store,
+      getIdentity: () => identity,
+      now: () => (tick += 1000),
+    });
+
+    rack.reverb.mix = 0.22;
+    expect(controller.save("Warm Studio")).toBe(true);
+    const savedId = controller.history[0].id;
+    expect(controller.activeEntryId).toBe(savedId);
+    expect(controller.dirty).toBe(false);
+    expect(controller.chipText).toBe("PATCH FX: SAVED");
+
+    // Tweaking a knob marks modified
+    rack.reverb.mix = 0.48;
+    controller.markModified();
+    expect(controller.dirty).toBe(true);
+    expect(controller.chipText).toBe("PATCH FX: MODIFIED");
+
+    // Updating overwrites the existing saved setting in place
+    expect(controller.updateHistory(savedId, "triton:A025")).toBe(true);
+    expect(controller.history).toHaveLength(1);
+    expect(controller.history[0].snapshot.effects.reverb.params.mix).toBe(0.48);
+    expect(controller.dirty).toBe(false);
+
+    // Renaming updates the label cleanly
+    expect(controller.renameHistory(savedId, "Lush Hall", "triton:A025")).toBe(true);
+    expect(controller.history[0].label).toBe("Lush Hall");
+
+    // Switching to another patch clears activeEntryId, dirty, and never leaks A025 history
+    identity = { tritonProgram: { id: "B001", name: "Techno Rock Organ" } };
+    const sw = controller.syncForCurrentPatch();
+    expect(sw).toEqual({ changed: true, recalled: false, key: "triton:B001" });
+    expect(controller.history).toHaveLength(0);
+    expect(controller.activeEntryId).toBeNull();
+    expect(controller.dirty).toBe(false);
+    expect(controller.chipText).toBe("PATCH FX: FACTORY");
+
+    // Stale async modal actions targeting the previous patch key are rejected
+    expect(controller.save("Stale Save", "triton:A025")).toBe(false);
+    expect(controller.updateHistory(savedId, "triton:A025")).toBe(false);
+    expect(controller.renameHistory(savedId, "Stale Rename", "triton:A025")).toBe(false);
+    expect(controller.deleteHistory(savedId, "triton:A025")).toBe(false);
+    expect(store.history("triton:A025")[0].label).toBe("Lush Hall");
+    expect(store.history("triton:B001")).toHaveLength(0);
+  });
 });
 
 function captureSnapshot(rack) {

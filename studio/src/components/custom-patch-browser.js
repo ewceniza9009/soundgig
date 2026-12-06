@@ -520,21 +520,48 @@ export class CustomPatchBrowserUI {
     }
     
     // Restore FX State
-    if (patch.data.fx && fxRack) {
-      const fx = patch.data.fx;
-      if (fx.reverb !== undefined) fxRack.reverb?.setMix(fx.reverb);
-      if (fx.delay !== undefined) fxRack.delay?.setMix(fx.delay);
-      if (fx.chorus !== undefined) fxRack.chorus?.setMix(fx.chorus);
-      if (fx.phaser !== undefined) fxRack.phaser?.setMix(fx.phaser);
-      if (fx.tube !== undefined) fxRack.tube?.setMix(fx.tube);
-      
-      if (fx.eq && fxRack.masterEq) {
-        if (typeof fxRack.masterEq.setEq === "function") {
-          fxRack.masterEq.setEq(fx.eq.low ?? 0, fx.eq.mid ?? 0, fx.eq.high ?? 0);
-        } else {
-          if (typeof fxRack.masterEq.setLowGain === "function") fxRack.masterEq.setLowGain(fx.eq.low ?? 0);
-          if (typeof fxRack.masterEq.setMidGain === "function") fxRack.masterEq.setMidGain(fx.eq.mid ?? 0);
-          if (typeof fxRack.masterEq.setHighGain === "function") fxRack.masterEq.setHighGain(fx.eq.high ?? 0);
+    if (fxRack) {
+      if (typeof fxRack.beginProgramFxUpdate === "function") {
+        fxRack.beginProgramFxUpdate();
+      }
+      try {
+        if (patch.data.fx) {
+          const fx = patch.data.fx;
+          if (fx.reverb !== undefined) {
+            fxRack.reverb?.setBypass(fx.reverb <= 0);
+            fxRack.reverb?.setMix(fx.reverb);
+          }
+          if (fx.delay !== undefined) {
+            fxRack.delay?.setBypass(fx.delay <= 0);
+            fxRack.delay?.setMix(fx.delay);
+          }
+          if (fx.chorus !== undefined) {
+            fxRack.chorus?.setBypass(fx.chorus <= 0);
+            fxRack.chorus?.setMix(fx.chorus);
+          }
+          if (fx.phaser !== undefined) {
+            fxRack.phaser?.setBypass(fx.phaser <= 0);
+            fxRack.phaser?.setMix(fx.phaser);
+          }
+          if (fx.tube !== undefined) {
+            fxRack.tube?.setBypass(fx.tube <= 0);
+            fxRack.tube?.setMix(fx.tube);
+          }
+          if (fx.eq && fxRack.masterEq) {
+            if (typeof fxRack.masterEq.setEq === "function") {
+              fxRack.masterEq.setEq(fx.eq.low ?? 0, fx.eq.mid ?? 0, fx.eq.high ?? 0);
+            } else {
+              if (typeof fxRack.masterEq.setLowGain === "function") fxRack.masterEq.setLowGain(fx.eq.low ?? 0);
+              if (typeof fxRack.masterEq.setMidGain === "function") fxRack.masterEq.setMidGain(fx.eq.mid ?? 0);
+              if (typeof fxRack.masterEq.setHighGain === "function") fxRack.masterEq.setHighGain(fx.eq.high ?? 0);
+            }
+          }
+        }
+      } finally {
+        if (typeof fxRack.endProgramFxUpdate === "function") {
+          fxRack.endProgramFxUpdate();
+        } else if (typeof fxRack.onPresetChangeCallback === "function") {
+          fxRack.onPresetChangeCallback();
         }
       }
     }
