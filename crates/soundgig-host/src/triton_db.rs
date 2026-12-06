@@ -2021,6 +2021,19 @@ mod tests {
                 "bank_mth_power".into(),
                 "bank_mth_jazz".into(),
                 "bank_rx7_drums".into(),
+                "sf_x5d_lunar_bells".into(),
+                "sf_vox_yeah_r".into(),
+                "sf_vox_hey_r".into(),
+                "juno_80s_synthbass".into(),
+                "animal_fx_riser_1".into(),
+                "sf_acoustic_guitar_steel".into(),
+                "sf_thunder_clap".into(),
+                "juno_tape_pad".into(),
+                "sf_electric_guitar_clean".into(),
+                "animal_drop_pluck_1".into(),
+                "sf_drum_snare_r".into(),
+                "sf_drum_kick_r".into(),
+                "animal_fx_downlifter_1".into(),
             ]
         };
 
