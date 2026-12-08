@@ -2126,6 +2126,7 @@ mod tests {
                 "sf_muted_trumpet".into(),
                 "sf_church_organ".into(),
                 "sf_steel_drums".into(),
+                "sf_overdriven_guitar".into(),
                 "sc55_fretless_bass".into(),
                 "sf_x5d_12_string".into(),
                 "sf_x5d_warm_koto".into(),
