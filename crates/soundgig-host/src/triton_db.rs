@@ -1281,6 +1281,18 @@ const CALIBRATED_BANK_TRIMS: &[(&str, f32)] = &[
     ("bloom_roses_lead", 1.04),
     ("bloom_so_far_pad", 1.14),
     ("bloom_wise_lead", 0.71),
+    ("dx7_chime_voice", 0.52),
+    ("dx7_epiano_1", 0.52),
+    ("dx7_galaxy_ep1", 0.52),
+    ("dx7_galaxy_ep3", 0.65),
+    ("dx7_galaxy_ep4", 0.62),
+    ("dx7_galaxy_ep5", 0.59),
+    ("dx7_galaxy_ep7", 0.52),
+    ("dx7_lyle_mays", 0.52),
+    ("dx7_shimmer", 0.52),
+    ("dx7_solid_bass", 0.52),
+    ("dx7_synth_brass", 0.52),
+    ("dx7_wurlitzer", 0.82),
     ("edm_berlin_sub", 0.92),
     ("edm_bigroom_saw", 0.50),
     ("edm_club_brass", 1.03),
@@ -1387,6 +1399,7 @@ const CALIBRATED_BANK_TRIMS: &[(&str, f32)] = &[
     ("percussion_cowbell", 0.92),
     ("percussion_tambourine", 1.09),
     ("percussion_whistle", 0.54),
+    ("roland_juno_strings", 0.52),
     ("sc55_acid_resonator", 0.86),
     ("sc55_angelic_choir", 0.67),
     ("sc55_breathy_sax", 0.71),
@@ -2135,6 +2148,19 @@ mod tests {
                 "sf_drum_snare_r".into(),
                 "sf_drum_kick_r".into(),
                 "animal_fx_downlifter_1".into(),
+                "dx7_galaxy_ep5".into(),
+                "dx7_galaxy_ep1".into(),
+                "dx7_galaxy_ep3".into(),
+                "dx7_galaxy_ep4".into(),
+                "dx7_galaxy_ep7".into(),
+                "dx7_epiano_1".into(),
+                "dx7_chime_voice".into(),
+                "dx7_shimmer".into(),
+                "dx7_lyle_mays".into(),
+                "dx7_wurlitzer".into(),
+                "dx7_solid_bass".into(),
+                "dx7_synth_brass".into(),
+                "roland_juno_strings".into(),
             ]
         };
 
@@ -2383,6 +2409,7 @@ mod tests {
             ("A056", "sf_muted_trumpet"),
             ("A057", "sf_church_organ"),
             ("A058", "sf_steel_drums"),
+            ("A059", "sf_overdriven_guitar"),
         ] {
             let p = user_a
                 .programs
@@ -2396,6 +2423,59 @@ mod tests {
                 )
                 .as_deref(),
                 Some(expected_bank)
+            );
+        }
+
+        let korg_m1 = db.banks.get("KORG_M1").expect("KORG_M1 bank");
+        let the_west = korg_m1
+            .programs
+            .iter()
+            .find(|x| x.id == "X5D_37")
+            .expect("X5D_37 program");
+        assert_eq!(the_west.category, "Synth Pad");
+        assert!(!the_west.name.contains("Slide Guitar"));
+
+        for (prog_id, expected_bank) in [
+            ("A060", "dx7_galaxy_ep5"),
+            ("A061", "dx7_galaxy_ep1"),
+            ("A062", "dx7_galaxy_ep3"),
+            ("A063", "dx7_galaxy_ep4"),
+            ("A064", "dx7_galaxy_ep7"),
+            ("A065", "dx7_epiano_1"),
+            ("A066", "dx7_chime_voice"),
+            ("A067", "dx7_shimmer"),
+            ("A068", "dx7_lyle_mays"),
+            ("A069", "dx7_wurlitzer"),
+            ("A070", "dx7_solid_bass"),
+            ("A071", "dx7_synth_brass"),
+            ("A072", "roland_juno_strings"),
+        ] {
+            let p = user_a
+                .programs
+                .iter()
+                .find(|x| x.id == prog_id)
+                .unwrap_or_else(|| panic!("Missing {prog_id}"));
+            assert_eq!(
+                resolve_bank_id(
+                    p.resolved_inst.as_deref().unwrap(),
+                    available.iter().map(|s| s.as_str())
+                )
+                .as_deref(),
+                Some(expected_bank)
+            );
+        }
+
+        let dx7_stack = db
+            .combis
+            .iter()
+            .find(|c| c.id == "dx7_80s_ballad_stack")
+            .expect("dx7_80s_ballad_stack combi");
+        assert!(dx7_stack.layers.iter().filter(|l| l.enabled).count() >= 3);
+        for l in &dx7_stack.layers {
+            assert!(
+                resolve_bank_id(&l.inst, available.iter().map(|s| s.as_str())).is_some(),
+                "Expected combi layer {} to resolve",
+                l.inst
             );
         }
 

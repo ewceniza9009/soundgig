@@ -55,6 +55,7 @@ describe("Patch & Combi Quality Regressions", () => {
       ["A056", "muted_trumpet"],
       ["A057", "church_organ"],
       ["A058", "steel_drums"],
+      ["A059", "overdriven_guitar"],
     ];
     for (const [id, instKey] of expectedUserA) {
       const p = TRITON_BANKS.USER_A.programs.find((x) => x.id === id);
@@ -160,5 +161,46 @@ describe("Patch & Combi Quality Regressions", () => {
     expect(resolveTritonProgram(byId("KX_STUDIO_02"))).toEqual({ type: "pcm", instKey: "rhodes_stage_mp3" });
     expect(resolveTritonProgram(byId("KX_JAZZ_03"))).toEqual({ type: "pcm", instKey: "vibraphone" });
     expect(resolveTritonProgram(byId("KX_SAMBA_01"))).toEqual({ type: "pcm", instKey: "acoustic_guitar_nylon" });
+
+    const slideGuitar = byId("A059");
+    expect(slideGuitar?.name).toBe("Bottleneck Slide Guitar");
+    expect(slideGuitar?.category).toBe("Guitar");
+    expect(resolveTritonProgram(slideGuitar)).toEqual({ type: "pcm", instKey: "overdriven_guitar" });
+
+    const theWest = byId("X5D_37");
+    expect(theWest?.name).toBe("🌅 X5D The West (Cinematic Pad)");
+    expect(theWest?.category).toBe("Synth Pad");
+    expect(resolveTritonProgram(theWest)).toEqual({ type: "pcm", instKey: "x5d_the_west" });
+
+    const dx7Programs = [
+      ["A060", "dx7_galaxy_ep5"],
+      ["A061", "dx7_galaxy_ep1"],
+      ["A062", "dx7_galaxy_ep3"],
+      ["A063", "dx7_galaxy_ep4"],
+      ["A064", "dx7_galaxy_ep7"],
+      ["A065", "dx7_epiano_1"],
+      ["A066", "dx7_chime_voice"],
+      ["A067", "dx7_shimmer"],
+      ["A068", "dx7_lyle_mays"],
+      ["A069", "dx7_wurlitzer"],
+      ["A070", "dx7_solid_bass"],
+      ["A071", "dx7_synth_brass"],
+      ["A072", "roland_juno_strings"],
+    ];
+    for (const [id, instKey] of dx7Programs) {
+      const p = TRITON_BANKS.USER_A.programs.find((x) => x.id === id);
+      expect(p, `Missing DX7 program ${id}`).toBeTruthy();
+      expect(resolveTritonProgram(p)).toEqual({ type: "pcm", instKey });
+      expect(resolveBankKey(instKey)).toBe(instKey);
+      const trim = getInstrumentTrimGain(instKey);
+      expect(trim).toBeGreaterThanOrEqual(0.5);
+      expect(trim).toBeLessThanOrEqual(1.05);
+    }
+
+    const dx7Stack = COMBI_PRESETS.dx7_80s_ballad_stack;
+    expect(dx7Stack).toBeTruthy();
+    const stackActiveInsts = dx7Stack.layers.filter((l) => l.enabled !== false).map((l) => l.inst);
+    expect(stackActiveInsts).toEqual(["dx7_galaxy_ep5", "dx7_shimmer", "dx7_synth_brass"]);
+    expect(new Set(stackActiveInsts).size).toBe(stackActiveInsts.length);
   });
 });

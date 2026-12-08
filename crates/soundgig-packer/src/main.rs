@@ -6,8 +6,8 @@
 use rayon::prelude::*;
 use serde::Deserialize;
 use soundgig_core::sgig::{
-    encode_pcm16, write_sgig_file, BankMeta, SampleCodec, SampleEntryMeta, MAX_SAMPLE_RATE,
-    MIN_SAMPLE_RATE,
+    encode_ima_adpcm, encode_pcm16, load_sgig_file, write_sgig_file, BankMeta, SampleCodec,
+    SampleEntryMeta, MAX_SAMPLE_RATE, MIN_SAMPLE_RATE,
 };
 use std::collections::HashMap;
 use std::fs;
@@ -60,6 +60,226 @@ fn apply_onset_declick(samples: &mut [f32], ch: usize) {
             samples[i * ch + c] *= factor;
         }
     }
+}
+
+fn is_non_melodic_or_loop_effect_bank(inst_id: &str) -> bool {
+    let id = inst_id.to_lowercase();
+    if id.starts_with("bank_")
+        || id.starts_with("sample_")
+        || id.starts_with("fx_")
+        || id.starts_with("sf_fx_")
+        || id.starts_with("sf_dj_")
+        || id.starts_with("sf_vox_")
+        || id.starts_with("sf_drum_")
+        || id.starts_with("tekk_")
+        || id.starts_with("percussion_")
+    {
+        return true;
+    }
+    const SKIP_TOKENS: &[&str] = &[
+        "drum",
+        "perc",
+        "applause",
+        "bird",
+        "breath",
+        "gunshot",
+        "helicopter",
+        "lightning",
+        "seashore",
+        "thunder",
+        "crowd",
+        "siren",
+        "scratch",
+        "partyhorn",
+        "cheer",
+        "zombie",
+        "ghost",
+        "robot",
+        "ufo",
+        "boom",
+        "laser",
+        "hit",
+        "stab",
+        "kick",
+        "snare",
+        "hihat",
+        "cymbal",
+        "taiko",
+        "synthesizer_you",
+        "sax_fall",
+        "riser",
+        "downlifter",
+        "tapestop",
+    ];
+    SKIP_TOKENS.iter().any(|tok| id.contains(tok))
+}
+
+fn truncate_post_silence_retrigger(samples: &mut Vec<f32>, ch: usize, sample_rate: u32) -> bool {
+    if ch == 0 || sample_rate == 0 {
+        return false;
+    }
+    let frames = samples.len() / ch;
+    let sr = sample_rate as usize;
+    if frames < (sr * 45) / 100 {
+        return false;
+    }
+    let step = ((sr * 20) / 1000).max(1);
+    let nb = frames / step;
+    if nb < 12 {
+        return false;
+    }
+
+    let mut rms = Vec::with_capacity(nb);
+    let bin_len = step * ch;
+    for b in 0..nb {
+        let start = b * bin_len;
+        let slice = &samples[start..start + bin_len];
+        let sum_sq: f32 = slice.iter().map(|&s| s * s).sum();
+        rms.push((sum_sq / bin_len as f32).sqrt());
+    }
+
+    let search_end = ((nb * 40) / 100).max(1).min(nb);
+    let mut peak_i = 0usize;
+    let mut peak_val = 0.0_f32;
+    for (i, &val) in rms[..search_end].iter().enumerate() {
+        if val > peak_val {
+            peak_val = val;
+            peak_i = i;
+        }
+    }
+    if peak_val <= 0.05 {
+        return false;
+    }
+
+    let mut quiet_run = 0usize;
+    let mut quiet_start = 0usize;
+    for (bi, &val) in rms.iter().enumerate().skip(peak_i + 1) {
+        if val < 0.008 {
+            if quiet_run == 0 {
+                quiet_start = bi;
+            }
+            quiet_run += 1;
+        } else if quiet_run >= 2 && val > 0.035 {
+            let mut best_bin = quiet_start;
+            let mut min_rms = f32::MAX;
+            for (qi, &qv) in rms.iter().enumerate().take(bi).skip(quiet_start) {
+                if qv < min_rms {
+                    min_rms = qv;
+                    best_bin = qi;
+                }
+            }
+            let min_frames = (sr * 25) / 100;
+            let cut_frame = (best_bin * step).max(min_frames).min(frames);
+            samples.truncate(cut_frame * ch);
+            while samples.len() >= (64 + 1) * ch {
+                let tail = &samples[samples.len() - ch..];
+                if tail.iter().all(|s| s.abs() < 1e-4) {
+                    samples.truncate(samples.len() - ch);
+                } else {
+                    break;
+                }
+            }
+            return true;
+        } else if val >= 0.02 {
+            quiet_run = 0;
+        }
+    }
+    false
+}
+
+fn tail_rms_window(samples: &[f32], ch: usize, start_frame: usize, end_frame: usize) -> f32 {
+    if ch == 0 || end_frame <= start_frame {
+        return 0.0;
+    }
+    let frames = samples.len() / ch;
+    let s_f = start_frame.min(frames);
+    let e_f = end_frame.min(frames);
+    if e_f <= s_f {
+        return 0.0;
+    }
+    let slice = &samples[s_f * ch..e_f * ch];
+    let sum_sq: f32 = slice.iter().map(|&v| v * v).sum();
+    (sum_sq / slice.len() as f32).sqrt()
+}
+
+fn tail_rms_pre_15ms(samples: &[f32], ch: usize, sample_rate: u32) -> f32 {
+    if ch == 0 || sample_rate == 0 {
+        return 0.0;
+    }
+    let frames = samples.len() / ch;
+    let sr = sample_rate as usize;
+    let min_frames = (sr * 30) / 1000;
+    if frames < min_frames {
+        return 0.0;
+    }
+    let start = frames.saturating_sub((sr * 25) / 1000);
+    let end = frames.saturating_sub((sr * 15) / 1000);
+    tail_rms_window(samples, ch, start, end)
+}
+
+fn apply_smooth_tail_fade(
+    samples: &mut [f32],
+    ch: usize,
+    sample_rate: u32,
+    inst_id: &str,
+    force_long_if_quiet: bool,
+) -> bool {
+    if ch == 0 || sample_rate == 0 {
+        return false;
+    }
+    let frames = samples.len() / ch;
+    let sr = sample_rate as usize;
+    if is_non_melodic_or_loop_effect_bank(inst_id) || frames < (sr * 45) / 100 {
+        let fade_len = ((sr * 15) / 1000).min(frames / 4);
+        if fade_len > 4 {
+            let start = frames - fade_len;
+            let denom = (fade_len - 1) as f32;
+            for k in 0..fade_len {
+                let w = 0.5 * (1.0 + (k as f32 / denom * std::f32::consts::PI).cos());
+                for c in 0..ch {
+                    samples[(start + k) * ch + c] *= w;
+                }
+            }
+        }
+        return false;
+    }
+
+    let pre_rms = tail_rms_pre_15ms(samples, ch, sample_rate);
+    let last_rms = tail_rms_window(samples, ch, frames.saturating_sub((sr * 10) / 1000), frames);
+    let prev_rms = tail_rms_window(
+        samples,
+        ch,
+        frames.saturating_sub((sr * 250) / 1000),
+        frames.saturating_sub((sr * 180) / 1000),
+    );
+    if pre_rms > 0.010 && (last_rms > 0.003 || pre_rms > prev_rms * 0.25) {
+        let fade_len = ((sr * 250) / 1000).min(frames / 4);
+        if fade_len > 4 {
+            let start = frames - fade_len;
+            let denom = (fade_len - 1) as f32;
+            for k in 0..fade_len {
+                let w = 0.5 * (1.0 + (k as f32 / denom * std::f32::consts::PI).cos());
+                for c in 0..ch {
+                    samples[(start + k) * ch + c] *= w;
+                }
+            }
+            return true;
+        }
+    } else if force_long_if_quiet {
+        let fade_len = ((sr * 30) / 1000).min(frames / 4);
+        if fade_len > 4 {
+            let start = frames - fade_len;
+            let denom = (fade_len - 1) as f32;
+            for k in 0..fade_len {
+                let w = 0.5 * (1.0 + (k as f32 / denom * std::f32::consts::PI).cos());
+                for c in 0..ch {
+                    samples[(start + k) * ch + c] *= w;
+                }
+            }
+            return true;
+        }
+    }
+    false
 }
 
 fn decode_bytes(bytes: Vec<u8>, ext: &str) -> Result<DecodedAudio, String> {
@@ -242,7 +462,7 @@ fn decode_bytes(bytes: Vec<u8>, ext: &str) -> Result<DecodedAudio, String> {
 }
 
 fn configure_sustain_loop(
-    pcm: &mut [f32],
+    pcm: &mut Vec<f32>,
     channels: usize,
     sample_rate: u32,
     inst_id: &str,
@@ -315,6 +535,9 @@ fn configure_sustain_loop(
         || id.contains("dj_")
         || id.contains("abletunes_")
         || id.contains("synthesizer_you")
+        || id.contains("galaxy_ep")
+        || id.contains("wurlitzer")
+        || id.contains("solid_bass")
         || id.starts_with("fx_")
         || id.starts_with("tekk_");
 
@@ -365,21 +588,16 @@ fn configure_sustain_loop(
         || id.contains("trance")
         || id.contains("juno_")
         || id.contains("bloom_")
-        || id.contains("animal_");
+        || id.contains("animal_")
+        || id.contains("shimmer")
+        || id.contains("lyle_mays");
 
     let sr = sample_rate as usize;
     if is_one_shot || !is_drone || frames < (sr * 45) / 100 || sr == 0 {
-        // Apply 15ms smooth cosine fade-out on non-looped samples to avoid end clicks
-        let fade_len = ((sr * 15) / 1000).min(frames / 4);
-        if fade_len > 4 {
-            let start = frames - fade_len;
-            for k in 0..fade_len {
-                let w = 0.5 * (1.0 + (k as f32 / fade_len as f32 * std::f32::consts::PI).cos());
-                for c in 0..ch {
-                    pcm[(start + k) * ch + c] *= w;
-                }
-            }
+        if !is_non_melodic_or_loop_effect_bank(inst_id) && frames >= (sr * 45) / 100 && sr > 0 {
+            truncate_post_silence_retrigger(pcm, ch, sample_rate);
         }
+        apply_smooth_tail_fade(pcm, ch, sample_rate, inst_id, true);
         return (None, None);
     }
 
@@ -564,7 +782,11 @@ fn parse_note_token(tok: &str) -> Option<u8> {
 
 fn velocity_bounds(stem: &str) -> (u8, u8) {
     let lower = stem.to_lowercase();
-    if lower.contains("vl1") {
+    if lower.contains("vl_soft") {
+        (1, 85)
+    } else if lower.contains("vl_hard") {
+        (86, 127)
+    } else if lower.contains("vl1") {
         (1, 55)
     } else if lower.contains("vl2") {
         (56, 95)
@@ -626,6 +848,7 @@ fn pack_soundfont_bin(json_path: &Path, out_dir: &Path) -> Result<(), String> {
                 dec.sample_rate,
                 &sf.id,
             );
+            dec.frames = (dec.pcm.len() / dec.channels.max(1) as usize) as u32;
             let encoded = encode_pcm16(&dec.pcm);
             entries.push(SampleEntryMeta {
                 name: s.n.clone(),
@@ -713,6 +936,7 @@ fn pack_folder_bank(
         let (vel_low, vel_high) = velocity_bounds(stem);
         let (loop_start, loop_end) =
             configure_sustain_loop(&mut dec.pcm, dec.channels as usize, dec.sample_rate, id);
+        dec.frames = (dec.pcm.len() / dec.channels.max(1) as usize) as u32;
         let encoded = encode_pcm16(&dec.pcm);
         entries.push(SampleEntryMeta {
             name: stem.to_string(),
@@ -765,6 +989,7 @@ fn pack_single_file_bank(
     let mut dec = decode_bytes(bytes, &ext)?;
     let (loop_start, loop_end) =
         configure_sustain_loop(&mut dec.pcm, dec.channels as usize, dec.sample_rate, id);
+    dec.frames = (dec.pcm.len() / dec.channels.max(1) as usize) as u32;
     let encoded = encode_pcm16(&dec.pcm);
     let stem = file
         .file_stem()
@@ -821,6 +1046,7 @@ fn pack_anchor_map_bank(
         };
         let (loop_start, loop_end) =
             configure_sustain_loop(&mut dec.pcm, dec.channels as usize, dec.sample_rate, id);
+        dec.frames = (dec.pcm.len() / dec.channels.max(1) as usize) as u32;
         let encoded = encode_pcm16(&dec.pcm);
         let stem = file
             .file_stem()
@@ -1153,8 +1379,97 @@ const BLOOM_EDM_MANIFEST: &[(&str, &str, &str, u8)] = &[
     ),
 ];
 
+fn i16_slice_to_le_bytes(pcm: &[i16]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(pcm.len() * 2);
+    for &s in pcm {
+        out.extend_from_slice(&s.to_le_bytes());
+    }
+    out
+}
+
+fn clean_banks_dir(banks_dir: &Path) -> Result<(), String> {
+    let mut sgig_paths: Vec<PathBuf> = fs::read_dir(banks_dir)
+        .map_err(|e| format!("read {}: {e}", banks_dir.display()))?
+        .filter_map(|e| e.ok().map(|x| x.path()))
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("sgig"))
+        .collect();
+    sgig_paths.sort();
+
+    let mut banks_scanned = 0usize;
+    let mut banks_modified = 0usize;
+    let mut samples_truncated = 0usize;
+    let mut samples_tail_smoothed = 0usize;
+
+    for path in &sgig_paths {
+        let bank = load_sgig_file(path)?;
+        banks_scanned += 1;
+        if is_non_melodic_or_loop_effect_bank(&bank.meta.id) {
+            continue;
+        }
+
+        let mut new_meta = bank.meta.clone();
+        let mut payloads = Vec::with_capacity(bank.samples.len());
+        let mut bank_dirty = false;
+
+        for (idx, s) in bank.samples.iter().enumerate() {
+            if s.meta.codec == SampleCodec::Pcm16 && s.meta.loop_start.is_none() {
+                let ch = (s.meta.channels as usize).clamp(1, 2);
+                let sr = s.meta.sample_rate;
+                let mut pcm_f32: Vec<f32> = s.pcm.iter().map(|&v| v as f32 / 32768.0).collect();
+                let truncated = truncate_post_silence_retrigger(&mut pcm_f32, ch, sr);
+                let faded = apply_smooth_tail_fade(&mut pcm_f32, ch, sr, &bank.meta.id, truncated);
+                if truncated || faded {
+                    apply_onset_declick(&mut pcm_f32, ch);
+                    new_meta.samples[idx].frames = (pcm_f32.len() / ch) as u32;
+                    payloads.push(encode_pcm16(&pcm_f32));
+                    bank_dirty = true;
+                    if truncated {
+                        samples_truncated += 1;
+                    }
+                    if faded {
+                        samples_tail_smoothed += 1;
+                    }
+                    continue;
+                }
+            }
+
+            let raw_payload = match s.meta.codec {
+                SampleCodec::Pcm16 => i16_slice_to_le_bytes(&s.pcm),
+                SampleCodec::ImaAdpcm => {
+                    let ch = (s.meta.channels as usize).clamp(1, 2);
+                    let pcm_f32: Vec<f32> = s.pcm.iter().map(|&v| v as f32 / 32768.0).collect();
+                    encode_ima_adpcm(&pcm_f32, ch)
+                }
+            };
+            payloads.push(raw_payload);
+        }
+
+        if bank_dirty {
+            write_sgig_file(path, &new_meta, &payloads).map_err(|e| e.to_string())?;
+            banks_modified += 1;
+        }
+    }
+
+    println!(
+        "Cleaned banks in {}: scanned {banks_scanned}, modified {banks_modified}, truncated {samples_truncated} stray re-triggers, smoothed {samples_tail_smoothed} tails.",
+        banks_dir.display()
+    );
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(|s| s.as_str()) == Some("--clean-banks") {
+        let Some(dir) = args.get(2) else {
+            eprintln!("Usage: soundgig-packer --clean-banks <banks_dir>");
+            std::process::exit(1);
+        };
+        if let Err(e) = clean_banks_dir(Path::new(dir)) {
+            eprintln!("ERROR cleaning banks: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if args.get(1).map(|s| s.as_str()) == Some("--single") {
         if args.len() < 7 {
             eprintln!("Usage: soundgig-packer --single <input_audio> <out_banks_dir> <bank_id> <display_name> <category> [root_midi]");
@@ -1172,6 +1487,24 @@ fn main() {
             std::process::exit(1);
         }
         println!("Packed single bank {id}.sgig from {}", file.display());
+        return;
+    }
+    if args.get(1).map(|s| s.as_str()) == Some("--folder") {
+        if args.len() < 7 {
+            eprintln!("Usage: soundgig-packer --folder <input_wav_dir> <out_banks_dir> <bank_id> <display_name> <category>");
+            std::process::exit(1);
+        }
+        let dir = PathBuf::from(&args[2]);
+        let out_dir = PathBuf::from(&args[3]);
+        let id = &args[4];
+        let name = &args[5];
+        let category = &args[6];
+        fs::create_dir_all(&out_dir).expect("create output dir");
+        if let Err(e) = pack_folder_bank(&dir, id, name, category, &out_dir) {
+            eprintln!("ERROR packing folder bank {id}: {e}");
+            std::process::exit(1);
+        }
+        println!("Packed folder bank {id}.sgig from {}", dir.display());
         return;
     }
     if args.len() < 3 {
@@ -1559,7 +1892,10 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::apply_onset_declick;
+    use super::{
+        apply_onset_declick, apply_smooth_tail_fade, configure_sustain_loop,
+        is_non_melodic_or_loop_effect_bank, truncate_post_silence_retrigger, velocity_bounds,
+    };
 
     #[test]
     fn onset_declick_ramps_immediate_non_zero_start_without_altering_tail() {
@@ -1572,5 +1908,161 @@ mod tests {
         assert!(buf[12 * ch] > 0.05 && buf[12 * ch] < 0.25);
         assert!((buf[24 * ch] - 0.25).abs() < 1e-6);
         assert!((buf[24 * ch + 1] - 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn truncate_post_silence_retrigger_removes_stray_second_note_after_silence() {
+        let sr = 44_100u32;
+        let ch = 2usize;
+        let total_frames = (sr as usize) * 2;
+        let mut buf = vec![0.0_f32; total_frames * ch];
+        // First note: 0.0s..0.9s decaying sine
+        for f in 0..(sr as usize * 9 / 10) {
+            let t = f as f32 / sr as f32;
+            let amp = 0.4 * (-t * 4.5).exp();
+            let v = amp * (2.0 * std::f32::consts::PI * 220.0 * t).sin();
+            buf[f * ch] = v;
+            buf[f * ch + 1] = v;
+        }
+        // 0.9s..1.4s silence, then stray second note at 1.4s..1.9s
+        for f in (sr as usize * 14 / 10)..(sr as usize * 19 / 10) {
+            let t = f as f32 / sr as f32;
+            let v = 0.25 * (2.0 * std::f32::consts::PI * 220.0 * t).sin();
+            buf[f * ch] = v;
+            buf[f * ch + 1] = v;
+        }
+
+        let truncated = truncate_post_silence_retrigger(&mut buf, ch, sr);
+        assert!(truncated);
+        let new_frames = buf.len() / ch;
+        assert!(
+            new_frames >= (sr as usize * 85) / 100 && new_frames <= (sr as usize * 135) / 100,
+            "Expected cut inside the silent gap (got {new_frames} frames)"
+        );
+    }
+
+    #[test]
+    fn truncate_post_silence_retrigger_preserves_brief_tremolo_dip() {
+        let sr = 44_100u32;
+        let ch = 1usize;
+        let total_frames = (sr as usize) * 2;
+        let mut buf = Vec::with_capacity(total_frames);
+        for f in 0..total_frames {
+            let t = f as f32 / sr as f32;
+            // Brief 10ms dip near zero at 0.8s (shorter than 2x20ms quiet bins)
+            let env = if (0.795..0.805).contains(&t) {
+                0.002
+            } else {
+                0.25
+            };
+            buf.push(env * (2.0 * std::f32::consts::PI * 261.63 * t).sin());
+        }
+        assert!(!truncate_post_silence_retrigger(&mut buf, ch, sr));
+        assert_eq!(buf.len(), total_frames);
+    }
+
+    #[test]
+    fn smooth_tail_fade_ramps_ringing_melodic_tail_and_is_idempotent() {
+        let sr = 44_100u32;
+        let ch = 2usize;
+        let total_frames = (sr as usize) * 2;
+        let mut buf = vec![0.0_f32; total_frames * ch];
+        for f in 0..total_frames {
+            let t = f as f32 / sr as f32;
+            let v = 0.20 * (2.0 * std::f32::consts::PI * 196.0 * t).sin();
+            buf[f * ch] = v;
+            buf[f * ch + 1] = v;
+        }
+        assert!(apply_smooth_tail_fade(
+            &mut buf,
+            ch,
+            sr,
+            "sc55_phantom_ep",
+            false
+        ));
+        assert_eq!(buf[(total_frames - 1) * ch], 0.0);
+        assert_eq!(buf[(total_frames - 1) * ch + 1], 0.0);
+        // Second pass must be a strict no-op
+        assert!(!apply_smooth_tail_fade(
+            &mut buf,
+            ch,
+            sr,
+            "sc55_phantom_ep",
+            false
+        ));
+    }
+
+    #[test]
+    fn non_melodic_banks_skip_retrigger_truncation_and_long_fade() {
+        assert!(is_non_melodic_or_loop_effect_bank("bank_rx7_drums"));
+        assert!(is_non_melodic_or_loop_effect_bank("sample_synthesizer_you"));
+        assert!(is_non_melodic_or_loop_effect_bank("sf_dj_scratch_r"));
+        assert!(!is_non_melodic_or_loop_effect_bank("sc55_phantom_ep"));
+        assert!(!is_non_melodic_or_loop_effect_bank("sc55_lofi_rhodes"));
+        assert!(!is_non_melodic_or_loop_effect_bank("sc55_vintage_ep"));
+
+        let sr = 44_100u32;
+        let ch = 1usize;
+        let mut buf = vec![0.35_f32; sr as usize];
+        assert!(!apply_smooth_tail_fade(
+            &mut buf,
+            ch,
+            sr,
+            "bank_rx7_drums",
+            false
+        ));
+    }
+
+    #[test]
+    fn dx7_velocity_bounds_cover_full_range_without_gaps() {
+        assert_eq!(velocity_bounds("60_vl_soft"), (1, 85));
+        assert_eq!(velocity_bounds("60_vl_hard"), (86, 127));
+        assert_eq!(velocity_bounds("60"), (1, 127));
+    }
+
+    #[test]
+    fn dx7_sustain_loop_classification_matches_instrument_roles() {
+        let sr = 48_000u32;
+        let ch = 2usize;
+        let frames = sr as usize; // 1.0 s
+        let make_sine = || {
+            let mut out = Vec::with_capacity(frames * ch);
+            for f in 0..frames {
+                let t = f as f32 / sr as f32;
+                let v = 0.25 * (2.0 * std::f32::consts::PI * 220.0 * t).sin();
+                out.push(v);
+                out.push(v);
+            }
+            out
+        };
+
+        for one_shot in [
+            "dx7_galaxy_ep5",
+            "dx7_epiano_1",
+            "dx7_wurlitzer",
+            "dx7_solid_bass",
+        ] {
+            let mut buf = make_sine();
+            assert_eq!(
+                configure_sustain_loop(&mut buf, ch, sr, one_shot),
+                (None, None),
+                "expected {one_shot} to remain unlooped one-shot"
+            );
+        }
+
+        for looped in [
+            "dx7_shimmer",
+            "dx7_chime_voice",
+            "dx7_lyle_mays",
+            "dx7_synth_brass",
+            "roland_juno_strings",
+        ] {
+            let mut buf = make_sine();
+            let (ls, le) = configure_sustain_loop(&mut buf, ch, sr, looped);
+            assert!(
+                ls.is_some() && le.is_some() && le > ls,
+                "expected {looped} to receive valid sustain loop"
+            );
+        }
     }
 }

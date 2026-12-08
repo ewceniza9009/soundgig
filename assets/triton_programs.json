@@ -903,6 +903,159 @@
           "ifx": "Stereo Chorus",
           "mfx": "Plate Reverb",
           "resolvedInst": "steel_drums"
+        },
+        {
+          "id": "A059",
+          "num": "059",
+          "name": "Bottleneck Slide Guitar",
+          "category": "Guitar",
+          "instId": "overdriven_guitar",
+          "ifx": "12AX7 Tube Saturation",
+          "mfx": "Spring Reverb",
+          "resolvedInst": "overdriven_guitar"
+        },
+        {
+          "id": "A060",
+          "num": "060",
+          "name": "DX7 Galaxy Crystal EP 5",
+          "category": "Electric Piano",
+          "instId": "dx7_galaxy_ep5",
+          "ifx": "Stereo Chorus",
+          "mfx": "Concert Hall",
+          "resolvedInst": "dx7_galaxy_ep5",
+          "resolvedVa": false
+        },
+        {
+          "id": "A061",
+          "num": "061",
+          "name": "DX7 Galaxy Classic EP 1",
+          "category": "Electric Piano",
+          "instId": "dx7_galaxy_ep1",
+          "ifx": "Stereo Chorus",
+          "mfx": "Room Reverb",
+          "resolvedInst": "dx7_galaxy_ep1",
+          "resolvedVa": false
+        },
+        {
+          "id": "A062",
+          "num": "062",
+          "name": "DX7 Galaxy Full-Tines EP 3",
+          "category": "Electric Piano",
+          "instId": "dx7_galaxy_ep3",
+          "ifx": "1973 Stereo Chorus",
+          "mfx": "Concert Hall",
+          "resolvedInst": "dx7_galaxy_ep3",
+          "resolvedVa": false
+        },
+        {
+          "id": "A063",
+          "num": "063",
+          "name": "DX7 Galaxy Chorus Ballad EP 4",
+          "category": "Electric Piano",
+          "instId": "dx7_galaxy_ep4",
+          "ifx": "Stereo Ensemble",
+          "mfx": "Concert Hall",
+          "resolvedInst": "dx7_galaxy_ep4",
+          "resolvedVa": false
+        },
+        {
+          "id": "A064",
+          "num": "064",
+          "name": "DX7 Galaxy Shimmer Tine EP 7",
+          "category": "Electric Piano",
+          "instId": "dx7_galaxy_ep7",
+          "ifx": "Shimmer Delay",
+          "mfx": "Cathedral Hall",
+          "resolvedInst": "dx7_galaxy_ep7",
+          "resolvedVa": false
+        },
+        {
+          "id": "A065",
+          "num": "065",
+          "name": "DX7 ROM1A E.Piano 1",
+          "category": "Electric Piano",
+          "instId": "dx7_epiano_1",
+          "ifx": "Stereo Chorus",
+          "mfx": "Room Reverb",
+          "resolvedInst": "dx7_epiano_1",
+          "resolvedVa": false
+        },
+        {
+          "id": "A066",
+          "num": "066",
+          "name": "DX7 Crystal Chime Voice",
+          "category": "Bells & Pad",
+          "instId": "dx7_chime_voice",
+          "ifx": "Shimmer Delay",
+          "mfx": "Cathedral Hall",
+          "resolvedInst": "dx7_chime_voice",
+          "resolvedVa": false
+        },
+        {
+          "id": "A067",
+          "num": "067",
+          "name": "DX7 Ethereal Shimmer Pad",
+          "category": "Synth Pad",
+          "instId": "dx7_shimmer",
+          "ifx": "Stereo Ensemble",
+          "mfx": "Cathedral Hall",
+          "resolvedInst": "dx7_shimmer",
+          "resolvedVa": false
+        },
+        {
+          "id": "A068",
+          "num": "068",
+          "name": "DX7 Smooth FM Lead (Lyle)",
+          "category": "Lead Synth",
+          "instId": "dx7_lyle_mays",
+          "ifx": "Ping-Pong Delay",
+          "mfx": "Concert Hall",
+          "resolvedInst": "dx7_lyle_mays",
+          "resolvedVa": false
+        },
+        {
+          "id": "A069",
+          "num": "069",
+          "name": "DX7 Vintage Wurlitzer EP",
+          "category": "Electric Piano",
+          "instId": "dx7_wurlitzer",
+          "ifx": "Warm Tube",
+          "mfx": "Room Reverb",
+          "resolvedInst": "dx7_wurlitzer",
+          "resolvedVa": false
+        },
+        {
+          "id": "A070",
+          "num": "070",
+          "name": "DX7 Solid FM Bass",
+          "category": "Bass & Sub",
+          "instId": "dx7_solid_bass",
+          "ifx": "Punch Limiter",
+          "mfx": "Room Reverb",
+          "resolvedInst": "dx7_solid_bass",
+          "resolvedVa": false
+        },
+        {
+          "id": "A071",
+          "num": "071",
+          "name": "DX7 80s FM Synth Brass",
+          "category": "Brass",
+          "instId": "dx7_synth_brass",
+          "ifx": "Stereo Chorus",
+          "mfx": "Concert Hall",
+          "resolvedInst": "dx7_synth_brass",
+          "resolvedVa": false
+        },
+        {
+          "id": "A072",
+          "num": "072",
+          "name": "Juno-106 Stereo Strings",
+          "category": "Strings & Choir",
+          "instId": "roland_juno_strings",
+          "ifx": "Stereo Ensemble",
+          "mfx": "Cathedral Hall",
+          "resolvedInst": "roland_juno_strings",
+          "resolvedVa": false
         }
       ]
     },
@@ -1803,11 +1956,11 @@
         {
           "id": "X5D_37",
           "num": "83",
-          "name": "🎸 X5D The West (Slide Guitar)",
-          "category": "Guitar",
+          "name": "🌅 X5D The West (Cinematic Pad)",
+          "category": "Synth Pad",
           "instId": "x5d_the_west",
           "ifx": "Warm EQ",
-          "mfx": "Warm Acoustic Room Reverb",
+          "mfx": "Cathedral Hall",
           "resolvedInst": "x5d_the_west"
         },
         {
@@ -8488,11 +8641,11 @@
         {
           "id": "X5D_37",
           "num": "83",
-          "name": "🎸 X5D The West (Slide Guitar)",
-          "category": "Guitar",
+          "name": "🌅 X5D The West (Cinematic Pad)",
+          "category": "Synth Pad",
           "instId": "x5d_the_west",
           "ifx": "Warm EQ",
-          "mfx": "Warm Acoustic Room Reverb",
+          "mfx": "Cathedral Hall",
           "resolvedInst": "x5d_the_west"
         },
         {
@@ -13251,6 +13404,61 @@
           "pan": 0.2,
           "oct": 0,
           "minVel": 85,
+          "maxVel": 127,
+          "enabled": false
+        }
+      ]
+    },
+    "dx7_80s_ballad_stack": {
+      "id": "dx7_80s_ballad_stack",
+      "name": "DX7 80s FM Ballad Stack",
+      "category": "Electric Piano",
+      "layers": [
+        {
+          "id": 0,
+          "name": "DX7 Galaxy Crystal EP 5",
+          "inst": "dx7_galaxy_ep5",
+          "fx": "chorus",
+          "gain": 0.9,
+          "pan": 0,
+          "oct": 0,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 1,
+          "name": "DX7 Ethereal Shimmer Pad",
+          "inst": "dx7_shimmer",
+          "fx": "shimmer",
+          "gain": 0.42,
+          "pan": -0.18,
+          "oct": 0,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 2,
+          "name": "DX7 80s FM Synth Brass",
+          "inst": "dx7_synth_brass",
+          "fx": "warm_eq",
+          "gain": 0.36,
+          "pan": 0.18,
+          "oct": 0,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 3,
+          "name": "Juno-106 Stereo Strings",
+          "inst": "roland_juno_strings",
+          "fx": "reverb_hall",
+          "gain": 0.4,
+          "pan": 0,
+          "oct": 0,
+          "minVel": 1,
           "maxVel": 127,
           "enabled": false
         }

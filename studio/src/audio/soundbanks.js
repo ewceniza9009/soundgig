@@ -33,6 +33,71 @@ export const HD_SOUNDBANKS = {
     name: "Abletunes Studio FM Piano (DX7)",
     category: "Electric Piano",
   },
+  dx7_galaxy_ep5: {
+    id: "dx7_galaxy_ep5",
+    name: "Yamaha DX7 Galaxy Crystal EP 5",
+    category: "Electric Piano",
+  },
+  dx7_galaxy_ep1: {
+    id: "dx7_galaxy_ep1",
+    name: "Yamaha DX7 Galaxy Classic EP 1",
+    category: "Electric Piano",
+  },
+  dx7_galaxy_ep3: {
+    id: "dx7_galaxy_ep3",
+    name: "Yamaha DX7 Galaxy Full-Tines EP 3",
+    category: "Electric Piano",
+  },
+  dx7_galaxy_ep4: {
+    id: "dx7_galaxy_ep4",
+    name: "Yamaha DX7 Galaxy Chorus Ballad EP 4",
+    category: "Electric Piano",
+  },
+  dx7_galaxy_ep7: {
+    id: "dx7_galaxy_ep7",
+    name: "Yamaha DX7 Galaxy Shimmer Tine EP 7",
+    category: "Electric Piano",
+  },
+  dx7_epiano_1: {
+    id: "dx7_epiano_1",
+    name: "Yamaha DX7 ROM1A E.Piano 1",
+    category: "Electric Piano",
+  },
+  dx7_chime_voice: {
+    id: "dx7_chime_voice",
+    name: "Yamaha DX7 Crystal Chime Voice",
+    category: "Bells & Pad",
+  },
+  dx7_shimmer: {
+    id: "dx7_shimmer",
+    name: "Yamaha DX7 Ethereal Shimmer Pad",
+    category: "Synth Pad",
+  },
+  dx7_lyle_mays: {
+    id: "dx7_lyle_mays",
+    name: "Yamaha DX7 Smooth FM Lead (Lyle)",
+    category: "Lead Synth",
+  },
+  dx7_wurlitzer: {
+    id: "dx7_wurlitzer",
+    name: "Yamaha DX7 Vintage Wurlitzer Electric Piano",
+    category: "Electric Piano",
+  },
+  dx7_solid_bass: {
+    id: "dx7_solid_bass",
+    name: "Yamaha DX7 Solid FM Bass",
+    category: "Bass & Sub",
+  },
+  dx7_synth_brass: {
+    id: "dx7_synth_brass",
+    name: "Yamaha DX7 80s FM Synth Brass",
+    category: "Brass",
+  },
+  roland_juno_strings: {
+    id: "roland_juno_strings",
+    name: "Roland Juno-106 Stereo Strings",
+    category: "Strings & Choir",
+  },
   abletunes_upright: {
     id: "abletunes_upright",
     name: "Abletunes Studio Upright Piano",
@@ -834,8 +899,8 @@ export const HD_SOUNDBANKS = {
   },
   x5d_the_west: {
     id: "x5d_the_west",
-    name: "Korg X5D The West (Slide Guitar)",
-    category: "Guitar",
+    name: "Korg X5D The West (Cinematic Pad)",
+    category: "Synth Pad",
   },
   x5d_torquemada: {
     id: "x5d_torquemada",
