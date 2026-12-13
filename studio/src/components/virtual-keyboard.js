@@ -52,6 +52,14 @@ const NOTE_NAMES = [
   "B",
 ];
 const WHITE_NOTES = [0, 2, 4, 5, 7, 9, 11];
+const KEY_WIDTH_MIN = 22;
+const KEY_WIDTH_MAX = 84;
+const KEY_WIDTH_PRESETS = {
+  touch: 62,
+  wide: 44,
+  compact: 32,
+  full: 22,
+};
 
 function detectTabletOrTouch() {
   try {
@@ -104,9 +112,24 @@ export class VirtualKeyboardUI {
         ? localStorage.getItem("midikey_zoom_mode")
         : null;
     this.currentZoomMode = savedZoom || (isTouchPlatform ? "touch" : "compact");
+    const savedKeyWidth =
+      typeof localStorage !== "undefined"
+        ? Number.parseInt(
+            localStorage.getItem("soundgig_key_white_width") || "",
+            10,
+          )
+        : NaN;
+    this.keyWhiteWidth =
+      Number.isFinite(savedKeyWidth) &&
+      savedKeyWidth >= KEY_WIDTH_MIN &&
+      savedKeyWidth <= KEY_WIDTH_MAX
+        ? savedKeyWidth
+        : KEY_WIDTH_PRESETS[this.currentZoomMode] || 32;
+    this.isKeyWidthPopoverOpen = false;
 
     this.render();
     this.bindMouseAndTouch();
+    this.bindPanRail();
     this.bindWheels();
     this.updateHudState();
     this.updateScaleHighlights();
@@ -118,6 +141,7 @@ export class VirtualKeyboardUI {
       } else {
         this.centerOnMiddleC(false);
       }
+      this._updatePanRailThumb?.();
     });
     setTimeout(() => {
       if (this.currentZoomMode === "touch") {
@@ -125,12 +149,16 @@ export class VirtualKeyboardUI {
       } else {
         this.centerOnMiddleC(false);
       }
+      this._updatePanRailThumb?.();
     }, 60);
 
     this._onWindow(
       window,
       "resize",
       () => {
+        if (this.isKeyWidthPopoverOpen) {
+          this.toggleKeyWidthPopover(false);
+        }
         const rollContainer = document.getElementById("piano-roll-container");
         if (rollContainer && !rollContainer.classList.contains("zoom-full")) {
           if (this.currentZoomMode === "touch") {
@@ -139,6 +167,7 @@ export class VirtualKeyboardUI {
             this.centerOnMiddleC(false);
           }
         }
+        this._updatePanRailThumb?.();
       },
       { passive: true },
     );
@@ -417,15 +446,20 @@ export class VirtualKeyboardUI {
             </button>
           </div>
 
-          <!-- Key Zoom Controls for 88 Keys -->
+          <!-- Key Width Resize Trigger for 88 Keys -->
           <div class="key-zoom-unit">
-            <span class="zoom-label">KEYS:</span>
-            <select class="hud-dropdown-select zoom-dropdown-select" id="hud-zoom-select" aria-label="Keyboard Zoom Mode" title="Keyboard Zoom Mode">
-              <option value="touch" ${this.currentZoomMode === "touch" ? "selected" : ""}>2.5 OCT TOUCH</option>
-              <option value="wide" ${this.currentZoomMode === "wide" ? "selected" : ""}>WIDE (3.5 OCT)</option>
-              <option value="compact" ${this.currentZoomMode === "compact" ? "selected" : ""}>COMPACT (5 OCT)</option>
-              <option value="full" ${this.currentZoomMode === "full" ? "selected" : ""}>88 FULL</option>
-            </select>
+            <button
+              class="hud-btn key-width-trigger-btn"
+              id="hud-key-width-btn"
+              aria-label="Resize Piano Key Width"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              aria-controls="key-width-popover"
+              title="Resize Piano Key Width (Slider & Quick Presets)"
+            >
+              <span class="key-width-label">KEYS</span>
+              <span class="key-width-value" id="hud-key-width-badge">${this.keyWhiteWidth}px</span>
+            </button>
           </div>
 
           <div class="qwerty-toggle-unit">
@@ -453,6 +487,40 @@ export class VirtualKeyboardUI {
               <span class="collapse-icon">${sgIcon("chevronDown", 11)}</span>
               <span class="collapse-text">HIDE KEYS</span>
             </button>
+          </div>
+        </div>
+
+        <!-- Popup Key Width Slider + Quick Presets (outside overflow-hidden HUD bar) -->
+        <div
+          class="key-width-popover"
+          id="key-width-popover"
+          role="dialog"
+          aria-label="Resize Piano Key Width"
+          hidden
+        >
+          <div class="key-width-popover-header">
+            <span class="key-width-popover-title">KEY WIDTH</span>
+            <span class="key-width-popover-readout" id="key-width-popover-readout">${this.keyWhiteWidth}px</span>
+          </div>
+          <div class="key-width-slider-row">
+            <span class="key-width-bound">88</span>
+            <input
+              type="range"
+              class="key-width-slider"
+              id="hud-key-width-slider"
+              min="${KEY_WIDTH_MIN}"
+              max="${KEY_WIDTH_MAX}"
+              step="1"
+              value="${this.keyWhiteWidth}"
+              aria-label="Piano White Key Width in Pixels"
+            />
+            <span class="key-width-bound">WIDE</span>
+          </div>
+          <div class="key-width-presets" role="group" aria-label="Quick Key Size Presets">
+            <button type="button" class="key-width-preset-btn" data-preset="touch">2.5 OCT</button>
+            <button type="button" class="key-width-preset-btn" data-preset="wide">WIDE</button>
+            <button type="button" class="key-width-preset-btn" data-preset="compact">COMPACT</button>
+            <button type="button" class="key-width-preset-btn" data-preset="full">88 FULL</button>
           </div>
         </div>
 
@@ -493,10 +561,30 @@ export class VirtualKeyboardUI {
               </div>
             </div>
           </div>
-          <!-- Interactive Piano Bed (88 Keys) -->
-          <div class="piano-roll-container zoom-${this.currentZoomMode}" id="piano-roll-container">
-            <div class="piano-bed" id="piano-keys-track" role="group" aria-label="88-Key Virtual Piano Keyboard">
-              ${this.buildKeysHtml()}
+          <!-- Interactive Piano Bed (88 Keys) + Draggable Crimson Felt Mini-Map Rail -->
+          <div class="piano-keybed-column">
+            <div
+              class="piano-pan-rail"
+              id="piano-pan-rail"
+              role="slider"
+              tabindex="0"
+              aria-label="Scroll 88-Key Piano Range"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="50"
+              title="Drag left or right to pan piano keys (A0 – C8)"
+            >
+              <div class="piano-pan-ticks" aria-hidden="true">
+                <span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span>
+              </div>
+              <div class="piano-pan-thumb" id="piano-pan-thumb">
+                <span class="piano-pan-grip" aria-hidden="true"></span>
+              </div>
+            </div>
+            <div class="piano-roll-container zoom-${this.currentZoomMode} has-custom-key-width" id="piano-roll-container">
+              <div class="piano-bed" id="piano-keys-track" role="group" aria-label="88-Key Virtual Piano Keyboard">
+                ${this.buildKeysHtml()}
+              </div>
             </div>
           </div>
         </div>
@@ -513,6 +601,10 @@ export class VirtualKeyboardUI {
       if (labelEl) this.labelElements.set(m, labelEl);
     }
 
+    this.applyKeyWidth(this.keyWhiteWidth, {
+      preserveCenter: false,
+      save: false,
+    });
     this.bindHudButtons();
     this.updateQwertyLabels();
   }
@@ -593,9 +685,16 @@ export class VirtualKeyboardUI {
     };
 
     if (rollContainer) {
-      rollContainer.addEventListener("scroll", markGeomDirty, {
-        passive: true,
-      });
+      rollContainer.addEventListener(
+        "scroll",
+        () => {
+          markGeomDirty();
+          this._updatePanRailThumb?.();
+        },
+        {
+          passive: true,
+        },
+      );
     }
     this._markGeomDirty = markGeomDirty;
     this._onWindow(window, "resize", markGeomDirty, { passive: true });
@@ -936,7 +1035,13 @@ export class VirtualKeyboardUI {
     track.addEventListener(
       "touchstart",
       (e) => {
-        if (e.target?.closest?.("#xy-pad-mount, #side-wheels-bay")) return;
+        if (
+          e.target?.closest?.(
+            "#xy-pad-mount, #side-wheels-bay, #piano-pan-rail, #key-width-popover",
+          )
+        ) {
+          return;
+        }
         if (e.cancelable) e.preventDefault();
         e.stopPropagation();
         // Refresh cached key rects lazily once per new gesture (never during touchmove!)
@@ -1307,6 +1412,7 @@ export class VirtualKeyboardUI {
       );
     }
     this._markGeomDirty?.();
+    this._updatePanRailThumb?.();
     requestAnimationFrame(() => {
       window.dispatchEvent(new Event("resize"));
     });
@@ -1436,19 +1542,50 @@ export class VirtualKeyboardUI {
     // Velocity curve buttons (LIN / PUNCH / SOFT) — keybed response shaping
     this.initCurveButtons();
 
-    // Mobile / Screen Key Zoom Mode Switcher
-    const zoomSelect = document.getElementById("hud-zoom-select");
-    if (zoomSelect) {
-      zoomSelect.addEventListener("change", (e) => {
-        this.setZoomMode(e.target.value, true);
+    // Key Width Popover Slider & Quick Presets
+    const keyWidthBtn = document.getElementById("hud-key-width-btn");
+    const keyWidthPopover = document.getElementById("key-width-popover");
+    const keyWidthSlider = document.getElementById("hud-key-width-slider");
+    const presetBtns = keyWidthPopover?.querySelectorAll(".key-width-preset-btn");
+
+    keyWidthBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.toggleKeyWidthPopover();
+    });
+
+    keyWidthSlider?.addEventListener("input", (e) => {
+      const target = /** @type {HTMLInputElement} */ (e.target);
+      const px = Number.parseInt(target.value, 10);
+      this.applyKeyWidth(px, { preserveCenter: true, save: true });
+    });
+
+    presetBtns?.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-preset");
+        if (mode) {
+          this.setZoomMode(mode, true);
+        }
       });
-    }
+    });
+
+    this._onWindow(document, "pointerdown", (e) => {
+      if (!this.isKeyWidthPopoverOpen) return;
+      const t = /** @type {HTMLElement | null} */ (e.target);
+      if (t?.closest?.("#key-width-popover, #hud-key-width-btn")) return;
+      this.toggleKeyWidthPopover(false);
+    });
+
+    this._onWindow(window, "keydown", (e) => {
+      if (e.key === "Escape" && this.isKeyWidthPopoverOpen) {
+        this.toggleKeyWidthPopover(false);
+        keyWidthBtn?.focus?.();
+      }
+    });
 
     // C3-C5 2.5 Octaves Quick Jump & Frame button
     const c3c5Btn = document.getElementById("hud-c3-c5-btn");
     c3c5Btn?.addEventListener("click", () => {
       this.setZoomMode("touch", false);
-      if (zoomSelect) zoomSelect.value = "touch";
       this.frameC3C5(true);
     });
 
@@ -1550,6 +1687,18 @@ export class VirtualKeyboardUI {
     } catch (e) {}
 
     const rollContainer = document.getElementById("piano-roll-container");
+    let targetPx = KEY_WIDTH_PRESETS[mode] || 32;
+    if (mode === "full" && rollContainer && rollContainer.clientWidth > 0) {
+      // Fit 52 white keys across the available keybed width without overflow
+      targetPx = Math.max(
+        18,
+        Math.min(
+          KEY_WIDTH_MAX,
+          Math.floor((rollContainer.clientWidth - 20) / 52),
+        ),
+      );
+    }
+
     if (rollContainer) {
       rollContainer.classList.remove(
         "zoom-touch",
@@ -1558,6 +1707,15 @@ export class VirtualKeyboardUI {
         "zoom-full",
       );
       rollContainer.classList.add(`zoom-${mode}`);
+    }
+
+    this.applyKeyWidth(targetPx, {
+      preserveCenter: false,
+      save: true,
+      presetMode: mode,
+    });
+
+    if (rollContainer) {
       if (mode === "full") {
         rollContainer.scrollTo({
           left: 0,
@@ -1568,7 +1726,292 @@ export class VirtualKeyboardUI {
       } else {
         this.centerOnMiddleC(smooth);
       }
+      this._updatePanRailThumb?.();
     }
+  }
+
+  applyKeyWidth(
+    px,
+    { preserveCenter = true, save = true, presetMode = null } = {},
+  ) {
+    const minW = presetMode === "full" ? 18 : KEY_WIDTH_MIN;
+    const clamped = Math.max(
+      minW,
+      Math.min(KEY_WIDTH_MAX, Math.round(Number(px) || 32)),
+    );
+    const blackW = Math.max(11, Math.round(clamped * 0.62));
+    const blackMargin = -Math.round(blackW / 2);
+
+    this.keyWhiteWidth = clamped;
+
+    const roll = document.getElementById("piano-roll-container");
+    let centerRatio = null;
+    if (
+      preserveCenter &&
+      roll &&
+      roll.clientWidth > 0 &&
+      roll.scrollWidth > roll.clientWidth
+    ) {
+      centerRatio = (roll.scrollLeft + roll.clientWidth / 2) / roll.scrollWidth;
+    }
+
+    if (roll) {
+      roll.classList.add("has-custom-key-width");
+      roll.style.setProperty("--key-white-width", `${clamped}px`);
+      roll.style.setProperty("--key-black-width", `${blackW}px`);
+      roll.style.setProperty("--key-black-margin", `${blackMargin}px`);
+
+      if (centerRatio !== null && roll.scrollWidth > roll.clientWidth) {
+        const prevBehavior = roll.style.scrollBehavior;
+        roll.style.scrollBehavior = "auto";
+        const maxScroll = Math.max(0, roll.scrollWidth - roll.clientWidth);
+        roll.scrollLeft = Math.max(
+          0,
+          Math.min(maxScroll, centerRatio * roll.scrollWidth - roll.clientWidth / 2),
+        );
+        roll.style.scrollBehavior = prevBehavior;
+      }
+    }
+
+    const badge = document.getElementById("hud-key-width-badge");
+    if (badge) badge.textContent = `${clamped}px`;
+
+    const readout = document.getElementById("key-width-popover-readout");
+    if (readout) readout.textContent = `${clamped}px`;
+
+    const slider = /** @type {HTMLInputElement | null} */ (
+      document.getElementById("hud-key-width-slider")
+    );
+    if (slider) {
+      slider.value = String(Math.max(KEY_WIDTH_MIN, clamped));
+    }
+
+    const popover = document.getElementById("key-width-popover");
+    popover?.querySelectorAll(".key-width-preset-btn").forEach((btn) => {
+      const m = btn.getAttribute("data-preset");
+      const matchesPreset =
+        presetMode != null
+          ? m === presetMode
+          : KEY_WIDTH_PRESETS[m] === clamped;
+      btn.classList.toggle("active", matchesPreset);
+    });
+
+    if (save && typeof localStorage !== "undefined") {
+      try {
+        localStorage.setItem("soundgig_key_white_width", String(clamped));
+      } catch (_e) {}
+    }
+
+    this._markGeomDirty?.();
+    this._updatePanRailThumb?.();
+  }
+
+  toggleKeyWidthPopover(forceState = null) {
+    const popover = document.getElementById("key-width-popover");
+    const trigger = document.getElementById("hud-key-width-btn");
+    if (!popover || !trigger) return;
+
+    const next =
+      forceState !== null ? Boolean(forceState) : !this.isKeyWidthPopoverOpen;
+    this.isKeyWidthPopoverOpen = next;
+    popover.hidden = !next;
+    popover.classList.toggle("is-open", next);
+    trigger.classList.toggle("active", next);
+    trigger.setAttribute("aria-expanded", next ? "true" : "false");
+
+    if (next) {
+      const tr = trigger.getBoundingClientRect();
+      const popWidth = 236;
+      const popHeight = popover.offsetHeight || 112;
+      const left = Math.max(
+        8,
+        Math.min(
+          window.innerWidth - popWidth - 8,
+          tr.left + tr.width / 2 - popWidth / 2,
+        ),
+      );
+      const top =
+        tr.top - popHeight - 8 >= 8 ? tr.top - popHeight - 8 : tr.bottom + 8;
+      popover.style.left = `${Math.round(left)}px`;
+      popover.style.top = `${Math.round(top)}px`;
+    }
+  }
+
+  _updatePanRailThumb() {
+    const rail = document.getElementById("piano-pan-rail");
+    const thumb = document.getElementById("piano-pan-thumb");
+    const roll = document.getElementById("piano-roll-container");
+    if (!rail || !thumb || !roll) return;
+
+    const clientW = roll.clientWidth || 0;
+    const scrollW = roll.scrollWidth || 0;
+    const maxScroll = Math.max(0, scrollW - clientW);
+
+    if (clientW <= 0 || scrollW <= 0 || maxScroll <= 1) {
+      thumb.style.left = "0%";
+      thumb.style.width = "100%";
+      rail.classList.add("is-full-fit");
+      rail.setAttribute("aria-valuenow", "0");
+      return;
+    }
+
+    rail.classList.remove("is-full-fit");
+    const widthPct = Math.max(12, Math.min(100, (clientW / scrollW) * 100));
+    const scrollFrac = Math.max(0, Math.min(1, roll.scrollLeft / maxScroll));
+    const leftPct = scrollFrac * (100 - widthPct);
+
+    thumb.style.width = `${widthPct.toFixed(2)}%`;
+    thumb.style.left = `${leftPct.toFixed(2)}%`;
+    rail.setAttribute("aria-valuenow", String(Math.round(scrollFrac * 100)));
+  }
+
+  bindPanRail() {
+    const rail = document.getElementById("piano-pan-rail");
+    const thumb = document.getElementById("piano-pan-thumb");
+    const roll = document.getElementById("piano-roll-container");
+    if (!rail || !thumb || !roll) return;
+
+    let dragging = false;
+    let panTouchId = null;
+    let dragMode = "thumb";
+    let startClientX = 0;
+    let startScrollLeft = 0;
+    let prevScrollBehavior = "";
+
+    const getScrollParams = () => {
+      const maxScroll = Math.max(0, roll.scrollWidth - roll.clientWidth);
+      const railRect = rail.getBoundingClientRect();
+      const thumbWidth = Math.max(
+        18,
+        thumb.getBoundingClientRect().width ||
+          (roll.scrollWidth > 0
+            ? (roll.clientWidth / roll.scrollWidth) * railRect.width
+            : railRect.width),
+      );
+      const usableWidth = Math.max(1, railRect.width - thumbWidth);
+      return { maxScroll, railRect, thumbWidth, usableWidth };
+    };
+
+    const setScrollDirect = (targetLeft) => {
+      const maxScroll = Math.max(0, roll.scrollWidth - roll.clientWidth);
+      roll.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+      this._markGeomDirty?.();
+      this._updatePanRailThumb();
+    };
+
+    const beginDrag = (clientX, targetEl, touchId = null) => {
+      const { maxScroll, railRect, thumbWidth, usableWidth } = getScrollParams();
+      if (maxScroll <= 1 || railRect.width <= 0) return;
+
+      dragging = true;
+      panTouchId = touchId;
+      prevScrollBehavior = roll.style.scrollBehavior;
+      roll.style.scrollBehavior = "auto";
+      rail.classList.add("is-dragging");
+
+      if (targetEl === thumb || targetEl?.closest?.("#piano-pan-thumb")) {
+        dragMode = "thumb";
+        startClientX = clientX;
+        startScrollLeft = roll.scrollLeft;
+      } else {
+        dragMode = "track";
+        const ratio = Math.max(
+          0,
+          Math.min(1, (clientX - railRect.left - thumbWidth / 2) / usableWidth),
+        );
+        startClientX = clientX;
+        startScrollLeft = ratio * maxScroll;
+        setScrollDirect(startScrollLeft);
+      }
+    };
+
+    const moveDrag = (clientX) => {
+      if (!dragging) return;
+      const { maxScroll, usableWidth } = getScrollParams();
+      if (maxScroll <= 1) return;
+      const deltaX = clientX - startClientX;
+      const deltaScroll = (deltaX / usableWidth) * maxScroll;
+      if (dragMode === "thumb" || dragMode === "track") {
+        setScrollDirect(startScrollLeft + deltaScroll);
+      }
+    };
+
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      panTouchId = null;
+      roll.style.scrollBehavior = prevScrollBehavior;
+      rail.classList.remove("is-dragging");
+      this._markGeomDirty?.();
+      this._updatePanRailThumb();
+    };
+
+    rail.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      beginDrag(e.clientX, /** @type {HTMLElement} */ (e.target), null);
+    });
+
+    this._onWindow(window, "mousemove", (e) => {
+      if (!dragging || panTouchId !== null) return;
+      moveDrag(e.clientX);
+    });
+
+    this._onWindow(window, "mouseup", () => {
+      if (!dragging || panTouchId !== null) return;
+      endDrag();
+    });
+
+    rail.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        if (panTouchId !== null) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        beginDrag(t.clientX, /** @type {HTMLElement} */ (e.target), t.identifier);
+      },
+      { passive: false },
+    );
+
+    const handlePanTouchMove = (e) => {
+      if (!dragging || panTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === panTouchId) {
+          if (e.cancelable) e.preventDefault();
+          moveDrag(t.clientX);
+          break;
+        }
+      }
+    };
+
+    const handlePanTouchEnd = (e) => {
+      if (!dragging || panTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === panTouchId) {
+          endDrag();
+          break;
+        }
+      }
+    };
+
+    this._onWindow(window, "touchmove", handlePanTouchMove, { passive: false });
+    this._onWindow(window, "touchend", handlePanTouchEnd, { passive: false });
+    this._onWindow(window, "touchcancel", handlePanTouchEnd, { passive: false });
+
+    rail.addEventListener("keydown", (e) => {
+      const step = Math.max(40, Math.round((roll.clientWidth || 300) * 0.25));
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setScrollDirect(roll.scrollLeft + step);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setScrollDirect(roll.scrollLeft - step);
+      }
+    });
   }
 
   frameC3C5(smooth = false) {
@@ -1790,7 +2233,7 @@ export class VirtualKeyboardUI {
   }
 
   _isPointInsideControlBay(clientX, clientY) {
-    for (const id of ["xy-pad-mount", "side-wheels-bay"]) {
+    for (const id of ["xy-pad-mount", "side-wheels-bay", "key-width-popover"]) {
       const el = document.getElementById(id);
       if (!el || !el.classList.contains("is-open")) continue;
       const r = el.getBoundingClientRect();
@@ -1801,6 +2244,20 @@ export class VirtualKeyboardUI {
         clientX <= r.right &&
         clientY >= r.top &&
         clientY <= r.bottom
+      ) {
+        return true;
+      }
+    }
+    const panRail = document.getElementById("piano-pan-rail");
+    if (panRail) {
+      const pr = panRail.getBoundingClientRect();
+      if (
+        pr.width > 0 &&
+        pr.height > 0 &&
+        clientX >= pr.left &&
+        clientX <= pr.right &&
+        clientY >= pr.top &&
+        clientY <= pr.bottom
       ) {
         return true;
       }
@@ -1823,6 +2280,7 @@ export class VirtualKeyboardUI {
       this.xyPad = new XyPadUI("xy-pad-mount");
     }
     this._markGeomDirty?.();
+    this._updatePanRailThumb?.();
   }
 
   updateScaleHighlights() {

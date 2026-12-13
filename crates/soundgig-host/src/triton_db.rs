@@ -627,9 +627,12 @@ pub fn fx_from_combi(combi: &CombiPresetRaw) -> FxConfig {
         "m1_90s_house" | "smooth_rnb" | "neo_soul_chill" | "smooth_latin_jazz"
         | "smooth_jazz_radio" => Some("rnb_ep"),
         "clean_electric_piano" | "tokyo_city_pop" | "roland_ballad_power_ep" => Some("dx7_ep1"),
-        "lofi_vinyl_ep" | "acoustic_cafe_lounge" | "sun_rai_street" | "lofi_study_beats" => {
-            Some("lofi_vinyl_tape")
-        }
+        "sun_rai_street" => Some("triton_ep"),
+        "korg_01w_dyno_dx" | "korg_audiolounge_affair" => Some("dx7_ep1"),
+        "korg_01w_dyno_sbell" | "korg_crystal_affair" => Some("shimmer_ethereal"),
+        "korg_01w_dyno_pad" => Some("warm_strings"),
+        "korg_90s_piano_dream" => Some("foster_ballad"),
+        "lofi_vinyl_ep" | "acoustic_cafe_lounge" | "lofi_study_beats" => Some("lofi_vinyl_tape"),
         "gospel_praise" | "gospel_cathedral" | "gospel_shout" | "sunday_pipe_praise" => {
             Some("rooftop_cathedral")
         }
@@ -662,6 +665,61 @@ pub fn fx_from_combi(combi: &CombiPresetRaw) -> FxConfig {
             if tag != "clean" {
                 apply_fx_preset_name(&mut fx, tag);
             }
+        }
+    }
+
+    if combi.id == "wurlitzer_mighty_216_full" {
+        fx.rotary_speed = 0.0;
+        fx.reverb_mix = 0.38;
+        fx.reverb_decay = 0.90;
+        fx.chorus_mix = 0.24;
+        fx.stereo_width = 1.34;
+        fx.eq_low_db = 1.6;
+        fx.eq_high_db = -0.8;
+    } else if combi.id == "sun_rai_street" {
+        fx.lofi_amount = 0.0;
+        fx.autopan_depth = 0.28;
+        fx.autopan_hz = 1.45;
+        fx.chorus_mix = 0.22;
+        fx.tape_sat = 0.14;
+        fx.reverb_mix = 0.24;
+        fx.reverb_decay = 0.80;
+        fx.stereo_width = 1.24;
+        fx.eq_low_db = 0.8;
+        fx.eq_mid_db = 0.6;
+        fx.eq_high_db = 1.6;
+    } else if matches!(
+        combi.id.as_str(),
+        "korg_01w_dyno_dx"
+            | "korg_01w_dyno_sbell"
+            | "korg_01w_dyno_pad"
+            | "korg_90s_piano_dream"
+            | "korg_audiolounge_affair"
+            | "korg_crystal_affair"
+    ) {
+        fx.lofi_amount = 0.0;
+        fx.rotary_speed = 0.0;
+        fx.chorus_mix = if combi.id == "korg_audiolounge_affair" {
+            0.34
+        } else {
+            0.38
+        };
+        fx.reverb_mix = match combi.id.as_str() {
+            "korg_crystal_affair" => 0.38,
+            "korg_01w_dyno_sbell" | "korg_01w_dyno_pad" => 0.36,
+            _ => 0.32,
+        };
+        fx.reverb_decay = 0.88;
+        fx.stereo_width = 1.32;
+        fx.eq_low_db = 0.6;
+        fx.eq_mid_db = -0.3;
+        fx.eq_high_db = 2.6;
+        if combi.id == "korg_crystal_affair" {
+            fx.shimmer_mix = 0.28;
+            fx.reverb_decay = 0.90;
+            fx.stereo_width = 1.36;
+        } else if combi.id == "korg_01w_dyno_sbell" {
+            fx.shimmer_mix = 0.22;
         }
     }
 
@@ -857,17 +915,25 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
                 fx.eq_high_db = 1.0;
             }
             "deeproads" => {
-                fx.chorus_mix = 0.20;
-                fx.reverb_mix = 0.18;
-                fx.eq_low_db = 0.5;
-                fx.eq_high_db = 1.0;
+                fx.chorus_mix = 0.28;
+                fx.reverb_mix = 0.24;
+                fx.reverb_decay = 0.82;
+                fx.stereo_width = 1.22;
+                fx.eq_low_db = 0.8;
+                fx.eq_mid_db = 0.5;
+                fx.eq_high_db = 1.5;
             }
             "oldroads" => {
-                fx.autopan_depth = 0.30;
-                fx.autopan_hz = 1.2;
-                fx.chorus_mix = 0.18;
-                fx.reverb_mix = 0.16;
-                fx.eq_high_db = 1.0;
+                fx.autopan_depth = 0.28;
+                fx.autopan_hz = 1.35;
+                fx.tape_sat = 0.14;
+                fx.chorus_mix = 0.22;
+                fx.reverb_mix = 0.22;
+                fx.reverb_decay = 0.78;
+                fx.stereo_width = 1.18;
+                fx.eq_low_db = 1.0;
+                fx.eq_mid_db = 0.6;
+                fx.eq_high_db = 1.3;
             }
             "wah_clavi" => {
                 fx.delay_mix = 0.15;
@@ -881,9 +947,18 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
                 fx.eq_high_db = -1.0;
             }
             "cp80" => {
-                fx.chorus_mix = 0.32;
-                fx.reverb_mix = 0.24;
-                fx.eq_high_db = 1.5;
+                if prog.id == "YEOS53" {
+                    fx.chorus_mix = 0.28;
+                    fx.reverb_mix = 0.24;
+                    fx.reverb_decay = 0.80;
+                    fx.stereo_width = 1.20;
+                    fx.eq_low_db = 0.8;
+                    fx.eq_high_db = 1.4;
+                } else {
+                    fx.chorus_mix = 0.32;
+                    fx.reverb_mix = 0.24;
+                    fx.eq_high_db = 1.5;
+                }
             }
             "tx816" => {
                 fx.chorus_mix = 0.35;
@@ -1223,11 +1298,212 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
         fx.eq_mid_db = 1.2;
         fx.eq_high_db = -0.5;
     }
+
+    // Dedicated Mighty Wurlitzer 216 Theatre Pipe Organ voicing (lush hall chamber, no rotary warble)
+    match prog.resolved_inst.as_deref() {
+        Some("wurlitzer_tibia_clausa") => {
+            fx.rotary_speed = 0.0;
+            fx.reverb_mix = 0.36;
+            fx.reverb_decay = 0.88;
+            fx.stereo_width = 1.28;
+            fx.chorus_mix = 0.14;
+            fx.eq_low_db = 1.6;
+            fx.eq_mid_db = 0.4;
+            fx.eq_high_db = -1.0;
+        }
+        Some("wurlitzer_tibia_straight") => {
+            fx.rotary_speed = 0.0;
+            fx.reverb_mix = 0.38;
+            fx.reverb_decay = 0.90;
+            fx.stereo_width = 1.28;
+            fx.chorus_mix = 0.18;
+            fx.eq_low_db = 1.5;
+            fx.eq_high_db = -0.8;
+        }
+        Some("wurlitzer_vox_humana") => {
+            fx.rotary_speed = 0.0;
+            fx.reverb_mix = 0.36;
+            fx.reverb_decay = 0.88;
+            fx.stereo_width = 1.32;
+            fx.chorus_mix = 0.24;
+            fx.eq_low_db = 1.2;
+            fx.eq_mid_db = 0.6;
+            fx.eq_high_db = -1.0;
+        }
+        Some("wurlitzer_diapason") => {
+            fx.rotary_speed = 0.0;
+            fx.reverb_mix = 0.35;
+            fx.reverb_decay = 0.88;
+            fx.stereo_width = 1.30;
+            fx.chorus_mix = 0.22;
+            fx.eq_low_db = 1.8;
+            fx.eq_mid_db = 0.5;
+            fx.eq_high_db = -0.6;
+        }
+        Some("wurlitzer_viol_string") => {
+            fx.rotary_speed = 0.0;
+            fx.reverb_mix = 0.36;
+            fx.reverb_decay = 0.88;
+            fx.stereo_width = 1.36;
+            fx.chorus_mix = 0.38;
+            fx.eq_low_db = 0.8;
+            fx.eq_high_db = -0.8;
+        }
+        Some("wurlitzer_concert_flute") => {
+            fx.rotary_speed = 0.0;
+            fx.reverb_mix = 0.34;
+            fx.reverb_decay = 0.87;
+            fx.stereo_width = 1.26;
+            fx.chorus_mix = 0.18;
+            fx.eq_low_db = 1.0;
+            fx.eq_high_db = -0.8;
+        }
+        Some("wurlitzer_tuba_horn") => {
+            fx.rotary_speed = 0.0;
+            fx.reverb_mix = 0.30;
+            fx.reverb_decay = 0.85;
+            fx.stereo_width = 1.24;
+            fx.chorus_mix = 0.14;
+            fx.eq_low_db = 1.6;
+            fx.eq_mid_db = 0.8;
+            fx.eq_high_db = -1.2;
+        }
+        Some("wurlitzer_chrysoglott") => {
+            fx.rotary_speed = 0.0;
+            fx.reverb_mix = 0.34;
+            fx.reverb_decay = 0.86;
+            fx.stereo_width = 1.30;
+            fx.chorus_mix = 0.18;
+            fx.eq_high_db = 0.8;
+        }
+        _ => {}
+    }
+
+    // Curated Rhodes / Suitcase / Dyno / Lo-Fi EP voicing (balanced stereo bloom + N-1 safe low EQ)
+    match prog.id.as_str() {
+        "A015" => {
+            fx.chorus_mix = 0.26;
+            fx.reverb_mix = 0.22;
+            fx.reverb_decay = 0.78;
+            fx.stereo_width = 1.18;
+            fx.eq_low_db = 0.8;
+            fx.eq_mid_db = 0.5;
+            fx.eq_high_db = 1.6;
+        }
+        "A020" | "KX_STUDIO_02" => {
+            fx.autopan_depth = 0.30;
+            fx.autopan_hz = 1.45;
+            fx.tremolo_depth = 0.0;
+            fx.chorus_mix = 0.20;
+            fx.reverb_mix = 0.22;
+            fx.reverb_decay = 0.78;
+            fx.stereo_width = 1.20;
+            fx.eq_low_db = 1.0;
+            fx.eq_mid_db = 0.4;
+            fx.eq_high_db = 1.5;
+        }
+        "A025" => {
+            fx.chorus_mix = 0.34;
+            fx.reverb_mix = 0.28;
+            fx.reverb_decay = 0.84;
+            fx.stereo_width = 1.24;
+            fx.eq_low_db = 0.6;
+            fx.eq_high_db = 1.8;
+        }
+        "A028" | "X5D_30" => {
+            fx.autopan_depth = 0.32;
+            fx.autopan_hz = 1.40;
+            fx.tape_sat = 0.14;
+            fx.chorus_mix = 0.18;
+            fx.reverb_mix = 0.22;
+            fx.reverb_decay = 0.78;
+            fx.stereo_width = 1.20;
+            fx.eq_low_db = 1.0;
+            fx.eq_mid_db = 0.8;
+            fx.eq_high_db = 1.4;
+        }
+        "A073" => {
+            fx.chorus_mix = 0.24;
+            fx.reverb_mix = 0.22;
+            fx.reverb_decay = 0.78;
+            fx.stereo_width = 1.18;
+            fx.eq_low_db = 0.8;
+            fx.eq_high_db = 1.4;
+        }
+        "A082" => {
+            fx.lofi_amount = 0.0;
+            fx.tremolo_depth = 0.0;
+            fx.autopan_depth = 0.28;
+            fx.autopan_hz = 1.45;
+            fx.chorus_mix = 0.22;
+            fx.tape_sat = 0.14;
+            fx.reverb_mix = 0.22;
+            fx.reverb_decay = 0.78;
+            fx.stereo_width = 1.22;
+            fx.eq_low_db = 0.8;
+            fx.eq_mid_db = 0.6;
+            fx.eq_high_db = 1.6;
+        }
+        "A083" => {
+            fx.lofi_amount = 0.0;
+            fx.rotary_speed = 0.0;
+            fx.chorus_mix = 0.40;
+            fx.reverb_mix = 0.34;
+            fx.reverb_decay = 0.88;
+            fx.stereo_width = 1.30;
+            fx.eq_low_db = 0.6;
+            fx.eq_mid_db = -0.5;
+            fx.eq_high_db = 2.8;
+        }
+        "X5D_27" => {
+            fx.chorus_mix = 0.36;
+            fx.reverb_mix = 0.26;
+            fx.reverb_decay = 0.82;
+            fx.stereo_width = 1.26;
+            fx.eq_low_db = 0.6;
+            fx.eq_mid_db = -0.4;
+            fx.eq_high_db = 2.4;
+        }
+        "X5D_28" => {
+            fx.autopan_depth = 0.28;
+            fx.autopan_hz = 1.35;
+            fx.chorus_mix = 0.26;
+            fx.reverb_mix = 0.26;
+            fx.reverb_decay = 0.82;
+            fx.stereo_width = 1.24;
+            fx.eq_low_db = 0.8;
+            fx.eq_high_db = 1.8;
+        }
+        "KX_SAMBA_03" => {
+            fx.chorus_mix = 0.26;
+            fx.reverb_mix = 0.20;
+            fx.reverb_decay = 0.74;
+            fx.stereo_width = 1.18;
+            fx.eq_low_db = 0.6;
+            fx.eq_mid_db = 0.8;
+            fx.eq_high_db = 1.4;
+        }
+        "KX_LOFI_01" => {
+            fx.lofi_amount = 0.26;
+            fx.tape_sat = 0.22;
+            fx.delay_mix = 0.16;
+            fx.delay_ms = 340.0;
+            fx.delay_feedback = 0.24;
+            fx.reverb_mix = 0.26;
+            fx.reverb_decay = 0.82;
+            fx.stereo_width = 1.18;
+            fx.eq_low_db = 1.0;
+            fx.eq_high_db = -1.2;
+        }
+        _ => {}
+    }
+
     if let Some(ref extra) = prog.layer {
         if let Some(ref tag) = extra.fx {
             apply_fx_preset_name(&mut fx, tag);
         }
     }
+
     fx
 }
 
@@ -1521,6 +1797,14 @@ const CALIBRATED_BANK_TRIMS: &[(&str, f32)] = &[
     ("sf_x5d_x_brass", 0.76),
     ("sf_x5d_x_strings", 0.76),
     ("sf_x5d_zen_garden", 1.21),
+    ("wurlitzer_chrysoglott", 0.84),
+    ("wurlitzer_concert_flute", 0.84),
+    ("wurlitzer_diapason", 0.75),
+    ("wurlitzer_tibia_clausa", 0.84),
+    ("wurlitzer_tibia_straight", 0.78),
+    ("wurlitzer_tuba_horn", 0.60),
+    ("wurlitzer_viol_string", 0.60),
+    ("wurlitzer_vox_humana", 0.62),
 ];
 
 pub fn instrument_trim_gain(bank_id: &str) -> f32 {
@@ -2162,6 +2446,19 @@ mod tests {
                 "dx7_solid_bass".into(),
                 "dx7_synth_brass".into(),
                 "roland_juno_strings".into(),
+                "korg_electric_piano_1".into(),
+                "juno_brass_stab".into(),
+                "wurlitzer_tibia_clausa".into(),
+                "wurlitzer_tibia_straight".into(),
+                "wurlitzer_vox_humana".into(),
+                "wurlitzer_diapason".into(),
+                "wurlitzer_viol_string".into(),
+                "wurlitzer_concert_flute".into(),
+                "wurlitzer_tuba_horn".into(),
+                "wurlitzer_chrysoglott".into(),
+                "sf_x5d_super_ep".into(),
+                "abletunes_fm_piano".into(),
+                "sf_x5d_ice_bells".into(),
             ]
         };
 
@@ -2402,7 +2699,17 @@ mod tests {
         let upright_trim = instrument_trim_gain("abletunes_upright_piano");
         assert!(upright_trim <= 0.80 && (upright_trim - 0.78).abs() < 1e-5);
 
-        // Verify newly unlocked 88-key studio instruments in USER_A resolve cleanly
+        assert_eq!(
+            user_a
+                .programs
+                .iter()
+                .find(|x| x.id == "A058")
+                .expect("A058 program")
+                .name,
+            "Island Steelpan"
+        );
+
+        // Verify newly unlocked 88-key studio instruments + verified additive banks in USER_A resolve cleanly
         for (prog_id, expected_bank) in [
             ("A053", "sf_cello"),
             ("A054", "sf_clarinet"),
@@ -2450,6 +2757,17 @@ mod tests {
             ("A070", "dx7_solid_bass"),
             ("A071", "dx7_synth_brass"),
             ("A072", "roland_juno_strings"),
+            ("A073", "korg_electric_piano_1"),
+            ("A074", "wurlitzer_tibia_clausa"),
+            ("A075", "wurlitzer_tibia_straight"),
+            ("A076", "wurlitzer_vox_humana"),
+            ("A077", "wurlitzer_diapason"),
+            ("A078", "wurlitzer_viol_string"),
+            ("A079", "wurlitzer_concert_flute"),
+            ("A080", "wurlitzer_tuba_horn"),
+            ("A081", "wurlitzer_chrysoglott"),
+            ("A082", "sf_electric_piano_1"),
+            ("A083", "sf_x5d_super_ep"),
         ] {
             let p = user_a
                 .programs
@@ -2466,6 +2784,25 @@ mod tests {
             );
         }
 
+        let y_eos = db.banks.get("Y_EOS").expect("Y_EOS bank");
+        let user_e = db.banks.get("USER_E").expect("USER_E bank");
+        assert_eq!(y_eos.programs.len(), user_e.programs.len());
+        for eos_bank in [y_eos, user_e] {
+            let p55 = eos_bank
+                .programs
+                .iter()
+                .find(|x| x.id == "YEOS55")
+                .expect("YEOS55 program");
+            assert_eq!(
+                resolve_bank_id(
+                    p55.resolved_inst.as_deref().unwrap(),
+                    available.iter().map(|s| s.as_str())
+                )
+                .as_deref(),
+                Some("juno_brass_stab")
+            );
+        }
+
         let dx7_stack = db
             .combis
             .iter()
@@ -2479,6 +2816,115 @@ mod tests {
                 l.inst
             );
         }
+
+        let wurlitzer_stack = db
+            .combis
+            .iter()
+            .find(|c| c.id == "wurlitzer_mighty_216_full")
+            .expect("wurlitzer_mighty_216_full combi");
+        assert_eq!(
+            wurlitzer_stack.layers.iter().filter(|l| l.enabled).count(),
+            4
+        );
+        for l in &wurlitzer_stack.layers {
+            assert!(
+                resolve_bank_id(&l.inst, available.iter().map(|s| s.as_str())).is_some(),
+                "Expected wurlitzer combi layer {} to resolve",
+                l.inst
+            );
+        }
+        let wurlitzer_combi_fx = fx_from_combi(wurlitzer_stack);
+        assert!(wurlitzer_combi_fx.reverb_mix >= 0.36);
+
+        let a074 = user_a
+            .programs
+            .iter()
+            .find(|x| x.id == "A074")
+            .expect("A074 Tibia Clausa");
+        let a074_fx = fx_from_triton(a074);
+        assert_eq!(a074_fx.rotary_speed, 0.0);
+        assert!(a074_fx.reverb_mix >= 0.34);
+
+        let a020 = user_a
+            .programs
+            .iter()
+            .find(|x| x.id == "A020")
+            .expect("A020");
+        assert!(fx_from_triton(a020).autopan_depth <= 0.35);
+
+        let korg_m1_bank = db.banks.get("KORG_M1").expect("KORG_M1");
+        let lofi_rhodes = korg_m1_bank
+            .programs
+            .iter()
+            .find(|x| x.id == "KX_LOFI_01")
+            .expect("KX_LOFI_01");
+        assert!(fx_from_triton(lofi_rhodes).lofi_amount <= 0.30);
+
+        let deep_roads = y_eos
+            .programs
+            .iter()
+            .find(|x| x.id == "YEOS01")
+            .expect("YEOS01");
+        assert!(fx_from_triton(deep_roads).stereo_width >= 1.20);
+
+        let a082 = user_a
+            .programs
+            .iter()
+            .find(|x| x.id == "A082")
+            .expect("A082 San Francisco Street EP");
+        let a082_fx = fx_from_triton(a082);
+        assert_eq!(a082_fx.lofi_amount, 0.0);
+        assert!(a082_fx.autopan_depth <= 0.30);
+        assert!(a082_fx.stereo_width >= 1.20);
+
+        let sun_rai = db
+            .combis
+            .iter()
+            .find(|c| c.id == "sun_rai_street")
+            .expect("sun_rai_street combi");
+        let sun_rai_fx = fx_from_combi(sun_rai);
+        assert_eq!(sun_rai_fx.lofi_amount, 0.0);
+        assert!(sun_rai_fx.autopan_depth <= 0.30);
+        assert!(sun_rai_fx.stereo_width >= 1.20);
+
+        let a083 = user_a
+            .programs
+            .iter()
+            .find(|x| x.id == "A083")
+            .expect("A083 01W Dyno Piano");
+        let a083_fx = fx_from_triton(a083);
+        assert!(a083_fx.eq_high_db >= 2.5);
+        assert!(a083_fx.reverb_mix >= 0.32);
+
+        for cid in [
+            "korg_01w_dyno_dx",
+            "korg_01w_dyno_sbell",
+            "korg_01w_dyno_pad",
+            "korg_90s_piano_dream",
+            "korg_audiolounge_affair",
+            "korg_crystal_affair",
+        ] {
+            let combi = db
+                .combis
+                .iter()
+                .find(|c| c.id == cid)
+                .unwrap_or_else(|| panic!("Missing combi {cid}"));
+            for l in &combi.layers {
+                assert!(
+                    resolve_bank_id(&l.inst, available.iter().map(|s| s.as_str())).is_some(),
+                    "Expected {cid} layer {} to resolve",
+                    l.inst
+                );
+            }
+        }
+        let crystal_combi = db
+            .combis
+            .iter()
+            .find(|c| c.id == "korg_crystal_affair")
+            .expect("korg_crystal_affair");
+        let crystal_fx = fx_from_combi(crystal_combi);
+        assert!(crystal_fx.shimmer_mix >= 0.25);
+        assert!(crystal_fx.reverb_mix >= 0.36);
 
         // Verify previously silent HD_SOUNDBANKS, Split-Mode M1, and misrouted thunder/sy_* IDs resolve cleanly
         for (inst_id, expected_bank) in [

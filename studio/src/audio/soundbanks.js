@@ -98,6 +98,46 @@ export const HD_SOUNDBANKS = {
     name: "Roland Juno-106 Stereo Strings",
     category: "Strings & Choir",
   },
+  wurlitzer_tibia_clausa: {
+    id: "wurlitzer_tibia_clausa",
+    name: "Wurlitzer Tibia Clausa (Trem)",
+    category: "Organ",
+  },
+  wurlitzer_tibia_straight: {
+    id: "wurlitzer_tibia_straight",
+    name: "Wurlitzer Tibia Pipe",
+    category: "Organ",
+  },
+  wurlitzer_vox_humana: {
+    id: "wurlitzer_vox_humana",
+    name: "Wurlitzer Vox Humana (Trem)",
+    category: "Organ",
+  },
+  wurlitzer_diapason: {
+    id: "wurlitzer_diapason",
+    name: "Wurlitzer Open Diapason",
+    category: "Organ",
+  },
+  wurlitzer_viol_string: {
+    id: "wurlitzer_viol_string",
+    name: "Wurlitzer Viol String Pipe",
+    category: "Strings & Choir",
+  },
+  wurlitzer_concert_flute: {
+    id: "wurlitzer_concert_flute",
+    name: "Wurlitzer Concert Flute",
+    category: "Woodwind",
+  },
+  wurlitzer_tuba_horn: {
+    id: "wurlitzer_tuba_horn",
+    name: "Wurlitzer Tuba Horn",
+    category: "Brass",
+  },
+  wurlitzer_chrysoglott: {
+    id: "wurlitzer_chrysoglott",
+    name: "Wurlitzer Chrysoglott",
+    category: "Mallets & Bells",
+  },
   abletunes_upright: {
     id: "abletunes_upright",
     name: "Abletunes Studio Upright Piano",
@@ -237,7 +277,7 @@ export const HD_SOUNDBANKS = {
     category: "Woodwind",
   },
   violin: { id: "violin", name: "Solo Violin", category: "Strings & Choir" },
-  steel_drums: { id: "steel_drums", name: "Island Steel Drums", category: "Mallets & Bells" },
+  steel_drums: { id: "steel_drums", name: "Island Steelpan", category: "Mallets & Bells" },
   sc55_fretless_bass: { id: "sc55_fretless_bass", name: "Fretless Electric Bass", category: "Bass & Sub" },
   roland_u20_shakuhachi: { id: "roland_u20_shakuhachi", name: "Bamboo Shakuhachi", category: "Woodwind & Sax" },
   roland_sc55_warm_pad: { id: "roland_sc55_warm_pad", name: "Analog Warm Dream Pad", category: "Synth Pads" },

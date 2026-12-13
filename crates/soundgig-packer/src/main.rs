@@ -886,6 +886,506 @@ fn pack_soundfont_bin(json_path: &Path, out_dir: &Path) -> Result<(), String> {
     write_sgig_file(&out_path, &meta, &payloads).map_err(|e| e.to_string())
 }
 
+fn read_u16_le(buf: &[u8], offset: usize) -> Option<u16> {
+    let bytes: [u8; 2] = buf.get(offset..offset + 2)?.try_into().ok()?;
+    Some(u16::from_le_bytes(bytes))
+}
+
+fn read_u32_le(buf: &[u8], offset: usize) -> Option<u32> {
+    let bytes: [u8; 4] = buf.get(offset..offset + 4)?.try_into().ok()?;
+    Some(u32::from_le_bytes(bytes))
+}
+
+fn read_sf2_name(buf: &[u8]) -> String {
+    let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
+    String::from_utf8_lossy(&buf[..end]).trim().to_string()
+}
+
+/// Adjust a sample's playback sample rate so SF2 fine/coarse tuning and sample
+/// `pitch_correction` resolve to concert A440 without resampling across loop seams.
+fn effective_sample_rate_with_cents(sample_rate: u32, total_cents: i32) -> u32 {
+    if sample_rate == 0 || total_cents == 0 {
+        return sample_rate.clamp(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE);
+    }
+    let ratio = 2.0_f64.powf(total_cents as f64 / 1200.0);
+    (sample_rate as f64 * ratio)
+        .round()
+        .clamp(MIN_SAMPLE_RATE as f64, MAX_SAMPLE_RATE as f64) as u32
+}
+
+/// Sort SF2 entries by `(vel_low, vel_high, root_note)` and normalize `key_low..=key_high`
+/// within each velocity band so every MIDI key `0..=127` maps without gaps or overlaps.
+fn normalize_sf2_key_ranges(entries: &mut [SampleEntryMeta]) {
+    let mut by_vel: HashMap<(u8, u8), Vec<usize>> = HashMap::new();
+    for (i, e) in entries.iter().enumerate() {
+        by_vel.entry((e.vel_low, e.vel_high)).or_default().push(i);
+    }
+    for (_, mut idxs) in by_vel {
+        idxs.sort_by_key(|&i| {
+            (
+                entries[i].root_note,
+                entries[i].key_low,
+                entries[i].key_high,
+            )
+        });
+        for pos in 0..idxs.len() {
+            let cur = idxs[pos];
+            let low = if pos == 0 {
+                0
+            } else {
+                let prev = &entries[idxs[pos - 1]];
+                let mid = prev.root_note + (entries[cur].root_note - prev.root_note) / 2 + 1;
+                prev.key_high
+                    .saturating_add(1)
+                    .max(entries[cur].key_low.min(mid))
+            };
+            let high = if pos + 1 == idxs.len() {
+                127
+            } else {
+                let next = &entries[idxs[pos + 1]];
+                let mid = entries[cur].root_note + (next.root_note - entries[cur].root_note) / 2;
+                entries[cur].key_high.max(low).min(next.root_note).max(mid)
+            };
+            entries[cur].key_low = low;
+            entries[cur].key_high = high.max(low);
+            if pos + 1 < idxs.len() {
+                let next = idxs[pos + 1];
+                if entries[next].key_low <= entries[cur].key_high {
+                    entries[next].key_low = entries[cur].key_high.saturating_add(1);
+                }
+            }
+        }
+    }
+}
+
+struct Sf2SampleHdr {
+    name: String,
+    start: usize,
+    end: usize,
+    loop_start: usize,
+    loop_end: usize,
+    sample_rate: u32,
+    root_note: u8,
+    pitch_corr: i8,
+}
+
+#[derive(Clone, Copy)]
+struct Sf2InstZoneState {
+    key_low: u8,
+    key_high: u8,
+    vel_low: u8,
+    vel_high: u8,
+    coarse_tune: i32,
+    fine_tune: i32,
+    initial_filter_fc: i32,
+    initial_attenuation: i32,
+    sample_mode: u16,
+    override_root: Option<u8>,
+}
+
+impl Default for Sf2InstZoneState {
+    fn default() -> Self {
+        Self {
+            key_low: 0,
+            key_high: 127,
+            vel_low: 1,
+            vel_high: 127,
+            coarse_tune: 0,
+            fine_tune: 0,
+            initial_filter_fc: 13_500,
+            initial_attenuation: 0,
+            sample_mode: 0,
+            override_root: None,
+        }
+    }
+}
+
+/// Apply SF2 2-pole Butterworth low-pass voicing while warming up the filter state across
+/// looped samples so the loop wrap stays phase-continuous with zero boundary click.
+fn apply_sf2_lowpass_loop_safe(
+    pcm: &mut [f32],
+    sr: u32,
+    fc_hz: f64,
+    loop_bounds: Option<(usize, usize)>,
+) {
+    if pcm.len() < 4 || sr == 0 {
+        return;
+    }
+    let fc = fc_hz.clamp(120.0, (sr as f64) * 0.45);
+    let w0 = 2.0 * std::f64::consts::PI * fc / (sr as f64);
+    let cosw = w0.cos();
+    let sinw = w0.sin();
+    let alpha = sinw / (2.0 * std::f64::consts::FRAC_1_SQRT_2);
+    let a0 = 1.0 + alpha;
+    let b0 = ((1.0 - cosw) * 0.5) / a0;
+    let b1 = (1.0 - cosw) / a0;
+    let b2 = b0;
+    let a1 = (-2.0 * cosw) / a0;
+    let a2 = (1.0 - alpha) / a0;
+
+    let run_biquad = |input: &[f32], mut z1: f64, mut z2: f64| -> (Vec<f32>, f64, f64) {
+        let mut out = Vec::with_capacity(input.len());
+        for &s in input {
+            let x = s as f64;
+            let y = b0 * x + z1;
+            z1 = b1 * x - a1 * y + z2;
+            z2 = b2 * x - a2 * y;
+            out.push((y as f32).clamp(-1.0, 1.0));
+        }
+        (out, z1, z2)
+    };
+
+    let (y_attack, z1, z2) = run_biquad(pcm, 0.0, 0.0);
+    if let Some((ls, le)) = loop_bounds {
+        if le > ls && le <= pcm.len() {
+            let orig_loop = &pcm[ls..le];
+            let (_, z1_w, z2_w) = run_biquad(orig_loop, z1, z2);
+            let (mut y_loop, _, _) = run_biquad(orig_loop, z1_w, z2_w);
+            let xf = (orig_loop.len() / 4).min(32);
+            if xf > 1 {
+                for (i, sample) in y_loop.iter_mut().take(xf).enumerate() {
+                    let t = i as f32 / (xf - 1) as f32;
+                    *sample = y_attack[ls + i] * (1.0 - t) + *sample * t;
+                }
+            }
+            pcm.copy_from_slice(&y_attack);
+            pcm[ls..le].copy_from_slice(&y_loop);
+            return;
+        }
+    }
+    pcm.copy_from_slice(&y_attack);
+}
+
+fn parse_sf2_chunks(data: &[u8]) -> Result<HashMap<[u8; 4], &[u8]>, String> {
+    if data.len() < 12 || &data[0..4] != b"RIFF" || &data[8..12] != b"sfbk" {
+        return Err("Invalid SF2 header (expected RIFF/sfbk)".into());
+    }
+    let mut chunks = HashMap::new();
+    let mut pos = 12usize;
+    while pos + 8 <= data.len() {
+        let cid: [u8; 4] = data[pos..pos + 4].try_into().unwrap();
+        let clen = read_u32_le(data, pos + 4).unwrap_or(0) as usize;
+        let body_start = pos + 8;
+        let body_end = body_start.saturating_add(clen).min(data.len());
+        let body = &data[body_start..body_end];
+        if &cid == b"LIST" && body.len() >= 4 {
+            let mut sub_pos = 4usize;
+            while sub_pos + 8 <= body.len() {
+                let scid: [u8; 4] = body[sub_pos..sub_pos + 4].try_into().unwrap();
+                let sclen = read_u32_le(body, sub_pos + 4).unwrap_or(0) as usize;
+                let sstart = sub_pos + 8;
+                let send = sstart.saturating_add(sclen).min(body.len());
+                chunks.insert(scid, &body[sstart..send]);
+                sub_pos = sstart + sclen + (sclen & 1);
+            }
+        }
+        pos = body_start + clen + (clen & 1);
+    }
+    Ok(chunks)
+}
+
+fn pack_sf2_preset_bank(
+    sf2_path: &Path,
+    preset_index: usize,
+    id: &str,
+    name: &str,
+    category: &str,
+    out_dir: &Path,
+) -> Result<(), String> {
+    let bytes = fs::read(sf2_path).map_err(|e| format!("{}: {e}", sf2_path.display()))?;
+    let chunks = parse_sf2_chunks(&bytes)?;
+    let get_chunk = |tag: &[u8; 4]| -> Result<&[u8], String> {
+        chunks
+            .get(tag)
+            .copied()
+            .ok_or_else(|| format!("Missing SF2 chunk {}", String::from_utf8_lossy(tag)))
+    };
+
+    let smpl = get_chunk(b"smpl")?;
+    let phdr = get_chunk(b"phdr")?;
+    let pbag = get_chunk(b"pbag")?;
+    let pgen = get_chunk(b"pgen")?;
+    let inst = get_chunk(b"inst")?;
+    let ibag = get_chunk(b"ibag")?;
+    let igen = get_chunk(b"igen")?;
+    let shdr = get_chunk(b"shdr")?;
+
+    let phdr_bags: Vec<usize> = phdr
+        .as_chunks::<38>()
+        .0
+        .iter()
+        .filter_map(|c| read_u16_le(c, 24).map(|v| v as usize))
+        .collect();
+    if preset_index + 1 >= phdr_bags.len() {
+        return Err(format!(
+            "Preset index {preset_index} out of range (max {})",
+            phdr_bags.len().saturating_sub(2)
+        ));
+    }
+
+    let pbag_gens: Vec<usize> = pbag
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter_map(|c| read_u16_le(c, 0).map(|v| v as usize))
+        .collect();
+    let inst_bags: Vec<usize> = inst
+        .as_chunks::<22>()
+        .0
+        .iter()
+        .filter_map(|c| read_u16_le(c, 20).map(|v| v as usize))
+        .collect();
+    let ibag_gens: Vec<usize> = ibag
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter_map(|c| read_u16_le(c, 0).map(|v| v as usize))
+        .collect();
+
+    let mut sample_hdrs = Vec::new();
+    for c in shdr.as_chunks::<46>().0 {
+        sample_hdrs.push(Sf2SampleHdr {
+            name: read_sf2_name(&c[0..20]),
+            start: read_u32_le(c, 20).unwrap_or(0) as usize,
+            end: read_u32_le(c, 24).unwrap_or(0) as usize,
+            loop_start: read_u32_le(c, 28).unwrap_or(0) as usize,
+            loop_end: read_u32_le(c, 32).unwrap_or(0) as usize,
+            sample_rate: read_u32_le(c, 36).unwrap_or(44_100),
+            root_note: c[40],
+            pitch_corr: c[41] as i8,
+        });
+    }
+
+    let pb0 = phdr_bags[preset_index];
+    let pb1 = phdr_bags[preset_index + 1];
+    struct PresetInstZone {
+        iid: usize,
+        coarse: i32,
+        fine: i32,
+        attenuation: i32,
+    }
+    let mut preset_insts: Vec<PresetInstZone> = Vec::new();
+    let (mut gp_coarse, mut gp_fine, mut gp_att) = (0i32, 0i32, 0i32);
+    for zb in pb0..pb1 {
+        let g0 = *pbag_gens.get(zb).ok_or("Malformed SF2 pbag")?;
+        let g1 = *pbag_gens.get(zb + 1).ok_or("Malformed SF2 pbag")?;
+        let (mut coarse, mut fine, mut att, mut inst_id) = (gp_coarse, gp_fine, gp_att, None);
+        for gi in g0..g1 {
+            let op = read_u16_le(pgen, gi * 4).unwrap_or(0);
+            let amt = read_u16_le(pgen, gi * 4 + 2).unwrap_or(0);
+            match op {
+                41 => inst_id = Some(amt as usize),
+                48 => att = ((amt as i16) as i32).max(0),
+                51 => coarse = (amt as i16) as i32,
+                52 => fine = (amt as i16) as i32,
+                _ => {}
+            }
+        }
+        if let Some(iid) = inst_id {
+            preset_insts.push(PresetInstZone {
+                iid,
+                coarse,
+                fine,
+                attenuation: att,
+            });
+        } else {
+            gp_coarse = coarse;
+            gp_fine = fine;
+            gp_att = att;
+        }
+    }
+
+    struct RawSf2Zone {
+        entry: SampleEntryMeta,
+        pcm: Vec<f32>,
+        orig_sr: u32,
+        filter_fc: i32,
+        attenuation: i32,
+    }
+
+    let smpl_total_samples = smpl.len() / 2;
+    let mut raw_zones: Vec<RawSf2Zone> = Vec::new();
+    let mut seen_keys = std::collections::HashSet::new();
+
+    for pz in preset_insts {
+        let iid = pz.iid;
+        if iid + 1 >= inst_bags.len() {
+            continue;
+        }
+        let ib0 = inst_bags[iid];
+        let ib1 = inst_bags[iid + 1];
+        let mut global_zone = Sf2InstZoneState::default();
+
+        for izb in ib0..ib1 {
+            let ig0 = *ibag_gens.get(izb).ok_or("Malformed SF2 ibag")?;
+            let ig1 = *ibag_gens.get(izb + 1).ok_or("Malformed SF2 ibag")?;
+            let mut z = global_zone;
+            let mut sample_id = None;
+            for gi in ig0..ig1 {
+                let op = read_u16_le(igen, gi * 4).unwrap_or(0);
+                let amt = read_u16_le(igen, gi * 4 + 2).unwrap_or(0);
+                match op {
+                    8 => z.initial_filter_fc = (amt as i16) as i32,
+                    43 => {
+                        z.key_low = (amt & 0xFF) as u8;
+                        z.key_high = ((amt >> 8) & 0xFF) as u8;
+                    }
+                    44 => {
+                        z.vel_low = ((amt & 0xFF) as u8).max(1);
+                        z.vel_high = (((amt >> 8) & 0xFF) as u8).min(127);
+                    }
+                    48 => z.initial_attenuation = ((amt as i16) as i32).max(0),
+                    51 => z.coarse_tune = (amt as i16) as i32,
+                    52 => z.fine_tune = (amt as i16) as i32,
+                    53 => sample_id = Some(amt as usize),
+                    54 => z.sample_mode = amt,
+                    58 => z.override_root = Some((amt & 0x7F) as u8),
+                    _ => {}
+                }
+            }
+            let Some(sid) = sample_id else {
+                global_zone = z;
+                continue;
+            };
+            let Some(sh) = sample_hdrs.get(sid) else {
+                continue;
+            };
+            if sh.end <= sh.start || sh.end > smpl_total_samples {
+                continue;
+            }
+            let frames = sh.end - sh.start;
+            if frames < 256 {
+                continue;
+            }
+            let mut pcm_f32 = Vec::with_capacity(frames);
+            let mut sum_sq = 0.0_f64;
+            for sidx in sh.start..sh.end {
+                let v = read_u16_le(smpl, sidx * 2).unwrap_or(0) as i16 as f32 / 32768.0;
+                sum_sq += (v as f64) * (v as f64);
+                pcm_f32.push(v);
+            }
+            let rms = (sum_sq / frames as f64).sqrt();
+            if rms < 0.001 {
+                continue;
+            }
+
+            let root_note = z.override_root.unwrap_or(sh.root_note).min(127);
+            if !seen_keys.insert((root_note, z.vel_low, z.vel_high)) {
+                continue;
+            }
+
+            let looped = (z.sample_mode & 1) != 0
+                && sh.loop_end > sh.loop_start
+                && sh.loop_start >= sh.start
+                && sh.loop_end <= sh.end;
+            let (loop_start, loop_end) = if looped {
+                (
+                    Some((sh.loop_start - sh.start) as u32),
+                    Some((sh.loop_end - sh.start) as u32),
+                )
+            } else {
+                apply_onset_declick(&mut pcm_f32, 1);
+                (None, None)
+            };
+
+            let total_cents =
+                sh.pitch_corr as i32 + z.fine_tune + pz.fine + (z.coarse_tune + pz.coarse) * 100;
+            let effective_sr = effective_sample_rate_with_cents(sh.sample_rate, total_cents);
+
+            raw_zones.push(RawSf2Zone {
+                entry: SampleEntryMeta {
+                    name: sh.name.clone(),
+                    root_note,
+                    key_low: z.key_low.min(z.key_high),
+                    key_high: z.key_high.max(z.key_low),
+                    vel_low: z.vel_low.min(z.vel_high),
+                    vel_high: z.vel_high.max(z.vel_low),
+                    sample_rate: effective_sr,
+                    channels: 1,
+                    frames: frames as u32,
+                    loop_start,
+                    loop_end,
+                    codec: SampleCodec::Pcm16,
+                    data_offset: 0,
+                    data_len: 0,
+                },
+                pcm: pcm_f32,
+                orig_sr: sh.sample_rate,
+                filter_fc: z.initial_filter_fc,
+                attenuation: z.initial_attenuation + pz.attenuation,
+            });
+        }
+    }
+
+    if raw_zones.is_empty() {
+        return Err(format!(
+            "No usable non-silent samples found for SF2 preset {preset_index}"
+        ));
+    }
+
+    let min_att = raw_zones.iter().map(|z| z.attenuation).min().unwrap_or(0);
+    raw_zones.sort_by_key(|z| (z.entry.vel_low, z.entry.vel_high, z.entry.root_note));
+
+    let mut zone_rmss = Vec::with_capacity(raw_zones.len());
+    let mut max_pk = 0.0_f32;
+    for rz in &mut raw_zones {
+        if rz.filter_fc < 13_000 {
+            let fc_hz = 8.176 * 2.0_f64.powf(rz.filter_fc as f64 / 1200.0);
+            let loop_bounds = rz
+                .entry
+                .loop_start
+                .zip(rz.entry.loop_end)
+                .map(|(ls, le)| (ls as usize, le as usize));
+            apply_sf2_lowpass_loop_safe(&mut rz.pcm, rz.orig_sr, fc_hz, loop_bounds);
+        }
+        let rel_db = ((rz.attenuation - min_att) as f32 * 0.04).clamp(0.0, 8.0);
+        if rel_db > 0.0 {
+            let gain = 10.0_f32.powf(-rel_db / 20.0);
+            for s in &mut rz.pcm {
+                *s = (*s * gain).clamp(-1.0, 1.0);
+            }
+        }
+        let mut sum_sq = 0.0_f64;
+        for &s in &rz.pcm {
+            sum_sq += (s as f64) * (s as f64);
+            max_pk = max_pk.max(s.abs());
+        }
+        zone_rmss.push((sum_sq / rz.pcm.len().max(1) as f64).sqrt() as f32);
+    }
+
+    zone_rmss.sort_by(|a, b| a.total_cmp(b));
+    let med_rms = zone_rmss[zone_rmss.len() / 2];
+    let preset_scale = if med_rms > 1e-4 && med_rms < 0.22 {
+        (0.24 / med_rms).min(0.92 / max_pk.max(1e-4))
+    } else {
+        1.0
+    };
+
+    let mut sorted_entries = Vec::with_capacity(raw_zones.len());
+    let mut sorted_payloads = Vec::with_capacity(raw_zones.len());
+    for mut rz in raw_zones {
+        if (preset_scale - 1.0).abs() > 1e-4 {
+            for s in &mut rz.pcm {
+                *s = (*s * preset_scale).clamp(-1.0, 1.0);
+            }
+        }
+        sorted_payloads.push(encode_pcm16(&rz.pcm));
+        sorted_entries.push(rz.entry);
+    }
+    normalize_sf2_key_ranges(&mut sorted_entries);
+
+    let meta = BankMeta {
+        id: id.to_string(),
+        name: name.to_string(),
+        category: category.to_string(),
+        samples: sorted_entries,
+    };
+    let out_path = out_dir.join(format!("{id}.sgig"));
+    write_sgig_file(&out_path, &meta, &sorted_payloads).map_err(|e| e.to_string())?;
+    load_sgig_file(&out_path)?;
+    Ok(())
+}
+
 fn pack_folder_bank(
     dir: &Path,
     id: &str,
@@ -1507,6 +2007,32 @@ fn main() {
         println!("Packed folder bank {id}.sgig from {}", dir.display());
         return;
     }
+    if args.get(1).map(|s| s.as_str()) == Some("--sf2-preset") {
+        if args.len() < 8 {
+            eprintln!("Usage: soundgig-packer --sf2-preset <sf2_path> <out_banks_dir> <preset_index> <bank_id> <display_name> <category>");
+            std::process::exit(1);
+        }
+        let sf2_path = PathBuf::from(&args[2]);
+        let out_dir = PathBuf::from(&args[3]);
+        let preset_index: usize = args[4].parse().unwrap_or_else(|_| {
+            eprintln!("Invalid preset index: {}", args[4]);
+            std::process::exit(1);
+        });
+        let id = &args[5];
+        let name = &args[6];
+        let category = &args[7];
+        fs::create_dir_all(&out_dir).expect("create output dir");
+        if let Err(e) = pack_sf2_preset_bank(&sf2_path, preset_index, id, name, category, &out_dir)
+        {
+            eprintln!("ERROR packing SF2 preset {preset_index} -> {id}: {e}");
+            std::process::exit(1);
+        }
+        println!(
+            "Packed SF2 preset #{preset_index} as {id}.sgig from {}",
+            sf2_path.display()
+        );
+        return;
+    }
     if args.len() < 3 {
         eprintln!("Usage: soundgig-packer <X:\\midikey\\public> <out_banks_dir>");
         std::process::exit(1);
@@ -1893,9 +2419,12 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        apply_onset_declick, apply_smooth_tail_fade, configure_sustain_loop,
-        is_non_melodic_or_loop_effect_bank, truncate_post_silence_retrigger, velocity_bounds,
+        apply_onset_declick, apply_sf2_lowpass_loop_safe, apply_smooth_tail_fade,
+        configure_sustain_loop, effective_sample_rate_with_cents,
+        is_non_melodic_or_loop_effect_bank, normalize_sf2_key_ranges,
+        truncate_post_silence_retrigger, velocity_bounds,
     };
+    use soundgig_core::sgig::{SampleCodec, SampleEntryMeta};
 
     #[test]
     fn onset_declick_ramps_immediate_non_zero_start_without_altering_tail() {
@@ -2064,5 +2593,67 @@ mod tests {
                 "expected {looped} to receive valid sustain loop"
             );
         }
+    }
+
+    #[test]
+    fn sf2_pitch_rate_and_key_ranges_cover_full_keyboard() {
+        assert_eq!(effective_sample_rate_with_cents(48_000, 0), 48_000);
+        // -18 cents lowers the effective sample rate by ~1.034%
+        let flat = effective_sample_rate_with_cents(48_000, -18);
+        assert!((47_450..=47_550).contains(&flat), "got {flat}");
+
+        let make_entry = |root: u8| SampleEntryMeta {
+            name: format!("k{root}"),
+            root_note: root,
+            key_low: root,
+            key_high: root,
+            vel_low: 1,
+            vel_high: 127,
+            sample_rate: 48_000,
+            channels: 1,
+            frames: 512,
+            loop_start: None,
+            loop_end: None,
+            codec: SampleCodec::Pcm16,
+            data_offset: 0,
+            data_len: 0,
+        };
+        let mut entries = vec![
+            make_entry(36),
+            make_entry(48),
+            make_entry(60),
+            make_entry(72),
+        ];
+        normalize_sf2_key_ranges(&mut entries);
+        assert_eq!(entries.first().unwrap().key_low, 0);
+        assert_eq!(entries.last().unwrap().key_high, 127);
+        for w in entries.windows(2) {
+            assert_eq!(w[0].key_high + 1, w[1].key_low, "gap/overlap between zones");
+        }
+    }
+
+    #[test]
+    fn sf2_lowpass_smooths_hf_while_preserving_loop_seam() {
+        let sr = 48_000u32;
+        let frames = 24_000usize;
+        let ls = 8_000usize;
+        let le = 16_000usize;
+        // Fund 120 Hz + harsh upper harmonic at 4800 Hz (40th harmonic, exact period in loop)
+        let mut pcm: Vec<f32> = (0..frames)
+            .map(|i| {
+                let t = i as f32 / sr as f32;
+                0.35 * (2.0 * std::f32::consts::PI * 120.0 * t).sin()
+                    + 0.35 * (2.0 * std::f32::consts::PI * 4800.0 * t).sin()
+            })
+            .collect();
+        apply_sf2_lowpass_loop_safe(&mut pcm, sr, 500.0, Some((ls, le)));
+        let rms = (pcm[ls..le].iter().map(|&s| s * s).sum::<f32>() / (le - ls) as f32).sqrt();
+        // 4800 Hz should be heavily attenuated while 120 Hz remains intact (~0.25 RMS)
+        assert!(rms < 0.28, "Expected HF attenuation, got RMS={rms}");
+        let seam_jump = (pcm[le - 1] - pcm[ls]).abs();
+        assert!(
+            seam_jump < 0.03,
+            "Expected smooth loop seam, got {seam_jump}"
+        );
     }
 }
