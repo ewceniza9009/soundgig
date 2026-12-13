@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { TRITON_BANKS } from "../src/triton/triton-soundbanks.js";
 import { resolveTritonProgram } from "../src/triton/combi-timbres.js";
 import { COMBI_PRESETS, MultiLayerEngine } from "../src/audio/multi-layer-engine.js";
 import { getInstrumentTrimGain } from "../src/audio/native-pcm-engine.js";
+import { HD_SOUNDBANKS } from "../src/audio/soundbanks.js";
 import { getPerformancePresetGroups } from "../src/components/hud/hud-preset-catalog.js";
 
 describe("Patch & Combi Quality Regressions", () => {
@@ -76,6 +80,20 @@ describe("Patch & Combi Quality Regressions", () => {
       const p = TRITON_BANKS.PERCUSSION.programs.find((x) => x.id === id);
       expect(p, `Missing drum kit ${id}`).toBeTruthy();
     }
+  });
+
+  it("labels A058 as Island Steelpan while keeping the steel_drums bank contract", () => {
+    // Display-name-only change: the program must still route to the same
+    // steel_drums bank, so the sound is byte-identical after the rename.
+    const a058 = TRITON_BANKS.USER_A.programs.find((p) => p.id === "A058");
+    expect(a058).toBeTruthy();
+    expect(a058.name).toBe("Island Steelpan");
+    expect(resolveTritonProgram(a058)).toEqual({ type: "pcm", instKey: "steel_drums" });
+
+    // The instrument catalog must carry the same label so the browser does not
+    // still advertise the old "Steel Drums" name.
+    expect(HD_SOUNDBANKS.steel_drums.name).toBe("Island Steelpan");
+    expect(HD_SOUNDBANKS.steel_drums.id).toBe("steel_drums");
   });
 
   it("maps M1 Fretless, Pan Flute, Drums #1, Nimbus, Dream Pad, 12-String, and Koto to distinct real banks", () => {
@@ -202,5 +220,162 @@ describe("Patch & Combi Quality Regressions", () => {
     const stackActiveInsts = dx7Stack.layers.filter((l) => l.enabled !== false).map((l) => l.inst);
     expect(stackActiveInsts).toEqual(["dx7_galaxy_ep5", "dx7_shimmer", "dx7_synth_brass"]);
     expect(new Set(stackActiveInsts).size).toBe(stackActiveInsts.length);
+  });
+
+  it("exposes the verified additive tine and 80s upgrade banks without duplicates or USER_E drift", () => {
+    const allProgs = Object.values(TRITON_BANKS).flatMap((b) => b.programs || []);
+    const byId = (id) => allProgs.find((p) => p.id === id);
+    const resolveBankKey = MultiLayerEngine.prototype.resolveBankKey;
+
+    // Additive USER_A tine/EP upgrades now point at verified distinct, previously
+    // unwired banks. resolveBankKey must pass these through unchanged so each
+    // program plays its own bank instead of collapsing onto a GM alias.
+    const tineUpgrades = [["A073", "korg_electric_piano_1"]];
+    for (const [id, instKey] of tineUpgrades) {
+      const p = TRITON_BANKS.USER_A.programs.find((x) => x.id === id);
+      expect(p, `Missing tine upgrade ${id}`).toBeTruthy();
+      expect(resolveTritonProgram(p)).toEqual({ type: "pcm", instKey });
+      expect(resolveBankKey(instKey)).toBe(instKey);
+    }
+
+    // Additive 80s brass upgrade from already-shipped Juno bank.
+    const eightiesUpgrades = [["YEOS55", "juno_brass_stab"]];
+    for (const [id, instKey] of eightiesUpgrades) {
+      const p = TRITON_BANKS.Y_EOS.programs.find((x) => x.id === id);
+      expect(p, `Missing 80s upgrade ${id}`).toBeTruthy();
+      expect(resolveTritonProgram(p)).toEqual({ type: "pcm", instKey });
+      expect(resolveBankKey(instKey)).toBe(instKey);
+    }
+
+    // Verify native assets/triton_programs.json keeps USER_E synced with Y_EOS
+    // and never reintroduces the dropped duplicate or defective banks.
+    const here = dirname(fileURLToPath(import.meta.url));
+    const jsonPath = resolve(here, "../../assets/triton_programs.json");
+    const db = JSON.parse(readFileSync(jsonPath, "utf-8"));
+    const jsonYEos = db.banks.Y_EOS.programs;
+    const jsonUserE = db.banks.USER_E.programs;
+    expect(jsonUserE.length).toBe(jsonYEos.length);
+    expect(jsonUserE.map((p) => [p.id, p.resolvedInst])).toEqual(
+      jsonYEos.map((p) => [p.id, p.resolvedInst]),
+    );
+
+    const droppedBanks = new Set([
+      "jns_rhodes",
+      "juno_jazz_ep",
+      "sf_x5d_digipiano",
+      "juno_80s_polysynth",
+      "juno_90s_lead",
+      "juno_midnight_ep",
+      "juno_tx_ep",
+      "juno_x_brass",
+      "juno_80s_pizz",
+      "eos_mg_square",
+      "eos_sweeppad",
+      "eos_warmpad",
+    ]);
+    for (const bankName of ["USER_A", "Y_EOS", "USER_E"]) {
+      for (const p of db.banks[bankName].programs) {
+        expect(
+          droppedBanks.has(p.instId),
+          `${bankName}/${p.id} must not wire dropped bank ${p.instId}`,
+        ).toBe(false);
+      }
+    }
+
+    // The tine patches the owner already likes must keep their exact routing.
+    const preserved = [
+      ["A015", "electric_piano_2"],
+      ["A020", "electric_piano_1"],
+      ["A025", "sc55_phantom_ep"],
+      ["A069", "dx7_wurlitzer"],
+      ["A072", "roland_juno_strings"],
+    ];
+    for (const [id, instKey] of preserved) {
+      expect(resolveTritonProgram(byId(id)), `${id} routing changed`).toEqual({ type: "pcm", instKey });
+    }
+
+    // Program ids and display slots must stay unique within each touched bank
+    // after the append. (The repo intentionally reuses program ids across
+    // banks, so uniqueness is asserted per bank, not globally.)
+    const userIds = TRITON_BANKS.USER_A.programs.map((p) => p.id);
+    expect(new Set(userIds).size).toBe(userIds.length);
+    const eosIds = TRITON_BANKS.Y_EOS.programs.map((p) => p.id);
+    expect(new Set(eosIds).size).toBe(eosIds.length);
+    const userNums = TRITON_BANKS.USER_A.programs.map((p) => p.num);
+    expect(new Set(userNums).size).toBe(userNums.length);
+    const eosNums = TRITON_BANKS.Y_EOS.programs.map((p) => p.num);
+    expect(new Set(eosNums).size).toBe(eosNums.length);
+  });
+
+  it("exposes the 8 Mighty Wurlitzer 216 Theatre Organ stops (A074-A081) and Combi", () => {
+    const expected = [
+      ["A074", "wurlitzer_tibia_clausa"],
+      ["A075", "wurlitzer_tibia_straight"],
+      ["A076", "wurlitzer_vox_humana"],
+      ["A077", "wurlitzer_diapason"],
+      ["A078", "wurlitzer_viol_string"],
+      ["A079", "wurlitzer_concert_flute"],
+      ["A080", "wurlitzer_tuba_horn"],
+      ["A081", "wurlitzer_chrysoglott"],
+    ];
+    for (const [progId, bankId] of expected) {
+      const prog = TRITON_BANKS.USER_A.programs.find((p) => p.id === progId);
+      expect(prog, `Missing ${progId}`).toBeTruthy();
+      expect(resolveTritonProgram(prog)).toEqual({ type: "pcm", instKey: bankId });
+      expect(MultiLayerEngine.prototype.resolveBankKey(bankId)).toBe(bankId);
+      expect(HD_SOUNDBANKS[bankId], `Missing HD_SOUNDBANKS.${bankId}`).toBeTruthy();
+      expect(prog.attack).toBeGreaterThan(0);
+      expect(prog.release).toBeGreaterThan(0.3);
+      expect(getInstrumentTrimGain(bankId)).toBeLessThan(0.85);
+    }
+    const tibia = TRITON_BANKS.USER_A.programs.find((p) => p.id === "A074");
+    expect(tibia.ifx).not.toContain("Rotary");
+
+    const combi = COMBI_PRESETS.wurlitzer_mighty_216_full;
+    expect(combi).toBeTruthy();
+    const activeInsts = combi.layers.filter((l) => l.enabled !== false).map((l) => l.inst);
+    expect(activeInsts).toEqual([
+      "wurlitzer_tibia_clausa",
+      "wurlitzer_vox_humana",
+      "wurlitzer_diapason",
+      "wurlitzer_viol_string",
+    ]);
+    expect(new Set(activeInsts).size).toBe(4);
+  });
+
+  it("delivers authentic Sun Rai San Francisco Street Rhodes in A082 and sun_rai_street Combi", () => {
+    const a082 = TRITON_BANKS.USER_A.programs.find((p) => p.id === "A082");
+    expect(a082).toBeTruthy();
+    expect(a082.name).toBe("San Francisco Street EP");
+    expect(resolveTritonProgram(a082)).toEqual({ type: "pcm", instKey: "electric_piano_1" });
+
+    const combi = COMBI_PRESETS.sun_rai_street;
+    expect(combi).toBeTruthy();
+    const activeInsts = combi.layers.filter((l) => l.enabled !== false).map((l) => l.inst);
+    expect(activeInsts).toEqual(["rhodes_stage_mp3", "x5d_velo_roads", "dx7_shimmer"]);
+    const bassLayer = combi.layers.find((l) => l.inst === "synth_bass_1");
+    expect(bassLayer?.enabled).toBe(false);
+  });
+
+  it("exposes A083 01W Dyno Piano and the 6 Montage-style 90s Dyno ballad Combis", () => {
+    const a083 = TRITON_BANKS.USER_A.programs.find((p) => p.id === "A083");
+    expect(a083).toBeTruthy();
+    expect(a083.name).toBe("01W Dyno Piano");
+    expect(resolveTritonProgram(a083)).toEqual({ type: "pcm", instKey: "x5d_super_ep" });
+
+    for (const cid of [
+      "korg_01w_dyno_dx",
+      "korg_01w_dyno_sbell",
+      "korg_01w_dyno_pad",
+      "korg_90s_piano_dream",
+      "korg_audiolounge_affair",
+      "korg_crystal_affair",
+    ]) {
+      const combi = COMBI_PRESETS[cid];
+      expect(combi, `Missing Combi ${cid}`).toBeTruthy();
+      const activeInsts = combi.layers.filter((l) => l.enabled !== false).map((l) => l.inst);
+      expect(activeInsts.length).toBeGreaterThanOrEqual(3);
+      expect(new Set(activeInsts).size, `${cid} duplicate active layer`).toBe(activeInsts.length);
+    }
   });
 });

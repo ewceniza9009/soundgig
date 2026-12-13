@@ -277,6 +277,14 @@ export const INST_ALIASES = {
   dx7_solid_bass: "dx7_solid_bass",
   dx7_synth_brass: "dx7_synth_brass",
   roland_juno_strings: "roland_juno_strings",
+  wurlitzer_tibia_clausa: "wurlitzer_tibia_clausa",
+  wurlitzer_tibia_straight: "wurlitzer_tibia_straight",
+  wurlitzer_vox_humana: "wurlitzer_vox_humana",
+  wurlitzer_diapason: "wurlitzer_diapason",
+  wurlitzer_viol_string: "wurlitzer_viol_string",
+  wurlitzer_concert_flute: "wurlitzer_concert_flute",
+  wurlitzer_tuba_horn: "wurlitzer_tuba_horn",
+  wurlitzer_chrysoglott: "wurlitzer_chrysoglott",
 };
 
 // Idle time after which a decoded instrument may be cold-evicted when over
@@ -887,6 +895,14 @@ const CALIBRATED_SGIG_TRIMS = {
   sf_x5d_x_brass: 0.76,
   sf_x5d_x_strings: 0.76,
   sf_x5d_zen_garden: 1.21,
+  wurlitzer_chrysoglott: 0.84,
+  wurlitzer_concert_flute: 0.84,
+  wurlitzer_diapason: 0.75,
+  wurlitzer_tibia_clausa: 0.84,
+  wurlitzer_tibia_straight: 0.78,
+  wurlitzer_tuba_horn: 0.60,
+  wurlitzer_viol_string: 0.60,
+  wurlitzer_vox_humana: 0.62,
 };
 
 export function getInstrumentTrimGain(instId) {

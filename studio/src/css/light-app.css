@@ -589,4 +589,52 @@
   box-shadow: 0 0 12px rgba(2, 132, 199, 0.25);
 }
 
+[data-theme="light"] .key-width-trigger-btn .key-width-label {
+  color: #475569;
+}
+
+[data-theme="light"] .key-width-trigger-btn .key-width-value {
+  color: #0284c7;
+}
+
+[data-theme="light"] .key-width-trigger-btn.active {
+  background: rgba(217, 119, 6, 0.16);
+  color: #92400e;
+}
+
+[data-theme="light"] .key-width-popover {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.18);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+}
+
+[data-theme="light"] .key-width-popover-title {
+  color: #334155;
+}
+
+[data-theme="light"] .key-width-popover-readout {
+  color: #b45309;
+}
+
+[data-theme="light"] .key-width-bound {
+  color: #525a6e;
+}
+
+[data-theme="light"] .key-width-preset-btn {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .key-width-preset-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+[data-theme="light"] .key-width-preset-btn.active {
+  background: #d97706;
+  color: #ffffff;
+  border-color: #d97706;
+}
+
 

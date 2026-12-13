@@ -30,3 +30,4 @@ Each third-party dependency remains governed by its own respective open-source l
 
 - **Virtual Analog (VA) & Procedural Engines:** Synthesized in real time by SoundGig Studio's own Rust/JS DSP code (covered by [LICENSE](LICENSE)).
 - **Synthetic CI Fixtures (`assets/manifest.json`):** Programmatically generated test tones used only for automated build/test verification.
+- **Mighty Wurlitzer 216 Theatre Pipe Organ Stops (`wurlitzer_*`):** Local non-commercial / educational-use-only `.sgig` stops packed from John R. Tay's MidiTzer 216 SoundFont (`Copyright 2005 John R. Tay`, non-commercial use only; excluded from public commercial redistribution).
