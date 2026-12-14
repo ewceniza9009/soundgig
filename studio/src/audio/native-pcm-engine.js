@@ -2305,13 +2305,15 @@ export class NativePcmEngine {
       return bus;
     });
 
+    const MAX_LOOPER_TRACKS = 12;
+    this.MAX_LOOPER_TRACKS = MAX_LOOPER_TRACKS;
     this.looperInserts = createLazyInsertGrid(
       () => createLazyInsertGrid(() => {
         const bus = new LayerInsertProcessor(ctx, destinationNode);
         bus.engine = this;
         return bus;
       }, 4),
-      4,
+      MAX_LOOPER_TRACKS,
     );
 
     this.decodedBuffers = new Map();
@@ -2411,7 +2413,7 @@ export class NativePcmEngine {
     gain = 1.0,
     when = 0,
   ) {
-    if (trackIndex < 0 || trackIndex > 3) return null;
+    if (trackIndex < 0 || trackIndex >= (this.MAX_LOOPER_TRACKS || 12)) return null;
     if (layerSlot < 0 || layerSlot > 3) return null;
     if (typeof window !== "undefined" && window.__SOUNDGIG_NATIVE__ && window.rustBridge) {
       const ctxNow = performance.now() / 1000;
@@ -2438,7 +2440,7 @@ export class NativePcmEngine {
   }
 
   stopLooperNote(trackIndex, layerSlot, instId, midiNote, when = 0) {
-    if (trackIndex < 0 || trackIndex > 3) return;
+    if (trackIndex < 0 || trackIndex >= (this.MAX_LOOPER_TRACKS || 12)) return;
     if (layerSlot < 0 || layerSlot > 3) return;
     if (typeof window !== "undefined" && window.__SOUNDGIG_NATIVE__ && window.rustBridge) {
       const ctxNow = performance.now() / 1000;
@@ -2507,13 +2509,13 @@ export class NativePcmEngine {
   }
 
   setLooperTrackFx(trackIndex, layerSlot, fxId) {
-    if (trackIndex < 0 || trackIndex > 3) return;
+    if (trackIndex < 0 || trackIndex >= (this.MAX_LOOPER_TRACKS || 12)) return;
     const bus = this.looperInserts[trackIndex]?.[layerSlot];
     if (bus) bus.setEffect(fxId || "clean");
   }
 
   setLooperTrackGain(trackIndex, layerSlot, gain) {
-    if (trackIndex < 0 || trackIndex > 3) return;
+    if (trackIndex < 0 || trackIndex >= (this.MAX_LOOPER_TRACKS || 12)) return;
     const bus = this.looperInserts[trackIndex]?.[layerSlot];
     if (bus && bus.input && bus.input.gain) {
       const g = Math.max(0, Math.min(2.0, gain));
@@ -2523,7 +2525,7 @@ export class NativePcmEngine {
   }
 
   setLooperTrackSustain(trackIndex, isDown, _when = 0) {
-    if (trackIndex < 0 || trackIndex > 3) return;
+    if (trackIndex < 0 || trackIndex >= (this.MAX_LOOPER_TRACKS || 12)) return;
     const buses = this.looperInserts[trackIndex];
     if (!buses) return;
     buses.forEach((bus) => {
@@ -2534,7 +2536,7 @@ export class NativePcmEngine {
   }
 
   clearLooperTrack(trackIndex) {
-    if (trackIndex < 0 || trackIndex > 3) return;
+    if (trackIndex < 0 || trackIndex >= (this.MAX_LOOPER_TRACKS || 12)) return;
     const buses = this.looperInserts[trackIndex];
     if (!buses) return;
     const busInputs = new Set();

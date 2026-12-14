@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { audioCore } from "../src/audio/audio-core.js";
 import { multiLayerEngine } from "../src/audio/multi-layer-engine.js";
-import { ClipLooper } from "../src/components/looper.js";
+import { ClipLooper, LOOPER_TRACK_COUNT } from "../src/components/looper.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PCM_ENGINE_PATH = path.resolve(__dirname, "../src/audio/native-pcm-engine.js");
 
 describe("Session Clip Looper — sustain capture, infinite looping & replay", () => {
   let looper;
@@ -141,5 +147,75 @@ describe("Session Clip Looper — sustain capture, infinite looping & replay", (
     expect(looper.tracks[0].state).toBe("playing");
     stepAdvance(1300);
     expect(played.length).toBeGreaterThan(playedAtPause);
+  });
+
+  it("supports 12 synchronized tracks and records/plays cleanly on track 12 (index 11)", () => {
+    expect(LOOPER_TRACK_COUNT).toBe(12);
+    expect(looper.tracks).toHaveLength(12);
+
+    const pcmSrc = fs.readFileSync(PCM_ENGINE_PATH, "utf8");
+    expect(pcmSrc).toContain("const MAX_LOOPER_TRACKS = 12;");
+
+    looper.toggleRecord(11);
+    fakeNowSec += 0.1;
+    looper.tracks[11].events.push({ type: "on", note: 62, vel: 100, time: 0.1 });
+    fakeNowSec += 0.3;
+    looper.tracks[11].events.push({ type: "off", note: 62, time: 0.4 });
+    fakeNowSec += 0.6;
+    looper.stopRecording(11);
+
+    expect(looper.tracks[11].state).toBe("playing");
+    vi.advanceTimersByTime(1100);
+    expect(played.some((e) => e.trackId === 11 && e.note === 62)).toBe(true);
+  });
+
+  it("hardening: rejects zero-note sustain-only ghost clips, captures downbeat pre-roll, mutes in phase, and bounds-checks invalid IDs", () => {
+    // 1. Sustain-only clip with 0 note-on events resets to empty
+    looper.toggleRecord(1);
+    looper.tracks[1].events.push({ type: "sustain", down: true, time: 0.1 });
+    fakeNowSec += 0.5;
+    looper.stopRecording(1);
+    expect(looper.tracks[1].state).toBe("empty");
+    expect(looper.tracks[1].events).toHaveLength(0);
+
+    // 2. Downbeat pre-roll (-30ms) clamps cleanly to time=0 instead of dropping
+    looper.toggleRecord(2);
+    fakeNowSec -= 0.03;
+    looper._captureEvent({ type: "on", note: 64, vel: 95 });
+    expect(looper.tracks[2].events.some((e) => e.type === "on" && e.note === 64 && e.time === 0)).toBe(true);
+    fakeNowSec += 0.6;
+    looper._captureEvent({ type: "off", note: 64 });
+    fakeNowSec += 0.5;
+    looper.stopRecording(2);
+    expect(looper.tracks[2].state).toBe("playing");
+
+    // 3. Per-track Mute stops audio triggers without stopping loop phase
+    const beforeMute = played.length;
+    looper.toggleMute(2);
+    expect(looper.tracks[2].muted).toBe(true);
+    for (let i = 0; i < 60; i++) {
+      fakeNowSec += 0.025;
+      vi.advanceTimersByTime(25);
+    }
+    expect(played.length).toBe(beforeMute);
+    looper.toggleMute(2);
+    for (let i = 0; i < 60; i++) {
+      fakeNowSec += 0.025;
+      vi.advanceTimersByTime(25);
+    }
+    expect(played.length).toBeGreaterThan(beforeMute);
+
+    // 4. Out-of-bounds track IDs are safe no-ops & stopAllPlayback cancels active count-ins
+    expect(() => looper.toggleRecord(-1)).not.toThrow();
+    expect(() => looper.togglePlay(99)).not.toThrow();
+    expect(() => looper.toggleMute(42)).not.toThrow();
+    expect(() => looper.clearTrack(-5)).not.toThrow();
+
+    looper.countInBars = 1;
+    looper.toggleRecord(3);
+    expect(looper.tracks[3].state).toBe("counting");
+    looper.stopAllPlayback();
+    expect(looper.tracks[3].state).toBe("empty");
+    expect(looper.tracks[3].countIn).toBeNull();
   });
 });

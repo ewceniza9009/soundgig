@@ -121,6 +121,8 @@
 .media-player-panel {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -881,12 +883,15 @@ html.sg-android-native .media-dropzone {
   align-items: center;
   color: #64748b;
   pointer-events: none;
+  z-index: 1;
 }
 
+input[type="search"].media-pl-search,
 .media-pl-search {
   width: 100%;
   box-sizing: border-box;
-  padding: 7px 12px 7px 30px;
+  height: 32px;
+  padding: 6px 12px 6px 32px;
   font-family: inherit;
   font-size: 0.72rem;
   font-weight: 600;
@@ -1163,6 +1168,86 @@ html.sg-android-native .media-dropzone {
   border-color: rgba(248, 113, 113, 0.4);
   background: rgba(248, 113, 113, 0.12);
   transform: scale(1.08);
+}
+
+/* ── COMPACT STAGE DECK WHEN VIRTUAL KEYBOARD IS VISIBLE ── */
+#app-root:not(.piano-collapsed) .media-console {
+  padding: 6px 10px;
+  gap: 6px;
+}
+
+#app-root:not(.piano-collapsed) .media-header {
+  padding-bottom: 4px;
+  gap: 6px;
+}
+
+#app-root:not(.piano-collapsed) .media-btn {
+  padding: 4px 9px;
+  min-height: 26px;
+  font-size: 0.6rem;
+}
+
+#app-root:not(.piano-collapsed) .media-dropzone {
+  display: none;
+}
+
+#app-root:not(.piano-collapsed) .media-nowplaying {
+  padding: 7px 10px;
+  gap: 5px;
+}
+
+#app-root:not(.piano-collapsed) .media-np-title {
+  font-size: 0.88rem;
+}
+
+#app-root:not(.piano-collapsed) .media-oled-stage {
+  flex: 1 1 64px;
+  min-height: 54px;
+  max-height: 180px;
+}
+
+#app-root:not(.piano-collapsed) .media-meter-ch,
+#app-root:not(.piano-collapsed) .media-meter {
+  height: 6px;
+}
+
+#app-root:not(.piano-collapsed) .media-meter-scale {
+  display: none;
+}
+
+#app-root:not(.piano-collapsed) .media-seek-row {
+  padding: 0;
+  gap: 8px;
+}
+
+#app-root:not(.piano-collapsed) .media-transport {
+  padding: 5px 10px;
+  gap: 8px;
+}
+
+#app-root:not(.piano-collapsed) .media-transport-right {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+#app-root:not(.piano-collapsed) .media-tbtn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  max-width: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  flex: 0 0 36px;
+}
+
+#app-root:not(.piano-collapsed) .media-tbtn-play {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  flex: 0 0 44px;
 }
 
 /* ── RESPONSIVE ── */
