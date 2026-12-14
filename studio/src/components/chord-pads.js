@@ -11,6 +11,65 @@ import { audioCore as _audioCore } from "../audio/audio-core.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
 
+const PITCH_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+
+/**
+ * Formats a MIDI note array as unique ascending pitch-class names (e.g. "C · E · G").
+ * @param {number[]} notes
+ */
+export function formatChordVoicing(notes) {
+  if (!Array.isArray(notes) || notes.length === 0) return "";
+  const seen = new Set();
+  const out = [];
+  for (const n of notes) {
+    if (!Number.isFinite(n)) continue;
+    const pc = PITCH_NAMES[((Math.round(n) % 12) + 12) % 12];
+    if (!seen.has(pc)) {
+      seen.add(pc);
+      out.push(pc);
+      if (out.length >= 5) break;
+    }
+  }
+  return out.join(" · ");
+}
+
+/**
+ * Separates inline note spellings like "C Maj (C E G)" from true chord symbols like "Em7(9)".
+ * @param {string} rawName
+ */
+export function parseChordDisplay(rawName) {
+  const name = String(rawName || "").trim();
+  const match = name.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+  if (match) {
+    const insideTokens = match[2].trim().split(/\s+/);
+    if (
+      insideTokens.length >= 2 &&
+      insideTokens.every((t) => /^[A-G][#b]?$/i.test(t))
+    ) {
+      return {
+        symbol: match[1].trim(),
+        sub: insideTokens.join(" · "),
+      };
+    }
+  }
+  return { symbol: name, sub: null };
+}
+
+/**
+ * Classifies chord quality for subtle harmonic color coding ("major" | "minor" | "dom").
+ * @param {string} rawName
+ */
+export function classifyChordQuality(rawName) {
+  const s = String(rawName || "").trim();
+  if (/\bMin\b|dim|m7\(b5\)|^[A-G][#b]?m(?!aj)/i.test(s)) {
+    return "minor";
+  }
+  if (/alt|sus|[A-G][#b]?(?:7|9|11|13)(?!.*maj)/i.test(s)) {
+    return "dom";
+  }
+  return "major";
+}
+
 export const CHORD_GENRES = [
   { id: "basic_chords", name: "BASIC CHORDS (LEARN)", icon: "piano" },
   { id: "worship_ballad", name: "WORSHIP & BALLAD", icon: "spark" },
@@ -248,15 +307,21 @@ export class ChordPadsUI {
       </div>
       <div class="chord-pads-grid">
         ${chords
-          .map(
-            (c, i) => `
-          <div class="chord-pad" id="chord-pad-${i}" data-index="${i}" role="button" aria-pressed="false" aria-label="Trigger chord ${escapeAttr(c.name)} (key ${escapeAttr(c.key)})" title="Trigger chord ${escapeAttr(c.name)} (Key: ${escapeAttr(c.key)})">
-            <div class="pad-num">[${escapeHtml(c.key)}]</div>
-            <div class="pad-name">${escapeHtml(c.name)}</div>
-            <div class="pad-light"></div>
+          .map((c, i) => {
+            const display = parseChordDisplay(c.name);
+            const voicing = display.sub || formatChordVoicing(c.notes);
+            const quality = classifyChordQuality(c.name);
+            return `
+          <div class="chord-pad chord-q-${quality}" id="chord-pad-${i}" data-index="${i}" role="button" tabindex="0" aria-pressed="false" aria-label="Trigger chord ${escapeAttr(c.name)} (key ${escapeAttr(c.key)})" title="Trigger chord ${escapeAttr(c.name)} (Key: ${escapeAttr(c.key)})">
+            <div class="pad-top-row">
+              <span class="pad-num">${escapeHtml(c.key)}</span>
+              <span class="pad-light" aria-hidden="true"></span>
+            </div>
+            <div class="pad-name">${escapeHtml(display.symbol)}</div>
+            <div class="pad-voicing">${escapeHtml(voicing)}</div>
           </div>
-        `
-          )
+        `;
+          })
           .join("")}
       </div>
     `;

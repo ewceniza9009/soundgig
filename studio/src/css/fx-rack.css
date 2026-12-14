@@ -322,10 +322,11 @@
 /* Responsive Studio FX Rack Grid (Full-Screen / Keys Hidden) + Horizontal Ableton Strip (Keys Shown) */
 .devices-scroll-bay {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-auto-rows: minmax(118px, auto);
   align-content: start;
-  align-items: start;
-  gap: 8px;
+  align-items: stretch;
+  gap: 10px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -335,7 +336,7 @@
   -webkit-overflow-scrolling: touch;
   width: 100%;
   box-sizing: border-box;
-  padding: 2px 2px 8px 0;
+  padding: 4px 6px 14px 2px;
 }
 
 .devices-scroll-bay::-webkit-scrollbar {
@@ -351,6 +352,25 @@
 .devices-scroll-bay::-webkit-scrollbar-thumb {
   background: rgba(56, 189, 248, 0.35);
   border-radius: 4px;
+}
+
+#app-root.piano-collapsed .devices-scroll-bay {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-auto-rows: minmax(118px, auto);
+  align-content: start;
+  align-items: stretch;
+  gap: 10px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 4px 6px 14px 2px;
+}
+
+#app-root.piano-collapsed .ableton-device-box {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 100%;
 }
 
 #app-root:not(.piano-collapsed) .fx-rack-strip {
@@ -402,13 +422,15 @@
 @media (max-width: 960px), (max-height: 560px) {
   #app-root:not(.piano-collapsed) .devices-scroll-bay {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    grid-auto-rows: minmax(118px, auto);
     align-content: start;
-    align-items: start;
+    align-items: stretch;
+    gap: 10px;
     overflow-x: hidden;
     overflow-y: auto;
     scroll-snap-type: none;
-    padding: 2px 2px 8px 0;
+    padding: 4px 6px 14px 2px;
   }
 
   #app-root:not(.piano-collapsed) .ableton-device-box,
@@ -418,16 +440,18 @@
     width: 100%;
     min-width: 0;
     max-width: none;
+    height: 100%;
   }
 
   #app-root:not(.piano-collapsed) .dev-body {
-    flex: initial;
+    flex: 1 1 auto;
     padding: 6px 8px 8px 8px;
   }
 }
 
 @media (max-width: 650px) and (orientation: portrait) {
   .devices-scroll-bay,
+  #app-root.piano-collapsed .devices-scroll-bay,
   #app-root:not(.piano-collapsed) .devices-scroll-bay {
     grid-template-columns: 1fr;
   }
@@ -442,11 +466,12 @@
   border-radius: var(--radius-md, 7px);
   min-width: 0;
   width: 100%;
+  height: 100%;
+  box-sizing: border-box;
   overflow: hidden;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   opacity: 0.76;
   transition: opacity 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-  contain: layout paint;
 }
 
 .ableton-device-box:hover {
@@ -522,7 +547,8 @@
 }
 
 .dev-body {
-  padding: 4px 6px 5px 6px;
+  flex: 1 1 auto;
+  padding: 6px 8px 8px 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -530,20 +556,21 @@
 }
 
 #dev-piano-acoustics {
-  grid-column: span 2;
+  grid-column: span 1;
 }
 
-@media (max-width: 650px) {
+@media (min-width: 960px) {
   #dev-piano-acoustics {
-    grid-column: span 1;
+    grid-column: span 2;
   }
 }
 
 .knob-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-evenly;
-  gap: 8px;
+  gap: 6px;
   padding: 2px 0;
   width: 100%;
 }

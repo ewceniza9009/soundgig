@@ -12,6 +12,11 @@ const esc = s => String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;"
 
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const midiName = m => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+const SPLIT_MIN_MIDI = 36; // C2
+const SPLIT_MAX_MIDI = 96; // C7
+
+const splitMapPct = (point) =>
+  Math.max(8, Math.min(92, ((point - 21) / (108 - 21)) * 100));
 
 export class SplitConsoleUI {
   constructor(containerId) {
@@ -105,7 +110,7 @@ export class SplitConsoleUI {
 
     const lowerEndName = midiName(Math.max(21, point - 1));
     const upperStartName = midiName(point);
-    const splitPct = Math.max(15, Math.min(85, Math.round(((point - 21) / (108 - 21)) * 100)));
+    const splitPct = splitMapPct(point);
 
     this.container.innerHTML = `
       <div class="split-console-view ${on ? "on" : ""}">
@@ -117,28 +122,39 @@ export class SplitConsoleUI {
           <div class="split-master-area">
             <label class="split-label">STATUS</label>
             <div class="split-status-badge ${on ? "on" : ""}" id="split-status-badge">${on ? "SPLIT ACTIVE" : "SPLIT OFF"}</div>
-            <label class="split-label">SPLIT POINT</label>
+            <label class="split-label" for="split-console-point-select">SPLIT POINT</label>
             <select id="split-console-point-select" class="split-point-select">
-              ${[48, 55, 60, 62, 67, 72]
-                .concat(Array.from({ length: 37 }, (_, i) => i + 48))
-                .filter((v, i, a) => a.indexOf(v) === i)
-                .sort((a, b) => a - b)
+              ${Array.from(
+                { length: SPLIT_MAX_MIDI - SPLIT_MIN_MIDI + 1 },
+                (_, i) => i + SPLIT_MIN_MIDI,
+              )
                 .map(m => `<option value="${m}" ${m === point ? "selected" : ""}>${midiName(m)}</option>`)
                 .join("")}
             </select>
           </div>
         </div>
 
-        <!-- Live 88-Key Visual Split Diagram -->
-        <div class="split-visual-map" aria-hidden="true">
-          <div class="split-map-lower" id="split-map-lower" style="width:${splitPct}%">
+        <!-- Draggable Live 88-Key Visual Split Diagram -->
+        <div
+          class="split-visual-map"
+          id="split-visual-map"
+          role="slider"
+          tabindex="0"
+          aria-label="Keyboard split point (drag or use arrow keys)"
+          aria-valuemin="${SPLIT_MIN_MIDI}"
+          aria-valuemax="${SPLIT_MAX_MIDI}"
+          aria-valuenow="${point}"
+          aria-valuetext="${esc(upperStartName)}"
+          title="Drag or tap anywhere on the bar to move the split point"
+        >
+          <div class="split-map-lower" id="split-map-lower" style="width:${splitPct.toFixed(2)}%">
             <span class="split-map-label">LOWER ZONE</span>
             <span class="split-map-range" id="split-map-lower-range">A0 – ${esc(lowerEndName)}</span>
           </div>
           <div class="split-map-divider" id="split-map-divider">
-            <span class="split-map-point-badge" id="split-map-point-badge">${esc(upperStartName)}</span>
+            <span class="split-map-point-badge" id="split-map-point-badge">◂ ${esc(upperStartName)} ▸</span>
           </div>
-          <div class="split-map-upper" id="split-map-upper" style="width:${100 - splitPct}%">
+          <div class="split-map-upper" id="split-map-upper" style="width:${(100 - splitPct).toFixed(2)}%">
             <span class="split-map-label">UPPER ZONE</span>
             <span class="split-map-range" id="split-map-upper-range">${esc(upperStartName)} – C8</span>
           </div>
@@ -169,17 +185,23 @@ export class SplitConsoleUI {
     this.container?.querySelector(".split-console-view")?.classList.toggle("on", on);
 
     const point = multiLayerEngine.splitPointMidi;
-    const splitPct = Math.max(15, Math.min(85, Math.round(((point - 21) / (108 - 21)) * 100)));
+    const splitPct = splitMapPct(point);
+    const pointName = midiName(point);
+    const splitMap = this.container?.querySelector("#split-visual-map");
     const lowerBar = this.container?.querySelector("#split-map-lower");
     const upperBar = this.container?.querySelector("#split-map-upper");
     const lowerRange = this.container?.querySelector("#split-map-lower-range");
     const upperRange = this.container?.querySelector("#split-map-upper-range");
     const pointBadge = this.container?.querySelector("#split-map-point-badge");
-    if (lowerBar) lowerBar.style.width = `${splitPct}%`;
-    if (upperBar) upperBar.style.width = `${100 - splitPct}%`;
+    if (splitMap) {
+      splitMap.setAttribute("aria-valuenow", String(point));
+      splitMap.setAttribute("aria-valuetext", pointName);
+    }
+    if (lowerBar instanceof HTMLElement) lowerBar.style.width = `${splitPct.toFixed(2)}%`;
+    if (upperBar instanceof HTMLElement) upperBar.style.width = `${(100 - splitPct).toFixed(2)}%`;
     if (lowerRange) lowerRange.textContent = `A0 – ${midiName(Math.max(21, point - 1))}`;
-    if (upperRange) upperRange.textContent = `${midiName(point)} – C8`;
-    if (pointBadge) pointBadge.textContent = midiName(point);
+    if (upperRange) upperRange.textContent = `${pointName} – C8`;
+    if (pointBadge) pointBadge.textContent = `◂ ${pointName} ▸`;
 
     ["lower", "upper"].forEach(zk => {
       const z = split[zk];
@@ -237,10 +259,82 @@ export class SplitConsoleUI {
     });
   }
 
+  _midiFromClientX(clientX, mapEl) {
+    const rect = mapEl.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return multiLayerEngine.splitPointMidi;
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const midi = Math.round(21 + ratio * (108 - 21));
+    return Math.max(SPLIT_MIN_MIDI, Math.min(SPLIT_MAX_MIDI, midi));
+  }
+
   bindEvents() {
     this.container?.querySelector("#split-console-point-select")?.addEventListener("change", e => {
-      multiLayerEngine.setSplitPointMidi(parseInt(e.target.value, 10));
+      const target = /** @type {HTMLSelectElement} */ (e.target);
+      multiLayerEngine.setSplitPointMidi(parseInt(target.value, 10));
     });
+
+    const splitMap = this.container?.querySelector("#split-visual-map");
+    if (splitMap) {
+      let dragging = false;
+      const updateFromX = (clientX) => {
+        const midi = this._midiFromClientX(clientX, splitMap);
+        if (midi !== multiLayerEngine.splitPointMidi) {
+          multiLayerEngine.setSplitPointMidi(midi);
+        }
+      };
+
+      splitMap.addEventListener("pointerdown", (e) => {
+        const pt = /** @type {PointerEvent} */ (e);
+        if (pt.cancelable) pt.preventDefault();
+        dragging = true;
+        splitMap.classList.add("dragging");
+        try {
+          splitMap.setPointerCapture?.(pt.pointerId);
+        } catch {}
+        updateFromX(pt.clientX);
+      });
+
+      splitMap.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const pt = /** @type {PointerEvent} */ (e);
+        updateFromX(pt.clientX);
+      });
+
+      const endDrag = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        splitMap.classList.remove("dragging");
+        const pt = /** @type {PointerEvent} */ (e);
+        try {
+          if (splitMap.hasPointerCapture?.(pt.pointerId)) {
+            splitMap.releasePointerCapture(pt.pointerId);
+          }
+        } catch {}
+      };
+      splitMap.addEventListener("pointerup", endDrag);
+      splitMap.addEventListener("pointercancel", endDrag);
+
+      splitMap.addEventListener("keydown", (e) => {
+        const ke = /** @type {KeyboardEvent} */ (e);
+        const step = ke.shiftKey ? 12 : 1;
+        let next = null;
+        if (ke.key === "ArrowLeft" || ke.key === "ArrowDown") {
+          next = multiLayerEngine.splitPointMidi - step;
+        } else if (ke.key === "ArrowRight" || ke.key === "ArrowUp") {
+          next = multiLayerEngine.splitPointMidi + step;
+        } else if (ke.key === "Home") {
+          next = SPLIT_MIN_MIDI;
+        } else if (ke.key === "End") {
+          next = SPLIT_MAX_MIDI;
+        }
+        if (next !== null) {
+          ke.preventDefault();
+          multiLayerEngine.setSplitPointMidi(
+            Math.max(SPLIT_MIN_MIDI, Math.min(SPLIT_MAX_MIDI, next)),
+          );
+        }
+      });
+    }
 
     this.container?.querySelectorAll(".split-fx-select").forEach(sel => {
       sel.addEventListener("change", () => {

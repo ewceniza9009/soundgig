@@ -61,6 +61,51 @@ describe("Tablet UI Polish (Demo Station, FX Rack, Media Player)", () => {
     expect(mpCss).toContain(".media-viz-switch");
     expect(mpCss).toContain(".media-meter-peak");
     expect(mpCss).toMatch(/html\.sg-android-native\s+\.media-dropzone\s*\{\s*display:\s*none\s*!important;/);
+    expect(mpCss).toMatch(
+      /input\[type="search"\]\.media-pl-search,[\s\S]*?\.media-pl-search\s*\{[\s\S]*?padding:\s*6px\s+12px\s+6px\s+32px;/,
+    );
+    expect(mpCss).toMatch(
+      /\.media-player-panel\s*\{[\s\S]*?min-height:\s*0;[\s\S]*?overflow:\s*hidden;/,
+    );
+    expect(mpCss).toMatch(
+      /#app-root:not\(\.piano-collapsed\)\s+\.media-oled-stage\s*\{[\s\S]*?min-height:\s*54px;/,
+    );
+    expect(mpCss).toMatch(
+      /#app-root:not\(\.piano-collapsed\)\s+\.media-tbtn-play\s*\{[\s\S]*?height:\s*44px;/,
+    );
+  });
+
+  it("FX Rack prevents overlapping cards when vkeyboard is hidden", () => {
+    const fxCss = readSrc("css/fx-rack.css");
+    const boxRule = fxCss.match(/(?:^|\n)\.ableton-device-box\s*\{[^}]*\}/)?.[0] || "";
+    expect(boxRule).not.toContain("contain:");
+    expect(boxRule).toContain("box-sizing: border-box");
+    expect(fxCss).toMatch(/\.devices-scroll-bay\s*\{[\s\S]*?grid-auto-rows:\s*minmax\(118px,\s*auto\)/);
+    expect(fxCss).toMatch(/#app-root\.piano-collapsed\s+\.devices-scroll-bay\s*\{[\s\S]*?display:\s*grid;/);
+  });
+
+  it("Chord Pads use hardware LED layout with harmonic voicing labels and no rainbow stripes", () => {
+    const chordJs = readSrc("components/chord-pads.js");
+    const chordCss = readSrc("css/workstation-responsive-chords.css");
+
+    expect(chordJs).toContain("formatChordVoicing");
+    expect(chordJs).toContain("pad-voicing");
+    expect(chordJs).toContain("chord-q-${quality}");
+    expect(chordCss).toContain(".pad-voicing");
+    expect(chordCss).toContain(".chord-pad.chord-q-minor");
+    expect(chordCss).not.toContain(".chord-pad:nth-child(4n");
+  });
+
+  it("Split Console makes the visual 88-key split divider draggable across keys", () => {
+    const splitJs = readSrc("components/split-console-ui.js");
+    const tritonCss = readSrc("css/triton.css");
+
+    expect(splitJs).toContain('id="split-visual-map"');
+    expect(splitJs).toContain('role="slider"');
+    expect(splitJs).toContain("_midiFromClientX");
+    expect(splitJs).toContain("multiLayerEngine.setSplitPointMidi");
+    expect(tritonCss).toMatch(/\.split-visual-map\s*\{[\s\S]*?touch-action:\s*none;/);
+    expect(tritonCss).toContain(".split-visual-map.dragging");
   });
 });
 
