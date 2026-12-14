@@ -1327,7 +1327,20 @@ export class TritonWorkstationUI {
         multiLayerEngine.syncLayerFx();
         multiLayerEngine.notifyLayerChange();
       } else if (resolved && resolved.type === "pcm") {
-        multiLayerEngine.setSingleInstrument(resolved.instKey);
+        const hasEnvOpts =
+          typeof prog.attack === "number" ||
+          typeof prog.release === "number" ||
+          typeof prog.cutoff === "number";
+        multiLayerEngine.setSingleInstrument(
+          resolved.instKey,
+          hasEnvOpts
+            ? {
+                attackS: prog.attack,
+                releaseS: prog.release,
+                cutoffHz: prog.cutoff,
+              }
+            : null,
+        );
       } else if (resolved && resolved.type === "va") {
         multiLayerEngine.setTritonVaProgram(prog);
       } else if (prog.osc1 || prog.osc2) {

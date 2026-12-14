@@ -84,9 +84,11 @@ function summarizeFxSnapshot(snapshot) {
 export class FxRackUI {
   constructor(containerId) {
     this.container = document.getElementById(containerId);
+    this._deviceFilter = "all";
     this.render();
     this.bindKnobs();
     this.bindToggles();
+    this._bindDeviceFilter();
 
     if (audioCore.fxRack) {
       this._attachRackCallback();
@@ -95,6 +97,7 @@ export class FxRackUI {
     this._bindFxPatchMemoryControls();
     this._bindFxHistoryControls();
     this._syncFxPatchMemory();
+    this._applyDeviceFilter();
   }
 
   _attachRackCallback() {
@@ -537,6 +540,10 @@ export class FxRackUI {
           <button class="fx-memory-btn" id="fx-update-btn" disabled title="Overwrite the active saved setting with your current FX knobs">UPDATE SAVED</button>
           <button class="fx-memory-btn" id="fx-recall-btn" disabled title="Load the latest saved FX setting for this patch">RECALL</button>
           <button class="fx-memory-btn" id="fx-reset-btn" title="Reset knobs to clean factory baseline (keeps your saved settings)">FACTORY RESET</button>
+          <div class="fx-filter-group" role="group" aria-label="Filter FX devices">
+            <button type="button" class="fx-memory-btn fx-filter-btn active" id="fx-filter-all" data-fx-filter="all" aria-pressed="true" title="Show all FX devices">ALL</button>
+            <button type="button" class="fx-memory-btn fx-filter-btn" id="fx-filter-active" data-fx-filter="active" aria-pressed="false" title="Show only active FX devices on this patch">ACTIVE</button>
+          </div>
         </div>
         <details class="fx-history" id="fx-history-panel">
           <summary id="fx-history-summary">SAVED FX SETTINGS (0)</summary>
@@ -1000,9 +1007,58 @@ export class FxRackUI {
               </div>
             </div>
           </div>
+
+          <div class="fx-filter-empty" id="fx-filter-empty" style="display:none;">
+            No FX units are active on this patch — tap ALL to view and enable any unit.
+          </div>
         </div>
       </div>
     `;
+  }
+
+  _bindDeviceFilter() {
+    const buttons = this.container?.querySelectorAll(".fx-filter-btn[data-fx-filter]");
+    if (!buttons) return;
+    buttons.forEach((btn) => {
+      // Use click (not touchstart) so scrolling on Android never accidentally flips the filter.
+      btn.addEventListener("click", () => {
+        const next = btn.getAttribute("data-fx-filter") === "active" ? "active" : "all";
+        if (this._deviceFilter === next) return;
+        this._deviceFilter = next;
+        this._applyDeviceFilter();
+      });
+    });
+  }
+
+  _applyDeviceFilter() {
+    if (!this.container) return;
+    const boxes = this.container.querySelectorAll(".ableton-device-box");
+    let activeCount = 0;
+    boxes.forEach((box) => {
+      const isActive = Boolean(box.querySelector(".dev-power-btn.active"));
+      if (isActive) activeCount += 1;
+      const hidden = this._deviceFilter === "active" && !isActive;
+      box.classList.toggle("fx-device-filtered-out", hidden);
+    });
+
+    const allBtn = this.container.querySelector("#fx-filter-all");
+    const activeBtn = this.container.querySelector("#fx-filter-active");
+    if (allBtn) {
+      const isAll = this._deviceFilter === "all";
+      allBtn.classList.toggle("active", isAll);
+      allBtn.setAttribute("aria-pressed", String(isAll));
+    }
+    if (activeBtn) {
+      const isAct = this._deviceFilter === "active";
+      activeBtn.classList.toggle("active", isAct);
+      activeBtn.setAttribute("aria-pressed", String(isAct));
+      activeBtn.textContent = `ACTIVE (${activeCount})`;
+    }
+
+    const empty = this.container.querySelector("#fx-filter-empty");
+    if (empty instanceof HTMLElement) {
+      empty.style.display = this._deviceFilter === "active" && activeCount === 0 ? "flex" : "none";
+    }
   }
 
   bindKnobs() {
@@ -1329,6 +1385,7 @@ export class FxRackUI {
           this.fxPatchMemory.markModified();
           this._syncFxPatchMemory();
         }
+        this._applyDeviceFilter();
         if (rustBridge.enabled) {
           rustBridge.queueFxSync(fx);
         }
@@ -1536,5 +1593,6 @@ export class FxRackUI {
     }
 
     this._syncFxPatchMemory();
+    this._applyDeviceFilter();
   }
 }

@@ -3,6 +3,7 @@
    ========================================================================== */
 
 .fx-rack-strip {
+  position: relative;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -107,7 +108,37 @@
   border-color: rgba(16, 185, 129, 0.45);
 }
 
+.fx-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.fx-device-filtered-out {
+  display: none !important;
+}
+
+.fx-filter-empty {
+  grid-column: 1 / -1;
+  flex: 1 1 100%;
+  width: 100%;
+  min-height: 84px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+}
+
 .fx-history {
+  position: relative;
+  z-index: 25;
   flex-shrink: 0;
   min-width: 0;
   border-bottom: 1px solid var(--border-subtle);
@@ -135,6 +166,20 @@
   max-height: min(32vh, 280px);
   overflow: auto;
   padding: 2px 2px 6px;
+}
+
+.fx-history[open] .fx-history-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  max-height: min(46vh, 310px);
+  padding: 8px;
+  background: #10141f;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 8px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
 }
 
 .fx-history-empty {
@@ -274,18 +319,19 @@
   flex-shrink: 0;
 }
 
-/* Responsive Studio FX Rack Grid (B4 Hardware Rack Polish) */
+/* Responsive Studio FX Rack Grid (Full-Screen / Keys Hidden) + Horizontal Ableton Strip (Keys Shown) */
 .devices-scroll-bay {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
   align-content: start;
   align-items: start;
   gap: 8px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-color: rgba(56, 189, 248, 0.32) rgba(0, 0, 0, 0.25);
   -webkit-overflow-scrolling: touch;
   width: 100%;
   box-sizing: border-box;
@@ -293,28 +339,96 @@
 }
 
 .devices-scroll-bay::-webkit-scrollbar {
-  width: 4px;
+  width: 5px;
+  height: 6px;
 }
 
-.devices-scroll-bay::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+.devices-scroll-bay::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.24);
   border-radius: 4px;
 }
 
-@media (min-width: 1500px) {
-  .devices-scroll-bay {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
+.devices-scroll-bay::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.35);
+  border-radius: 4px;
 }
 
-@media (max-width: 1100px) {
-  .devices-scroll-bay {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+#app-root:not(.piano-collapsed) .fx-rack-strip {
+  padding: 6px 8px;
+  gap: 4px;
+}
+
+#app-root:not(.piano-collapsed) .rack-tag {
+  display: none;
+}
+
+#app-root:not(.piano-collapsed) .devices-scroll-bay {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  padding: 4px 4px 8px 2px;
+}
+
+#app-root:not(.piano-collapsed) .ableton-device-box {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 236px;
+  max-width: 340px;
+  scroll-snap-align: start;
+  justify-content: space-between;
+}
+
+#app-root:not(.piano-collapsed) #dev-piano-acoustics,
+#app-root:not(.piano-collapsed) #dev-compressor {
+  min-width: 344px;
+  max-width: 440px;
+}
+
+#app-root:not(.piano-collapsed) #dev-bitcrusher {
+  min-width: 288px;
+}
+
+#app-root:not(.piano-collapsed) .dev-body {
+  flex: 1 1 auto;
+  padding: 10px 10px 12px 10px;
+}
+
+@media (max-width: 960px), (max-height: 560px) {
+  #app-root:not(.piano-collapsed) .devices-scroll-bay {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+    align-content: start;
+    align-items: start;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scroll-snap-type: none;
+    padding: 2px 2px 8px 0;
+  }
+
+  #app-root:not(.piano-collapsed) .ableton-device-box,
+  #app-root:not(.piano-collapsed) #dev-piano-acoustics,
+  #app-root:not(.piano-collapsed) #dev-compressor,
+  #app-root:not(.piano-collapsed) #dev-bitcrusher {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  #app-root:not(.piano-collapsed) .dev-body {
+    flex: initial;
+    padding: 6px 8px 8px 8px;
   }
 }
 
 @media (max-width: 650px) and (orientation: portrait) {
-  .devices-scroll-bay {
+  .devices-scroll-bay,
+  #app-root:not(.piano-collapsed) .devices-scroll-bay {
     grid-template-columns: 1fr;
   }
 }
@@ -419,12 +533,6 @@
   grid-column: span 2;
 }
 
-@media (max-width: 1100px) {
-  #dev-piano-acoustics {
-    grid-column: span 2;
-  }
-}
-
 @media (max-width: 650px) {
   #dev-piano-acoustics {
     grid-column: span 1;
@@ -435,7 +543,8 @@
   display: flex;
   align-items: center;
   justify-content: space-evenly;
-  gap: 4px;
+  gap: 8px;
+  padding: 2px 0;
   width: 100%;
 }
 
@@ -444,15 +553,16 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.5px;
+  gap: 3.5px;
+  padding: 3px 4px;
   cursor: ns-resize;
   user-select: none;
   min-width: 0;
 }
 
 .knob-face {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #475569 0%, #1e2533 55%, #0f121a 100%);
   border: 1px solid #3b485d;
@@ -469,7 +579,7 @@
 
 .knob-pointer {
   width: 2px;
-  height: 8px;
+  height: 9px;
   background: var(--accent-amber);
   border-radius: 1px;
   position: absolute;
@@ -481,30 +591,63 @@
 }
 
 .knob-label {
-  font-size: 0.50rem;
+  font-size: 0.54rem;
   font-weight: 700;
   color: #94a3b8;
   letter-spacing: 0.2px;
-  line-height: 1;
+  line-height: 1.05;
   text-align: center;
   white-space: nowrap;
-  max-width: 58px;
+  max-width: 68px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .knob-value {
   font-family: var(--font-family-mono);
-  font-size: 0.52rem;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.56rem;
   font-weight: 700;
   color: #38bdf8;
   background: rgba(0, 0, 0, 0.55);
-  padding: 0.5px 3px;
-  border-radius: 2px;
+  padding: 1px 4px;
+  border-radius: 3px;
   border: 1px solid rgba(56, 189, 248, 0.15);
   line-height: 1.1;
   text-align: center;
   white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .knob-face {
+    width: 34px;
+    height: 34px;
+  }
+
+  .knob-pointer {
+    height: 11px;
+    top: 3px;
+  }
+
+  .rotary-knob {
+    gap: 4px;
+    padding: 4px 5px;
+  }
+}
+
+html.sg-android-native .knob-face {
+  width: 34px;
+  height: 34px;
+}
+
+html.sg-android-native .knob-pointer {
+  height: 11px;
+  top: 3px;
+}
+
+html.sg-android-native .rotary-knob {
+  gap: 4px;
+  padding: 4px 5px;
 }
 
 .rotary-speed-toggle,

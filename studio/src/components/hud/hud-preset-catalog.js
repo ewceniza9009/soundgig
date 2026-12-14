@@ -531,7 +531,7 @@ export function getLayerSoundbanks() {
 
 export function getLayerSoundbankGroups() {
   const warmPads = [
-    { id: "va:A085", name: "True 83 Velvet Pad (VA Synth)" },
+    { id: "roland_juno_strings", name: "True 83 Juno Velvet Pad" },
     { id: "roland_sc55_warm_pad", name: "Roland SC-55 Warm Pad" },
     { id: "m1_universe", name: "Korg M1 Universe (Celestial Pad)" },
     { id: "x5d_solar_flare", name: "X5D Solar Flare (Warm Swell)" },
@@ -682,7 +682,7 @@ export function getLayerPickerCatalog() {
     {
       tabId: "warm_pads",
       items: [
-        { id: "va:A085", name: "True 83 Velvet Pad (VA Synth)" },
+        { id: "roland_juno_strings", name: "True 83 Juno Velvet Pad" },
         { id: "roland_sc55_warm_pad", name: "Roland SC-55 Warm Pad" },
         { id: "m1_universe", name: "Korg M1 Universe (Celestial Pad)" },
         { id: "x5d_solar_flare", name: "X5D Solar Flare (Warm Swell)" },

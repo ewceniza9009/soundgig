@@ -474,12 +474,16 @@ class RustNativeBridge {
         );
         if (lKeyLow > lKeyHigh) continue;
 
-        const vaProg = l.vaProg || null;
-        const vaId =
-          vaProg?.id ||
-          (typeof l.inst === "string" && l.inst.startsWith("va:")
-            ? l.inst.slice(3)
-            : null);
+        const isVaLayer =
+          (typeof l.inst === "string" && l.inst.startsWith("va:")) ||
+          (!l.inst && Boolean(l.vaProg));
+        const vaProg = isVaLayer ? l.vaProg || null : null;
+        const vaId = isVaLayer
+          ? vaProg?.id ||
+            (typeof l.inst === "string" && l.inst.startsWith("va:")
+              ? l.inst.slice(3)
+              : null)
+          : null;
 
         const rawInst =
           !vaId && l.inst
@@ -505,9 +509,11 @@ class RustNativeBridge {
           velHigh: Math.max(1, Math.min(127, Math.round(l.maxVel ?? 127))),
           sustainEnabled: l.sustain !== false,
           fxBypass: l.fx === "none" || l.fxBypass === true,
-          cutoffHz: 18000,
-          attackS: isPad ? 0.14 : 0.004,
-          releaseS: isPad ? 0.95 : 0.34,
+          cutoffHz: typeof l.cutoffHz === "number" ? l.cutoffHz : 18000,
+          attackS:
+            typeof l.attackS === "number" ? l.attackS : isPad ? 0.14 : 0.004,
+          releaseS:
+            typeof l.releaseS === "number" ? l.releaseS : isPad ? 0.95 : 0.34,
         });
       }
       if (out.length > 0) return out;
@@ -519,6 +525,7 @@ class RustNativeBridge {
       typeof mle.resolveBankKey === "function"
         ? mle.resolveBankKey(inst)
         : inst;
+    const singleLayer0 = mle.layers?.[0];
     out.push({
       name: resolved,
       inst: resolved,
@@ -536,9 +543,12 @@ class RustNativeBridge {
       velHigh: 127,
       sustainEnabled: true,
       fxBypass: false,
-      cutoffHz: 18000,
-      attackS: 0.004,
-      releaseS: 0.34,
+      cutoffHz:
+        typeof singleLayer0?.cutoffHz === "number" ? singleLayer0.cutoffHz : 18000,
+      attackS:
+        typeof singleLayer0?.attackS === "number" ? singleLayer0.attackS : 0.004,
+      releaseS:
+        typeof singleLayer0?.releaseS === "number" ? singleLayer0.releaseS : 0.34,
     });
     return out;
   }

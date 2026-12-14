@@ -52,6 +52,14 @@ function fmtSize(bytes) {
   return `${Math.round(bytes / 1024)} KB`;
 }
 
+const VIZ_MODES = ["rta", "scope", "mirror"];
+const VIZ_MODE_LABELS = {
+  rta: "ANALYZER · 48-BAND RTA",
+  scope: "OSCILLOSCOPE · TRIGGERED",
+  mirror: "STAGE SPECTRUM · MIRROR",
+};
+const RTA_BAND_COUNT = 48;
+
 export class MediaPlayerUI {
   constructor(containerId) {
     this.container = document.getElementById(containerId);
@@ -60,6 +68,31 @@ export class MediaPlayerUI {
     this._raf = 0;
     this._renderQueue = [];
     this.searchQuery = "";
+    this.vizMode = this._loadVizMode();
+    this._barLevels = new Float32Array(RTA_BAND_COUNT);
+    this._barPeaks = new Float32Array(RTA_BAND_COUNT);
+    this._peakHoldFrames = new Uint8Array(RTA_BAND_COUNT);
+    this._meterPeakL = 0;
+    this._meterPeakR = 0;
+    this._meterHoldL = 0;
+    this._meterHoldR = 0;
+    this._canvasW = 0;
+    this._canvasH = 0;
+    this._canvasDpr = 1;
+  }
+
+  _loadVizMode() {
+    try {
+      const saved = localStorage.getItem("soundgig_media_viz_mode");
+      if (saved && VIZ_MODES.includes(saved)) return saved;
+    } catch {}
+    return "rta";
+  }
+
+  _saveVizMode(mode) {
+    try {
+      localStorage.setItem("soundgig_media_viz_mode", mode);
+    } catch {}
   }
 
   render() {
@@ -71,7 +104,7 @@ export class MediaPlayerUI {
     if (!this.container) return;
     mediaPlayer.init();
     mediaPlayer.setOnState(() => this._refresh());
-    mediaPlayer.setOnTime(() => this._drawTransient());
+    mediaPlayer.setOnTime(() => this._syncTimeReadout());
 
     this.container.innerHTML = `
       <div class="media-console">
@@ -108,20 +141,39 @@ export class MediaPlayerUI {
                 <span class="media-np-status" id="media-np-status"></span>
               </div>
 
-              <canvas class="media-waveform" id="media-wave-canvas" width="900" height="160"></canvas>
+              <div class="media-oled-stage">
+                <div class="media-oled-bar">
+                  <span class="media-oled-tag" id="media-oled-tag">${VIZ_MODE_LABELS[this.vizMode]}</span>
+                  <div class="media-viz-switch" role="group" aria-label="Visualizer mode">
+                    <button type="button" class="media-viz-btn ${this.vizMode === "rta" ? "active" : ""}" data-viz-mode="rta" aria-pressed="${this.vizMode === "rta"}">RTA</button>
+                    <button type="button" class="media-viz-btn ${this.vizMode === "scope" ? "active" : ""}" data-viz-mode="scope" aria-pressed="${this.vizMode === "scope"}">SCOPE</button>
+                    <button type="button" class="media-viz-btn ${this.vizMode === "mirror" ? "active" : ""}" data-viz-mode="mirror" aria-pressed="${this.vizMode === "mirror"}">MIRROR</button>
+                  </div>
+                </div>
+                <canvas class="media-waveform" id="media-wave-canvas" width="900" height="180"></canvas>
+              </div>
 
               <div class="media-meters">
                 <div class="media-meter-ch">
                   <span class="media-meter-lbl">L</span>
                   <div class="media-meter">
                     <div class="media-meter-fill" id="media-meter-l"></div>
+                    <div class="media-meter-peak" id="media-meter-peak-l"></div>
                   </div>
                 </div>
                 <div class="media-meter-ch">
                   <span class="media-meter-lbl">R</span>
                   <div class="media-meter">
                     <div class="media-meter-fill" id="media-meter-r"></div>
+                    <div class="media-meter-peak" id="media-meter-peak-r"></div>
                   </div>
+                </div>
+                <div class="media-meter-scale" aria-hidden="true">
+                  <span>-36</span>
+                  <span>-24</span>
+                  <span>-12</span>
+                  <span>-6</span>
+                  <span>0 dB</span>
                 </div>
               </div>
 
@@ -170,6 +222,7 @@ export class MediaPlayerUI {
               </div>
             </div>
             <div class="media-pl-search-wrap">
+              <span class="media-pl-search-icon" aria-hidden="true">${sgIcon("search", 13)}</span>
               <input type="search" class="media-pl-search" id="media-pl-search" placeholder="Search tracks..." />
             </div>
             <div class="media-pl-list" id="media-pl-list"></div>
@@ -187,9 +240,11 @@ export class MediaPlayerUI {
     document.body.appendChild(this.fileInput);
 
     this.canvas = this.container.querySelector("#media-wave-canvas");
-    this.ctx2d = this.canvas.getContext("2d");
+    this.ctx2d = this.canvas ? this.canvas.getContext("2d") : null;
     this.meterL = this.container.querySelector("#media-meter-l");
     this.meterR = this.container.querySelector("#media-meter-r");
+    this.meterPeakL = this.container.querySelector("#media-meter-peak-l");
+    this.meterPeakR = this.container.querySelector("#media-meter-peak-r");
 
     this._bind();
     this._syncVolumeControl();
@@ -271,6 +326,14 @@ export class MediaPlayerUI {
         this.renderPlaylist();
       });
     }
+    this.container.querySelectorAll(".media-viz-btn[data-viz-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-viz-mode");
+        if (mode && VIZ_MODES.includes(mode)) {
+          this.setVizMode(mode);
+        }
+      });
+    });
     this.els.seek.addEventListener("input", (e) => {
       const track = mediaPlayer.current;
       if (!track || !Number.isFinite(track.duration) || track.duration <= 0)
@@ -449,13 +512,22 @@ export class MediaPlayerUI {
         timeTotal.textContent = totalText;
       }
       if (dur > 0 && seek) {
-        const nextSeek = String(Math.min(1000, Math.round((ct / dur) * 1000)));
+        const ratio = Math.max(0, Math.min(1, ct / dur));
+        const nextSeek = String(Math.min(1000, Math.round(ratio * 1000)));
         if (this._lastSeekVal !== nextSeek) {
           this._lastSeekVal = nextSeek;
           seek.value = nextSeek;
+          seek.style.setProperty("--seek-pct", `${(ratio * 100).toFixed(2)}%`);
         }
+      } else if (seek) {
+        seek.value = "0";
+        seek.style.setProperty("--seek-pct", "0%");
       }
     } else {
+      if (seek) {
+        seek.value = "0";
+        seek.style.setProperty("--seek-pct", "0%");
+      }
       if (timeCur && this._lastTimeCur !== "0:00") {
         this._lastTimeCur = "0:00";
         timeCur.textContent = "0:00";
@@ -622,46 +694,251 @@ export class MediaPlayerUI {
     }
   }
 
-  _drawStaticWave() {
-    if (!this.ctx2d) return;
-    const { width, height } = this.canvas;
-    const grad = this.ctx2d.createLinearGradient(0, 0, width, 0);
-    grad.addColorStop(0, "rgba(34,211,238,0.5)");
-    grad.addColorStop(1, "rgba(245,158,11,0.5)");
-    this.ctx2d.clearRect(0, 0, width, height);
-    const mid = height / 2;
-    this.ctx2d.lineWidth = 2;
-    this.ctx2d.strokeStyle = grad;
-    this.ctx2d.beginPath();
-    const n = 84;
-    for (let i = 0; i < n; i++) {
-      const x = (i / (n - 1)) * width;
-      const bar = 6 + (Math.abs(Math.sin(i * 0.55) * 16) + (i % 7)) * 1.6;
-      const y = mid + Math.sin(i * 0.35 + 1) * bar * 0.5;
-      if (i === 0) this.ctx2d.moveTo(x, y);
-      else this.ctx2d.lineTo(x, y);
+  setVizMode(mode) {
+    if (!VIZ_MODES.includes(mode)) return;
+    this.vizMode = mode;
+    this._saveVizMode(mode);
+    const tag = this.container?.querySelector("#media-oled-tag");
+    if (tag) tag.textContent = VIZ_MODE_LABELS[mode];
+    this.container?.querySelectorAll(".media-viz-btn[data-viz-mode]").forEach((btn) => {
+      const active = btn.getAttribute("data-viz-mode") === mode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    if (mediaPlayer.isPlaying) {
+      this._drawLiveVisualizer();
+    } else {
+      this._drawStaticWave();
     }
-    this.ctx2d.stroke();
   }
 
-  _drawTransient() {
-    if (!mediaPlayer.isPlaying) return;
-    const data = mediaPlayer.getWaveformData();
-    if (!data) return;
-    const { width, height } = this.canvas;
-    this.ctx2d.clearRect(0, 0, width, height);
-    const mid = height / 2;
-    this.ctx2d.lineWidth = 2;
-    this.ctx2d.strokeStyle = "rgba(34,211,238,0.9)";
-    this.ctx2d.beginPath();
-    const step = Math.floor(data.length / width) || 1;
-    for (let x = 0; x < width; x++) {
-      const v = data[x * step] / 128 - 1;
-      const y = mid + v * (height * 0.45);
-      if (x === 0) this.ctx2d.moveTo(x, y);
-      else this.ctx2d.lineTo(x, y);
+  _resizeCanvasIfNeeded() {
+    if (!this.canvas || !this.ctx2d) return { w: 900, h: 180 };
+    const cssW = this.canvas.clientWidth;
+    const cssH = this.canvas.clientHeight;
+    if (cssW > 0 && cssH > 0) {
+      const dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2);
+      const targetW = Math.round(cssW * dpr);
+      const targetH = Math.round(cssH * dpr);
+      if (
+        this.canvas.width !== targetW ||
+        this.canvas.height !== targetH ||
+        this._canvasDpr !== dpr
+      ) {
+        this.canvas.width = targetW;
+        this.canvas.height = targetH;
+        this._canvasW = cssW;
+        this._canvasH = cssH;
+        this._canvasDpr = dpr;
+      }
+      this.ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w: cssW, h: cssH };
     }
-    this.ctx2d.stroke();
+    this.ctx2d.setTransform(1, 0, 0, 1, 0, 0);
+    return { w: this.canvas.width || 900, h: this.canvas.height || 180 };
+  }
+
+  _drawOledGrid(ctx, w, h) {
+    ctx.clearRect(0, 0, w, h);
+    // Subtle dark OLED reticle grid
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const rows = 4;
+    for (let r = 1; r < rows; r++) {
+      const y = Math.round((r / rows) * h) + 0.5;
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+    }
+    const cols = 6;
+    for (let c = 1; c < cols; c++) {
+      const x = Math.round((c / cols) * w) + 0.5;
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+    }
+    ctx.stroke();
+
+    // Horizontal center hairline
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.14)";
+    ctx.beginPath();
+    const midY = Math.round(h * 0.5) + 0.5;
+    ctx.moveTo(0, midY);
+    ctx.lineTo(w, midY);
+    ctx.stroke();
+  }
+
+  _drawStaticWave() {
+    if (!this.ctx2d || !this.canvas) return;
+    const { w, h } = this._resizeCanvasIfNeeded();
+    const ctx = this.ctx2d;
+    this._drawOledGrid(ctx, w, h);
+
+    // Subtle standby baseline glow (no fake sine waveform)
+    const midY = h * 0.5;
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, "rgba(34, 211, 238, 0.08)");
+    grad.addColorStop(0.5, "rgba(34, 211, 238, 0.45)");
+    grad.addColorStop(1, "rgba(245, 158, 11, 0.14)");
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(12, midY);
+    ctx.lineTo(w - 12, midY);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(148, 163, 184, 0.42)";
+    ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
+    ctx.textAlign = "right";
+    ctx.fillText(mediaPlayer.current ? "READY · STANDBY" : "NO SIGNAL", w - 12, h - 10);
+  }
+
+  _drawLiveVisualizer() {
+    if (!this.ctx2d || !this.canvas || !mediaPlayer.isPlaying) return;
+    const { w, h } = this._resizeCanvasIfNeeded();
+    const ctx = this.ctx2d;
+    this._drawOledGrid(ctx, w, h);
+
+    const topPad = 24;
+    const bottomPad = 14;
+    const usableH = Math.max(24, h - topPad - bottomPad);
+
+    if (this.vizMode === "scope") {
+      const wave = mediaPlayer.getWaveformData();
+      if (!wave || !wave.length) return;
+
+      // Trigger on first rising zero-crossing for a rock-steady oscilloscope trace
+      let start = 0;
+      const limit = Math.min(wave.length >> 1, 512);
+      for (let i = 1; i < limit; i++) {
+        if (wave[i - 1] < 128 && wave[i] >= 128) {
+          start = i;
+          break;
+        }
+      }
+      const span = Math.max(128, wave.length - start);
+      const midY = topPad + usableH * 0.5;
+      const amp = usableH * 0.46;
+
+      ctx.beginPath();
+      const pxCount = Math.max(64, Math.floor(w));
+      for (let i = 0; i <= pxCount; i++) {
+        const idx = start + Math.min(span - 1, Math.floor((i / pxCount) * span));
+        const sample = (wave[idx] - 128) / 128;
+        const x = (i / pxCount) * w;
+        const y = midY + sample * amp;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+
+      // Soft translucent under-fill + luminous cyan trace
+      ctx.save();
+      ctx.lineTo(w, midY);
+      ctx.lineTo(0, midY);
+      ctx.closePath();
+      const fillGrad = ctx.createLinearGradient(0, topPad, 0, topPad + usableH);
+      fillGrad.addColorStop(0, "rgba(34, 211, 238, 0.22)");
+      fillGrad.addColorStop(0.5, "rgba(34, 211, 238, 0.04)");
+      fillGrad.addColorStop(1, "rgba(245, 158, 11, 0.16)");
+      ctx.fillStyle = fillGrad;
+      ctx.fill();
+      ctx.restore();
+
+      const strokeGrad = ctx.createLinearGradient(0, 0, w, 0);
+      strokeGrad.addColorStop(0, "#22d3ee");
+      strokeGrad.addColorStop(0.55, "#38bdf8");
+      strokeGrad.addColorStop(1, "#f59e0b");
+      ctx.strokeStyle = strokeGrad;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      return;
+    }
+
+    const freq = mediaPlayer.getFrequencyData();
+    if (!freq || !freq.length) return;
+
+    const count = RTA_BAND_COUNT;
+    const minBin = 1;
+    const maxBin = Math.max(minBin + count, Math.floor(freq.length * 0.72));
+    for (let b = 0; b < count; b++) {
+      const t0 = b / count;
+      const t1 = (b + 1) / count;
+      const lo = Math.floor(minBin * Math.pow(maxBin / minBin, t0));
+      const hi = Math.max(lo + 1, Math.floor(minBin * Math.pow(maxBin / minBin, t1)));
+      let sum = 0;
+      for (let k = lo; k < hi && k < freq.length; k++) {
+        sum += freq[k];
+      }
+      const raw = Math.min(1, sum / Math.max(1, hi - lo) / 235);
+      const shaped = Math.pow(raw, 0.85);
+      const prev = this._barLevels[b];
+      const next = shaped > prev ? prev + (shaped - prev) * 0.55 : Math.max(0, prev - 0.045);
+      this._barLevels[b] = next;
+
+      if (next >= this._barPeaks[b]) {
+        this._barPeaks[b] = next;
+        this._peakHoldFrames[b] = 14;
+      } else if (this._peakHoldFrames[b] > 0) {
+        this._peakHoldFrames[b] -= 1;
+      } else {
+        this._barPeaks[b] = Math.max(next, this._barPeaks[b] - 0.018);
+      }
+    }
+
+    const padX = 10;
+    const innerW = Math.max(48, w - padX * 2);
+    const slotW = innerW / count;
+    const barW = Math.max(3, slotW - 3);
+    const barGrad = ctx.createLinearGradient(0, topPad, 0, h - bottomPad);
+    barGrad.addColorStop(0, "#f59e0b");
+    barGrad.addColorStop(0.28, "#22d3ee");
+    barGrad.addColorStop(1, "rgba(6, 182, 212, 0.25)");
+
+    if (this.vizMode === "mirror") {
+      const midY = topPad + usableH * 0.5;
+      const halfH = usableH * 0.46;
+      for (let b = 0; b < count; b++) {
+        const x = padX + b * slotW + (slotW - barW) * 0.5;
+        const barH = Math.max(2, this._barLevels[b] * halfH);
+        const peakH = this._barPeaks[b] * halfH;
+        ctx.fillStyle = barGrad;
+        ctx.fillRect(x, midY - barH, barW, barH);
+        ctx.fillRect(x, midY, barW, barH);
+
+        ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
+        ctx.fillRect(x, midY - peakH - 2, barW, 1.5);
+        ctx.fillRect(x, midY + peakH + 0.5, barW, 1.5);
+      }
+      return;
+    }
+
+    // Default: Studio 48-Band RTA Spectrum with Floating Peak Caps & Freq Labels
+    const baseY = h - bottomPad;
+    for (let b = 0; b < count; b++) {
+      const x = padX + b * slotW + (slotW - barW) * 0.5;
+      const barH = Math.max(2, this._barLevels[b] * usableH);
+      const y = baseY - barH;
+      ctx.fillStyle = barGrad;
+      ctx.fillRect(x, y, barW, barH);
+
+      const peakY = baseY - this._barPeaks[b] * usableH - 2;
+      ctx.fillStyle = this._barPeaks[b] > 0.82 ? "#fbbf24" : "#67e8f9";
+      ctx.fillRect(x, peakY, barW, 2);
+    }
+
+    ctx.fillStyle = "rgba(148, 163, 184, 0.48)";
+    ctx.font = '700 9px "JetBrains Mono", ui-monospace, monospace';
+    ctx.textAlign = "center";
+    const labels = [
+      { pos: 0.08, text: "60" },
+      { pos: 0.26, text: "250" },
+      { pos: 0.5, text: "1k" },
+      { pos: 0.74, text: "4k" },
+      { pos: 0.92, text: "12k" },
+    ];
+    for (const lbl of labels) {
+      ctx.fillText(lbl.text, padX + lbl.pos * innerW, h - 3);
+    }
   }
 
   _tick() {
@@ -670,14 +947,18 @@ export class MediaPlayerUI {
     if (!isPlaying) {
       this._syncTimeReadout();
       this._updatePlayButtonState();
-      if (
-        this.meterL &&
-        this.meterR &&
-        (this.meterL.style.width !== "0%" || this.meterR.style.width !== "0%")
-      ) {
-        this.meterL.style.width = "0%";
-        this.meterR.style.width = "0%";
-      }
+      this._barLevels.fill(0);
+      this._barPeaks.fill(0);
+      this._peakHoldFrames.fill(0);
+      this._meterPeakL = 0;
+      this._meterPeakR = 0;
+      this._meterHoldL = 0;
+      this._meterHoldR = 0;
+      if (this.meterL) this.meterL.style.width = "0%";
+      if (this.meterR) this.meterR.style.width = "0%";
+      if (this.meterPeakL) this.meterPeakL.style.left = "0%";
+      if (this.meterPeakR) this.meterPeakR.style.left = "0%";
+      this._drawStaticWave();
       return;
     }
 
@@ -686,7 +967,7 @@ export class MediaPlayerUI {
       return;
     }
     const now = performance.now();
-    if (now - (this._lastTick || 0) < 33.0) {
+    if (now - (this._lastTick || 0) < 16.0) {
       this._raf = requestAnimationFrame(() => this._tick());
       return;
     }
@@ -694,23 +975,46 @@ export class MediaPlayerUI {
 
     this._syncTimeReadout();
     this._updatePlayButtonState();
+    this._drawLiveVisualizer();
 
-    // Stereo meter fills with frequency tracking
-    const freq = mediaPlayer.getFrequencyData();
-    if (freq && this.meterL && this.meterR) {
-      const avg = (arr, from, to) => {
-        let s = 0;
-        const count = Math.max(1, to - from);
-        for (let i = from; i < to && i < arr.length; i++) s += arr[i];
-        return s / count;
-      };
-      const half = Math.floor(freq.length / 2);
-      const lvlL = Math.min(100, Math.round((avg(freq, 0, half) / 255) * 125));
-      const lvlR = Math.min(100, Math.round((avg(freq, Math.floor(half / 2), freq.length) / 255) * 125));
-      const wL = `${lvlL}%`;
-      const wR = `${lvlR}%`;
+    // True stereo L/R RMS + ballistic peak hold meters
+    const lvls = mediaPlayer.getStereoLevels();
+    const pctL = Math.min(100, Math.round(lvls.left * 100));
+    const pctR = Math.min(100, Math.round(lvls.right * 100));
+    const pkL = Math.min(100, lvls.peakL * 100);
+    const pkR = Math.min(100, lvls.peakR * 100);
+
+    if (pkL >= this._meterPeakL) {
+      this._meterPeakL = pkL;
+      this._meterHoldL = 22;
+    } else if (this._meterHoldL > 0) {
+      this._meterHoldL -= 1;
+    } else {
+      this._meterPeakL = Math.max(pctL, this._meterPeakL - 1.8);
+    }
+
+    if (pkR >= this._meterPeakR) {
+      this._meterPeakR = pkR;
+      this._meterHoldR = 22;
+    } else if (this._meterHoldR > 0) {
+      this._meterHoldR -= 1;
+    } else {
+      this._meterPeakR = Math.max(pctR, this._meterPeakR - 1.8);
+    }
+
+    if (this.meterL) {
+      const wL = `${pctL}%`;
       if (this.meterL.style.width !== wL) this.meterL.style.width = wL;
+    }
+    if (this.meterR) {
+      const wR = `${pctR}%`;
       if (this.meterR.style.width !== wR) this.meterR.style.width = wR;
+    }
+    if (this.meterPeakL) {
+      this.meterPeakL.style.left = `${Math.min(99, Math.round(this._meterPeakL))}%`;
+    }
+    if (this.meterPeakR) {
+      this.meterPeakR.style.left = `${Math.min(99, Math.round(this._meterPeakR))}%`;
     }
 
     this._raf = requestAnimationFrame(() => this._tick());

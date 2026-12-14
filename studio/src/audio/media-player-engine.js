@@ -203,6 +203,13 @@ export class MediaPlayerEngine {
     this.gainNode = null;
     this._compressor = null;
     this.analyser = null;
+    this._analyserL = null;
+    this._analyserR = null;
+    this._splitter = null;
+    this._freqBuf = null;
+    this._waveBuf = null;
+    this._timeBufL = null;
+    this._timeBufR = null;
     this._onState = () => {};
     this._onTime = () => {};
     this._loadedMeta = false;
@@ -334,16 +341,65 @@ export class MediaPlayerEngine {
       gain.connect(compressor);
       compressor.connect(context.destination);
 
+      // Passive analysis taps only — never routed to destination or altering audio gain/dynamics.
+      let analyser = null;
+      let analyserL = null;
+      let analyserR = null;
+      let splitter = null;
+      let freqBuf = null;
+      let waveBuf = null;
+      let timeBufL = null;
+      let timeBufR = null;
+      if (typeof context.createAnalyser === "function") {
+        analyser = context.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.78;
+        analyser.minDecibels = -85;
+        analyser.maxDecibels = -10;
+        compressor.connect(analyser);
+        freqBuf = new Uint8Array(analyser.frequencyBinCount);
+        waveBuf = new Uint8Array(analyser.fftSize);
+
+        if (typeof context.createChannelSplitter === "function") {
+          splitter = context.createChannelSplitter(2);
+          analyserL = context.createAnalyser();
+          analyserR = context.createAnalyser();
+          analyserL.fftSize = 512;
+          analyserR.fftSize = 512;
+          compressor.connect(splitter);
+          splitter.connect(analyserL, 0);
+          splitter.connect(analyserR, 1);
+          timeBufL = new Uint8Array(analyserL.fftSize);
+          timeBufR = new Uint8Array(analyserR.fftSize);
+        }
+      }
+
       this._audioContext = context;
       this._sourceNode = source;
       this.gainNode = gain;
       this._compressor = compressor;
+      this.analyser = analyser;
+      this._splitter = splitter;
+      this._analyserL = analyserL;
+      this._analyserR = analyserR;
+      this._freqBuf = freqBuf;
+      this._waveBuf = waveBuf;
+      this._timeBufL = timeBufL;
+      this._timeBufR = timeBufR;
     } catch (err) {
       console.warn("[MediaPlayer] Web Audio gain unavailable; using element volume fallback:", err);
       this._audioContext = null;
       this._sourceNode = null;
       this.gainNode = null;
       this._compressor = null;
+      this.analyser = null;
+      this._splitter = null;
+      this._analyserL = null;
+      this._analyserR = null;
+      this._freqBuf = null;
+      this._waveBuf = null;
+      this._timeBufL = null;
+      this._timeBufR = null;
     }
   }
 
@@ -873,6 +929,14 @@ export class MediaPlayerEngine {
 
   getWaveformData() {
     if (!this.isPlaying) return null;
+    if (
+      this.analyser &&
+      this._waveBuf &&
+      typeof this.analyser.getByteTimeDomainData === "function"
+    ) {
+      this.analyser.getByteTimeDomainData(this._waveBuf);
+      return this._waveBuf;
+    }
     const size = 1024;
     const data = new Uint8Array(size);
     const t = this.getCurrentTime() * 12;
@@ -886,6 +950,14 @@ export class MediaPlayerEngine {
 
   getFrequencyData() {
     if (!this.isPlaying) return null;
+    if (
+      this.analyser &&
+      this._freqBuf &&
+      typeof this.analyser.getByteFrequencyData === "function"
+    ) {
+      this.analyser.getByteFrequencyData(this._freqBuf);
+      return this._freqBuf;
+    }
     const size = 128;
     const data = new Uint8Array(size);
     const t = this.getCurrentTime() * 8;
@@ -895,6 +967,67 @@ export class MediaPlayerEngine {
       data[i] = Math.max(0, Math.min(255, Math.floor(falloff * beat * 220 * this.volume)));
     }
     return data;
+  }
+
+  getStereoLevels() {
+    if (!this.isPlaying) {
+      return { left: 0, right: 0, peakL: 0, peakR: 0 };
+    }
+
+    const measureTimeBuffer = (buf) => {
+      let sumSq = 0;
+      let peak = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const d = (buf[i] - 128) / 128;
+        const abs = Math.abs(d);
+        if (abs > peak) peak = abs;
+        sumSq += d * d;
+      }
+      const rms = Math.min(1, Math.sqrt(sumSq / Math.max(1, buf.length)) * 2.1);
+      return { rms, peak: Math.min(1, peak) };
+    };
+
+    if (
+      this._analyserL &&
+      this._analyserR &&
+      this._timeBufL &&
+      this._timeBufR &&
+      typeof this._analyserL.getByteTimeDomainData === "function" &&
+      typeof this._analyserR.getByteTimeDomainData === "function"
+    ) {
+      this._analyserL.getByteTimeDomainData(this._timeBufL);
+      this._analyserR.getByteTimeDomainData(this._timeBufR);
+      const l = measureTimeBuffer(this._timeBufL);
+      const r = measureTimeBuffer(this._timeBufR);
+      return { left: l.rms, right: r.rms, peakL: l.peak, peakR: r.peak };
+    }
+
+    const freq = this.getFrequencyData();
+    if (!freq || !freq.length) {
+      return { left: 0, right: 0, peakL: 0, peakR: 0 };
+    }
+    const bandEnergy = (from, to) => {
+      let sum = 0;
+      let max = 0;
+      const count = Math.max(1, to - from);
+      for (let i = from; i < to && i < freq.length; i++) {
+        sum += freq[i];
+        if (freq[i] > max) max = freq[i];
+      }
+      return {
+        avg: Math.min(1, (sum / count / 255) * 1.35),
+        peak: Math.min(1, max / 255),
+      };
+    };
+    const half = Math.floor(freq.length / 2);
+    const lowMid = bandEnergy(0, half);
+    const midHigh = bandEnergy(Math.floor(half / 4), Math.min(freq.length, half + Math.floor(half / 2)));
+    return {
+      left: lowMid.avg,
+      right: midHigh.avg,
+      peakL: lowMid.peak,
+      peakR: midHigh.peak,
+    };
   }
 
   async _invoke(name, args) {
