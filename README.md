@@ -3,11 +3,11 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0)
+[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.6.0)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.6.0)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.5.0](https://img.shields.io/badge/Version-v2.5.0-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0)
+[![Version: v2.6.0](https://img.shields.io/badge/Version-v2.6.0-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.6.0)
 
 ---
 
@@ -19,7 +19,7 @@ In packaged Windows and Android builds, notes and `.sgig` samples are rendered b
 
 What it gives you:
 
-1. **Sounds that are there when you are.** 343 lossless `.sgig` banks and entitlement live locally in packaged builds, so the core rig is available without an online service.
+1. **Sounds that are there when you are.** 364 lossless `.sgig` banks and entitlement live locally in packaged builds, so the core rig is available without an online service.
 2. **A core made for steady playing.** The native engine is built around bounded, pre-allocated paths for synthesis, samples, effects, MIDI, and recording. Automated allocator audits are documented in [RT audit](docs/rt-audit.md).
 3. **One familiar rig on the machines you carry.** The same engine and bank format are used on Windows 10/11 (WASAPI) and Android 8+ ARM64 devices (Oboe AAudio), with native USB/OTG MIDI where supported.
 4. **The controls you reach for stay close.** Sounds, rigs, layers, master volume, recording, Panic, and note release live in one workstation instead of being scattered across separate tools.
@@ -32,7 +32,7 @@ What it gives you:
 The details below are there when you want them — you do not need to read the whole catalog to start playing.
 
 - ⚡ **Native Rust Audio in Packaged Builds** — Windows and Android native builds route note synthesis, instrument samples, and supported DSP through `soundgig-core`. Browser-only builds use the Web Audio fallback; native-mode UI and control logic still run in JavaScript.
-- 🎹 **343 Lossless 16-Bit `.sgig` Sample Banks** — Multi-velocity Concert Grand, Abletunes FM DX7 & Studio Upright pianos, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, 16 Drum Kits (RX7, TR-909, MTH), Genuine Saxophones, Choirs, Brass, Strings, EDM leads, and Studio SFX.
+- 🎹 **364 Lossless 16-Bit `.sgig` Sample Banks** — Multi-velocity Concert Grand, Abletunes FM DX7 & Studio Upright, Wurlitzer 216, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, 16 Drum Kits (RX7, TR-909, MTH), Genuine Saxophones, Choirs, Brass, Strings, EDM leads, and Studio SFX.
 - 🔌 **Native USB/OTG MIDI Routing** — Hardware controllers use `midir` on Windows and `MidiInputManager -> JNI` on Android. The repository does not claim zero input latency; native telemetry also updates the on-screen keyboard.
 - 🎚️ **Tactile Stage Mixing & 4-Timbre Combis** — Real-time faders for Concert Grand, Warm Ambient Pad, Shimmer Strings, and Sub Bass with 8 Scene Snapshots per combi and per-layer FX bypass routing.
 - 🧘 **Native Continuous Tonic Drone Pad** — Dedicated ambient drone engine persisting smoothly across patch changes with live key & brightness tone control.
@@ -41,15 +41,15 @@ The details below are there when you want them — you do not need to read the w
 
 ---
 
-## 🚀 Official Production Downloads (`v2.5.0`)
+## 🚀 Official Production Downloads (`v2.6.0`)
 
 | Package / Distribution                    | Target Platform                                |    Architecture     | Notes                                                                                                  |                                     Download                                      |
 | :---------------------------------------- | :--------------------------------------------- | :-----------------: | :----------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------: |
-| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
-| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.5.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.5.0) |
+| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.6.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.6.0) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.6.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.6.0) |
+| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.6.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.6.0) |
 
-> **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 343 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
+> **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 364 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
 ---
 
@@ -59,7 +59,7 @@ SoundGig Studio brings the browser-style workstation workflow to a compact, perf
 
 |                                                     Screen                                                      | Description                                                                                                                                                      |
 | :-------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|     <img src="docs/screenshots/main-triton-sound-library.png" alt="MAIN Triton sound library" width="560">      | **MAIN — Triton Sound Library**<br>Browse 823 Triton programs, Quick Start categories, and 343 lossless instrument banks from a single patch search surface.     |
+|     <img src="docs/screenshots/main-triton-sound-library.png" alt="MAIN Triton sound library" width="560">      | **MAIN — Triton Sound Library**<br>Browse Triton/M1/DX7/User programs, Instrument Categories, and 364 lossless instrument banks from a single patch search surface.     |
 |       <img src="docs/screenshots/stage-4-timbre-combi.png" alt="STAGE 4-timbre Combi mixer" width="560">        | **STAGE — 4-Timbre Combi Mixer**<br>Stack and balance four live layers with independent tone, volume, panning, key ranges, and ambient send controls.            |
 |   <img src="docs/screenshots/dual-zone-split-console.png" alt="Dual-zone split keyboard console" width="560">   | **SPLIT — Dual-Zone Console**<br>Divide the 88-key keyboard into lower and upper zones with separate instruments, effects, octave offsets, and volumes.          |
 |             <img src="docs/screenshots/studio-fx-rack.png" alt="Studio master FX rack" width="560">             | **FX — Studio Rack**<br>Shape the full rig with insert effects, master compression, chorus, delay, reverb, tremolo, EQ, saturation, and safety limiting.         |
@@ -75,7 +75,27 @@ SoundGig Studio brings the browser-style workstation workflow to a compact, perf
 Expand a version to see what changed.
 
 <details open>
-<summary>🆕 v2.5.0 — current release</summary>
+<summary>🆕 v2.6.0 — current release</summary>
+
+Feature, soundbank, layering, and Android tablet UX release on top of `v2.5.0` (Build 17, `2026-12-14`, Android `versionCode = 20600`). The shared `3.4` master-gain contract, limiter/soft-clip stages, and real-time zero-allocation audio/MIDI callbacks remain untouched.
+
+### 🎹 Soundbanks, Electric Pianos & Synth Collections
+
+- **Yamaha DX7 FM Collection & Sample-Tail Cleanup (PR #45):** Added 13 curated DX7 & Juno-106 banks (`A060`–`A072`), fixed sample-tail hiccups across 66 melodic banks (`soundgig-packer --clean-banks`), and added `A059` _Bottleneck Slide Guitar_.
+- **Wurlitzer 216, Rhodes Tuning & Montage 01W Combis (PR #58):** Added Wurlitzer 216 SF2 stops (`A074`–`A081`), tuned Rhodes programs, added `A082` (`Sun Rai`) and `A083` (`Montage 01W Dyno`), plus 6 Montage-style stage Combis (364 total `.sgig` banks).
+- **Versace Silk Lead & Spandau Ballet _True (83)_ Pads (PR #60, #61):** Added `A084` (`Versace Silk Lead`) + `Versace DX7 Ballad` / `Versace Live Split` Combis, plus `A085` (`True 83 Velvet Pad`) & `True 83 Ballad Stack` rebuilt from sampled `roland_juno_strings` + `roland_sc55_warm_pad` + `x5d_solar_flare` + soft Rhodes cushion.
+
+### 🎛️ Layering & Tablet Stage UX
+
+- **`PAD ON` Layer 0 Scrubbing Fix (PR #61):** Scrubbed stale `vaProg`, split bounds, velocity bounds, and mute/solo flags on single-instrument & dual-layer switches so enabling `PAD ON` always layers beneath the main sound cleanly.
+- **Instrument Category Toggle, Search Sheet & HUD Pad Picker (PR #59):** Added Main tab `BANKS | INSTRUMENTS` toggle across 11 instrument categories, fixed Patch Search Sheet clear/reset UX, and added the touch-friendly Top HUD `PAD` Picker sheet.
+- **Virtual Keyboard Mini-Map & Key-Width Slider (PR #58):** Added draggable top key-rail mini-map pan, key-width popup slider with presets, and desktop-only `KB` toggle hiding.
+- **Demo Station, FX Rack & Media Deck Polish (PR #61):** Removed the Demo Station bottom cut-off cap and pinned headers/search/toolbar while scrolling songs; switched the FX Rack to a horizontal Ableton strip with `ALL / ACTIVE` filter and floating Saved FX popover when keys are visible; upgraded the Media Player with passive `AnalyserNode` 60 FPS HiDPI `RTA` / `SCOPE` / `MIRROR` OLED visualizers and segmented stereo LED peak meters.
+
+</details>
+
+<details>
+<summary>🆕 v2.5.0</summary>
 
 Feature, audio-quality, FX-workflow, and release-engineering release on top of `v2.4.2` (Build 16, `2026-12-06`, Android `versionCode = 20500`). The shared `3.4` master-gain contract, limiter/soft-clip stages, and real-time zero-allocation audio/MIDI callbacks remain untouched.
 
@@ -260,7 +280,7 @@ A major production-hardening release across the native Rust DSP core, Windows Ta
 
 ### 🎹 1. Dual-Core Native Rust Sound Engines
 
-- **Lossless `.sgig` Multi-Layer PCM Rompler**: 343 pre-decoded multi-velocity soundbanks (Acoustic Grand, Abletunes FM DX7 & Upright, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, EDM Festival/Melodic, Orchestral, Choirs, Saxes, Drums, SFX).
+- **Lossless `.sgig` Multi-Layer PCM Rompler**: 364 pre-decoded multi-velocity soundbanks (Acoustic Grand, Abletunes FM DX7 & Upright, Wurlitzer 216, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, EDM Festival/Melodic, Orchestral, Choirs, Saxes, Drums, SFX).
 - **Virtual Analog (VA) Subtractive Synth**: 3-oscillator + 5-voice SuperSaw unison detune, TPT State-Variable Filter (TVF), filter envelope, portamento glide, hard-sync leads, and expressive LFO modulation.
 
 ### 🎚️ 2. 4-Timbre Multi-Layer Combinations (Stage Combi) & Split Console
