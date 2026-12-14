@@ -124,7 +124,7 @@ powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
 # $env:SOUNDGIG_KEY_ALIAS = "..."
 # $env:SOUNDGIG_KEY_PASSWORD = "..."
 powershell -ExecutionPolicy Bypass -File .\build-android.ps1
-# Output: dist-apk\SoundGig-Studio-release.apk
+# Output: dist-apk-test\SoundGig-Studio-release.apk
 # If Gradle's default 4 GiB daemon hits OOM on large (~1.9 GiB) APK assembly after steps 1–3:
 # .\android\gradlew.bat -p android assembleRelease --no-daemon "-Dorg.gradle.jvmargs=-Xmx6144m -XX:MaxMetaspaceSize=512m"
 ```
@@ -140,7 +140,7 @@ $artifacts = @(
     Get-Item "crates\soundgig-tauri\target\release\bundle\nsis\*setup.exe" -ErrorAction SilentlyContinue
     Get-Item "target\release\bundle\nsis\*setup.exe" -ErrorAction SilentlyContinue
     Get-Item "dist-windows\SoundGig-Studio-Windows-Portable.7z"
-    Get-Item "dist-apk\SoundGig-Studio-release.apk"
+    Get-Item "dist-release\SoundGig-Studio-*-android-arm64.apk" -ErrorAction SilentlyContinue
 ) | Select-Object -Unique
 
 foreach ($f in $artifacts) {

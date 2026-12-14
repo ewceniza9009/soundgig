@@ -89,7 +89,11 @@
           <section id="fx-rack-mount"></section>
 
           <!-- Middle Grid: Chord Harmony Pads + Clip Looper -->
-          <div class="workstation-middle-grid" id="middle-grid-section">
+          <div class="workstation-middle-grid" id="middle-grid-section" data-mobile-pane="chords">
+            <div class="chords-mobile-pane-toggle" role="tablist" aria-label="Chords and Looper View">
+              <button class="chords-pane-btn active" data-chords-pane="chords" role="tab" aria-selected="true">CHORDS</button>
+              <button class="chords-pane-btn" data-chords-pane="looper" role="tab" aria-selected="false">LOOPER</button>
+            </div>
             <section class="chord-station-card" id="chord-pads-mount"></section>
             <section class="looper-station-card" id="looper-mount"></section>
           </div>

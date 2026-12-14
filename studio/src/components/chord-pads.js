@@ -269,6 +269,7 @@ export class ChordPadsUI {
 
     this.render();
     this.bindEvents();
+    this._bindMobilePaneToggle();
 
     // Exactly one registration: panic() invokes hooks AND dispatches the
     // window event, so registering both runs this cleanup twice.
@@ -277,6 +278,25 @@ export class ChordPadsUI {
     } else if (typeof window !== "undefined") {
       window.addEventListener("soundgig:panic", () => this.releaseAllChords(true));
     }
+  }
+
+  _bindMobilePaneToggle() {
+    const grid = document.getElementById("middle-grid-section");
+    if (!grid || grid.dataset.paneToggleBound === "1") return;
+    grid.dataset.paneToggleBound = "1";
+    const toggleBar = grid.querySelector(".chords-mobile-pane-toggle");
+    toggleBar?.addEventListener("click", (e) => {
+      const btn = e.target.closest(".chords-pane-btn");
+      if (!btn) return;
+      const nextPane = btn.getAttribute("data-chords-pane");
+      if (nextPane !== "chords" && nextPane !== "looper") return;
+      grid.setAttribute("data-mobile-pane", nextPane);
+      toggleBar.querySelectorAll(".chords-pane-btn").forEach((b) => {
+        const isActive = b.getAttribute("data-chords-pane") === nextPane;
+        b.classList.toggle("active", isActive);
+        b.setAttribute("aria-selected", String(isActive));
+      });
+    });
   }
 
   render() {

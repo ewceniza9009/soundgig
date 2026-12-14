@@ -1,0 +1,128 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CSS_DIR = path.resolve(__dirname, "../src/css");
+
+function readCss(name) {
+  return fs.readFileSync(path.join(CSS_DIR, name), "utf8");
+}
+
+function extractPhoneLandscapeBlock(css) {
+  const marker = "@media (max-height: 460px) and (orientation: landscape)";
+  const idx = css.indexOf(marker);
+  if (idx === -1) return "";
+  return css.slice(idx);
+}
+
+describe("Phone-landscape (6.67\" / 20:9) responsive layout invariants", () => {
+  const targetFiles = [
+    "workstation-responsive-chords.css",
+    "workstation-views.css",
+    "keyboard.css",
+    "triton.css",
+    "fx-rack.css",
+    "workstation-grooves.css",
+    "workstation-demo-theory.css",
+    "media-player.css",
+  ];
+
+  it("defines a dedicated @media (max-height: 460px) and (orientation: landscape) block in all tab stylesheets", () => {
+    for (const file of targetFiles) {
+      const block = extractPhoneLandscapeBlock(readCss(file));
+      expect(block.length, `${file} missing phone-landscape media block`).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps HUD compact, tappable, and unobstructed on short landscape phones", () => {
+    const block = extractPhoneLandscapeBlock(readCss("workstation-responsive-chords.css"));
+    expect(block).toContain(".gig-hud-bar");
+    expect(block).toContain("height: 34px !important;");
+    expect(block).toContain(".ws-tab-btn");
+    expect(block).toContain("height: 28px !important;");
+    expect(block).toContain(".floating-license-pill");
+    expect(block).toContain("display: none !important;");
+  });
+
+  it("resolves keyboard height conflict and keeps MAIN patch grid readable with keys open", () => {
+    const viewsBlock = extractPhoneLandscapeBlock(readCss("workstation-views.css"));
+    expect(viewsBlock).toContain(".piano-bed");
+    expect(viewsBlock).toContain("height: auto !important;");
+    expect(viewsBlock).toContain("min-height: 108px !important;");
+
+    const keyboardBlock = extractPhoneLandscapeBlock(readCss("keyboard.css"));
+    expect(keyboardBlock).toContain("height: 108px !important;");
+    expect(keyboardBlock).toContain("height: 112px !important;");
+    expect(keyboardBlock).toContain("body.mobile-stage-keys .piano-bed");
+    expect(keyboardBlock).toContain("height: calc(100dvh - 88px) !important;");
+
+    const hudCss = readCss("workstation-hud.css");
+    expect(hudCss).toContain(
+      "@media (max-width: 600px) and (orientation: portrait), (max-height: 460px) and (orientation: landscape)",
+    );
+
+    const tritonBlock = extractPhoneLandscapeBlock(readCss("triton.css"));
+    expect(tritonBlock).toContain(".triton-realtime-bay");
+    expect(tritonBlock).toContain("grid-template-columns: repeat(3, minmax(0, 1fr)) !important;");
+    expect(tritonBlock).toContain("height: 36px !important;");
+  });
+
+  it("preserves 2-column landscape layout for SPLIT, CHORDS | LOOPER switcher, and scrollable STAGE/PLAYER panels", () => {
+    const tritonBlock = extractPhoneLandscapeBlock(readCss("triton.css"));
+    expect(tritonBlock).toContain(".split-cards-row");
+    expect(tritonBlock).toContain("grid-template-columns: 1fr 1fr !important;");
+    expect(tritonBlock).toContain(".snapshot-btn");
+    expect(tritonBlock).toContain("width: 28px !important;");
+
+    const viewsBlock = extractPhoneLandscapeBlock(readCss("workstation-views.css"));
+    expect(viewsBlock).toContain("#app-root.view-combi #multi-layer-mount");
+    expect(viewsBlock).toContain("overflow-y: auto !important;");
+    expect(viewsBlock).toContain("#app-root.view-chords #middle-grid-section");
+    expect(viewsBlock).toContain("flex-direction: column !important;");
+
+    const chordsBlock = extractPhoneLandscapeBlock(readCss("workstation-responsive-chords.css"));
+    expect(chordsBlock).toContain(".chords-mobile-pane-toggle");
+    expect(chordsBlock).toContain('.workstation-middle-grid[data-mobile-pane="chords"] #looper-mount');
+    expect(chordsBlock).toContain('.workstation-middle-grid[data-mobile-pane="looper"] #chord-pads-mount');
+
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, "../index.html"), "utf8");
+    expect(indexHtml).toContain('id="middle-grid-section" data-mobile-pane="chords"');
+    expect(indexHtml).toContain('data-chords-pane="chords"');
+    expect(indexHtml).toContain('data-chords-pane="looper"');
+
+    const playerBlock = extractPhoneLandscapeBlock(readCss("media-player.css"));
+    expect(playerBlock).toContain(".media-player-panel");
+    expect(playerBlock).toContain("overflow-y: auto;");
+    expect(playerBlock).toContain("min-height: 48px;");
+  });
+
+  it("keeps FX, GROOVES, and DEMO headers single-row and horizontally scrollable", () => {
+    const fxBlock = extractPhoneLandscapeBlock(readCss("fx-rack.css"));
+    expect(fxBlock).toContain(".fx-memory-bar");
+    expect(fxBlock).toContain("flex-wrap: nowrap;");
+    expect(fxBlock).toContain("flex-direction: row !important;");
+
+    const groovesBlock = extractPhoneLandscapeBlock(readCss("workstation-grooves.css"));
+    expect(groovesBlock).toContain(".groove-mobile-pane-toggle");
+    expect(groovesBlock).toContain(".groove-station-header");
+    expect(groovesBlock).toContain("flex-wrap: nowrap;");
+    expect(groovesBlock).toContain("height: 9px;");
+    expect(groovesBlock).toContain('.groove-station-console[data-mobile-pane="pads"] .groove-tracks-panel');
+    expect(groovesBlock).toContain("grid-template-columns: repeat(8, minmax(0, 1fr)) !important;");
+    expect(groovesBlock).toContain('.groove-station-console[data-mobile-pane="loops"] .sfx-soundboard-panel');
+
+    const grooveUiJs = fs.readFileSync(
+      path.resolve(__dirname, "../src/components/groove-player-ui.js"),
+      "utf8",
+    );
+    expect(grooveUiJs).toContain('data-groove-pane="loops"');
+    expect(grooveUiJs).toContain('data-groove-pane="pads"');
+    expect(grooveUiJs).toContain('data-mobile-pane="${this.mobilePane}"');
+
+    const demoBlock = extractPhoneLandscapeBlock(readCss("workstation-demo-theory.css"));
+    expect(demoBlock).toContain(".theory-nav-ribbon");
+    expect(demoBlock).toContain("flex-wrap: nowrap !important;");
+  });
+});

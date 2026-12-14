@@ -66,8 +66,8 @@ body.piano-collapsed .keyboard-controls-bar {
   margin-bottom: 0 !important;
 }
 
-/* Mobile Stage Keys Mode: Collapse workstation bays for massive playable keys on small portrait phones ONLY */
-@media (max-width: 600px) and (orientation: portrait) {
+/* Mobile Stage Keys Mode: Collapse workstation bays for massive playable keys on portrait & landscape phones */
+@media (max-width: 600px) and (orientation: portrait), (max-height: 460px) and (orientation: landscape) {
   body.mobile-stage-keys .studio-workstation-bay {
     display: none !important;
   }

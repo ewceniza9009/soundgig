@@ -705,3 +705,69 @@ html.sg-android-native .rotary-knob {
 .piano-lid-toggle:active {
   transform: translateY(1px);
 }
+
+/* Phone Landscape (6.67" / 20:9 smartphones ~800-915x360-412 CSS px) */
+@media (max-height: 460px) and (orientation: landscape) {
+  .fx-rack-strip {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .fx-rack-header {
+    padding: 0 2px 2px 2px;
+    gap: 6px;
+  }
+
+  .fx-memory-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 1px 0 2px;
+    gap: 4px;
+  }
+
+  .fx-memory-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .fx-memory-btn {
+    min-height: 26px;
+    padding: 2px 7px;
+    font-size: 0.56rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  #app-root:not(.piano-collapsed) .devices-scroll-bay,
+  #app-root.piano-collapsed .devices-scroll-bay {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    gap: 8px !important;
+    padding: 2px 4px 4px 2px !important;
+    scroll-snap-type: x proximity !important;
+    touch-action: pan-x;
+    align-items: stretch !important;
+  }
+
+  #app-root:not(.piano-collapsed) .ableton-device-box,
+  #app-root:not(.piano-collapsed) #dev-piano-acoustics,
+  #app-root:not(.piano-collapsed) #dev-compressor,
+  #app-root:not(.piano-collapsed) #dev-bitcrusher,
+  #app-root.piano-collapsed .ableton-device-box {
+    flex: 0 0 250px !important;
+    width: 250px !important;
+    min-width: 240px !important;
+    max-width: 270px !important;
+    height: 100% !important;
+    scroll-snap-align: start;
+  }
+
+  #app-root:not(.piano-collapsed) .dev-body,
+  #app-root.piano-collapsed .dev-body {
+    padding: 5px 7px 6px 7px !important;
+    overflow-y: auto !important;
+  }
+}

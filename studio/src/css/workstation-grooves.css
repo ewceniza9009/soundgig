@@ -1010,3 +1010,160 @@ body.stage-sunlight-mode .text-secondary {
   100% { box-shadow: 0 0 16px #ff8c00, inset 0 0 8px #ff8c00; }
 }
 
+/* Phone-landscape LOOPS | PADS switcher (hidden on desktop & tablets) */
+.groove-mobile-pane-toggle {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.groove-pane-btn {
+  background: transparent;
+  color: #94a3b8;
+  border: none;
+  border-radius: 4px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  padding: 3px 9px;
+  min-height: 24px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.groove-pane-btn.active {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+}
+
+/* Phone Landscape (6.67" / 20:9 smartphones ~800-915x360-412 CSS px) */
+@media (max-height: 460px) and (orientation: landscape) {
+  .groove-mobile-pane-toggle {
+    display: inline-flex;
+  }
+
+  .groove-station-console {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .groove-station-header {
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding-bottom: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .groove-station-header::-webkit-scrollbar {
+    display: none;
+  }
+
+  .groove-header-badge {
+    display: none;
+  }
+
+  .groove-station-title {
+    font-size: 0.72rem;
+  }
+
+  .groove-header-right {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .groove-transport-btn {
+    padding: 4px 10px;
+    font-size: 0.64rem;
+    min-height: 28px;
+  }
+
+  .bpm-step-btn {
+    width: 28px;
+    height: 26px;
+    font-size: 0.8rem;
+  }
+
+  .groove-step-tracker {
+    padding: 2px 6px;
+    gap: 4px;
+  }
+
+  .groove-step-led {
+    height: 9px;
+  }
+
+  .groove-step-led .step-num {
+    display: none;
+  }
+
+  .groove-station-body {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  /* PADS mode: hide left backing-loops column so all 16 drum pads fit at full width (8x2) */
+  .groove-station-console[data-mobile-pane="pads"] .groove-tracks-panel {
+    display: none !important;
+  }
+
+  /* LOOPS mode: hide right pads column and show backing loops in a 2-column grid */
+  .groove-station-console[data-mobile-pane="loops"] .sfx-soundboard-panel {
+    display: none !important;
+  }
+
+  .groove-station-console[data-mobile-pane="loops"] .groove-tracks-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    align-content: start;
+  }
+
+  .sfx-soundboard-panel .panel-subhead {
+    margin-bottom: 2px;
+    font-size: 0.6rem;
+  }
+
+  .sfx-cat-tabs-row {
+    margin-bottom: 3px;
+    padding-bottom: 2px;
+  }
+
+  .drumkit-pill-btn,
+  .perc-pill-btn {
+    min-height: 24px;
+    padding: 3px 9px;
+    font-size: 0.62rem;
+  }
+
+  .sfx-pads-container.drum-mpc-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 5px !important;
+    padding: 2px 2px 4px !important;
+    height: 100%;
+    overflow-y: auto;
+  }
+
+  .sfx-pads-container.drum-mpc-grid .drum-mpc-pad {
+    min-height: 68px !important;
+    padding: 5px 5px 4px !important;
+    border-radius: 7px;
+  }
+
+  .drum-mpc-pad .drum-pad-foot {
+    display: none;
+  }
+
+  .drum-mpc-pad .drum-pad-title {
+    font-size: 0.62rem;
+    line-height: 1.1;
+  }
+}
+

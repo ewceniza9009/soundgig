@@ -1594,11 +1594,14 @@ export class VirtualKeyboardUI {
     stageToggleBtn?.addEventListener("click", () => {
       const isStage = document.body.classList.toggle("mobile-stage-keys");
       stageToggleBtn.classList.toggle("active", isStage);
+      stageToggleBtn.setAttribute("aria-pressed", isStage ? "true" : "false");
       const label = stageToggleBtn.querySelector(".stage-mode-label");
       if (label) {
         label.textContent = isStage ? "RESTORE" : "PHONE KEYS";
       }
+      this._markGeomDirty?.();
       setTimeout(() => {
+        this._markGeomDirty?.();
         if (this.currentZoomMode === "touch") {
           this.frameC3C5(false);
         } else {

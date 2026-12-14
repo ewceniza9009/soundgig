@@ -1755,3 +1755,75 @@ html.sg-android-native .qwerty-toggle-unit {
   }
 }
 
+/* Phone Landscape (6.67" / 20:9 smartphones ~800-915x360-412 CSS px) */
+@media (max-height: 460px) and (orientation: landscape) {
+  .virtual-instrument-station {
+    padding: 2px 4px;
+  }
+
+  .keyboard-controls-bar {
+    height: 28px;
+    min-height: 28px;
+    max-height: 28px;
+    margin-bottom: 2px;
+    gap: 3px;
+    padding: 2px 3px;
+  }
+
+  .hud-btn {
+    height: 24px;
+    min-height: 24px;
+    padding: 0 6px;
+    font-size: 0.56rem;
+  }
+
+  .piano-pan-rail {
+    height: 16px;
+    min-height: 16px;
+  }
+
+  .white-key {
+    height: 108px !important;
+  }
+
+  .black-key {
+    height: 66px !important;
+  }
+
+  .piano-roll-container.zoom-touch .white-key {
+    height: 112px !important;
+    min-width: 46px !important;
+  }
+
+  .piano-roll-container.zoom-touch .black-key {
+    height: 68px !important;
+    width: 28px !important;
+    margin-left: -14px !important;
+    margin-right: -14px !important;
+  }
+
+  .xy-pad-widget {
+    min-height: 100px;
+  }
+
+  /* Full-Keys Play Mode on Phone Landscape (via PHONE KEYS toggle) */
+  body.mobile-stage-keys .piano-bed {
+    height: calc(100dvh - 88px) !important;
+    min-height: 180px !important;
+  }
+
+  body.mobile-stage-keys .white-key,
+  body.mobile-stage-keys .piano-roll-container.zoom-touch .white-key {
+    height: 100% !important;
+    min-width: 54px !important;
+  }
+
+  body.mobile-stage-keys .black-key,
+  body.mobile-stage-keys .piano-roll-container.zoom-touch .black-key {
+    height: 65% !important;
+    width: 34px !important;
+    margin-left: -17px !important;
+    margin-right: -17px !important;
+  }
+}
+

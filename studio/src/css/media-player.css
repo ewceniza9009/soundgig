@@ -1321,3 +1321,71 @@ input[type="search"].media-pl-search,
     flex: 0 0 52px;
   }
 }
+
+/* Phone Landscape (6.67" / 20:9 smartphones ~800-915x360-412 CSS px) */
+@media (max-height: 460px) and (orientation: landscape) {
+  .media-console {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .media-header {
+    padding-bottom: 2px;
+    gap: 4px;
+  }
+
+  .media-header-badge {
+    display: none;
+  }
+
+  .media-station-title {
+    font-size: 0.74rem;
+  }
+
+  .media-body {
+    gap: 6px;
+  }
+
+  .media-player-panel {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 5px;
+  }
+
+  .media-nowplaying {
+    padding: 6px 8px;
+    gap: 5px;
+    overflow-y: auto;
+  }
+
+  .media-oled-stage {
+    flex: 0 1 64px;
+    min-height: 48px;
+    max-height: 76px;
+  }
+
+  .media-tbtn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    max-width: 34px;
+    min-height: 34px;
+    max-height: 34px;
+    flex: 0 0 34px;
+  }
+
+  .media-tbtn-play {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    max-width: 42px;
+    min-height: 42px;
+    max-height: 42px;
+    flex: 0 0 42px;
+  }
+
+  .media-pl-row {
+    padding: 5px 7px;
+    min-height: 36px;
+  }
+}

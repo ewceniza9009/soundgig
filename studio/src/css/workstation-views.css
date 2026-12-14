@@ -332,3 +332,48 @@
   }
 }
 
+/* Phone Landscape (6.67" / 20:9 smartphones ~800-915x360-412 CSS px) */
+@media (max-height: 460px) and (orientation: landscape) {
+  .studio-main-viewport {
+    padding: 0;
+    gap: 2px;
+  }
+
+  .keyboard-controls-bar {
+    margin-bottom: 2px;
+    padding-bottom: 2px;
+  }
+
+  .piano-bed {
+    height: auto !important;
+    min-height: 108px !important;
+    padding-bottom: 4px !important;
+  }
+
+  #app-root.view-combi #multi-layer-mount {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #app-root.view-chords #middle-grid-section {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+  }
+
+  #app-root.view-keys .piano-bed {
+    height: calc(100dvh - 84px) !important;
+  }
+
+  #app-root.view-keys .piano-roll-container.zoom-touch .white-key,
+  #app-root.view-keys .piano-roll-container.zoom-wide .white-key {
+    height: calc(100dvh - 102px) !important;
+  }
+
+  #app-root.view-keys .piano-roll-container.zoom-touch .black-key,
+  #app-root.view-keys .piano-roll-container.zoom-wide .black-key {
+    height: calc((100dvh - 102px) * 0.64) !important;
+  }
+}
+

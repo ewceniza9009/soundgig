@@ -182,6 +182,7 @@ export class GroovePlayerUI {
     }
     this.activeSfxCategory = savedCat;
     this.sfxTabsExpanded = false;
+    this.mobilePane = "pads";
 
     this.activeDrumKit = safeGetStorage("midikey_groove_drumkit", "rx7_drums");
     this.activePercFamily = safeGetStorage(
@@ -304,7 +305,7 @@ export class GroovePlayerUI {
     if (!this.container) return;
 
     this.container.innerHTML = `
-      <div class="groove-station-console">
+      <div class="groove-station-console" data-mobile-pane="${this.mobilePane}">
         <!-- Header Banner -->
         <div class="groove-station-header">
           <div class="groove-header-left">
@@ -312,6 +313,10 @@ export class GroovePlayerUI {
             <h2 class="groove-station-title">SAMPLE GROOVES & SFX SOUNDBOARD</h2>
           </div>
           <div class="groove-header-right">
+            <div class="groove-mobile-pane-toggle" role="tablist" aria-label="Grooves View">
+              <button class="groove-pane-btn ${this.mobilePane === "loops" ? "active" : ""}" data-groove-pane="loops" role="tab" aria-selected="${this.mobilePane === "loops"}">LOOPS</button>
+              <button class="groove-pane-btn ${this.mobilePane === "pads" ? "active" : ""}" data-groove-pane="pads" role="tab" aria-selected="${this.mobilePane === "pads"}">PADS</button>
+            </div>
             <!-- Global Groove Transport Controls -->
             <button class="groove-transport-btn ${this.groovePlayer.isPlaying ? "playing" : ""}" id="btn-groove-play-toggle">
               ${this.groovePlayer.isPlaying ? "⏹ STOP GROOVE" : "▶ START GROOVE"}
@@ -983,6 +988,25 @@ export class GroovePlayerUI {
 
     // 1. Delegated click listener on this.container
     this.container.addEventListener("click", (e) => {
+      // Phone-landscape LOOPS | PADS pane switcher
+      const paneBtn = e.target.closest(".groove-pane-btn");
+      if (paneBtn) {
+        const nextPane = paneBtn.getAttribute("data-groove-pane");
+        if (nextPane === "loops" || nextPane === "pads") {
+          this.mobilePane = nextPane;
+          const consoleEl = this.container.querySelector(".groove-station-console");
+          if (consoleEl) {
+            consoleEl.setAttribute("data-mobile-pane", nextPane);
+          }
+          this.container.querySelectorAll(".groove-pane-btn").forEach((btn) => {
+            const isActive = btn.getAttribute("data-groove-pane") === nextPane;
+            btn.classList.toggle("active", isActive);
+            btn.setAttribute("aria-selected", String(isActive));
+          });
+        }
+        return;
+      }
+
       // Play / Stop master toggle
       const playToggleBtn = e.target.closest("#btn-groove-play-toggle");
       if (playToggleBtn) {

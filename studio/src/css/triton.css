@@ -4640,5 +4640,145 @@
   box-shadow: 0 0 8px rgba(0, 229, 255, 0.4);
 }
 
+/* ==========================================================================
+   PHONE LANDSCAPE (6.67" / 20:9 smartphones ~800-915x360-412 CSS px)
+   Scoped strictly to max-height: 460px so desktop & 11" tablets are untouched.
+   ========================================================================== */
+@media (max-height: 460px) and (orientation: landscape) {
+  /* MAIN (Triton Workstation) */
+  .triton-hardware-chassis {
+    padding: 3px 6px;
+    gap: 3px;
+  }
+
+  .triton-top-header {
+    padding: 2px 6px;
+    gap: 6px;
+  }
+
+  .korg-badge,
+  .triton-brand-badge,
+  .triton-realtime-bay {
+    display: none !important;
+  }
+
+  .triton-lcd-display {
+    padding: 2px 8px;
+    gap: 1px;
+  }
+
+  .lcd-meta-row {
+    font-size: 0.54rem;
+    padding-bottom: 1px;
+  }
+
+  .triton-subtab-bar,
+  .triton-banks-row {
+    gap: 3px;
+    padding: 1px 0;
+  }
+
+  .touchview-program-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-auto-rows: 36px !important;
+    gap: 4px !important;
+  }
+
+  .triton-prog-cell {
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 6px !important;
+    gap: 4px !important;
+  }
+
+  /* STAGE (Combi Multi-Layer Mixer) */
+  .combi-layers-console {
+    padding: 4px 6px !important;
+    gap: 4px !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .combi-header-bar {
+    padding: 3px 6px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .combi-view-mode-toggle {
+    height: 28px !important;
+  }
+
+  .view-mode-btn {
+    height: 24px !important;
+    padding: 0 9px !important;
+    font-size: 0.58rem !important;
+  }
+
+  .combi-macro-strip {
+    height: 32px !important;
+    min-height: 32px !important;
+    max-height: 32px !important;
+    gap: 6px !important;
+    padding: 0 6px !important;
+    overflow-x: auto !important;
+  }
+
+  .macro-slider::-webkit-slider-thumb {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  .snapshot-btn {
+    width: 28px !important;
+    height: 26px !important;
+    font-size: 0.58rem !important;
+  }
+
+  .perform-layer-row {
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    padding: 0 6px !important;
+  }
+
+  /* SPLIT Console: keep 2 side-by-side Lower | Upper cards on landscape phones */
+  .split-console-view {
+    padding: 4px 6px !important;
+    gap: 5px !important;
+  }
+
+  .split-console-header {
+    padding: 4px 8px !important;
+    gap: 6px !important;
+  }
+
+  .split-console-sub,
+  .split-card-hint,
+  .split-help-line {
+    display: none !important;
+  }
+
+  .split-visual-map {
+    min-height: 36px !important;
+    padding: 4px 8px !important;
+  }
+
+  .split-cards-row {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+
+  .split-card {
+    padding: 8px 10px !important;
+    gap: 6px !important;
+  }
+
+  .split-oct-btn {
+    min-width: 30px !important;
+    min-height: 28px !important;
+  }
+}
+
 
 

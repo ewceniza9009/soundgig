@@ -86,7 +86,7 @@ Push-Location $androidDir
 if ($LASTEXITCODE -ne 0) { throw "Gradle assembleRelease failed" }
 Pop-Location
 
-$distApkDir = Join-Path $root "dist-apk"
+$distApkDir = Join-Path $root "dist-apk-test"
 $outputApk = Join-Path $distApkDir "SoundGig-Studio-release.apk"
 New-Item -ItemType Directory -Force -Path $distApkDir | Out-Null
 Copy-Item (Join-Path $androidDir "app\build\outputs\apk\release\app-release.apk") $outputApk -Force

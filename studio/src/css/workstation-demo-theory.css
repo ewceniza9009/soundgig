@@ -1507,3 +1507,30 @@
   margin-top: 8px !important;
 }
 
+/* Phone Landscape (6.67" / 20:9 smartphones ~800-915x360-412 CSS px) */
+@media (max-height: 460px) and (orientation: landscape) {
+  .theory-course-container {
+    gap: 5px;
+  }
+
+  .theory-nav-ribbon {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    gap: 4px;
+    padding: 3px;
+  }
+
+  .theory-nav-ribbon::-webkit-scrollbar {
+    display: none;
+  }
+
+  .theory-module-tab {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    min-height: 30px;
+    white-space: nowrap;
+  }
+}
+
