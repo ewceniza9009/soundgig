@@ -364,7 +364,11 @@ pub fn build_va_config(p: &TritonProgramRaw) -> VaPatchConfig {
     };
 
     // Punchy Analog Filter Envelope
-    let (filter_env_amt, filter_env_decay_s) = if is_sine {
+    let (filter_env_amt, filter_env_decay_s) = if p.id == "A084" {
+        (1600.0, 0.28)
+    } else if p.id == "A085" {
+        (950.0, 1.15)
+    } else if is_sine {
         (0.0, 0.25)
     } else if is_percussive || cat_name.contains("pluck") || cat_name.contains("stab") {
         (4200.0, 0.22)
@@ -381,18 +385,21 @@ pub fn build_va_config(p: &TritonProgramRaw) -> VaPatchConfig {
     };
 
     // Expressive Voice LFO (filter sweeps for LFO/Motion/Sweeper, warm vibrato for sine/whistler/solo)
-    let (lfo_rate_hz, lfo_filter_depth, lfo_pitch_depth) =
-        if cat_name.contains("lfo") || cat_name.contains("trance") {
-            (4.2, 2200.0, 0.0)
-        } else if cat_name.contains("sweep") || cat_name.contains("motion") {
-            (0.45, 2400.0, 0.0)
-        } else if is_pure_sine_lead || cat_name.contains("whistler") {
-            (5.4, 0.0, 0.0055)
-        } else if is_pad {
-            (0.35, 450.0, 0.0012)
-        } else {
-            (0.0, 0.0, 0.0)
-        };
+    let (lfo_rate_hz, lfo_filter_depth, lfo_pitch_depth) = if p.id == "A084" {
+        (5.2, 0.0, 0.0038)
+    } else if p.id == "A085" {
+        (0.38, 380.0, 0.0014)
+    } else if cat_name.contains("lfo") || cat_name.contains("trance") {
+        (4.2, 2200.0, 0.0)
+    } else if cat_name.contains("sweep") || cat_name.contains("motion") {
+        (0.45, 2400.0, 0.0)
+    } else if is_pure_sine_lead || cat_name.contains("whistler") {
+        (5.4, 0.0, 0.0055)
+    } else if is_pad {
+        (0.35, 450.0, 0.0012)
+    } else {
+        (0.0, 0.0, 0.0)
+    };
 
     VaPatchConfig {
         osc1,
@@ -632,6 +639,8 @@ pub fn fx_from_combi(combi: &CombiPresetRaw) -> FxConfig {
         "korg_01w_dyno_sbell" | "korg_crystal_affair" => Some("shimmer_ethereal"),
         "korg_01w_dyno_pad" => Some("warm_strings"),
         "korg_90s_piano_dream" => Some("foster_ballad"),
+        "versace_dx7_ballad" | "versace_live_split" => Some("dx7_ep1"),
+        "true_83_ballad_stack" => Some("warm_strings"),
         "lofi_vinyl_ep" | "acoustic_cafe_lounge" | "lofi_study_beats" => Some("lofi_vinyl_tape"),
         "gospel_praise" | "gospel_cathedral" | "gospel_shout" | "sunday_pipe_praise" => {
             Some("rooftop_cathedral")
@@ -721,6 +730,29 @@ pub fn fx_from_combi(combi: &CombiPresetRaw) -> FxConfig {
         } else if combi.id == "korg_01w_dyno_sbell" {
             fx.shimmer_mix = 0.22;
         }
+    } else if matches!(
+        combi.id.as_str(),
+        "versace_dx7_ballad" | "versace_live_split"
+    ) {
+        fx.lofi_amount = 0.0;
+        fx.rotary_speed = 0.0;
+        fx.chorus_mix = 0.36;
+        fx.reverb_mix = 0.34;
+        fx.reverb_decay = 0.88;
+        fx.stereo_width = 1.32;
+        fx.eq_low_db = 0.6;
+        fx.eq_mid_db = 0.4;
+        fx.eq_high_db = 1.8;
+    } else if combi.id == "true_83_ballad_stack" {
+        fx.lofi_amount = 0.0;
+        fx.rotary_speed = 0.0;
+        fx.chorus_mix = 0.44;
+        fx.reverb_mix = 0.38;
+        fx.reverb_decay = 0.90;
+        fx.stereo_width = 1.38;
+        fx.eq_low_db = 0.9;
+        fx.eq_mid_db = 0.5;
+        fx.eq_high_db = -0.8;
     }
 
     fx
@@ -1455,6 +1487,29 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
             fx.eq_mid_db = -0.5;
             fx.eq_high_db = 2.8;
         }
+        "A084" => {
+            fx.lofi_amount = 0.0;
+            fx.rotary_speed = 0.0;
+            fx.chorus_mix = 0.28;
+            fx.tape_sat = 0.14;
+            fx.reverb_mix = 0.34;
+            fx.reverb_decay = 0.86;
+            fx.stereo_width = 1.26;
+            fx.eq_low_db = 0.8;
+            fx.eq_mid_db = 0.8;
+            fx.eq_high_db = 0.6;
+        }
+        "A085" => {
+            fx.lofi_amount = 0.0;
+            fx.rotary_speed = 0.0;
+            fx.chorus_mix = 0.46;
+            fx.reverb_mix = 0.38;
+            fx.reverb_decay = 0.90;
+            fx.stereo_width = 1.38;
+            fx.eq_low_db = 1.0;
+            fx.eq_mid_db = 0.6;
+            fx.eq_high_db = -1.4;
+        }
         "X5D_27" => {
             fx.chorus_mix = 0.36;
             fx.reverb_mix = 0.26;
@@ -2113,6 +2168,8 @@ fn resolve_bank_id_inner(inst: &str, all: &[&str]) -> Option<String> {
         ("omega_doctor_solo", "sf_x5d_layersynth"),
         ("supersaw_lead", "edm_supersaw_jp80"),
         ("va:a045", "omega_saw_gs"),
+        ("va:a084", "sf_x5d_analog_king"),
+        ("va:a085", "sf_roland_sc55_warm_pad"),
         // Hits, Drums, Percussion, FX
         ("tekk_hit1", "sf_roland_orchestra_hit"),
         ("tekk_hit2", "sf_roland_orchestra_hit"),
@@ -2457,6 +2514,8 @@ mod tests {
                 "wurlitzer_tuba_horn".into(),
                 "wurlitzer_chrysoglott".into(),
                 "sf_x5d_super_ep".into(),
+                "sf_x5d_analog_king".into(),
+                "eos_ob_strings".into(),
                 "abletunes_fm_piano".into(),
                 "sf_x5d_ice_bells".into(),
             ]
@@ -2925,6 +2984,49 @@ mod tests {
         let crystal_fx = fx_from_combi(crystal_combi);
         assert!(crystal_fx.shimmer_mix >= 0.25);
         assert!(crystal_fx.reverb_mix >= 0.36);
+
+        let a084 = user_a
+            .programs
+            .iter()
+            .find(|x| x.id == "A084")
+            .expect("A084 Versace Silk Lead");
+        assert!(a084.resolved_va);
+        let a084_va = build_va_config(a084);
+        assert!(a084_va.glide_s >= 0.045);
+        let a084_fx = fx_from_triton(a084);
+        assert!(a084_fx.reverb_mix >= 0.32);
+
+        let a085 = user_a
+            .programs
+            .iter()
+            .find(|x| x.id == "A085")
+            .expect("A085 True 83 Velvet Pad");
+        assert!(a085.resolved_va);
+        let a085_va = build_va_config(a085);
+        assert!(a085_va.attack_s >= 0.45);
+        let a085_fx = fx_from_triton(a085);
+        assert!(a085_fx.chorus_mix >= 0.40);
+        assert!(a085_fx.eq_low_db <= 1.0);
+
+        for cid in [
+            "versace_dx7_ballad",
+            "versace_live_split",
+            "true_83_ballad_stack",
+        ] {
+            let combi = db
+                .combis
+                .iter()
+                .find(|c| c.id == cid)
+                .unwrap_or_else(|| panic!("Missing combi {cid}"));
+            for l in &combi.layers {
+                assert!(
+                    resolve_bank_id(&l.inst, available.iter().map(|s| s.as_str())).is_some(),
+                    "Expected {cid} layer {} to resolve",
+                    l.inst
+                );
+            }
+            assert!(fx_from_combi(combi).eq_low_db <= 1.0);
+        }
 
         // Verify previously silent HD_SOUNDBANKS, Split-Mode M1, and misrouted thunder/sy_* IDs resolve cleanly
         for (inst_id, expected_bank) in [
