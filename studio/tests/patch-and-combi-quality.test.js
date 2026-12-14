@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TRITON_BANKS } from "../src/triton/triton-soundbanks.js";
 import { resolveTritonProgram } from "../src/triton/combi-timbres.js";
+import { audioCore } from "../src/audio/audio-core.js";
 import { COMBI_PRESETS, MultiLayerEngine } from "../src/audio/multi-layer-engine.js";
 import { getInstrumentTrimGain } from "../src/audio/native-pcm-engine.js";
+import { rustBridge } from "../src/audio/rust-native-bridge.js";
 import { HD_SOUNDBANKS, isPadSound } from "../src/audio/soundbanks.js";
 import {
   getPerformancePresetGroups,
@@ -382,7 +384,7 @@ describe("Patch & Combi Quality Regressions", () => {
     }
   });
 
-  it("exposes Versace on the Floor & True (83) VA programs, Warm Pads picker entry, and Combis", () => {
+  it("exposes Versace on the Floor & True (83) programs, Warm Pads picker entry, and Combis", () => {
     const a084 = TRITON_BANKS.USER_A.programs.find((p) => p.id === "A084");
     expect(a084).toBeTruthy();
     expect(a084.name).toBe("Versace Silk Lead");
@@ -392,12 +394,13 @@ describe("Patch & Combi Quality Regressions", () => {
     const a085 = TRITON_BANKS.USER_A.programs.find((p) => p.id === "A085");
     expect(a085).toBeTruthy();
     expect(a085.name).toBe("True 83 Velvet Pad");
-    expect(a085.attack).toBeGreaterThanOrEqual(0.4);
-    expect(resolveTritonProgram(a085).type).toBe("va");
+    expect(a085.attack).toBeGreaterThanOrEqual(0.3);
+    expect(resolveTritonProgram(a085)).toEqual({ type: "pcm", instKey: "roland_juno_strings" });
+    expect(isPadSound("roland_juno_strings")).toBe(true);
     expect(isPadSound("va:A085")).toBe(true);
 
     const pickerCatalog = getLayerPickerCatalog();
-    const truePadItem = pickerCatalog.find((entry) => entry.id === "va:A085");
+    const truePadItem = pickerCatalog.find((entry) => entry.id === "roland_juno_strings");
     expect(truePadItem).toBeTruthy();
     expect(truePadItem?.tabId).toBe("warm_pads");
 
@@ -413,10 +416,70 @@ describe("Patch & Combi Quality Regressions", () => {
       expect(new Set(activeInsts).size, `${cid} duplicate active layer`).toBe(activeInsts.length);
     }
 
+    const trueStackInsts = COMBI_PRESETS.true_83_ballad_stack.layers.map((l) => l.inst);
+    expect(trueStackInsts).toEqual([
+      "roland_sc55_warm_pad",
+      "roland_juno_strings",
+      "x5d_solar_flare",
+      "electric_piano_1",
+    ]);
+
     const split = COMBI_PRESETS.versace_live_split;
     const leadLayer = split.layers.find((l) => l.inst === "va:A084");
     const chordLayer = split.layers.find((l) => l.inst === "dx7_epiano_1");
     expect(leadLayer?.minNote).toBe(60);
     expect(chordLayer?.maxNote).toBe(59);
+  });
+
+  it("PAD ON / Dual Layer preserves Layer 0 main sound cleanly without stale split/VA/mute leaks", async () => {
+    const prevWindow = globalThis.window;
+    if (!globalThis.window) globalThis.window = /** @type {any} */ ({});
+    const initSpy = vi.spyOn(audioCore, "init").mockImplementation(() => null);
+    try {
+      const mle = new MultiLayerEngine();
+      await mle.setCombiPreset("versace_live_split");
+      expect(mle.layers[0].vaProg).toBeTruthy();
+      expect(mle.layers[0].minNote).toBe(60);
+      expect(mle.layers[1].maxNote).toBe(59);
+
+      mle.setSingleInstrument("electric_piano_1");
+      mle.setDualLayerInstrument("roland_sc55_warm_pad");
+      mle.setDualLayerEnabled(true);
+
+      const syncedLayers = rustBridge._buildBaseLayers(mle, 0, 127);
+      expect(syncedLayers.length).toBe(2);
+      expect(syncedLayers[0]).toMatchObject({
+        inst: "electric_piano_1",
+        vaProgId: null,
+        enabled: true,
+        mute: false,
+        keyLow: 0,
+        keyHigh: 127,
+      });
+      expect(syncedLayers[1]).toMatchObject({
+        inst: "roland_sc55_warm_pad",
+        vaProgId: null,
+        enabled: true,
+        mute: false,
+        keyLow: 0,
+        keyHigh: 127,
+      });
+
+      const a084 = TRITON_BANKS.USER_A.programs.find((p) => p.id === "A084");
+      mle.setTritonVaProgram(a084);
+      mle.setDualLayerEnabled(true);
+      const vaPlusPadLayers = rustBridge._buildBaseLayers(mle, 0, 127);
+      expect(vaPlusPadLayers.length).toBe(2);
+      expect(vaPlusPadLayers[0].vaProgId).toBe("A084");
+      expect(vaPlusPadLayers[1].inst).toBe("roland_sc55_warm_pad");
+
+      mle.setDualLayerEnabled(false);
+      expect(mle.isTritonVaMode).toBe(true);
+      expect(mle.activeTritonVaProg?.id).toBe("A084");
+    } finally {
+      initSpy.mockRestore();
+      if (prevWindow === undefined) delete globalThis.window;
+      else globalThis.window = prevWindow;
+    }
   });
 });

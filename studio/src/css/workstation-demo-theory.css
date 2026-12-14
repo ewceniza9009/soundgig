@@ -29,6 +29,11 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
   gap: 8px;
   background: #0d111a;
   border-radius: var(--radius-lg);
@@ -235,8 +240,9 @@
 .tutor-canvas-wrapper {
   position: relative;
   width: 100%;
-  height: 250px;
-  min-height: 200px;
+  flex: 1 1 200px;
+  min-height: 180px;
+  height: auto;
   border-radius: 8px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -294,29 +300,17 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   height: 100%;
-  max-height: calc(100vh - 275px);
-  overflow-y: auto;
-  overflow-x: hidden;
+  max-height: none;
+  overflow: hidden;
+  gap: 6px;
   padding: 6px 10px;
   background: rgba(13, 17, 26, 0.88);
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(12px);
-  scrollbar-width: thin;
-  scrollbar-color: rgba(56, 189, 248, 0.35) rgba(0, 0, 0, 0.25);
-}
-
-.demo-station-card::-webkit-scrollbar {
-  width: 5px;
-}
-.demo-station-card::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.25);
-  border-radius: 4px;
-}
-.demo-station-card::-webkit-scrollbar-thumb {
-  background: rgba(56, 189, 248, 0.35);
-  border-radius: 4px;
 }
 
 /* Internal Sub-Navigation Tabs inside Demo Card */
@@ -328,7 +322,7 @@
   background: rgba(15, 23, 42, 0.85);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 8px 8px 0 0;
-  margin-bottom: 8px;
+  margin-bottom: 0;
   flex-shrink: 0;
 }
 
@@ -367,6 +361,9 @@
 .demo-main-view {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
   gap: 6px;
   width: 100%;
 }
@@ -375,6 +372,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   gap: 8px;
   padding: 4px 8px;
   background: rgba(30, 41, 59, 0.5);
@@ -413,6 +411,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   gap: 8px;
   padding: 4px 0;
 }
@@ -468,14 +467,40 @@
 .demo-song-list {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  padding-bottom: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.35) rgba(0, 0, 0, 0.25);
   gap: 4px;
   width: 100%;
+}
+
+.demo-song-list::-webkit-scrollbar,
+.demo-theory-view::-webkit-scrollbar {
+  width: 5px;
+}
+.demo-song-list::-webkit-scrollbar-track,
+.demo-theory-view::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 4px;
+}
+.demo-song-list::-webkit-scrollbar-thumb,
+.demo-theory-view::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.35);
+  border-radius: 4px;
 }
 
 .demo-song-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   padding: 6px 12px;
   background: rgba(20, 26, 38, 0.65);
   border: 1px solid rgba(255, 255, 255, 0.05);
@@ -521,6 +546,16 @@
    ========================================================================= */
 .demo-theory-view {
   width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  padding-bottom: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.35) rgba(0, 0, 0, 0.25);
   animation: fadeIn 0.18s ease-in-out;
 }
 

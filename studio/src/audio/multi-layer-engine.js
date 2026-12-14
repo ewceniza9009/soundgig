@@ -4315,49 +4315,61 @@ export const COMBI_PRESETS = {
     layers: [
       {
         id: 0,
-        name: "True 83 Velvet Pad",
-        inst: "va:A085",
+        name: "True 83 Warm Analog Pad",
+        inst: "roland_sc55_warm_pad",
         fx: "chorus",
-        gain: 0.86,
+        gain: 0.94,
         pan: 0,
         oct: 0,
+        cutoffHz: 3200,
+        attackS: 0.26,
+        releaseS: 1.5,
         minVel: 1,
         maxVel: 127,
         enabled: true,
       },
       {
         id: 1,
-        name: "Oberheim Velvet Strings",
-        inst: "eos_ob_strings",
+        name: "Juno-60 Velvet Strings",
+        inst: "roland_juno_strings",
         fx: "chorus_lush",
-        gain: 0.56,
-        pan: -0.16,
+        gain: 0.68,
+        pan: -0.14,
         oct: 0,
+        cutoffHz: 3400,
+        attackS: 0.3,
+        releaseS: 1.55,
         minVel: 1,
         maxVel: 127,
         enabled: true,
       },
       {
         id: 2,
-        name: "Juno-60 Lush Strings",
-        inst: "roland_juno_strings",
-        fx: "chorus_lush",
-        gain: 0.48,
-        pan: 0.16,
+        name: "80s Warm Swell Cushion",
+        inst: "x5d_solar_flare",
+        fx: "reverb_hall",
+        gain: 0.42,
+        pan: 0.14,
         oct: 0,
+        cutoffHz: 3000,
+        attackS: 0.35,
+        releaseS: 1.6,
         minVel: 1,
         maxVel: 127,
         enabled: true,
       },
       {
         id: 3,
-        name: "80s EP Sparkle",
-        inst: "dx7_epiano_1",
+        name: "Soft Rhodes Chord Cushion",
+        inst: "electric_piano_1",
         fx: "clean",
-        gain: 0.4,
+        gain: 0.34,
         pan: 0.04,
         oct: 0,
-        minVel: 15,
+        cutoffHz: 3600,
+        attackS: 0.008,
+        releaseS: 0.65,
+        minVel: 1,
         maxVel: 127,
         enabled: true,
       },
@@ -5215,7 +5227,7 @@ export class MultiLayerEngine {
     return BANK_MAP[instKey] || instKey;
   }
 
-  setSingleInstrument(instKey) {
+  setSingleInstrument(instKey, envOpts = null) {
     this.setSustainPedal(false);
     if (this.pcmEngine) this.pcmEngine.allNotesOff(true);
     tritonVaEngine.allNotesOff();
@@ -5227,6 +5239,7 @@ export class MultiLayerEngine {
 
     this.isSplitMode = false;
     this.isCombiMode = false;
+    this.activeCombi = null;
     this.isSynthMode = false;
     this.isTritonVaMode = false;
     this.activeTritonVaProg = null;
@@ -5250,14 +5263,45 @@ export class MultiLayerEngine {
       this._trackSoundLoading([p], HD_SOUNDBANKS[resolved]?.name || resolved);
     }
 
-    // Synchronize Layer 0 with the active single instrument
+    if (Array.isArray(this.layers)) {
+      for (const l of this.layers) {
+        if (l) l.solo = false;
+      }
+    }
+
+    // Synchronize Layer 0 with the active single instrument and scrub any stale Combi/Split/VA fields
     if (this.layers[0]) {
       this.layers[0].inst = resolved;
+      delete this.layers[0].vaProg;
+      delete this.layers[0].minNote;
+      delete this.layers[0].maxNote;
       this.layers[0].name =
         HD_SOUNDBANKS[resolved]?.name ||
         HD_SOUNDBANKS[instKey]?.name ||
         resolved;
+      this.layers[0].gain = 1.0;
+      this.layers[0].pan = 0;
+      this.layers[0].oct = 0;
+      this.layers[0].minVel = 1;
+      this.layers[0].maxVel = 127;
+      this.layers[0].muted = false;
+      this.layers[0].solo = false;
       this.layers[0].enabled = true;
+      if (envOpts && typeof envOpts.attackS === "number") {
+        this.layers[0].attackS = envOpts.attackS;
+      } else {
+        delete this.layers[0].attackS;
+      }
+      if (envOpts && typeof envOpts.releaseS === "number") {
+        this.layers[0].releaseS = envOpts.releaseS;
+      } else {
+        delete this.layers[0].releaseS;
+      }
+      if (envOpts && typeof envOpts.cutoffHz === "number") {
+        this.layers[0].cutoffHz = envOpts.cutoffHz;
+      } else {
+        delete this.layers[0].cutoffHz;
+      }
     }
 
     // If dual layer is active and layer 1 is enabled, stay in Combi mode so Layer 0 + Layer 1 play together!
@@ -5295,26 +5339,117 @@ export class MultiLayerEngine {
       enabled !== undefined ? !!enabled : !this.isDualLayerActive;
     this.isSynthMode = false;
 
-    if (this.isDualLayerActive) {
-      this.activeCombi = null;
-      // Ensure Layer 0 is enabled and matches current single instrument
-      const primaryInst = this.resolveBankKey(
-        this.activeSingleInst || this.layers[0]?.inst || "acoustic_grand_piano",
-      );
-      this.activeSingleInst = primaryInst;
-      if (this.layers[0]) {
-        this.layers[0].inst = primaryInst;
-        this.layers[0].name = HD_SOUNDBANKS[primaryInst]?.name || primaryInst;
-        this.layers[0].enabled = true;
+    if (Array.isArray(this.layers)) {
+      for (const l of this.layers) {
+        if (l) l.solo = false;
       }
-      // Ensure Layer 1 is enabled with designated layer sound
+    }
+
+    if (this.isDualLayerActive) {
+      const wasCombi = !!this.activeCombi;
+      this.activeCombi = null;
+
+      if (this.isTritonVaMode && this.activeTritonVaProg && this.layers[0]) {
+        // Keep active solo VA sound as Layer 0 and layer the Pad underneath in Combi mode
+        const vaProg = this.activeTritonVaProg;
+        this.layers[0].inst = `va:${vaProg.id}`;
+        this.layers[0].vaProg = vaProg;
+        this.layers[0].name = vaProg.name || vaProg.id;
+        delete this.layers[0].minNote;
+        delete this.layers[0].maxNote;
+        delete this.layers[0].attackS;
+        delete this.layers[0].releaseS;
+        delete this.layers[0].cutoffHz;
+        this.layers[0].gain = 1.0;
+        this.layers[0].pan = 0;
+        this.layers[0].oct = 0;
+        this.layers[0].minVel = 1;
+        this.layers[0].maxVel = 127;
+        this.layers[0].muted = false;
+        this.layers[0].solo = false;
+        this.layers[0].enabled = true;
+        this.isTritonVaMode = false;
+      } else if (wasCombi && this.layers[0]?.inst) {
+        // Switching from a Combi into Dual Layer: preserve Layer 0's sound without split traps
+        const raw0 = this.layers[0].inst;
+        if (raw0.startsWith("va:")) {
+          const prog = this.layers[0].vaProg || getTritonProgramById(raw0.slice(3));
+          if (prog) {
+            this.layers[0].vaProg = prog;
+            this.layers[0].name = prog.name || raw0;
+          } else {
+            delete this.layers[0].vaProg;
+          }
+        } else {
+          const resolved0 = this.resolveBankKey(raw0);
+          this.layers[0].inst = resolved0;
+          this.activeSingleInst = resolved0;
+          this.layers[0].name = HD_SOUNDBANKS[resolved0]?.name || resolved0;
+          delete this.layers[0].vaProg;
+        }
+        delete this.layers[0].minNote;
+        delete this.layers[0].maxNote;
+        this.layers[0].minVel = 1;
+        this.layers[0].maxVel = 127;
+        this.layers[0].oct = 0;
+        this.layers[0].muted = false;
+        this.layers[0].solo = false;
+        this.layers[0].gain = Math.max(0.85, this.layers[0].gain || 1.0);
+        this.layers[0].enabled = true;
+      } else {
+        // Ensure Layer 0 matches current single PCM instrument with clean full-range state
+        const rawFallback =
+          this.activeSingleInst ||
+          (this.layers[0]?.inst && !this.layers[0].inst.startsWith("va:")
+            ? this.layers[0].inst
+            : null) ||
+          "acoustic_grand_piano";
+        const primaryInst = this.resolveBankKey(rawFallback);
+        this.activeSingleInst = primaryInst;
+        if (this.layers[0]) {
+          this.layers[0].inst = primaryInst;
+          delete this.layers[0].vaProg;
+          delete this.layers[0].minNote;
+          delete this.layers[0].maxNote;
+          this.layers[0].name = HD_SOUNDBANKS[primaryInst]?.name || primaryInst;
+          this.layers[0].gain = 1.0;
+          this.layers[0].pan = 0;
+          this.layers[0].oct = 0;
+          this.layers[0].minVel = 1;
+          this.layers[0].maxVel = 127;
+          this.layers[0].muted = false;
+          this.layers[0].solo = false;
+          this.layers[0].enabled = true;
+        }
+      }
+
+      // Normalize Layer 1 (2nd sound / pad) so split/velocity leftovers never mask it
       if (this.layers[1]) {
-        this.layers[1].enabled = true;
         if (!this.layers[1].inst) {
           this.layers[1].inst = "string_ensemble_1";
           this.layers[1].name =
             HD_SOUNDBANKS["string_ensemble_1"]?.name || "String Ensemble 1";
         }
+        if (this.layers[1].inst.startsWith("va:")) {
+          const prog1 =
+            this.layers[1].vaProg || getTritonProgramById(this.layers[1].inst.slice(3));
+          if (prog1) this.layers[1].vaProg = prog1;
+          else delete this.layers[1].vaProg;
+        } else {
+          delete this.layers[1].vaProg;
+        }
+        delete this.layers[1].minNote;
+        delete this.layers[1].maxNote;
+        delete this.layers[1].attackS;
+        delete this.layers[1].releaseS;
+        delete this.layers[1].cutoffHz;
+        this.layers[1].minVel = 1;
+        this.layers[1].maxVel = 127;
+        this.layers[1].oct = 0;
+        this.layers[1].muted = false;
+        this.layers[1].solo = false;
+        this.layers[1].gain = this.layers[1].gain > 0.1 ? this.layers[1].gain : 0.85;
+        this.layers[1].enabled = true;
         if (this.isPadSound(this.layers[1].inst || this.layers[1].name)) {
           try {
             if (typeof localStorage === "undefined" || localStorage.getItem("soundgig_pad_ducking") !== "0") {
@@ -5334,6 +5469,10 @@ export class MultiLayerEngine {
       }
       this.isCombiMode = false;
       this.activeCombi = null;
+      if (this.layers[0]?.inst?.startsWith("va:") && this.layers[0]?.vaProg) {
+        this.isTritonVaMode = true;
+        this.activeTritonVaProg = this.layers[0].vaProg;
+      }
     }
 
     this.syncPinnedInstruments();
@@ -5342,6 +5481,19 @@ export class MultiLayerEngine {
   }
 
   setDualLayerInstrument(instKey) {
+    if (this.layers[1]) {
+      delete this.layers[1].minNote;
+      delete this.layers[1].maxNote;
+      delete this.layers[1].attackS;
+      delete this.layers[1].releaseS;
+      delete this.layers[1].cutoffHz;
+      this.layers[1].minVel = 1;
+      this.layers[1].maxVel = 127;
+      this.layers[1].oct = 0;
+      this.layers[1].muted = false;
+      this.layers[1].solo = false;
+      this.layers[1].gain = 0.85;
+    }
     if (instKey.startsWith("va:")) {
       const prog = getTritonProgramById(instKey.slice(3));
       if (prog && this.layers[1]) {
@@ -6320,7 +6472,7 @@ export class MultiLayerEngine {
           21,
           Math.min(108, midiNote + layer.oct * 12),
         );
-        if (layer.vaProg) {
+        if (layer.vaProg && (!layer.inst || layer.inst.startsWith("va:"))) {
           this.getVaEngineFor(layer.vaProg, effectiveGain, i).noteOn(
             transposedMidi,
             effectiveVelocity,

@@ -366,8 +366,6 @@ pub fn build_va_config(p: &TritonProgramRaw) -> VaPatchConfig {
     // Punchy Analog Filter Envelope
     let (filter_env_amt, filter_env_decay_s) = if p.id == "A084" {
         (1600.0, 0.28)
-    } else if p.id == "A085" {
-        (950.0, 1.15)
     } else if is_sine {
         (0.0, 0.25)
     } else if is_percussive || cat_name.contains("pluck") || cat_name.contains("stab") {
@@ -387,8 +385,6 @@ pub fn build_va_config(p: &TritonProgramRaw) -> VaPatchConfig {
     // Expressive Voice LFO (filter sweeps for LFO/Motion/Sweeper, warm vibrato for sine/whistler/solo)
     let (lfo_rate_hz, lfo_filter_depth, lfo_pitch_depth) = if p.id == "A084" {
         (5.2, 0.0, 0.0038)
-    } else if p.id == "A085" {
-        (0.38, 380.0, 0.0014)
     } else if cat_name.contains("lfo") || cat_name.contains("trance") {
         (4.2, 2200.0, 0.0)
     } else if cat_name.contains("sweep") || cat_name.contains("motion") {
@@ -746,13 +742,13 @@ pub fn fx_from_combi(combi: &CombiPresetRaw) -> FxConfig {
     } else if combi.id == "true_83_ballad_stack" {
         fx.lofi_amount = 0.0;
         fx.rotary_speed = 0.0;
-        fx.chorus_mix = 0.44;
-        fx.reverb_mix = 0.38;
+        fx.chorus_mix = 0.48;
+        fx.reverb_mix = 0.40;
         fx.reverb_decay = 0.90;
-        fx.stereo_width = 1.38;
-        fx.eq_low_db = 0.9;
-        fx.eq_mid_db = 0.5;
-        fx.eq_high_db = -0.8;
+        fx.stereo_width = 1.40;
+        fx.eq_low_db = 0.8;
+        fx.eq_mid_db = 0.6;
+        fx.eq_high_db = -2.0;
     }
 
     fx
@@ -1502,13 +1498,13 @@ pub fn fx_from_triton(prog: &TritonProgramRaw) -> FxConfig {
         "A085" => {
             fx.lofi_amount = 0.0;
             fx.rotary_speed = 0.0;
-            fx.chorus_mix = 0.46;
-            fx.reverb_mix = 0.38;
+            fx.chorus_mix = 0.48;
+            fx.reverb_mix = 0.40;
             fx.reverb_decay = 0.90;
-            fx.stereo_width = 1.38;
-            fx.eq_low_db = 1.0;
+            fx.stereo_width = 1.40;
+            fx.eq_low_db = 0.8;
             fx.eq_mid_db = 0.6;
-            fx.eq_high_db = -1.4;
+            fx.eq_high_db = -2.4;
         }
         "X5D_27" => {
             fx.chorus_mix = 0.36;
@@ -2515,6 +2511,7 @@ mod tests {
                 "wurlitzer_chrysoglott".into(),
                 "sf_x5d_super_ep".into(),
                 "sf_x5d_analog_king".into(),
+                "sf_x5d_solar_flare".into(),
                 "eos_ob_strings".into(),
                 "abletunes_fm_piano".into(),
                 "sf_x5d_ice_bells".into(),
@@ -3001,11 +2998,18 @@ mod tests {
             .iter()
             .find(|x| x.id == "A085")
             .expect("A085 True 83 Velvet Pad");
-        assert!(a085.resolved_va);
-        let a085_va = build_va_config(a085);
-        assert!(a085_va.attack_s >= 0.45);
+        assert!(!a085.resolved_va);
+        assert_eq!(
+            resolve_bank_id(
+                a085.resolved_inst.as_deref().unwrap(),
+                available.iter().map(|s| s.as_str())
+            )
+            .as_deref(),
+            Some("roland_juno_strings")
+        );
         let a085_fx = fx_from_triton(a085);
-        assert!(a085_fx.chorus_mix >= 0.40);
+        assert!(a085_fx.chorus_mix >= 0.44);
+        assert!(a085_fx.eq_high_db <= -2.0);
         assert!(a085_fx.eq_low_db <= 1.0);
 
         for cid in [

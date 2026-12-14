@@ -54,7 +54,7 @@
   font-size: 0.92rem;
   font-weight: 900;
   letter-spacing: 0.14em;
-  color: var(--text-primary, #f8fafc);
+  color: #f8fafc;
   margin: 0;
 }
 
@@ -208,15 +208,25 @@
   background: rgba(34, 211, 238, 0.02);
 }
 
+html.sg-android-native .media-dropzone {
+  display: none !important;
+}
+
+@media (pointer: coarse) {
+  .media-dropzone-compact {
+    display: none;
+  }
+}
+
 /* ── NOW PLAYING — FULL-HEIGHT OLED STAGE DECK ── */
 .media-nowplaying {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   background: linear-gradient(180deg, #121622 0%, #090c12 100%);
   border: 1px solid var(--border-medium, rgba(255, 255, 255, 0.12));
   border-radius: var(--radius-md, 8px);
-  padding: 14px 16px;
+  padding: 12px 14px;
   flex: 1 1 auto;
   min-height: 0;
   position: relative;
@@ -224,15 +234,87 @@
   box-shadow: var(--bevel-recessed-well);
 }
 
+.media-oled-stage {
+  position: relative;
+  flex: 1 1 136px;
+  min-height: 108px;
+  max-height: 280px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  background: radial-gradient(circle at 50% 45%, #0c1322 0%, #06090f 85%);
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.88), 0 0 1px rgba(34, 211, 238, 0.18);
+  overflow: hidden;
+}
+
+.media-oled-bar {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.media-oled-tag {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.54rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: rgba(148, 163, 184, 0.78);
+  background: rgba(6, 9, 15, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.media-viz-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: rgba(6, 9, 15, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 5px;
+  pointer-events: auto;
+}
+
+.media-viz-btn {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  padding: 2px 7px;
+  min-height: 20px;
+  cursor: pointer;
+  transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.media-viz-btn:hover {
+  color: #e2e8f0;
+}
+
+.media-viz-btn.active {
+  color: #22d3ee;
+  background: rgba(34, 211, 238, 0.14);
+  border-color: rgba(34, 211, 238, 0.4);
+}
+
 .media-nowplaying .media-waveform {
-  flex: 1 1 130px;
-  min-height: 96px;
-  height: auto !important;
-  max-height: 240px;
-  border-radius: var(--radius-sm, 6px);
-  border: 1px solid rgba(56, 189, 248, 0.22);
-  background: var(--oled-bg, #07090e);
-  box-shadow: var(--oled-inner-shadow);
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .media-time,
@@ -371,11 +453,11 @@
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8), 0 0 1px rgba(34, 211, 238, 0.2);
 }
 
-/* Level meters — dual stereo channel meters with L/R labels */
+/* Level meters — segmented stereo LED meters with peak hold & dB scale */
 .media-meters {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   flex-shrink: 0;
 }
 
@@ -400,20 +482,60 @@
 .media-meter {
   flex: 1;
   background: rgba(255, 255, 255, 0.05);
-  border-radius: 999px;
+  border-radius: 3px;
   overflow: hidden;
   position: relative;
   height: 8px;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.media-meter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent 6px,
+    rgba(9, 12, 18, 0.68) 6px,
+    rgba(9, 12, 18, 0.68) 8px
+  );
+  pointer-events: none;
+  z-index: 2;
 }
 
 .media-meter-fill {
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, #10b981 0%, #22c55e 55%, #f59e0b 82%, #ef4444 100%);
-  border-radius: 999px;
-  transition: width 0.05s ease-out;
-  box-shadow: 0 0 8px rgba(34, 211, 238, 0.2);
+  background: linear-gradient(90deg, #10b981 0%, #22c55e 52%, #f59e0b 80%, #ef4444 100%);
+  border-radius: 2px;
+  transition: width 0.04s linear;
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.18);
+}
+
+.media-meter-peak {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0%;
+  width: 2px;
+  background: #fde68a;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.85);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.media-meter-scale {
+  display: flex;
+  justify-content: space-between;
+  padding-left: 20px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.48rem;
+  font-weight: 700;
+  color: #475569;
+  letter-spacing: 0.03em;
+  user-select: none;
 }
 
 /* Seek row */
@@ -445,7 +567,12 @@
   appearance: none;
   height: 6px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(34, 211, 238, 0.5), rgba(245, 158, 11, 0.5));
+  background: linear-gradient(
+    90deg,
+    #22d3ee 0%,
+    #f59e0b var(--seek-pct, 0%),
+    rgba(255, 255, 255, 0.1) var(--seek-pct, 0%)
+  );
   outline: none;
   cursor: pointer;
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
@@ -555,7 +682,7 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 
-/* Master Play Button: strict geometric proportions */
+/* Master Play Button: precision hardware backlit stage ring */
 .media-tbtn-play {
   width: 58px;
   height: 58px;
@@ -567,16 +694,16 @@
   flex: 0 0 58px;
   flex-shrink: 0;
   font-size: 1.15rem;
-  background: linear-gradient(145deg, rgba(255, 118, 77, 0.35) 0%, rgba(217, 70, 239, 0.15) 50%, rgba(20, 24, 33, 0.9) 100%);
-  border: 2px solid rgba(255, 118, 77, 0.7);
-  color: #ffedd5;
-  box-shadow: 0 4px 18px rgba(255, 118, 77, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  background: linear-gradient(145deg, rgba(245, 158, 11, 0.34) 0%, rgba(217, 119, 6, 0.14) 55%, rgba(16, 20, 30, 0.96) 100%);
+  border: 2px solid rgba(245, 158, 11, 0.72);
+  color: #fef3c7;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.24), inset 0 1px 1px rgba(255, 255, 255, 0.22);
 }
 
 .media-tbtn-play:hover {
-  background: linear-gradient(145deg, rgba(255, 118, 77, 0.5) 0%, rgba(217, 70, 239, 0.25) 50%, rgba(20, 24, 33, 0.95) 100%);
-  border-color: #ff8c69;
-  box-shadow: 0 0 24px rgba(255, 118, 77, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  background: linear-gradient(145deg, rgba(245, 158, 11, 0.5) 0%, rgba(217, 119, 6, 0.22) 55%, rgba(20, 24, 33, 0.96) 100%);
+  border-color: #fbbf24;
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.3);
   transform: translateY(-1px) scale(1.03);
 }
 
@@ -725,9 +852,9 @@
 
 /* ── RIGHT: PLAYLIST ── */
 .media-playlist {
-  flex: 0 0 420px;
-  min-width: 320px;
-  max-width: 480px;
+  flex: 0 1 clamp(260px, 34%, 400px);
+  min-width: 240px;
+  max-width: 420px;
   display: flex;
   flex-direction: column;
   background: rgba(10, 12, 18, 0.85);
@@ -750,8 +877,9 @@
   left: 10px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 0.7rem;
-  color: #6b7280;
+  display: inline-flex;
+  align-items: center;
+  color: #64748b;
   pointer-events: none;
 }
 
@@ -1049,8 +1177,8 @@
   }
   .media-station-title { font-size: 0.8rem; }
   .media-btn { padding: 4px 8px; font-size: 0.55rem; min-height: 28px; }
-  .media-nowplaying { padding: 8px; gap: 5px; }
-  .media-waveform { height: 48px; }
+  .media-nowplaying { padding: 8px 10px; gap: 6px; }
+  .media-oled-stage { min-height: 82px; }
   .media-tbtn {
     width: 38px;
     height: 38px;
