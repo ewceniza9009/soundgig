@@ -68,7 +68,7 @@ describe("Android Tablet UX: Instrument Toggle, Patch Search Sheet & HUD PAD Pic
 
     const ui = Object.create(TritonWorkstationUI.prototype);
     const all = ui._getAllCanonicalProgramsWithSource();
-    expect(all.length).toBe(437);
+    expect(all.length).toBe(442);
 
     for (const item of all) {
       expect(isValidInstrumentCategory(item._instrumentCat)).toBe(true);
@@ -76,11 +76,14 @@ describe("Android Tablet UX: Instrument Toggle, Patch Search Sheet & HUD PAD Pic
 
     const byId = new Map(all.map((p) => [p.id, p]));
     expect(byId.get("A083")?._instrumentCat).toBe("electric_piano");
+    expect(byId.get("A084")?._instrumentCat).toBe("synth_pads");
+    expect(byId.get("A085")?._instrumentCat).toBe("synth_pads");
     expect(byId.get("A082")?._instrumentCat).toBe("electric_piano");
     expect(byId.get("A074")?._instrumentCat).toBe("organ");
     expect(byId.get("A081")?._instrumentCat).toBe("bells");
     expect(byId.get("A058")?._instrumentCat).toBe("bells");
     expect(byId.get("korg_01w_dyno_dx")?._instrumentCat).toBe("layered");
+    expect(byId.get("versace_dx7_ballad")?._instrumentCat).toBe("layered");
 
     expect(
       classifyPatchInstrument({
@@ -104,7 +107,7 @@ describe("Android Tablet UX: Instrument Toggle, Patch Search Sheet & HUD PAD Pic
 
     // Main grid is completely decoupled from searchQuery so it never gets trapped filtered
     const banksGrid = ui.getGridPrograms();
-    expect(banksGrid.length).toBe(75);
+    expect(banksGrid.length).toBe(77);
 
     ui.browseMode = "INSTRUMENTS";
     ui.activeInstrumentCat = "electric_piano";

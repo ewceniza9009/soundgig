@@ -1197,6 +1197,54 @@
           "release": 0.44,
           "resolvedInst": "x5d_super_ep",
           "resolvedVa": false
+        },
+        {
+          "id": "A084",
+          "num": "084",
+          "name": "Versace Silk Lead",
+          "category": "Lead Synth",
+          "osc1": "sawtooth",
+          "osc2": "square",
+          "r1": 1.0,
+          "r2": 0.5,
+          "gain1": 0.52,
+          "gain2": 0.34,
+          "gain3": 0.24,
+          "cutoff": 3200,
+          "Q": 1.8,
+          "attack": 0.015,
+          "decay": 2.2,
+          "sustain": 0.88,
+          "release": 0.32,
+          "glide": 0.052,
+          "glissando": true,
+          "ifx": "Stereo Chorus",
+          "mfx": "Concert Hall",
+          "resolvedInst": null,
+          "resolvedVa": true
+        },
+        {
+          "id": "A085",
+          "num": "085",
+          "name": "True 83 Velvet Pad",
+          "category": "Synth Pad",
+          "osc1": "sawtooth",
+          "osc2": "square",
+          "r1": 1.0,
+          "r2": 1.006,
+          "gain1": 0.44,
+          "gain2": 0.34,
+          "gain3": 0.24,
+          "cutoff": 2100,
+          "Q": 1.1,
+          "attack": 0.48,
+          "decay": 4.0,
+          "sustain": 0.9,
+          "release": 1.75,
+          "ifx": "Dimension D Stereo Chorus",
+          "mfx": "Concert Hall",
+          "resolvedInst": null,
+          "resolvedVa": true
         }
       ]
     },
@@ -14012,6 +14060,179 @@
           "pan": 0,
           "oct": 0,
           "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        }
+      ]
+    },
+    "versace_dx7_ballad": {
+      "id": "versace_dx7_ballad",
+      "name": "Versace DX7 Ballad",
+      "category": "Signature Ballad",
+      "layers": [
+        {
+          "id": 0,
+          "name": "DX7 E.Piano 1",
+          "inst": "dx7_epiano_1",
+          "fx": "chorus",
+          "gain": 0.88,
+          "pan": -0.05,
+          "oct": 0,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 1,
+          "name": "DX7 Galaxy Tine",
+          "inst": "dx7_galaxy_ep5",
+          "fx": "chorus",
+          "gain": 0.7,
+          "pan": 0.08,
+          "oct": 0,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 2,
+          "name": "DX7 Glass Shimmer",
+          "inst": "dx7_shimmer",
+          "fx": "shimmer_air",
+          "gain": 0.38,
+          "pan": 0.14,
+          "oct": 0,
+          "minVel": 20,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 3,
+          "name": "Warm Ballad Pad",
+          "inst": "roland_sc55_warm_pad",
+          "fx": "reverb_hall",
+          "gain": 0.34,
+          "pan": -0.1,
+          "oct": 0,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        }
+      ]
+    },
+    "versace_live_split": {
+      "id": "versace_live_split",
+      "name": "Versace Live Split (DX7 + Silk Lead)",
+      "category": "Split Stage",
+      "layers": [
+        {
+          "id": 0,
+          "name": "Versace Silk Lead",
+          "inst": "va:A084",
+          "fx": "chorus",
+          "gain": 0.96,
+          "pan": 0,
+          "oct": 0,
+          "minNote": 60,
+          "maxNote": 108,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 1,
+          "name": "DX7 Ballad Chords",
+          "inst": "dx7_epiano_1",
+          "fx": "chorus",
+          "gain": 0.86,
+          "pan": -0.06,
+          "oct": 0,
+          "minNote": 21,
+          "maxNote": 59,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 2,
+          "name": "Left-Hand Warm Pad",
+          "inst": "roland_sc55_warm_pad",
+          "fx": "reverb_hall",
+          "gain": 0.42,
+          "pan": 0.1,
+          "oct": 0,
+          "minNote": 21,
+          "maxNote": 59,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 3,
+          "name": "Upper Shimmer Accent",
+          "inst": "dx7_shimmer",
+          "fx": "shimmer_air",
+          "gain": 0.34,
+          "pan": 0.12,
+          "oct": 0,
+          "minNote": 60,
+          "maxNote": 108,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": false
+        }
+      ]
+    },
+    "true_83_ballad_stack": {
+      "id": "true_83_ballad_stack",
+      "name": "True 83 Ballad Stack (Velvet Pad)",
+      "category": "Signature Ballad",
+      "layers": [
+        {
+          "id": 0,
+          "name": "True 83 Velvet Pad",
+          "inst": "va:A085",
+          "fx": "chorus",
+          "gain": 0.86,
+          "pan": 0,
+          "oct": 0,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 1,
+          "name": "Oberheim Velvet Strings",
+          "inst": "eos_ob_strings",
+          "fx": "chorus_lush",
+          "gain": 0.56,
+          "pan": -0.16,
+          "oct": 0,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 2,
+          "name": "Juno-60 Lush Strings",
+          "inst": "roland_juno_strings",
+          "fx": "chorus_lush",
+          "gain": 0.48,
+          "pan": 0.16,
+          "oct": 0,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 3,
+          "name": "80s EP Sparkle",
+          "inst": "dx7_epiano_1",
+          "fx": "clean",
+          "gain": 0.4,
+          "pan": 0.04,
+          "oct": 0,
+          "minVel": 15,
           "maxVel": 127,
           "enabled": true
         }

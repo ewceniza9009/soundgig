@@ -1004,6 +1004,15 @@ export function isPadSound(inst) {
   if (!inst) return false;
   const key = typeof inst === "object" ? (inst.id || inst.inst || inst.name || "") : String(inst);
   if (!key) return false;
+  const normKey = key.toLowerCase();
+  if (
+    normKey === "va:a085" ||
+    normKey === "va:a051" ||
+    normKey === "va:a016" ||
+    normKey === "va:a018"
+  ) {
+    return true;
+  }
   const catalogEntry = typeof inst === "object" ? inst : HD_SOUNDBANKS[key];
   const combined = catalogEntry?.name ? `${key} ${catalogEntry.name}` : key;
   const text = combined.toLowerCase();

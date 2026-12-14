@@ -6,8 +6,11 @@ import { TRITON_BANKS } from "../src/triton/triton-soundbanks.js";
 import { resolveTritonProgram } from "../src/triton/combi-timbres.js";
 import { COMBI_PRESETS, MultiLayerEngine } from "../src/audio/multi-layer-engine.js";
 import { getInstrumentTrimGain } from "../src/audio/native-pcm-engine.js";
-import { HD_SOUNDBANKS } from "../src/audio/soundbanks.js";
-import { getPerformancePresetGroups } from "../src/components/hud/hud-preset-catalog.js";
+import { HD_SOUNDBANKS, isPadSound } from "../src/audio/soundbanks.js";
+import {
+  getPerformancePresetGroups,
+  getLayerPickerCatalog,
+} from "../src/components/hud/hud-preset-catalog.js";
 
 describe("Patch & Combi Quality Regressions", () => {
   it("gives R&B E.Piano (A015) a distinct bank from Studio Stage EP (A020)", () => {
@@ -377,5 +380,43 @@ describe("Patch & Combi Quality Regressions", () => {
       expect(activeInsts.length).toBeGreaterThanOrEqual(3);
       expect(new Set(activeInsts).size, `${cid} duplicate active layer`).toBe(activeInsts.length);
     }
+  });
+
+  it("exposes Versace on the Floor & True (83) VA programs, Warm Pads picker entry, and Combis", () => {
+    const a084 = TRITON_BANKS.USER_A.programs.find((p) => p.id === "A084");
+    expect(a084).toBeTruthy();
+    expect(a084.name).toBe("Versace Silk Lead");
+    expect(a084.glide).toBeGreaterThanOrEqual(0.045);
+    expect(resolveTritonProgram(a084).type).toBe("va");
+
+    const a085 = TRITON_BANKS.USER_A.programs.find((p) => p.id === "A085");
+    expect(a085).toBeTruthy();
+    expect(a085.name).toBe("True 83 Velvet Pad");
+    expect(a085.attack).toBeGreaterThanOrEqual(0.4);
+    expect(resolveTritonProgram(a085).type).toBe("va");
+    expect(isPadSound("va:A085")).toBe(true);
+
+    const pickerCatalog = getLayerPickerCatalog();
+    const truePadItem = pickerCatalog.find((entry) => entry.id === "va:A085");
+    expect(truePadItem).toBeTruthy();
+    expect(truePadItem?.tabId).toBe("warm_pads");
+
+    for (const cid of [
+      "versace_dx7_ballad",
+      "versace_live_split",
+      "true_83_ballad_stack",
+    ]) {
+      const combi = COMBI_PRESETS[cid];
+      expect(combi, `Missing Combi ${cid}`).toBeTruthy();
+      const activeInsts = combi.layers.filter((l) => l.enabled !== false).map((l) => l.inst);
+      expect(activeInsts.length).toBeGreaterThanOrEqual(3);
+      expect(new Set(activeInsts).size, `${cid} duplicate active layer`).toBe(activeInsts.length);
+    }
+
+    const split = COMBI_PRESETS.versace_live_split;
+    const leadLayer = split.layers.find((l) => l.inst === "va:A084");
+    const chordLayer = split.layers.find((l) => l.inst === "dx7_epiano_1");
+    expect(leadLayer?.minNote).toBe(60);
+    expect(chordLayer?.maxNote).toBe(59);
   });
 });
