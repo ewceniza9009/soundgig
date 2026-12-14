@@ -3,7 +3,7 @@
  * Extracted from gig-hud.js (B5 / M-2) to separate static catalog data from HUD DOM wiring.
  */
 
-import { HD_SOUNDBANKS } from "../../audio/multi-layer-engine.js";
+import { HD_SOUNDBANKS, isPadSound } from "../../audio/multi-layer-engine.js";
 
 export function getPerformancePresetGroups() {
   return [
@@ -576,4 +576,190 @@ export function getLayerSoundbankGroups() {
     { label: "🎻 STRINGS & CHOIR SWELLS", items: stringsChoir },
     { label: "🎹 KEYS, ORGANS & OTHER LAYERS", items: otherInstruments },
   ];
+}
+
+export const LAYER_PICKER_TABS = [
+  { id: "warm_pads", label: "Warm Pads" },
+  { id: "shimmer_air", label: "Shimmer & Air" },
+  { id: "strings_choir", label: "Strings & Choir" },
+  { id: "keys_organ", label: "Keys & Organ" },
+  { id: "bells_synth", label: "Bells & Synth" },
+  { id: "brass_winds", label: "Brass & Winds" },
+  { id: "bass_other", label: "Bass & Other" },
+  { id: "all", label: "All" },
+];
+
+function classifyLayerPickerTab(bank) {
+  const id = String(bank?.id || "").toLowerCase();
+  const cat = String(bank?.category || "").toLowerCase();
+  const name = String(bank?.name || "").toLowerCase();
+
+  if (
+    cat.includes("shimmer") ||
+    id.includes("shimmer") ||
+    id.includes("moonstone") ||
+    id.includes("ariana") ||
+    id.includes("fantasia") ||
+    id.includes("metal_pad")
+  ) {
+    return "shimmer_air";
+  }
+
+  if (
+    cat.includes("pad") ||
+    cat.includes("bloom") ||
+    id.includes("pad") ||
+    id.includes("swell") ||
+    id.includes("universe") ||
+    id.includes("solar_flare") ||
+    id.includes("ancient_sun")
+  ) {
+    return "warm_pads";
+  }
+
+  if (
+    cat.includes("string") ||
+    cat.includes("choir") ||
+    cat.includes("human voices") ||
+    cat.includes("orchestral") ||
+    name.includes("string") ||
+    name.includes("choir") ||
+    name.includes("violin") ||
+    name.includes("cello")
+  ) {
+    return "strings_choir";
+  }
+
+  if (
+    cat.includes("piano") ||
+    cat.includes("keyboard") ||
+    cat.includes("organ") ||
+    id.startsWith("wurlitzer_") && id !== "wurlitzer_chrysoglott"
+  ) {
+    return "keys_organ";
+  }
+
+  if (
+    cat.includes("brass") ||
+    cat.includes("woodwind") ||
+    cat.includes("sax") ||
+    cat.includes("flute") ||
+    name.includes("brass") ||
+    name.includes("trumpet") ||
+    name.includes("trombone") ||
+    name.includes("sax") ||
+    name.includes("flute") ||
+    name.includes("clarinet")
+  ) {
+    return "brass_winds";
+  }
+
+  if (
+    cat.includes("bell") ||
+    cat.includes("mallet") ||
+    cat.includes("synth") ||
+    cat.includes("edm") ||
+    cat.includes("va ") ||
+    id === "wurlitzer_chrysoglott"
+  ) {
+    return "bells_synth";
+  }
+
+  return "bass_other";
+}
+
+/**
+ * Deduplicated flat catalog of layer / pad sounds grouped into clean touch-picker tabs.
+ * @returns {Array<{ id: string, name: string, tabId: string, tabLabel: string, category: string, isPad: boolean }>}
+ */
+export function getLayerPickerCatalog() {
+  const tabLabelById = new Map(LAYER_PICKER_TABS.map((t) => [t.id, t.label]));
+  const items = [];
+  const seen = new Set();
+
+  const curatedGroups = [
+    {
+      tabId: "warm_pads",
+      items: [
+        { id: "roland_sc55_warm_pad", name: "Roland SC-55 Warm Pad" },
+        { id: "m1_universe", name: "Korg M1 Universe (Celestial Pad)" },
+        { id: "x5d_solar_flare", name: "X5D Solar Flare (Warm Swell)" },
+        { id: "x5d_ancient_sun", name: "X5D Ancient Sun (Ambient Pad)" },
+        { id: "va:A051", name: "Deep Ambient Sine (VA Synth)" },
+        { id: "va:A016", name: "Pop Synth Pad (VA Synth)" },
+        { id: "sy_chorus_swell", name: "Juno Chorus Pad Swell" },
+        { id: "bloom_paris_pad", name: "Bloom PAD - Paris" },
+      ],
+    },
+    {
+      tabId: "shimmer_air",
+      items: [
+        { id: "x5d_moonstone", name: "X5D Moonstone (Celestial Shimmer)" },
+        { id: "x5d_ariana", name: "X5D Ariana (Vocal Air Pad)" },
+        { id: "roland_d50_fantasia", name: "Roland D-50 Fantasia" },
+        { id: "roland_metal_pad", name: "Roland Shimmer Metal Pad" },
+        { id: "va:A018", name: "Icy Piano Pad (VA Synth)" },
+      ],
+    },
+    {
+      tabId: "strings_choir",
+      items: [
+        { id: "string_ensemble_1", name: "Triton Stereo Strings Swell" },
+        { id: "choir_aahs", name: "Cathedral Choir Aahs" },
+        { id: "angelic_choir", name: "Angelic Worship Choir" },
+        { id: "x5d_full_strings", name: "X5D Full Symphonic Strings" },
+        { id: "m1_symphonic", name: "Korg M1 Symphonic Strings" },
+        { id: "m1_ooh_ahh", name: "Korg M1 03 Ooh-Ahh" },
+        { id: "violin", name: "Solo Violin" },
+        { id: "cello", name: "Warm Cello" },
+      ],
+    },
+  ];
+
+  for (const grp of curatedGroups) {
+    const tabLabel = tabLabelById.get(grp.tabId) || "Warm Pads";
+    for (const entry of grp.items) {
+      if (seen.has(entry.id)) continue;
+      seen.add(entry.id);
+      items.push({
+        id: entry.id,
+        name: entry.name,
+        tabId: grp.tabId,
+        tabLabel,
+        category: HD_SOUNDBANKS[entry.id]?.category || tabLabel,
+        isPad: grp.tabId === "warm_pads" || grp.tabId === "shimmer_air" || isPadSound(entry.id),
+      });
+    }
+  }
+
+  for (const bank of getLayerSoundbanks()) {
+    if (!bank?.id || seen.has(bank.id)) continue;
+    seen.add(bank.id);
+    const tabId = classifyLayerPickerTab(bank);
+    const tabLabel = tabLabelById.get(tabId) || "Bass & Other";
+    items.push({
+      id: bank.id,
+      name: bank.name || bank.id,
+      tabId,
+      tabLabel,
+      category: bank.category || tabLabel,
+      isPad: tabId === "warm_pads" || tabId === "shimmer_air" || isPadSound(bank.id),
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Resolves a human-readable label for a layer / pad sound ID.
+ * @param {string | null | undefined} bankId
+ * @returns {string}
+ */
+export function getLayerSoundbankName(bankId) {
+  if (!bankId) return "Triton Stereo Strings Swell";
+  for (const grp of getLayerSoundbankGroups()) {
+    const match = grp.items.find((i) => i.id === bankId);
+    if (match) return match.name;
+  }
+  return HD_SOUNDBANKS[bankId]?.name || String(bankId);
 }

@@ -6,6 +6,13 @@
  */
 
 import { TRITON_BANKS, Y_EOS_PRESET_LEVELS } from "../triton/triton-soundbanks.js";
+import {
+  CANONICAL_SOLO_BANK_IDS,
+  INSTRUMENT_CATEGORIES,
+  classifyPatchInstrument,
+  isValidInstrumentCategory,
+  normalizeInstrumentCategoryKey,
+} from "../triton/instrument-categories.js";
 import { resolveTritonProgram } from "../triton/combi-timbres.js";
 import { synthEngine } from "../audio/synth-engine.js";
 import { audioCore } from "../audio/audio-core.js";
@@ -50,6 +57,21 @@ export class TritonWorkstationUI {
 
     this.activeBankId = savedBank;
     this.activeSubTab = "BROWSER"; // 'BROWSER', 'EASY', 'IFX/MFX', 'ARP'
+
+    let savedBrowseMode = "BANKS";
+    let savedInstrumentCat = "grand_piano";
+    try {
+      const storedMode = localStorage.getItem("soundgig_triton_browse_mode");
+      if (storedMode === "BANKS" || storedMode === "INSTRUMENTS") {
+        savedBrowseMode = storedMode;
+      }
+      const storedInstCat = localStorage.getItem("soundgig_triton_active_instrument_cat");
+      if (isValidInstrumentCategory(storedInstCat)) {
+        savedInstrumentCat = storedInstCat;
+      }
+    } catch (_e) {}
+    this.browseMode = savedBrowseMode;
+    this.activeInstrumentCat = savedInstrumentCat;
 
     // Find initial program strictly respecting savedBank
     let initialProg = null;
@@ -154,8 +176,15 @@ export class TritonWorkstationUI {
     if (lcdCat && catStr) lcdCat.innerText = catStr.startsWith("CATEGORY:") ? catStr : `CATEGORY: ${catStr.toUpperCase()}`;
 
     if (this.container) {
-      this.container.querySelectorAll(".triton-bank-card").forEach(b => {
-        b.classList.toggle("active", b.getAttribute("data-bank") === this.activeBankId);
+      this.container.querySelectorAll(".triton-bank-card[data-bank]").forEach(b => {
+        const active = b.getAttribute("data-bank") === this.activeBankId;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      this.container.querySelectorAll(".triton-inst-card[data-inst-cat]").forEach(b => {
+        const active = b.getAttribute("data-inst-cat") === this.activeInstrumentCat;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
       });
       this.container.querySelectorAll(".triton-prog-cell").forEach(c => {
         const match = c.getAttribute("data-prog-id") === progId;
@@ -220,31 +249,59 @@ export class TritonWorkstationUI {
     return this.activeProg && this.activeProg.id === p.id;
   }
 
-  // Normalized grid list for the active bank (combi presets get display numbers)
+  _getAllCanonicalProgramsWithSource() {
+    const items = [];
+    const seenIds = new Set();
+    for (const bankId of CANONICAL_SOLO_BANK_IDS) {
+      const bank = TRITON_BANKS[bankId];
+      if (!bank?.programs) continue;
+      const bankLabel = bankId.replace("_", " ");
+      for (const p of bank.programs) {
+        if (!p?.id || seenIds.has(p.id)) continue;
+        seenIds.add(p.id);
+        items.push({
+          ...p,
+          _sourceBankId: bankId,
+          _sourceBankLabel: bankLabel,
+          _instrumentCat: classifyPatchInstrument({
+            ...p,
+            bankId,
+          }),
+        });
+      }
+    }
+    Object.values(COMBI_PRESETS).forEach((c, i) => {
+      if (!c?.id || seenIds.has(c.id)) return;
+      seenIds.add(c.id);
+      items.push({
+        ...c,
+        num: String(i + 1).padStart(3, "0"),
+        _sourceBankId: "COMBI",
+        _sourceBankLabel: "COMBI",
+        _instrumentCat: "layered",
+      });
+    });
+    return items;
+  }
+
+  // Normalized grid list for the active bank or instrument category (unfiltered by search modal)
   getGridPrograms() {
+    if (this.browseMode === "INSTRUMENTS") {
+      const targetCat = isValidInstrumentCategory(this.activeInstrumentCat)
+        ? this.activeInstrumentCat
+        : "grand_piano";
+      return this._getAllCanonicalProgramsWithSource().filter(
+        p => p._instrumentCat === targetCat
+      );
+    }
     if (this.isCombiBank()) {
-      const list = Object.values(COMBI_PRESETS).map((c, i) => ({
+      return Object.values(COMBI_PRESETS).map((c, i) => ({
         ...c,
         num: String(i + 1).padStart(3, "0"),
       }));
-      if (!this.searchQuery) return list;
-      const q = this.searchQuery.toLowerCase();
-      return list.filter(
-        p =>
-          p.name.toLowerCase().includes(q) ||
-          (p.category || "").toLowerCase().includes(q)
-      );
     }
     const currentBank = TRITON_BANKS[this.activeBankId] || TRITON_BANKS.USER_A;
-    let programs = currentBank.programs || [];
-    if (this.searchQuery) {
-      programs = programs.filter(
-        p =>
-          p.name.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
-          p.category.toLowerCase().includes(this.searchQuery.toLowerCase())
-      );
-    }
-    return programs;
+    return currentBank.programs || [];
   }
 
   render() {
@@ -323,6 +380,10 @@ export class TritonWorkstationUI {
             <button class="triton-subtab ${this.activeSubTab === "ARP" ? "active" : ""}" data-tab="ARP">ARP</button>
           </div>
           <div class="nav-cluster-right">
+            <div class="triton-browse-mode-toggle" role="group" aria-label="Patch browse grouping">
+              <button type="button" class="triton-mode-btn ${this.browseMode === "BANKS" ? "active" : ""}" data-browse-mode="BANKS" aria-pressed="${this.browseMode === "BANKS" ? "true" : "false"}">BANKS</button>
+              <button type="button" class="triton-mode-btn ${this.browseMode === "INSTRUMENTS" ? "active" : ""}" data-browse-mode="INSTRUMENTS" aria-pressed="${this.browseMode === "INSTRUMENTS" ? "true" : "false"}">INSTRUMENTS</button>
+            </div>
             <button type="button" class="triton-search-trigger" id="triton-search-trigger" aria-label="Search all patches across banks" title="Search all patches across banks">
               <span class="search-ico" aria-hidden="true">${sgIcon("search", 13)}</span>
               <span class="triton-search-trigger-label">Search patches…</span>
@@ -338,6 +399,7 @@ export class TritonWorkstationUI {
     `;
 
     this.bindSubTabs();
+    this.bindBrowseModeToggle();
     this.bindBankButtons();
     this.bindProgramGrid();
     this.bindFastScroll();
@@ -359,7 +421,60 @@ export class TritonWorkstationUI {
       return this.renderArpView();
     }
 
-    // Distinct modern vector SVG icons for each soundbank
+    return `
+      <!-- Bank / Instrument Selectors Row -->
+      ${this.renderBanksOrInstrumentsRow()}
+
+      <!-- TouchView 4-Column Program Grid (Matches Image 2) -->
+      <div class="touchview-program-grid">
+        ${programs
+          .map(p => {
+            const cellBankId = p._sourceBankId || this.activeBankId;
+            const isCombiCell = cellBankId === "COMBI";
+            const cellBadge = isCombiCell
+              ? `${sgIcon(this._getCombiIconName(p), 10)} COMBI`
+              : escapeHtml(p._sourceBankLabel || cellBankId.replace("_", " "));
+            return `
+          <button type="button" class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}" tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(p.name)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
+            <span class="prog-bank-code">${cellBadge}</span>
+            <span class="prog-num">${escapeHtml(p.num)}</span>
+            <span class="prog-name-label">${escapeHtml(p.name)}</span>
+            <span class="prog-star">${sgIcon("spark", 10)}</span>
+          </button>
+        `;
+          })
+          .join("")}
+      </div>
+    `;
+  }
+
+  renderBanksOrInstrumentsRow() {
+    if (this.browseMode === "INSTRUMENTS") {
+      const counts = new Map();
+      for (const item of this._getAllCanonicalProgramsWithSource()) {
+        counts.set(item._instrumentCat, (counts.get(item._instrumentCat) || 0) + 1);
+      }
+      return `
+        <div class="triton-banks-row triton-instruments-row" role="tablist" aria-label="Instrument Categories">
+          ${INSTRUMENT_CATEGORIES.map(cat => {
+            const count = counts.get(cat.id) || 0;
+            const active = this.activeInstrumentCat === cat.id;
+            return `
+              <button type="button" class="triton-bank-card triton-inst-card ${active ? "active" : ""}" data-inst-cat="${escapeAttr(cat.id)}" aria-pressed="${active ? "true" : "false"}" title="${escapeAttr(`${cat.label}: ${cat.shortDesc} (${count} patches)`)}">
+                <div class="bank-thumb-preview">
+                  ${sgIcon(cat.icon, 16, "bank-svg-icon")}
+                </div>
+                <div class="bank-meta">
+                  <span class="bank-card-title">${escapeHtml(cat.label)}</span>
+                  <span class="bank-card-desc">${count} patches</span>
+                </div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
     const BANK_ICONS = {
       USER_A: `<svg viewBox="0 0 24 24" class="bank-svg-icon icon-triton" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8v8M10 8v8M14 8v8M18 8v8"/><path d="M6 12h4M14 12h4"/></svg>`,
       KORG_M1: `<svg viewBox="0 0 24 24" class="bank-svg-icon icon-m1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><path d="M7 15v-2M12 15v-3M17 15v-1"/></svg>`,
@@ -370,9 +485,8 @@ export class TritonWorkstationUI {
       CINEMATIC_FX: `<svg viewBox="0 0 24 24" class="bank-svg-icon icon-cinema" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M4 11V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="m4 11 16-4"/><path d="m9 5 2 6"/><path d="m14 5 2 6"/></svg>`,
     };
 
-    // Default: BROWSER Mode
     const bankCardHtml = b => `
-          <button class="triton-bank-card ${this.activeBankId === b.id ? "active" : ""}" data-bank="${escapeAttr(b.id)}">
+          <button type="button" class="triton-bank-card ${this.activeBankId === b.id ? "active" : ""}" data-bank="${escapeAttr(b.id)}" aria-pressed="${this.activeBankId === b.id ? "true" : "false"}">
             <div class="bank-thumb-preview">
               ${BANK_ICONS[b.id] || `<div class="mini-triton-icon"></div>`}
             </div>
@@ -384,7 +498,7 @@ export class TritonWorkstationUI {
         `;
 
     const combiCardHtml = () => `
-          <button class="triton-bank-card ${this.activeBankId === "COMBI" ? "active" : ""}" data-bank="COMBI">
+          <button type="button" class="triton-bank-card ${this.activeBankId === "COMBI" ? "active" : ""}" data-bank="COMBI" aria-pressed="${this.activeBankId === "COMBI" ? "true" : "false"}">
             <div class="bank-thumb-preview">
               ${BANK_ICONS.COMBI}
             </div>
@@ -395,11 +509,9 @@ export class TritonWorkstationUI {
           </button>
         `;
 
-    // Bank card display order (7 consolidated workstation banks: fits on single screen)
     const bankRowOrder = ["USER_A", "KORG_M1", "Y_EOS", "EDM_CLUB", "COMBI", "PERCUSSION", "CINEMATIC_FX"];
 
     return `
-      <!-- Bank Selectors Row -->
       <div class="triton-banks-row">
         ${bankRowOrder
           .map(bankId => {
@@ -407,22 +519,6 @@ export class TritonWorkstationUI {
             const b = TRITON_BANKS[bankId];
             return b ? bankCardHtml(b) : "";
           })
-          .join("")}
-      </div>
-
-      <!-- TouchView 4-Column Program Grid (Matches Image 2) -->
-      <div class="touchview-program-grid">
-        ${programs
-          .map(
-            p => `
-          <button type="button" class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}" tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(p.name)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
-            <span class="prog-bank-code">${this.isCombiBank() ? `${sgIcon(this._getCombiIconName(p), 10)} COMBI` : escapeHtml(this.activeBankId.replace("_", " "))}</span>
-            <span class="prog-num">${escapeHtml(p.num)}</span>
-            <span class="prog-name-label">${escapeHtml(p.name)}</span>
-            <span class="prog-star">${sgIcon("spark", 10)}</span>
-          </button>
-        `
-          )
           .join("")}
       </div>
     `;
@@ -723,6 +819,51 @@ export class TritonWorkstationUI {
     });
   }
 
+  bindBrowseModeToggle() {
+    this.container?.querySelectorAll(".triton-mode-btn").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const nextMode = btn.getAttribute("data-browse-mode");
+        if (nextMode !== "BANKS" && nextMode !== "INSTRUMENTS") return;
+        const modeChanged = this.browseMode !== nextMode;
+        this.browseMode = nextMode;
+        try {
+          localStorage.setItem("soundgig_triton_browse_mode", this.browseMode);
+        } catch (_e) {}
+
+        this.container.querySelectorAll(".triton-mode-btn").forEach(b => {
+          const active = b.getAttribute("data-browse-mode") === this.browseMode;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+
+        if (this.activeSubTab !== "BROWSER") {
+          this.activeSubTab = "BROWSER";
+          this.container.querySelectorAll(".triton-subtab").forEach(b => {
+            b.classList.toggle("active", b.getAttribute("data-tab") === "BROWSER");
+          });
+          const screen = this.container.querySelector(".touchview-screen");
+          if (screen) {
+            screen.innerHTML = this.renderTouchViewContent(this.getGridPrograms());
+            this.bindBankButtons();
+            this.bindProgramGrid();
+            this.bindFastScroll();
+          }
+          return;
+        }
+
+        if (!modeChanged) return;
+        const existingRow = this.container.querySelector(".triton-banks-row");
+        if (existingRow) {
+          existingRow.outerHTML = this.renderBanksOrInstrumentsRow();
+          this.bindBankButtons();
+        }
+        this._syncProgramGrid(this.getGridPrograms());
+      });
+    });
+  }
+
   bindBankButtons() {
     this.container.querySelectorAll(".triton-bank-card").forEach(btn => {
       let lastTap = 0;
@@ -734,8 +875,27 @@ export class TritonWorkstationUI {
         const now = performance.now();
         if (now - lastTap < 100) return;
         lastTap = now;
+        const instCat = btn.getAttribute("data-inst-cat");
+        if (instCat) {
+          if (this.activeInstrumentCat !== instCat && isValidInstrumentCategory(instCat)) {
+            this.activeInstrumentCat = instCat;
+            try {
+              localStorage.setItem(
+                "soundgig_triton_active_instrument_cat",
+                this.activeInstrumentCat
+              );
+            } catch (_e) {}
+            this.container.querySelectorAll(".triton-inst-card[data-inst-cat]").forEach(b => {
+              const active = b.getAttribute("data-inst-cat") === this.activeInstrumentCat;
+              b.classList.toggle("active", active);
+              b.setAttribute("aria-pressed", active ? "true" : "false");
+            });
+            this._syncProgramGrid(this.getGridPrograms());
+          }
+          return;
+        }
         const newBank = btn.getAttribute("data-bank");
-        if (this.activeBankId !== newBank) {
+        if (newBank && this.activeBankId !== newBank) {
           this.activeBankId = newBank;
           // Decouple bank browsing from preset recall:
           // Selecting a bank tab only displays that bank's programs in the TouchView grid.
@@ -743,10 +903,12 @@ export class TritonWorkstationUI {
           // The currently playing sound continues playing undisturbed until the user explicitly taps a program in the grid!
           try {
             localStorage.setItem("soundgig_triton_active_bank", this.activeBankId);
-          } catch (e) {}
+          } catch (_e) {}
           // Don't full render - just update bank cards and program grid
-          this.container.querySelectorAll(".triton-bank-card").forEach(b => {
-            b.classList.toggle("active", b.getAttribute("data-bank") === this.activeBankId);
+          this.container.querySelectorAll(".triton-bank-card[data-bank]").forEach(b => {
+            const active = b.getAttribute("data-bank") === this.activeBankId;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-pressed", active ? "true" : "false");
           });
           // Re-render only the program grid via keyed DOM reconciliation (no innerHTML wipe)
           this._syncProgramGrid(this.getGridPrograms());
@@ -765,7 +927,7 @@ export class TritonWorkstationUI {
     });
   }
 
-  _createProgramCell(p, bankCode) {
+  _createProgramCell(p, fallbackBankId) {
     const cell = document.createElement("button");
     cell.type = "button";
     cell.className = `triton-prog-cell${this.isGridCellActive(p) ? " active" : ""}`;
@@ -774,9 +936,14 @@ export class TritonWorkstationUI {
     cell.setAttribute("aria-label", `Program ${p.num}: ${p.name}`);
     cell.setAttribute("aria-pressed", this.isGridCellActive(p) ? "true" : "false");
 
+    const cellBankId = p._sourceBankId || fallbackBankId || "USER_A";
+    const isCombiCell = cellBankId === "COMBI";
+    const bankCode = p._sourceBankLabel || cellBankId.replace("_", " ");
+    const codeKey = isCombiCell ? `__COMBI__:${this._getCombiIconName(p)}` : bankCode;
+
     const codeEl = document.createElement("span");
     codeEl.className = "prog-bank-code";
-    if (this.isCombiBank()) {
+    if (isCombiCell) {
       codeEl.innerHTML = `${sgIcon(this._getCombiIconName(p), 10)} COMBI`;
     } else {
       codeEl.textContent = bankCode;
@@ -795,7 +962,7 @@ export class TritonWorkstationUI {
     starEl.innerHTML = sgIcon("spark", 10);
 
     cell.append(codeEl, numEl, nameEl, starEl);
-    cell._parts = { codeEl, numEl, nameEl };
+    cell._parts = { codeEl, numEl, nameEl, codeKey };
     return cell;
   }
 
@@ -861,20 +1028,29 @@ export class TritonWorkstationUI {
       }
     }
 
-    const bankCode = this.activeBankId.replace("_", " ");
+    const fallbackBankId = this.activeBankId || "USER_A";
     const desired = [];
     for (const p of programs) {
       let cell = this._gridCellCache.get(p.id);
+      const cellBankId = p._sourceBankId || fallbackBankId;
+      const isCombiCell = cellBankId === "COMBI";
+      const bankCode = p._sourceBankLabel || cellBankId.replace("_", " ");
+      const codeKey = isCombiCell ? `__COMBI__:${this._getCombiIconName(p)}` : bankCode;
       if (!cell) {
-        cell = this._createProgramCell(p, bankCode);
+        cell = this._createProgramCell(p, fallbackBankId);
         this._gridCellCache.set(p.id, cell);
       } else {
         const isActive = this.isGridCellActive(p);
         cell.classList.toggle("active", isActive);
         cell.setAttribute("aria-label", `Program ${p.num}: ${p.name}`);
         cell.setAttribute("aria-pressed", isActive ? "true" : "false");
-        if (cell._parts?.codeEl && cell._parts.codeEl.textContent !== bankCode) {
-          cell._parts.codeEl.textContent = bankCode;
+        if (cell._parts?.codeEl && cell._parts.codeKey !== codeKey) {
+          cell._parts.codeKey = codeKey;
+          if (isCombiCell) {
+            cell._parts.codeEl.innerHTML = `${sgIcon(this._getCombiIconName(p), 10)} COMBI`;
+          } else {
+            cell._parts.codeEl.textContent = bankCode;
+          }
         }
         const numText = String(p.num ?? "");
         if (cell._parts?.numEl && cell._parts.numEl.textContent !== numText) {
@@ -922,10 +1098,14 @@ export class TritonWorkstationUI {
       const progId = cell.getAttribute("data-prog-id");
       if (!progId) return;
 
-      // COMBI bank: trigger 4-timbre stack + update LCD
-      if (this.isCombiBank()) {
+      // COMBI bank or Combi cell inside INSTRUMENTS mode: trigger 4-timbre stack + update LCD
+      if (
+        Boolean(COMBI_PRESETS[progId]) &&
+        (this.isCombiBank() || this.browseMode === "INSTRUMENTS")
+      ) {
         const cp = COMBI_PRESETS[progId];
         if (cp) {
+          this.activeBankId = "COMBI";
           this.activeProg = cp;
           this._persistSelection();
           this._suppressAutoBankSwitch = true;
@@ -940,16 +1120,36 @@ export class TritonWorkstationUI {
         return;
       }
 
-      const currentBank = TRITON_BANKS[this.activeBankId] || TRITON_BANKS.USER_A;
-      let prog = (currentBank.programs || []).find(p => p.id === progId);
+      let sourceBankId = this.activeBankId;
+      let prog = null;
+      if (this.browseMode !== "INSTRUMENTS") {
+        const currentBank = TRITON_BANKS[this.activeBankId] || TRITON_BANKS.USER_A;
+        prog = (currentBank.programs || []).find(p => p.id === progId) || null;
+      }
       if (!prog) {
-        for (const bank of Object.values(TRITON_BANKS)) {
-          prog = (bank.programs || []).find(p => p.id === progId);
-          if (prog) break;
+        for (const bid of CANONICAL_SOLO_BANK_IDS) {
+          const bank = TRITON_BANKS[bid];
+          const found = (bank?.programs || []).find(p => p.id === progId);
+          if (found) {
+            sourceBankId = bid;
+            prog = found;
+            break;
+          }
+        }
+      }
+      if (!prog) {
+        for (const [bid, bank] of Object.entries(TRITON_BANKS)) {
+          const found = (bank?.programs || []).find(p => p.id === progId);
+          if (found) {
+            sourceBankId = bid;
+            prog = found;
+            break;
+          }
         }
       }
 
       if (prog) {
+        this.activeBankId = sourceBankId;
         this.activeProg = prog;
         this._persistSelection();
         this._suppressAutoBankSwitch = true;
@@ -958,7 +1158,7 @@ export class TritonWorkstationUI {
           this.updateLcdAndGridHighlight(
             prog.id,
             prog.name,
-            `BANK: ${this.activeBankId.replace("_", " ")} ${prog.num || ""}`,
+            `BANK: ${sourceBankId.replace("_", " ")} ${prog.num || ""}`,
             `CATEGORY: ${(prog.category || "").toUpperCase()}`
           );
           announceStatus(`Sound selected: ${prog.name}`);
@@ -1063,39 +1263,37 @@ export class TritonWorkstationUI {
       const cp = COMBI_PRESETS[progId];
       this.activeBankId = "COMBI";
       this.activeProg = cp;
+      if (this.browseMode === "INSTRUMENTS") {
+        this.activeInstrumentCat = "layered";
+        try {
+          localStorage.setItem("soundgig_triton_active_instrument_cat", "layered");
+        } catch (_e) {}
+      }
       this._persistSelection();
-      // Don't full render - just update LCD and grid highlight
       this.updateLcdAndGridHighlight(progId, cp.name, "BANK: COMBI", `CATEGORY: ${(cp.category || "COMBI").toUpperCase()}`);
-      // Update bank card active state
-      this.container.querySelectorAll(".triton-bank-card").forEach(b => {
-        b.classList.toggle("active", b.getAttribute("data-bank") === "COMBI");
-      });
-      // Update grid cell active state
-      this.container.querySelectorAll(".triton-prog-cell").forEach(cell => {
-        cell.classList.toggle("active", cell.getAttribute("data-prog-id") === progId);
-      });
       multiLayerEngine.setCombiPreset(progId);
       return;
     }
 
-    // Check TRITON_BANKS (prioritize the 7 main bank IDs)
-    const mainBankIds = ["USER_A", "KORG_M1", "Y_EOS", "EDM_CLUB", "COMBI", "PERCUSSION", "CINEMATIC_FX"];
-    for (const bankId of mainBankIds) {
+    // Check TRITON_BANKS (prioritize canonical bank IDs)
+    for (const bankId of CANONICAL_SOLO_BANK_IDS) {
       const bank = TRITON_BANKS[bankId];
       if (!bank) continue;
       const prog = (bank.programs || []).find(p => p.id === progId);
       if (prog) {
         this.activeBankId = bankId;
         this.activeProg = prog;
+        if (this.browseMode === "INSTRUMENTS") {
+          this.activeInstrumentCat = classifyPatchInstrument({ ...prog, bankId });
+          try {
+            localStorage.setItem(
+              "soundgig_triton_active_instrument_cat",
+              this.activeInstrumentCat
+            );
+          } catch (_e) {}
+        }
         this._persistSelection();
-        // Don't full render - just update LCD, grid highlight, and bank card active state
         this.updateLcdAndGridHighlight(prog.id, prog.name, `BANK: ${this.activeBankId.replace("_", " ")} ${prog.num || ""}`, `CATEGORY: ${(prog.category || "").toUpperCase()}`);
-        this.container.querySelectorAll(".triton-bank-card").forEach(b => {
-          b.classList.toggle("active", b.getAttribute("data-bank") === bankId);
-        });
-        this.container.querySelectorAll(".triton-prog-cell").forEach(cell => {
-          cell.classList.toggle("active", cell.getAttribute("data-prog-id") === progId);
-        });
         this.applyTritonProgram(prog, true);
         return;
       }
@@ -1844,15 +2042,7 @@ export class TritonWorkstationUI {
   }
 
   getAllSearchablePatches() {
-    const bankOrder = [
-      "USER_A",
-      "KORG_M1",
-      "Y_EOS",
-      "EDM_CLUB",
-      "COMBI",
-      "PERCUSSION",
-      "CINEMATIC_FX",
-    ];
+    const bankOrder = [...CANONICAL_SOLO_BANK_IDS, "COMBI"];
     const items = [];
     for (const bankId of bankOrder) {
       if (bankId === "COMBI") {
@@ -1864,6 +2054,7 @@ export class TritonWorkstationUI {
             bankId: "COMBI",
             bankLabel: "COMBI",
             num: String(i + 1).padStart(3, "0"),
+            instrumentCategory: "layered",
           });
         });
         continue;
@@ -1872,6 +2063,7 @@ export class TritonWorkstationUI {
       if (!bank?.programs) continue;
       const bankLabel = bankId.replace("_", " ");
       for (const p of bank.programs) {
+        const inst = p.resolved_inst || p.resolvedInst || p.instId || p.inst || "";
         items.push({
           id: p.id,
           name: p.name,
@@ -1879,6 +2071,12 @@ export class TritonWorkstationUI {
           bankId,
           bankLabel,
           num: p.num || "",
+          inst,
+          instrumentCategory: classifyPatchInstrument({
+            ...p,
+            bankId,
+            inst,
+          }),
         });
       }
     }
@@ -1887,35 +2085,13 @@ export class TritonWorkstationUI {
 
   filterSearchPatches(patches, query = "", categoryKey = "all") {
     const q = String(query || "").trim().toLowerCase();
-    const cat = String(categoryKey || "all").toLowerCase();
-    const catMatchers = {
-      all: () => true,
-      piano: (p) =>
-        /\bpiano\b|\bgrand\b|\bupright\b/i.test(`${p.name} ${p.category}`) &&
-        !/\be\.?\s*piano\b|\brhodes\b|\bwurli\b|\bep\b/i.test(
-          `${p.name} ${p.category}`,
-        ),
-      ep: (p) =>
-        /\be\.?\s*piano\b|\brhodes\b|\bwurli\b|\bep\b|\bdx\b|\btine\b|\broads\b/i.test(
-          `${p.name} ${p.category}`,
-        ),
-      pad: (p) => /\bpad\b|\bambient\b|\batmos\b|\bwarm\b/i.test(`${p.name} ${p.category}`),
-      strings: (p) =>
-        /\bstring|\bchoir\b|\borch|\bcello\b|\bviolin\b|\bvoice\b|\bvox\b/i.test(
-          `${p.name} ${p.category}`,
-        ),
-      organ: (p) => /\borgan\b|\bb3\b|\bhammond\b|\bdrawbar\b/i.test(`${p.name} ${p.category}`),
-      brass: (p) => /\bbrass\b|\bhorn\b|\btrumpet\b|\bsax\b/i.test(`${p.name} ${p.category}`),
-      lead: (p) => /\blead\b|\bsynth\b|\bpluck\b|\barp\b|\btrance\b/i.test(`${p.name} ${p.category}`),
-      bass: (p) => /\bbass\b|\bsub\b|\b808\b/i.test(`${p.name} ${p.category}`),
-      drums: (p) =>
-        p.bankId === "PERCUSSION" ||
-        /\bdrum|\bkit\b|\bperc|\bbeat\b/i.test(`${p.name} ${p.category}`),
-      combi: (p) => p.bankId === "COMBI",
-    };
-    const matchCat = catMatchers[cat] || catMatchers.all;
+    const cat = normalizeInstrumentCategoryKey(categoryKey);
+    const useCategory = cat !== "all" && isValidInstrumentCategory(cat);
     return patches.filter((p) => {
-      if (!matchCat(p)) return false;
+      if (useCategory) {
+        const patchCat = p.instrumentCategory || classifyPatchInstrument(p);
+        if (patchCat !== cat) return false;
+      }
       if (!q) return true;
       return (
         (p.name || "").toLowerCase().includes(q) ||
@@ -1940,19 +2116,14 @@ export class TritonWorkstationUI {
 
     const categories = [
       { id: "all", label: "All" },
-      { id: "piano", label: "Piano" },
-      { id: "ep", label: "EP" },
-      { id: "pad", label: "Pad" },
-      { id: "strings", label: "Strings" },
-      { id: "organ", label: "Organ" },
-      { id: "brass", label: "Brass" },
-      { id: "lead", label: "Lead" },
-      { id: "bass", label: "Bass" },
-      { id: "drums", label: "Drums" },
-      { id: "combi", label: "Combi" },
+      ...INSTRUMENT_CATEGORIES.map((c) => ({ id: c.id, label: c.label })),
     ];
 
-    this._searchSheetCategory = this._searchSheetCategory || "all";
+    // Always open fresh with clean search text & All category, decoupled from the main patch grid
+    let sheetQuery = "";
+    let sheetCategory = "all";
+    this.searchQuery = "";
+    this._searchSheetCategory = "all";
     const allPatches = this.getAllSearchablePatches();
 
     overlay.innerHTML = `
@@ -1960,8 +2131,8 @@ export class TritonWorkstationUI {
         <div class="triton-search-sheet-header">
           <div class="triton-search-sheet-input-wrap">
             <span class="search-ico" aria-hidden="true">${sgIcon("search", 14)}</span>
-            <input type="search" id="triton-sheet-input" class="triton-sheet-input" placeholder="Search all banks & combis…" value="${escapeAttr(this.searchQuery || "")}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
-            <button type="button" class="triton-search-clear ${this.searchQuery ? "visible" : ""}" id="triton-sheet-clear" aria-label="Clear search" title="Clear search">${sgIcon("close", 12)}</button>
+            <input type="text" inputmode="search" id="triton-sheet-input" class="triton-sheet-input" placeholder="Search all banks & combis…" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+            <button type="button" class="triton-search-clear" id="triton-sheet-clear" aria-label="Clear search" title="Clear search">${sgIcon("close", 12)}</button>
           </div>
           <span class="triton-sheet-count" id="triton-sheet-count"></span>
           <button type="button" class="triton-sheet-close" id="triton-sheet-close" aria-label="Close patch search" title="Close (Esc)">${sgIcon("close", 14)}</button>
@@ -1970,7 +2141,7 @@ export class TritonWorkstationUI {
           ${categories
             .map(
               (c) => `
-            <button type="button" class="triton-sheet-cat ${this._searchSheetCategory === c.id ? "active" : ""}" data-cat="${c.id}" aria-pressed="${this._searchSheetCategory === c.id ? "true" : "false"}">${c.label}</button>
+            <button type="button" class="triton-sheet-cat ${sheetCategory === c.id ? "active" : ""}" data-cat="${c.id}" aria-pressed="${sheetCategory === c.id ? "true" : "false"}">${escapeHtml(c.label)}</button>
           `,
             )
             .join("")}
@@ -1996,6 +2167,12 @@ export class TritonWorkstationUI {
     syncViewportHeight();
 
     const closeSheet = () => {
+      sheetQuery = "";
+      sheetCategory = "all";
+      this.searchQuery = "";
+      this._searchSheetCategory = "all";
+      if (input) input.value = "";
+      clearBtn?.classList.remove("visible");
       input?.blur();
       overlay.classList.remove("open");
       if (this._searchSheetCleanup) {
@@ -2014,8 +2191,8 @@ export class TritonWorkstationUI {
     const renderResults = () => {
       const filtered = this.filterSearchPatches(
         allPatches,
-        this.searchQuery,
-        this._searchSheetCategory,
+        sheetQuery,
+        sheetCategory,
       );
       if (countEl) {
         countEl.textContent = `${filtered.length}`;
@@ -2042,8 +2219,8 @@ export class TritonWorkstationUI {
     renderResults();
 
     input?.addEventListener("input", (e) => {
-      this.searchQuery = e.target.value;
-      clearBtn?.classList.toggle("visible", !!this.searchQuery.trim());
+      sheetQuery = e.target.value;
+      clearBtn?.classList.toggle("visible", !!sheetQuery.trim());
       renderResults();
     });
 
@@ -2059,7 +2236,7 @@ export class TritonWorkstationUI {
     });
 
     clearBtn?.addEventListener("click", () => {
-      this.searchQuery = "";
+      sheetQuery = "";
       if (input) {
         input.value = "";
         input.focus();
@@ -2072,7 +2249,8 @@ export class TritonWorkstationUI {
 
     overlay.querySelectorAll(".triton-sheet-cat").forEach((btn) => {
       btn.addEventListener("click", () => {
-        this._searchSheetCategory = btn.getAttribute("data-cat") || "all";
+        sheetCategory = btn.getAttribute("data-cat") || "all";
+        this._searchSheetCategory = sheetCategory;
         overlay.querySelectorAll(".triton-sheet-cat").forEach((b) => {
           const active = b === btn;
           b.classList.toggle("active", active);

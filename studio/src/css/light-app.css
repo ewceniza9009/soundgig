@@ -522,6 +522,71 @@
   filter: drop-shadow(0 0 3px rgba(217, 119, 6, 0.5)) !important;
 }
 
+[data-theme="light"] .triton-browse-mode-toggle {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .triton-mode-btn {
+  color: #475569;
+}
+
+[data-theme="light"] .triton-mode-btn:hover {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="light"] .triton-mode-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(2, 132, 199, 0.35);
+}
+
+[data-theme="light"] .hud-layer-trigger {
+  color: #334155;
+}
+
+[data-theme="light"] .hud-layer-trigger.active {
+  color: #0369a1;
+  text-shadow: none;
+}
+
+[data-theme="light"] .hud-layer-sheet-pad-btn {
+  background: rgba(147, 51, 234, 0.1);
+  border-color: rgba(147, 51, 234, 0.35);
+  color: #6b21a8;
+}
+
+[data-theme="light"] .hud-layer-sheet-pad-btn.active {
+  background: #7e22ce;
+  border-color: #7e22ce;
+  color: #ffffff;
+}
+
+[data-theme="light"] .hud-layer-tile {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
+[data-theme="light"] .hud-layer-tile:hover {
+  background: #f0f9ff;
+  border-color: #0284c7;
+}
+
+[data-theme="light"] .hud-layer-tile.active {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.14) 0%, rgba(2, 132, 199, 0.12) 100%);
+  border-color: #7e22ce;
+}
+
+[data-theme="light"] .hud-layer-tile-name {
+  color: #0f172a;
+}
+
+[data-theme="light"] .hud-layer-tile-cat {
+  color: #64748b;
+}
+
 [data-theme="light"] .triton-search-trigger {
   background: #ffffff;
   border-color: #cbd5e1;

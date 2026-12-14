@@ -352,6 +352,56 @@
   color: var(--accent-amber);
 }
 
+/* Right Cluster: Browse Grouping Toggle + Search Trigger */
+.nav-cluster-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.triton-browse-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #101319;
+}
+
+.triton-mode-btn {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  padding: 4px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.triton-mode-btn:hover {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.triton-mode-btn.active {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+}
+
+.triton-mode-btn:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 1px;
+}
+
 /* Compact Search Trigger Button (opens top-anchored Search Sheet without popping Android keyboard inline) */
 .triton-search-trigger {
   display: inline-flex;
@@ -440,6 +490,17 @@
   font: inherit;
   font-size: 0.85rem;
   font-weight: 600;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.triton-sheet-input::-webkit-search-decoration,
+.triton-sheet-input::-webkit-search-cancel-button,
+.triton-sheet-input::-webkit-search-results-button,
+.triton-sheet-input::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
 }
 
 .triton-sheet-input::placeholder {
@@ -609,6 +670,25 @@
   padding: 2px 2px 4px 2px;
   position: relative;
   z-index: 5;
+}
+
+.triton-banks-row.triton-instruments-row {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  gap: 6px;
+}
+
+.triton-banks-row.triton-instruments-row::-webkit-scrollbar {
+  display: none;
+}
+
+.triton-inst-card {
+  flex: 0 0 auto;
+  min-width: 118px;
 }
 
 .triton-bank-card {
@@ -2597,6 +2677,15 @@
 
   .nav-cluster-right {
     width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .triton-mode-btn {
+    padding: 3px 7px;
+    font-size: 0.56rem;
   }
 
   .triton-search-box {

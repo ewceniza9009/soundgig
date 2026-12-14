@@ -655,13 +655,45 @@ body.piano-collapsed .keyboard-controls-bar {
   font-weight: 800;
   outline: none;
   cursor: pointer;
-  max-width: 110px;
-  min-width: 50px;
+  max-width: 120px;
+  min-width: 56px;
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
-  padding: 1px 2px;
+  padding: 1px 4px;
   transition: color 0.15s ease;
+}
+
+.hud-layer-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 24px;
+  text-align: left;
+  font-family: inherit;
+  touch-action: manipulation;
+}
+
+.hud-layer-trigger:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+.hud-layer-trigger-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-layer-trigger-caret {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0.75;
 }
 
 .hud-layer-select.active {
@@ -672,6 +704,86 @@ body.piano-collapsed .keyboard-controls-bar {
 .hud-layer-select option {
   background: #141722;
   color: #fff;
+}
+
+/* Touch-Friendly 2nd Layer / Pad Picker Sheet */
+.hud-layer-sheet-pad-btn {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  background: rgba(168, 85, 247, 0.12);
+  color: #d8b4fe;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.hud-layer-sheet-pad-btn.active {
+  background: rgba(168, 85, 247, 0.32);
+  border-color: #c084fc;
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.45);
+}
+
+.hud-layer-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 6px;
+  overflow-y: auto;
+  padding: 2px 2px 4px 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hud-layer-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.hud-layer-tile:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.hud-layer-tile.active {
+  border-color: #c084fc;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.25) 0%, rgba(14, 165, 233, 0.18) 100%);
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.28);
+}
+
+.hud-layer-tile-name {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.2;
+}
+
+.hud-layer-tile-cat {
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
 }
 
 /* Standalone Ambient Pad Sidechain Ducking Toggle */
