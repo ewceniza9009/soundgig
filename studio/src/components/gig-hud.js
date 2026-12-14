@@ -48,6 +48,9 @@ import {
   getPerformancePresetGroups as getHudPerformancePresetGroups,
   getLayerSoundbanks as getHudLayerSoundbanks,
   getLayerSoundbankGroups as getHudLayerSoundbankGroups,
+  LAYER_PICKER_TABS,
+  getLayerPickerCatalog,
+  getLayerSoundbankName,
 } from "./hud/hud-preset-catalog.js";
 export class GigHudUI {
   constructor(containerId, onOpenLicenseModal) {
@@ -81,6 +84,7 @@ export class GigHudUI {
       layerLabel: null,
       layerActive: null,
       layerPad: null,
+      layerBankId: null,
       activeRigCode: null,
       activeRigName: null,
       memText: null,
@@ -310,7 +314,6 @@ export class GigHudUI {
     if (!this.container) return;
 
     const presetGroups = this.getPerformancePresetGroups();
-    const layerGroups = this.getLayerSoundbankGroups();
     const activeSoundId = this.getActiveSoundId();
     const activeSoundName = this.getActiveSoundName();
     const soundIcon = this.getSoundIcon();
@@ -320,6 +323,7 @@ export class GigHudUI {
       (multiLayerEngine.layers[1]?.enabled ?? false);
     const activeLayerBank =
       multiLayerEngine.layers[1]?.inst || "string_ensemble_1";
+    const activeLayerName = getLayerSoundbankName(activeLayerBank);
     const isLayerPad = this.isPadSound(activeLayerBank);
     const layerBtnLabel = isLayerActive
       ? isLayerPad
@@ -479,25 +483,10 @@ export class GigHudUI {
                 <button class="layer-toggle-btn ${isLayerActive ? "active" : ""} ${isLayerPad ? "is-pad" : ""}" id="btn-toggle-layer" aria-label="Toggle 2nd Sound Layer" aria-pressed="${isLayerActive ? "true" : "false"}" title="${isLayerPad ? "Toggle Background Ambient Pad Layer" : "Toggle 2nd Sound Layer"}">
                   ${layerBtnLabel}
                 </button>
-                <select class="hud-layer-select ${isLayerActive ? "active" : ""}" id="hud-layer-select" aria-label="2nd Layer Instrument" title="Choose 2nd Layer Instrument">
-                  ${layerGroups
-                    .map(
-                      (grp) => `
-                    <optgroup label="${escapeAttr(grp.label)}">
-                      ${grp.items
-                        .map(
-                          (b) => `
-                        <option value="${escapeAttr(b.id)}" ${activeLayerBank === b.id ? "selected" : ""}>
-                          + ${escapeHtml(b.name)}
-                        </option>
-                      `,
-                        )
-                        .join("")}
-                    </optgroup>
-                  `,
-                    )
-                    .join("")}
-                </select>
+                <button type="button" class="hud-layer-select hud-layer-trigger ${isLayerActive ? "active" : ""}" id="hud-layer-select" data-value="${escapeAttr(activeLayerBank)}" aria-haspopup="dialog" aria-label="2nd Layer Instrument" title="${escapeAttr(`Choose 2nd Layer Instrument: ${activeLayerName}`)}">
+                  <span class="hud-layer-trigger-label">${escapeHtml(activeLayerName)}</span>
+                  <span class="hud-layer-trigger-caret" aria-hidden="true">${sgIcon("chevronDown", 10)}</span>
+                </button>
               </div>
 
               <!-- Ambient Pad Sidechain Ducking Toggle -->
@@ -771,10 +760,10 @@ export class GigHudUI {
         layerBtn.setAttribute("aria-pressed", isLayerOn ? "true" : "false");
         layerBtn.innerText = isLayerOn
           ? isLayerPad
-            ? "🌌 PAD ON"
+            ? "PAD ON"
             : "LAYER ON"
           : isLayerPad
-            ? "🌌 PAD"
+            ? "PAD"
             : "LAYER";
       }
       if (layerSelect) {
@@ -1021,8 +1010,19 @@ export class GigHudUI {
       if (layerSelect.classList.contains("active") !== isLayerActive) {
         layerSelect.classList.toggle("active", isLayerActive);
       }
-      if (layerSelect.value !== activeLayerBank) {
-        layerSelect.value = activeLayerBank;
+      if (this._lastState.layerBankId !== activeLayerBank) {
+        this._lastState.layerBankId = activeLayerBank;
+        const layerDisplayName = getLayerSoundbankName(activeLayerBank);
+        if (layerSelect.dataset) {
+          layerSelect.dataset.value = activeLayerBank;
+        }
+        const labelEl = layerSelect.querySelector?.(".hud-layer-trigger-label");
+        if (labelEl) {
+          labelEl.textContent = layerDisplayName;
+        } else if ("value" in layerSelect) {
+          layerSelect.value = activeLayerBank;
+        }
+        layerSelect.title = `Choose 2nd Layer Instrument: ${layerDisplayName}`;
       }
     }
 
@@ -1217,16 +1217,10 @@ export class GigHudUI {
       );
     });
 
-    layerSelect?.addEventListener("change", (e) => {
-      const bankId = e.target.value;
-      multiLayerEngine.setDualLayerInstrument(bankId);
-      const isPad = this.isPadSound(bankId);
-      if (isPad) {
-        multiLayerEngine.togglePadDucking(true);
-      }
-      this.syncSoundDisplay();
-      this.syncToolsIndicator();
-      announceStatus(`Second layer set to ${this.getActiveSoundName()}`);
+    layerSelect?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.openLayerPickerSheet();
     });
 
     // Ambient Pad Sidechain Ducking Toggle
@@ -2380,6 +2374,214 @@ export class GigHudUI {
         e.stopPropagation();
         multiLayerEngine.updateSetting("tabRestore", e.target.checked);
       });
+    }
+  }
+
+  openLayerPickerSheet() {
+    if (typeof document === "undefined") return;
+    let overlay = document.getElementById("hud-layer-picker-sheet");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "hud-layer-picker-sheet";
+      overlay.className = "triton-search-sheet-backdrop";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      overlay.setAttribute("aria-label", "Choose 2nd Layer / Pad Sound");
+      document.body.appendChild(overlay);
+    }
+
+    const catalog = getLayerPickerCatalog();
+    const activeLayerBank =
+      multiLayerEngine.layers[1]?.inst || "string_ensemble_1";
+    const activeItem = catalog.find((item) => item.id === activeLayerBank);
+    let activeTab = activeItem?.tabId || "warm_pads";
+    let query = "";
+
+    const isLayerOn =
+      multiLayerEngine.isDualLayerActive &&
+      (multiLayerEngine.layers[1]?.enabled ?? false);
+
+    overlay.innerHTML = `
+      <div class="triton-search-sheet-panel hud-layer-picker-panel" id="hud-layer-picker-panel">
+        <div class="triton-search-sheet-header">
+          <div class="triton-search-sheet-input-wrap">
+            <span class="search-ico" aria-hidden="true">${sgIcon("search", 14)}</span>
+            <input type="text" inputmode="search" id="hud-layer-sheet-input" class="triton-sheet-input" placeholder="Search pads, strings, organs & layers…" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+            <button type="button" class="triton-search-clear" id="hud-layer-sheet-clear" aria-label="Clear layer search" title="Clear search">${sgIcon("close", 12)}</button>
+          </div>
+          <span class="triton-sheet-count" id="hud-layer-sheet-count"></span>
+          <button type="button" class="hud-layer-sheet-pad-btn ${isLayerOn ? "active" : ""}" id="hud-layer-sheet-pad-toggle" aria-pressed="${isLayerOn ? "true" : "false"}" title="Toggle 2nd Layer / Pad On or Off">${isLayerOn ? "PAD ON" : "PAD OFF"}</button>
+          <button type="button" class="triton-sheet-close" id="hud-layer-sheet-close" aria-label="Close pad picker" title="Close (Esc)">${sgIcon("close", 14)}</button>
+        </div>
+        <div class="triton-sheet-cats" role="tablist" aria-label="Layer sound categories">
+          ${LAYER_PICKER_TABS.map(
+            (tab) => `
+            <button type="button" class="triton-sheet-cat ${activeTab === tab.id ? "active" : ""}" data-layer-tab="${escapeAttr(tab.id)}" aria-pressed="${activeTab === tab.id ? "true" : "false"}">${escapeHtml(tab.label)}</button>
+          `,
+          ).join("")}
+        </div>
+        <div class="hud-layer-picker-grid" id="hud-layer-sheet-results" role="listbox" aria-label="2nd Layer instruments"></div>
+      </div>
+    `;
+
+    overlay.classList.add("open");
+
+    const panel = document.getElementById("hud-layer-picker-panel");
+    const input = document.getElementById("hud-layer-sheet-input");
+    const clearBtn = document.getElementById("hud-layer-sheet-clear");
+    const closeBtn = document.getElementById("hud-layer-sheet-close");
+    const countEl = document.getElementById("hud-layer-sheet-count");
+    const padToggleBtn = document.getElementById("hud-layer-sheet-pad-toggle");
+    const resultsEl = document.getElementById("hud-layer-sheet-results");
+
+    const syncViewportHeight = () => {
+      if (!panel) return;
+      const vh = window.visualViewport?.height || window.innerHeight || 600;
+      panel.style.maxHeight = `${Math.max(180, Math.floor(vh - 16))}px`;
+    };
+    syncViewportHeight();
+
+    const closeSheet = () => {
+      query = "";
+      if (input) input.value = "";
+      clearBtn?.classList.remove("visible");
+      input?.blur();
+      overlay.classList.remove("open");
+      if (this._layerPickerCleanup) {
+        this._layerPickerCleanup();
+        this._layerPickerCleanup = null;
+      }
+    };
+
+    const pickLayer = (bankId) => {
+      if (!bankId) return;
+      multiLayerEngine.setDualLayerInstrument(bankId);
+      if (this.isPadSound(bankId)) {
+        multiLayerEngine.togglePadDucking(true);
+      }
+      this.syncSoundDisplay();
+      this.syncToolsIndicator();
+      announceStatus(`Second layer set to ${getLayerSoundbankName(bankId)}`);
+      closeSheet();
+    };
+
+    const renderResults = () => {
+      const q = query.trim().toLowerCase();
+      const filtered = catalog.filter((item) => {
+        if (activeTab !== "all" && item.tabId !== activeTab) return false;
+        if (!q) return true;
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          item.tabLabel.toLowerCase().includes(q)
+        );
+      });
+      if (countEl) {
+        countEl.textContent = `${filtered.length}`;
+      }
+      if (!resultsEl) return;
+      if (!filtered.length) {
+        resultsEl.innerHTML = `<div class="triton-sheet-empty">No matching pad or layer sounds</div>`;
+        return;
+      }
+      const currentId = multiLayerEngine.layers[1]?.inst || "string_ensemble_1";
+      resultsEl.innerHTML = filtered
+        .map(
+          (item) => `
+          <button type="button" class="hud-layer-tile ${item.id === currentId ? "active" : ""}" data-layer-id="${escapeAttr(item.id)}" role="option" aria-selected="${item.id === currentId ? "true" : "false"}">
+            <span class="hud-layer-tile-name">${escapeHtml(item.name)}</span>
+            <span class="hud-layer-tile-cat">${escapeHtml(item.tabLabel)}</span>
+          </button>
+        `,
+        )
+        .join("");
+    };
+
+    renderResults();
+
+    padToggleBtn?.addEventListener("click", () => {
+      const nextActive = !multiLayerEngine.isDualLayerActive;
+      multiLayerEngine.setDualLayerEnabled(nextActive);
+      padToggleBtn.classList.toggle("active", nextActive);
+      padToggleBtn.setAttribute("aria-pressed", nextActive ? "true" : "false");
+      padToggleBtn.textContent = nextActive ? "PAD ON" : "PAD OFF";
+      this.syncSoundDisplay();
+      this.syncToolsIndicator();
+      announceStatus(
+        nextActive ? "Second sound layer enabled" : "Second sound layer disabled",
+      );
+    });
+
+    input?.addEventListener("input", (e) => {
+      query = e.target.value;
+      clearBtn?.classList.toggle("visible", !!query.trim());
+      renderResults();
+    });
+
+    input?.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeSheet();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        const first = resultsEl?.querySelector(".hud-layer-tile");
+        if (first) pickLayer(first.getAttribute("data-layer-id"));
+      }
+    });
+
+    clearBtn?.addEventListener("click", () => {
+      query = "";
+      if (input) {
+        input.value = "";
+        input.focus();
+      }
+      clearBtn.classList.remove("visible");
+      renderResults();
+    });
+
+    closeBtn?.addEventListener("click", closeSheet);
+
+    overlay.querySelectorAll(".triton-sheet-cat").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.getAttribute("data-layer-tab") || "warm_pads";
+        overlay.querySelectorAll(".triton-sheet-cat").forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        if (window.matchMedia?.("(pointer: coarse)")?.matches) {
+          input?.blur();
+        }
+        renderResults();
+      });
+    });
+
+    resultsEl?.addEventListener("click", (e) => {
+      const tile = e.target.closest?.(".hud-layer-tile");
+      if (tile) pickLayer(tile.getAttribute("data-layer-id"));
+    });
+
+    const onBackdropClick = (e) => {
+      if (e.target === overlay) closeSheet();
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeSheet();
+      }
+    };
+    overlay.addEventListener("click", onBackdropClick);
+    window.addEventListener("keydown", onKeyDown);
+    window.visualViewport?.addEventListener("resize", syncViewportHeight);
+
+    this._layerPickerCleanup = () => {
+      overlay.removeEventListener("click", onBackdropClick);
+      window.removeEventListener("keydown", onKeyDown);
+      window.visualViewport?.removeEventListener("resize", syncViewportHeight);
+    };
+
+    if (!window.matchMedia?.("(pointer: coarse)")?.matches) {
+      requestAnimationFrame(() => input?.focus());
     }
   }
 
