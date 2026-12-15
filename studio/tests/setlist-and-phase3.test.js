@@ -89,7 +89,9 @@ describe("Phase 2 & 3: Setlist Store, Favorites, FX A/B, and SVG Icon Hygiene", 
     expect(tritonUi).toContain('data-browse-mode="FAV"');
     expect(tritonUi).toContain("toggleFavorite(");
     expect(tritonUi).toContain("soundgig_favorite_programs_v1");
-    expect(tritonUi).toContain('if (this.browseMode === "FAV") {\n      return "";\n    }');
+    expect(tritonUi).toMatch(
+      /if \(this\.browseMode === "FAV"\) \{\s*return "";\s*\}/,
+    );
 
     const fxUi = fs.readFileSync(
       path.join(STUDIO_SRC, "components/fx-rack-ui.js"),
