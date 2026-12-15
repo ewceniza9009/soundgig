@@ -889,6 +889,27 @@
   pointer-events: none;
 }
 
+.triton-prog-cell .prog-star {
+  pointer-events: auto;
+  opacity: 0.42;
+  padding: 4px;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.12s ease, color 0.12s ease, transform 0.12s ease;
+}
+
+.triton-prog-cell .prog-star:hover {
+  opacity: 0.9;
+  transform: scale(1.15);
+}
+
+.triton-prog-cell .prog-star.is-fav {
+  opacity: 1;
+  color: var(--stage-amber, #f59e0b);
+}
+
 .triton-prog-cell:hover {
   background: rgba(30, 37, 52, 0.9);
   border-color: rgba(255, 255, 255, 0.18);

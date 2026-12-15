@@ -10,6 +10,7 @@ import { rustBridge } from "../audio/rust-native-bridge.js";
 import { getComponent } from "./component-registry.js";
 import { CustomModal } from "./custom-modal.js";
 import { FxPatchMemoryController } from "../storage/fx-patch-memory.js";
+import { applyFxSnapshot, captureFxSnapshot } from "../audio/fx-rack-snapshot.js";
 
 /**
  * Formats a knob value for its unit, shared by both the global sync path
@@ -188,6 +189,17 @@ export class FxRackUI {
     const recallBtn = this.container?.querySelector("#fx-recall-btn");
     if (recallBtn && controller) {
       const hasSaved = controller.history.length > 0;
+      if (this._abPatchKey && this._abPatchKey !== controller.key) {
+        this._abLiveSnapshot = null;
+        this._abPatchKey = controller.key;
+      }
+      const abBtn = this.container?.querySelector("#fx-ab-btn");
+      if (abBtn) {
+        const isCompare = Boolean(this._abLiveSnapshot);
+        abBtn.textContent = isCompare ? "A/B: SAVED" : "A/B";
+        abBtn.classList.toggle("active", isCompare);
+        abBtn.setAttribute("aria-pressed", String(isCompare));
+      }
       recallBtn.disabled = !hasSaved;
       recallBtn.title = hasSaved
         ? `Load the latest saved FX setting for ${controller.label}`
@@ -367,9 +379,32 @@ export class FxRackUI {
         return `Updated "${active.label}" with current FX knobs`;
       }],
       ["fx-recall-btn", (controller) => {
+        this._abLiveSnapshot = null;
         return controller.recall()
           ? `Loaded saved FX for ${controller.label}`
           : `No saved FX settings for ${controller.label}`;
+      }],
+      ["fx-ab-btn", (controller) => {
+        const rack = audioCore.fxRack;
+        if (!rack) return null;
+        if (this._abLiveSnapshot) {
+          const live = this._abLiveSnapshot;
+          this._abLiveSnapshot = null;
+          applyFxSnapshot(rack, live);
+          return "A/B: Restored live FX edits";
+        }
+        const compareTarget =
+          controller.activeEntry?.snapshot ||
+          controller.history[0]?.snapshot ||
+          controller.baselineSnapshot ||
+          null;
+        if (!compareTarget) {
+          return "Save or load an FX setting first to A/B compare";
+        }
+        this._abPatchKey = controller.key;
+        this._abLiveSnapshot = captureFxSnapshot(rack);
+        applyFxSnapshot(rack, compareTarget);
+        return "A/B: Previewing saved/baseline FX";
       }],
     ];
 
@@ -539,6 +574,7 @@ export class FxRackUI {
           <button class="fx-memory-btn" id="fx-save-btn" title="Save current FX knobs as a new named setting for this patch">SAVE NEW</button>
           <button class="fx-memory-btn" id="fx-update-btn" disabled title="Overwrite the active saved setting with your current FX knobs">UPDATE SAVED</button>
           <button class="fx-memory-btn" id="fx-recall-btn" disabled title="Load the latest saved FX setting for this patch">RECALL</button>
+          <button type="button" class="fx-memory-btn" id="fx-ab-btn" aria-pressed="false" title="Toggle A/B compare between current live edits and the last saved/baseline FX state">A/B</button>
           <button class="fx-memory-btn" id="fx-reset-btn" title="Reset knobs to clean factory baseline (keeps your saved settings)">FACTORY RESET</button>
           <div class="fx-filter-group" role="group" aria-label="Filter FX devices">
             <button type="button" class="fx-memory-btn fx-filter-btn active" id="fx-filter-all" data-fx-filter="all" aria-pressed="true" title="Show all FX devices">ALL</button>

@@ -71,6 +71,7 @@ export class TritonWorkstationUI {
       }
     } catch (_e) {}
     this.browseMode = savedBrowseMode;
+    this.favoriteIds = this._loadFavorites();
     this.activeInstrumentCat = savedInstrumentCat;
 
     // Find initial program strictly respecting savedBank
@@ -284,8 +285,48 @@ export class TritonWorkstationUI {
     return items;
   }
 
+  _loadFavorites() {
+    try {
+      const raw = localStorage.getItem("soundgig_favorite_programs_v1");
+      if (!raw) return new Set();
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? new Set(parsed.filter((x) => typeof x === "string" && x.length > 0))
+        : new Set();
+    } catch {
+      return new Set();
+    }
+  }
+
+  _saveFavorites() {
+    try {
+      localStorage.setItem(
+        "soundgig_favorite_programs_v1",
+        JSON.stringify(Array.from(this.favoriteIds || [])),
+      );
+    } catch {
+      // Ignore quota/storage errors
+    }
+  }
+
+  toggleFavorite(progId) {
+    if (!progId) return false;
+    if (!this.favoriteIds) this.favoriteIds = this._loadFavorites();
+    const next = !this.favoriteIds.has(progId);
+    if (next) this.favoriteIds.add(progId);
+    else this.favoriteIds.delete(progId);
+    this._saveFavorites();
+    return next;
+  }
+
   // Normalized grid list for the active bank or instrument category (unfiltered by search modal)
   getGridPrograms() {
+    if (this.browseMode === "FAV") {
+      const favs = this.favoriteIds || new Set();
+      return this._getAllCanonicalProgramsWithSource().filter((p) =>
+        favs.has(p.id),
+      );
+    }
     if (this.browseMode === "INSTRUMENTS") {
       const targetCat = isValidInstrumentCategory(this.activeInstrumentCat)
         ? this.activeInstrumentCat
@@ -383,6 +424,7 @@ export class TritonWorkstationUI {
             <div class="triton-browse-mode-toggle" role="group" aria-label="Patch browse grouping">
               <button type="button" class="triton-mode-btn ${this.browseMode === "BANKS" ? "active" : ""}" data-browse-mode="BANKS" aria-pressed="${this.browseMode === "BANKS" ? "true" : "false"}">BANKS</button>
               <button type="button" class="triton-mode-btn ${this.browseMode === "INSTRUMENTS" ? "active" : ""}" data-browse-mode="INSTRUMENTS" aria-pressed="${this.browseMode === "INSTRUMENTS" ? "true" : "false"}">INSTRUMENTS</button>
+              <button type="button" class="triton-mode-btn ${this.browseMode === "FAV" ? "active" : ""}" data-browse-mode="FAV" aria-pressed="${this.browseMode === "FAV" ? "true" : "false"}" title="Pinned Favorite Patches">${sgIcon("spark", 10)} FAV</button>
             </div>
             <button type="button" class="triton-search-trigger" id="triton-search-trigger" aria-label="Search all patches across banks" title="Search all patches across banks">
               <span class="search-ico" aria-hidden="true">${sgIcon("search", 13)}</span>
@@ -422,33 +464,40 @@ export class TritonWorkstationUI {
     }
 
     return `
-      <!-- Bank / Instrument Selectors Row -->
+      <!-- Bank / Instrument Selectors Row (omitted in FAV mode for a single flat list) -->
       ${this.renderBanksOrInstrumentsRow()}
 
-      <!-- TouchView 4-Column Program Grid (Matches Image 2) -->
+      <!-- TouchView Program Grid -->
       <div class="touchview-program-grid">
-        ${programs
-          .map(p => {
-            const cellBankId = p._sourceBankId || this.activeBankId;
-            const isCombiCell = cellBankId === "COMBI";
-            const cellBadge = isCombiCell
-              ? `${sgIcon(this._getCombiIconName(p), 10)} COMBI`
-              : escapeHtml(p._sourceBankLabel || cellBankId.replace("_", " "));
-            return `
+        ${
+          programs.length === 0 && this.browseMode === "FAV"
+            ? `<div class="triton-fav-empty" style="grid-column:1/-1;padding:18px 12px;text-align:center;color:var(--text-muted,#94a3b8);font-size:0.74rem;font-weight:700;">No pinned favorites yet — tap the star on any patch in BANKS or INSTRUMENTS.</div>`
+            : programs
+                .map(p => {
+                  const cellBankId = p._sourceBankId || this.activeBankId;
+                  const isCombiCell = cellBankId === "COMBI";
+                  const cellBadge = isCombiCell
+                    ? `${sgIcon(this._getCombiIconName(p), 10)} COMBI`
+                    : escapeHtml(p._sourceBankLabel || cellBankId.replace("_", " "));
+                  return `
           <button type="button" class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}" tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(p.name)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
             <span class="prog-bank-code">${cellBadge}</span>
             <span class="prog-num">${escapeHtml(p.num)}</span>
             <span class="prog-name-label">${escapeHtml(p.name)}</span>
-            <span class="prog-star">${sgIcon("spark", 10)}</span>
+            <span class="prog-star ${this.favoriteIds?.has(p.id) ? "is-fav" : ""}" data-fav-id="${escapeAttr(p.id)}" title="Pin or unpin favorite patch">${sgIcon("spark", 10)}</span>
           </button>
         `;
-          })
-          .join("")}
+                })
+                .join("")
+        }
       </div>
     `;
   }
 
   renderBanksOrInstrumentsRow() {
+    if (this.browseMode === "FAV") {
+      return "";
+    }
     if (this.browseMode === "INSTRUMENTS") {
       const counts = new Map();
       for (const item of this._getAllCanonicalProgramsWithSource()) {
@@ -825,7 +874,7 @@ export class TritonWorkstationUI {
         e.preventDefault();
         e.stopPropagation();
         const nextMode = btn.getAttribute("data-browse-mode");
-        if (nextMode !== "BANKS" && nextMode !== "INSTRUMENTS") return;
+        if (nextMode !== "BANKS" && nextMode !== "INSTRUMENTS" && nextMode !== "FAV") return;
         const modeChanged = this.browseMode !== nextMode;
         this.browseMode = nextMode;
         try {
@@ -854,12 +903,13 @@ export class TritonWorkstationUI {
         }
 
         if (!modeChanged) return;
-        const existingRow = this.container.querySelector(".triton-banks-row");
-        if (existingRow) {
-          existingRow.outerHTML = this.renderBanksOrInstrumentsRow();
+        const screen = this.container.querySelector(".touchview-screen");
+        if (screen) {
+          screen.innerHTML = this.renderTouchViewContent(this.getGridPrograms());
           this.bindBankButtons();
+          this.bindProgramGrid();
+          this.bindFastScroll();
         }
-        this._syncProgramGrid(this.getGridPrograms());
       });
     });
   }
@@ -1088,6 +1138,28 @@ export class TritonWorkstationUI {
     grid.dataset.delegatedBound = "1";
 
     grid.addEventListener("click", (e) => {
+      const starEl = e.target.closest?.(".prog-star");
+      if (starEl && grid.contains(starEl)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const favId =
+          starEl.getAttribute("data-fav-id") ||
+          starEl.closest?.(".triton-prog-cell")?.getAttribute("data-prog-id");
+        if (favId) {
+          const isNowFav = this.toggleFavorite(favId);
+          starEl.classList.toggle("is-fav", isNowFav);
+          if (this.browseMode === "FAV") {
+            const screen = this.container.querySelector(".touchview-screen");
+            if (screen) {
+              screen.innerHTML = this.renderTouchViewContent(this.getGridPrograms());
+              this.bindProgramGrid();
+              this.bindFastScroll();
+            }
+          }
+        }
+        return;
+      }
+
       const cell = e.target.closest?.(".triton-prog-cell");
       if (!cell || !grid.contains(cell)) return;
       e.preventDefault();
@@ -1098,10 +1170,10 @@ export class TritonWorkstationUI {
       const progId = cell.getAttribute("data-prog-id");
       if (!progId) return;
 
-      // COMBI bank or Combi cell inside INSTRUMENTS mode: trigger 4-timbre stack + update LCD
+      // COMBI bank or Combi cell inside INSTRUMENTS / FAV mode: trigger 4-timbre stack + update LCD
       if (
         Boolean(COMBI_PRESETS[progId]) &&
-        (this.isCombiBank() || this.browseMode === "INSTRUMENTS")
+        (this.isCombiBank() || this.browseMode === "INSTRUMENTS" || this.browseMode === "FAV")
       ) {
         const cp = COMBI_PRESETS[progId];
         if (cp) {

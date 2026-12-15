@@ -95,6 +95,8 @@ export class VirtualKeyboardUI {
     this.labelElements = new Map(); // MidiNote -> DOMElement
     this.keyStates = new Uint8Array(128); // Fast state deduplication cache
     this.focusedMidi = 60; // Roving tabindex default: Middle C (C4)
+    this.transposeSemitones = 0; // Live semitone transpose (-6..+6, resets to 0 on boot)
+    this._transposedNoteMap = new Map(); // physicalMidi -> soundedMidi (prevents stuck notes)
     this._hudState = {}; // Diff-only HUD state cache
     this.activeMouseChord = null;
     this.xyPad = null;
@@ -268,15 +270,34 @@ export class VirtualKeyboardUI {
   }
 
   /**
+   * Set live semitone transpose offset (-6 to +6) without sticking held notes.
+   * @param {number} semitones
+   */
+  setTranspose(semitones) {
+    const next = Math.max(-6, Math.min(6, Math.trunc(Number(semitones) || 0)));
+    this.transposeSemitones = next;
+    const trBtn = document.getElementById("tr-display-btn");
+    if (trBtn) {
+      const label = next > 0 ? `TR +${next}` : `TR ${next}`;
+      trBtn.textContent = label;
+      trBtn.classList.toggle("active", next !== 0);
+      trBtn.setAttribute("aria-pressed", next !== 0 ? "true" : "false");
+    }
+    announceStatus(`Transpose ${next > 0 ? `+${next}` : next} semitones`);
+  }
+
+  /**
    * Dispatch a single note-on event through the shared keyboard note helper.
    * @param {number} midi
    * @param {number} velocity
    * @param {string} source
    */
   _dispatchNoteOn(midi, velocity, source) {
-    return activateKeyboardNote(multiLayerEngine, midi, velocity, source, {
+    const sounded = clampMidiNote(midi + (this.transposeSemitones || 0));
+    this._transposedNoteMap?.set(midi, sounded);
+    return activateKeyboardNote(multiLayerEngine, sounded, velocity, source, {
       arpeggiator,
-      onVisual: (m, pressed, vel) => this.setKeyVisualState(m, pressed, vel),
+      onVisual: (_m, pressed, vel) => this.setKeyVisualState(midi, pressed, vel),
     });
   }
 
@@ -286,9 +307,13 @@ export class VirtualKeyboardUI {
    * @param {string} source
    */
   _dispatchNoteOff(midi, source) {
-    return releaseKeyboardNote(multiLayerEngine, midi, source, {
+    const sounded = this._transposedNoteMap?.has(midi)
+      ? this._transposedNoteMap.get(midi)
+      : clampMidiNote(midi + (this.transposeSemitones || 0));
+    this._transposedNoteMap?.delete(midi);
+    return releaseKeyboardNote(multiLayerEngine, sounded, source, {
       arpeggiator,
-      onVisual: (m, pressed) => this.setKeyVisualState(m, pressed),
+      onVisual: (_m, pressed) => this.setKeyVisualState(midi, pressed),
     });
   }
 
@@ -362,6 +387,12 @@ export class VirtualKeyboardUI {
             <div class="octave-readout" id="oct-display" aria-live="polite">C${qwertyKeyboard.baseOctave}</div>
             <button class="hud-btn" id="oct-up-btn" aria-label="Octave Up" title="Octave Up (Plus)">+ OCT</button>
             <button class="hud-btn range-btn" id="hud-c3-c5-btn" aria-label="Frame C3 to C5" title="Jump & Frame 2.5 Octaves (C3 - C5)">C3-C5</button>
+          </div>
+
+          <div class="transpose-hud-unit" title="Semitone Transpose (-6 to +6) — tap readout to reset">
+            <button class="hud-btn" id="tr-down-btn" aria-label="Transpose Down 1 Semitone" title="Transpose Down (-1)">-</button>
+            <button class="hud-btn transpose-readout" id="tr-display-btn" aria-live="polite" aria-pressed="false" aria-label="Transpose Offset (tap to reset)" title="Reset Transpose to 0">TR 0</button>
+            <button class="hud-btn" id="tr-up-btn" aria-label="Transpose Up 1 Semitone" title="Transpose Up (+1)">+</button>
           </div>
 
           <!-- Kaoss-Style Touch X/Y Pad Toggle -->
@@ -1421,6 +1452,9 @@ export class VirtualKeyboardUI {
   bindHudButtons() {
     const octDown = document.getElementById("oct-down-btn");
     const octUp = document.getElementById("oct-up-btn");
+    const trDown = document.getElementById("tr-down-btn");
+    const trUp = document.getElementById("tr-up-btn");
+    const trDisplay = document.getElementById("tr-display-btn");
     const sustainBtn = document.getElementById("sustain-latch-btn");
     const panicBtn = document.getElementById("master-panic-btn");
     const qwertyToggle = document.getElementById("show-qwerty-labels");
@@ -1450,6 +1484,18 @@ export class VirtualKeyboardUI {
     octDown?.addEventListener("click", () => {
       qwertyKeyboard.shiftOctave(-1);
       this.scrollToMidi((qwertyKeyboard.baseOctave + 1) * 12 + 4, true);
+    });
+
+    trDown?.addEventListener("click", () => {
+      this.setTranspose((this.transposeSemitones || 0) - 1);
+    });
+
+    trUp?.addEventListener("click", () => {
+      this.setTranspose((this.transposeSemitones || 0) + 1);
+    });
+
+    trDisplay?.addEventListener("click", () => {
+      this.setTranspose(0);
     });
 
     octUp?.addEventListener("click", () => {

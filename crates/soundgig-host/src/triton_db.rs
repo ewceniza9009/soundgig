@@ -193,6 +193,24 @@ impl TritonDatabase {
                         p.category = clean_display_name(&p.category);
                     }
                 }
+                const LEGACY_BANK_ALIASES: &[(&str, &str)] = &[
+                    ("USER_B", "EDM_CLUB"),
+                    ("USER_C", "EDM_CLUB"),
+                    ("USER_D", "EDM_CLUB"),
+                    ("USER_E", "Y_EOS"),
+                    ("GENUINE_SAX", "KORG_M1"),
+                    ("HUMAN_VOX", "CINEMATIC_FX"),
+                    ("WEIRD_FX", "CINEMATIC_FX"),
+                    ("DJ_CINEMATIC", "CINEMATIC_FX"),
+                    ("NATURE", "CINEMATIC_FX"),
+                ];
+                for &(alias, canonical) in LEGACY_BANK_ALIASES {
+                    if !parsed.banks.contains_key(alias) {
+                        if let Some(bank) = parsed.banks.get(canonical).cloned() {
+                            parsed.banks.insert(alias.to_string(), bank);
+                        }
+                    }
+                }
                 let mut combis: Vec<CombiPresetRaw> = parsed
                     .combis
                     .into_values()
@@ -1738,7 +1756,7 @@ const CALIBRATED_BANK_TRIMS: &[(&str, f32)] = &[
     ("sc55_marsh_lead", 0.79),
     ("sc55_midi_grand", 0.73),
     ("sc55_nylon_jazz", 0.75),
-    ("sc55_phantom_ep", 0.78),
+    ("sc55_phantom_ep", 0.56),
     ("sc55_rave_stab", 0.69),
     ("sc55_rnb_tine", 0.63),
     ("sc55_samba_ep", 0.82),

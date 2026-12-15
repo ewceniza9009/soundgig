@@ -10,6 +10,11 @@ import { audioCore } from "../audio/audio-core.js";
 import { getTritonProgramById } from "../triton/combi-timbres.js";
 import { licenseManager } from "../security/license-manager.js";
 import { isValidBanksShape } from "../security/setlist-validation.js";
+import {
+  applyRigBackupExtras,
+  buildRigBackupPayload,
+  parseRigBackupPayload,
+} from "../storage/rig-backup.js";
 import { getComponent } from "./component-registry.js";
 
 export class RegistrationManager {
@@ -387,21 +392,32 @@ export class RegistrationManager {
 
   exportSetlist() {
     if (!licenseManager.requirePro("Exporting Stage Rigs & Setlist")) return;
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(this.banks, null, 2));
+    const payload = buildRigBackupPayload(this.banks);
+    const dataStr =
+      "data:text/json;charset=utf-8," +
+      encodeURIComponent(JSON.stringify(payload, null, 2));
     const dlAnchor = document.createElement("a");
     dlAnchor.setAttribute("href", dataStr);
-    dlAnchor.setAttribute("download", `SoundGig_Setlist_${new Date().toISOString().slice(0, 10)}.mkgig`);
+    dlAnchor.setAttribute(
+      "download",
+      `SoundGig_RigBackup_${new Date().toISOString().slice(0, 10)}.mkgig`,
+    );
     dlAnchor.click();
   }
 
   importSetlist(jsonString) {
     if (!licenseManager.requirePro("Importing Stage Rigs & Setlist")) return false;
     try {
-      if (typeof jsonString !== "string" || jsonString.length === 0) return false;
-      const parsed = JSON.parse(jsonString);
-      if (!isValidBanksShape(parsed)) return false;
-      this.banks = parsed;
+      const result = parseRigBackupPayload(jsonString, isValidBanksShape);
+      if (!result.ok) {
+        console.error("Invalid setlist format:", result.error);
+        return false;
+      }
+      this.banks = result.banks;
       this.saveBanks();
+      if (result.version === 2) {
+        applyRigBackupExtras(result.extras);
+      }
       return true;
     } catch (e) {
       console.error("Invalid setlist format:", e);

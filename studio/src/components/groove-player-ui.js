@@ -327,7 +327,7 @@ export class GroovePlayerUI {
               <button class="bpm-step-btn" id="btn-groove-bpm-up">+</button>
             </div>
             <div class="groove-vol-capsule">
-              <span class="groove-vol-icon">🔊</span>
+              <span class="groove-vol-icon" aria-hidden="true">${sgIcon("volume", 13)}</span>
               <input type="range" class="groove-vol-slider" id="groove-vol-slider" min="0" max="100" value="${Math.round(this.groovePlayer.volume * 100)}" />
               <span class="groove-vol-text" id="groove-vol-display">${Math.round(this.groovePlayer.volume * 100)}%</span>
             </div>
@@ -355,7 +355,7 @@ export class GroovePlayerUI {
           <!-- Left Column: 5 Genre Backing Grooves -->
           <div class="groove-tracks-panel">
             <div class="panel-subhead">
-              <span>🎵 SYNCHRONIZED BACKING GROOVE LOOPS</span>
+              <span>${sgIcon("music", 12)} SYNCHRONIZED BACKING GROOVE LOOPS</span>
               <span class="panel-hint">Select a track to play backing music while you perform</span>
             </div>
             <div class="groove-tracks-grid">
