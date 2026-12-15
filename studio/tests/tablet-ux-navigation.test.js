@@ -68,7 +68,8 @@ describe("Android Tablet UX: Instrument Toggle, Patch Search Sheet & HUD PAD Pic
 
     const ui = Object.create(TritonWorkstationUI.prototype);
     const all = ui._getAllCanonicalProgramsWithSource();
-    expect(all.length).toBe(442);
+    expect(all.length).toBe(441);
+    expect(all.some((p) => p.id === "DJ01")).toBe(false);
 
     for (const item of all) {
       expect(isValidInstrumentCategory(item._instrumentCat)).toBe(true);

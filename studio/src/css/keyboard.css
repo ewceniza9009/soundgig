@@ -138,6 +138,7 @@
 
 /* Compound Multi-Control Capsules (Strict Uniform 24px Height & Border) */
 .octave-hud-unit,
+.transpose-hud-unit,
 .scale-hud-unit,
 .velocity-accent-unit,
 .key-zoom-unit {
@@ -177,8 +178,9 @@
   box-sizing: border-box;
 }
 
-/* Octave Segmented Unit */
-.octave-hud-unit .hud-btn {
+/* Octave & Transpose Segmented Units */
+.octave-hud-unit .hud-btn,
+.transpose-hud-unit .hud-btn {
   height: 18px;
   min-height: 18px;
   padding: 0 4px;
@@ -191,9 +193,25 @@
   border-radius: 2px;
 }
 
-.octave-hud-unit .hud-btn:hover {
+.octave-hud-unit .hud-btn:hover,
+.transpose-hud-unit .hud-btn:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
+}
+
+.transpose-hud-unit .transpose-readout {
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  min-width: 34px;
+  padding: 0 4px;
+}
+
+.transpose-hud-unit .transpose-readout.active {
+  background: var(--stage-amber-bg, rgba(245, 158, 11, 0.18));
+  color: var(--stage-amber, #f59e0b);
 }
 
 .octave-hud-unit .hud-btn.range-btn {

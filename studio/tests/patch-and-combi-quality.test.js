@@ -252,17 +252,26 @@ describe("Patch & Combi Quality Regressions", () => {
       expect(resolveBankKey(instKey)).toBe(instKey);
     }
 
-    // Verify native assets/triton_programs.json keeps USER_E synced with Y_EOS
-    // and never reintroduces the dropped duplicate or defective banks.
+    // Verify native assets/triton_programs.json stores only the 6 canonical banks
+    // (runtime aliases like USER_E -> Y_EOS are expanded on load) and never
+    // reintroduces cloned bank copies, DJ01 Authentic Vinyl Scratch, or dropped banks.
     const here = dirname(fileURLToPath(import.meta.url));
     const jsonPath = resolve(here, "../../assets/triton_programs.json");
     const db = JSON.parse(readFileSync(jsonPath, "utf-8"));
-    const jsonYEos = db.banks.Y_EOS.programs;
-    const jsonUserE = db.banks.USER_E.programs;
-    expect(jsonUserE.length).toBe(jsonYEos.length);
-    expect(jsonUserE.map((p) => [p.id, p.resolvedInst])).toEqual(
-      jsonYEos.map((p) => [p.id, p.resolvedInst]),
-    );
+    expect(Object.keys(db.banks).sort()).toEqual([
+      "CINEMATIC_FX",
+      "EDM_CLUB",
+      "KORG_M1",
+      "PERCUSSION",
+      "USER_A",
+      "Y_EOS",
+    ]);
+    expect(TRITON_BANKS.USER_E).toBe(TRITON_BANKS.Y_EOS);
+    expect(
+      db.banks.CINEMATIC_FX.programs.some(
+        (p) => p.id === "DJ01" || p.name === "Authentic Vinyl Scratch",
+      ),
+    ).toBe(false);
 
     const droppedBanks = new Set([
       "jns_rhodes",
@@ -278,7 +287,7 @@ describe("Patch & Combi Quality Regressions", () => {
       "eos_sweeppad",
       "eos_warmpad",
     ]);
-    for (const bankName of ["USER_A", "Y_EOS", "USER_E"]) {
+    for (const bankName of Object.keys(db.banks)) {
       for (const p of db.banks[bankName].programs) {
         expect(
           droppedBanks.has(p.instId),

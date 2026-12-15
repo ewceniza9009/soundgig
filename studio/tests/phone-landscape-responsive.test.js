@@ -92,7 +92,12 @@ describe("Phone-landscape (6.67\" / 20:9) responsive layout invariants", () => {
     expect(indexHtml).toContain('data-chords-pane="chords"');
     expect(indexHtml).toContain('data-chords-pane="looper"');
 
-    const playerBlock = extractPhoneLandscapeBlock(readCss("media-player.css"));
+    const playerCss = readCss("media-player.css");
+    expect(playerCss).toContain("container-type: inline-size;");
+    expect(playerCss).toContain("container-name: media-panel;");
+    expect(playerCss).toContain("@container media-panel (max-width: 680px)");
+
+    const playerBlock = extractPhoneLandscapeBlock(playerCss);
     expect(playerBlock).toContain(".media-player-panel");
     expect(playerBlock).toContain("overflow-y: auto;");
     expect(playerBlock).toContain("min-height: 48px;");
@@ -100,6 +105,14 @@ describe("Phone-landscape (6.67\" / 20:9) responsive layout invariants", () => {
     expect(playerBlock).toContain("flex-wrap: wrap;");
     expect(playerBlock).toContain(".media-vol-wrap");
     expect(playerBlock).toContain("min-width: 0;");
+
+    const keyboardJs = fs.readFileSync(
+      path.resolve(__dirname, "../src/components/virtual-keyboard.js"),
+      "utf8",
+    );
+    expect(keyboardJs).toContain('id="tr-display-btn"');
+    expect(keyboardJs).toContain("setTranspose(semitones)");
+    expect(keyboardJs).toContain("_transposedNoteMap");
   });
 
   it("keeps FX, GROOVES, and DEMO headers single-row and horizontally scrollable", () => {

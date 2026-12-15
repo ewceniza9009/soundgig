@@ -846,3 +846,318 @@ select.midi-out-select[multiple] option:disabled {
   min-width: 24px;
 }
 
+/* ==========================================================================
+   LIVE SETLIST & SONG NOTES SLIDE-OVER DRAWER (Phase 2)
+   ========================================================================== */
+.setlist-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: rgba(5, 8, 14, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(8px, var(--safe-area-top, 8px)) max(10px, var(--safe-area-right, 10px)) max(8px, var(--safe-area-bottom, 8px)) max(10px, var(--safe-area-left, 10px));
+  box-sizing: border-box;
+}
+
+.setlist-drawer-panel {
+  width: min(820px, 100%);
+  height: min(520px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: linear-gradient(180deg, var(--chassis-gunmetal, #161a25) 0%, var(--chassis-obsidian, #0b0d13) 100%);
+  border: 1px solid var(--stage-amber-border, rgba(245, 158, 11, 0.4));
+  border-radius: var(--radius-lg, 10px);
+  padding: 10px 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+  color: var(--text-primary, #f1f5f9);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.setlist-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.setlist-drawer-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.setlist-drawer-icon {
+  color: var(--stage-amber, #f59e0b);
+  display: inline-flex;
+}
+
+.setlist-drawer-title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.setlist-count-pill {
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: var(--accent-cyan, #22d3ee);
+  background: rgba(34, 211, 238, 0.12);
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.setlist-drawer-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.setlist-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: var(--control-radius, 5px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #1b2231;
+  color: #e2e8f0;
+  font-size: 0.62rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.setlist-btn-primary {
+  background: var(--stage-amber-bg, rgba(245, 158, 11, 0.16));
+  border-color: var(--stage-amber-border, rgba(245, 158, 11, 0.5));
+  color: var(--stage-amber, #fbbf24);
+}
+
+.setlist-stage-transport {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.setlist-nav-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #1a2130;
+  color: #f8fafc;
+  font-size: 0.66rem;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.setlist-nav-next {
+  border-color: var(--stage-amber-border, rgba(245, 158, 11, 0.55));
+  color: var(--stage-amber, #fbbf24);
+}
+
+.setlist-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.setlist-now-playing {
+  min-width: 0;
+  text-align: center;
+}
+
+.setlist-now-title {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setlist-now-meta {
+  display: inline-flex;
+  gap: 8px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: var(--accent-cyan, #38bdf8);
+  font-variant-numeric: tabular-nums;
+}
+
+.setlist-now-empty {
+  font-size: 0.66rem;
+  color: #94a3b8;
+}
+
+.setlist-drawer-body {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.setlist-songs-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 3px;
+}
+
+.setlist-song-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 6px;
+  padding: 3px 5px;
+}
+
+.setlist-song-row.active {
+  background: var(--stage-amber-bg, rgba(245, 158, 11, 0.14));
+  border-color: var(--stage-amber-border, rgba(245, 158, 11, 0.5));
+}
+
+.setlist-song-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-height: 28px;
+  padding: 0 2px;
+}
+
+.setlist-song-num {
+  font-family: var(--font-family-mono);
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.setlist-song-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setlist-song-badge {
+  font-family: var(--font-family-mono);
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: var(--stage-amber, #fbbf24);
+  background: rgba(0, 0, 0, 0.4);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.setlist-row-actions {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.setlist-mini-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.35);
+  color: #cbd5e1;
+  font-size: 0.56rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.setlist-mini-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.setlist-notes-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+
+.setlist-notes-label {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.setlist-notes-textarea {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  background: rgba(6, 10, 18, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 8px 10px;
+  color: #f8fafc;
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  outline: none;
+}
+
+.setlist-notes-textarea:focus {
+  border-color: var(--accent-cyan, #38bdf8);
+}
+
+.setlist-empty-hint {
+  font-size: 0.66rem;
+  color: #94a3b8;
+  padding: 14px 8px;
+  text-align: center;
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .setlist-drawer-panel {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+
+  .setlist-nav-btn {
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 0.6rem;
+  }
+}
+

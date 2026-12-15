@@ -43,6 +43,7 @@ import {
 } from "../utils/keyboard-note-helper.js";
 import { sgIcon, setSvgIconIfChanged } from "../utils/icons.js";
 import { ShortcutsModal } from "./shortcuts-modal.js";
+import { SetlistDrawer } from "./setlist-drawer.js";
 
 import {
   getPerformancePresetGroups as getHudPerformancePresetGroups,
@@ -95,6 +96,23 @@ export class GigHudUI {
     };
     this._popoverState = null;
     this.shortcutsModal = new ShortcutsModal();
+    this.setlistDrawer = new SetlistDrawer({
+      getContext: () => ({
+        title: this._lastState.liveText || "Live Song",
+        bank: registrationManager.currentBank || "A",
+        slot: registrationManager.currentSlot || 1,
+        bpm: Number.isFinite(this.bpm) ? this.bpm : null,
+        transpose: getComponent("virtualKeyboard")?.transposeSemitones || 0,
+      }),
+      onRecall: (song) => {
+        if (song?.bpm) {
+          this.bpm = song.bpm;
+          const bpmEl = document.getElementById("bpm-val");
+          if (bpmEl) bpmEl.textContent = String(song.bpm);
+        }
+        this.syncSoundDisplay();
+      },
+    });
 
     const savedTools = localStorage.getItem("midikey_tools_expanded");
     if (savedTools !== null) {
@@ -470,6 +488,7 @@ export class GigHudUI {
                 </div>
                 <div class="rig-actions-capsule">
                   <button class="rig-save-btn" id="hud-rig-save-btn" aria-label="Store Current Rig to Active Slot" title="Store Current Sound & FX to Active Slot (Shift+F${curSlot})">${sgIcon("save", 12)}</button>
+                  <button class="rig-save-btn" id="hud-setlist-drawer-btn" aria-label="Open Live Setlist and Song Notes" title="Open Live Setlist & Song Notes">${sgIcon("music", 12)}</button>
                   <button class="rig-save-btn" id="hud-setlist-export" aria-label="Export Rigs and Setlist" title="Export Rigs & Setlist (.mkgig)">${sgIcon("download", 12)}</button>
                   <button class="rig-save-btn" id="hud-setlist-import-btn" aria-label="Import Rigs and Setlist" title="Import Rigs & Setlist (.mkgig)">${sgIcon("upload", 12)}</button>
                 </div>
@@ -665,6 +684,13 @@ export class GigHudUI {
             preset: saved,
           });
         }
+      });
+
+    // Phase 2: Live Setlist & Song Notes slide-over drawer
+    document
+      .getElementById("hud-setlist-drawer-btn")
+      ?.addEventListener("click", () => {
+        this.setlistDrawer?.toggle();
       });
 
     // P3.7: Export/Import setlist (.mkgig) — Pro-gated, validated via importSetlist

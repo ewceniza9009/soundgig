@@ -126,6 +126,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  container-type: inline-size;
+  container-name: media-panel;
 }
 
 /* Dropzone — compact by default */
@@ -612,9 +614,11 @@ html.sg-android-native .media-dropzone {
 /* ── TRANSPORT: HARDWARE TOUCH CONTROLS ── */
 .media-transport {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  row-gap: 8px;
+  column-gap: 10px;
   padding: 8px 12px;
   background: rgba(11, 15, 22, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -634,7 +638,8 @@ html.sg-android-native .media-dropzone {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-width: 0;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
@@ -1221,12 +1226,16 @@ input[type="search"].media-pl-search,
 }
 
 #app-root:not(.piano-collapsed) .media-transport {
+  flex-wrap: wrap;
   padding: 5px 10px;
-  gap: 8px;
+  row-gap: 6px;
+  column-gap: 8px;
 }
 
 #app-root:not(.piano-collapsed) .media-transport-right {
-  flex-wrap: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -1474,5 +1483,42 @@ input[type="search"].media-pl-search,
   .media-pl-row {
     padding: 5px 7px;
     min-height: 36px;
+  }
+}
+
+/* Container-width guard: guarantees volume slider never clips/overlaps on 11" tablets or 6.67"–6.9" phones */
+@container media-panel (max-width: 680px) {
+  .media-transport,
+  #app-root:not(.piano-collapsed) .media-transport {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 6px;
+    column-gap: 8px;
+    padding: 6px 8px;
+  }
+
+  .media-transport-left {
+    justify-content: center;
+  }
+
+  .media-transport-right,
+  #app-root:not(.piano-collapsed) .media-transport-right {
+    flex: 1 1 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .media-vol-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .media-volume {
+    flex: 1 1 56px;
+    width: auto;
+    min-width: 44px;
   }
 }
