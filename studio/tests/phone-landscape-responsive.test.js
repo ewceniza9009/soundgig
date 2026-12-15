@@ -96,6 +96,10 @@ describe("Phone-landscape (6.67\" / 20:9) responsive layout invariants", () => {
     expect(playerBlock).toContain(".media-player-panel");
     expect(playerBlock).toContain("overflow-y: auto;");
     expect(playerBlock).toContain("min-height: 48px;");
+    expect(playerBlock).toContain("#app-root:not(.piano-collapsed) .media-transport");
+    expect(playerBlock).toContain("flex-wrap: wrap;");
+    expect(playerBlock).toContain(".media-vol-wrap");
+    expect(playerBlock).toContain("min-width: 0;");
   });
 
   it("keeps FX, GROOVES, and DEMO headers single-row and horizontally scrollable", () => {

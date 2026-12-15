@@ -1264,6 +1264,36 @@ input[type="search"].media-pl-search,
   .media-btn { padding: 4px 8px; font-size: 0.55rem; min-height: 28px; }
   .media-nowplaying { padding: 8px 10px; gap: 6px; }
   .media-oled-stage { min-height: 82px; }
+  .media-transport,
+  #app-root:not(.piano-collapsed) .media-transport {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    column-gap: 8px;
+    padding: 6px 8px;
+  }
+  .media-transport-left {
+    gap: 6px;
+  }
+  .media-transport-right,
+  #app-root:not(.piano-collapsed) .media-transport-right {
+    flex: 1 1 200px;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+  .media-vol-wrap {
+    flex: 1 1 112px;
+    min-width: 0;
+    max-width: 160px;
+    padding: 2px 7px;
+    gap: 5px;
+  }
+  .media-volume {
+    flex: 1 1 48px;
+    width: auto;
+    min-width: 40px;
+  }
   .media-tbtn {
     width: 38px;
     height: 38px;
@@ -1346,6 +1376,12 @@ input[type="search"].media-pl-search,
     gap: 6px;
   }
 
+  .media-playlist {
+    flex: 0 1 clamp(200px, 31%, 290px);
+    min-width: 190px;
+    padding: 6px 8px;
+  }
+
   .media-player-panel {
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
@@ -1362,6 +1398,57 @@ input[type="search"].media-pl-search,
     flex: 0 1 64px;
     min-height: 48px;
     max-height: 76px;
+  }
+
+  .media-transport,
+  #app-root:not(.piano-collapsed) .media-transport {
+    flex-wrap: wrap;
+    row-gap: 5px;
+    column-gap: 6px;
+    padding: 5px 7px;
+  }
+
+  .media-transport-left {
+    gap: 5px;
+  }
+
+  .media-transport-right,
+  #app-root:not(.piano-collapsed) .media-transport-right {
+    flex: 1 1 180px;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  .media-chip {
+    padding: 4px 7px;
+    font-size: 0.54rem;
+  }
+
+  .media-select {
+    height: 26px;
+    font-size: 0.54rem;
+    padding: 2px 16px 2px 6px;
+  }
+
+  .media-vol-wrap {
+    flex: 1 1 108px;
+    min-width: 0;
+    max-width: 152px;
+    height: 26px;
+    padding: 2px 6px;
+    gap: 4px;
+  }
+
+  .media-volume {
+    flex: 1 1 44px;
+    width: auto;
+    min-width: 38px;
+  }
+
+  .media-vol-text {
+    font-size: 0.54rem;
   }
 
   .media-tbtn {
