@@ -229,4 +229,24 @@ class BridgeSecurityUnitTest {
 
         assertTrue(MainActivity.isPatchAllowedByEntitlement(4, true, true, proAllEnt))
     }
+
+    @Test
+    fun syncFxResult_surfacesSuccessAndNativeOrPayloadRejections() {
+        assertEquals(
+            """{"ok":true}""",
+            MainActivity.formatSyncFxResult("""{"reverb_mix":0.2}""", applied = true)
+        )
+        assertEquals(
+            """{"ok":false,"error":"native_set_fx_rejected"}""",
+            MainActivity.formatSyncFxResult("""{"reverb_mix":0.2}""", applied = false)
+        )
+        assertEquals(
+            """{"ok":false,"error":"invalid_or_oversized_fx_payload"}""",
+            MainActivity.formatSyncFxResult(null, applied = false)
+        )
+        assertEquals(
+            """{"ok":false,"error":"invalid_or_oversized_fx_payload"}""",
+            MainActivity.formatSyncFxResult("x".repeat(MainActivity.MAX_FX_JSON_LEN + 1), applied = true)
+        )
+    }
 }

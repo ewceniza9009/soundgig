@@ -517,15 +517,19 @@ impl Voice {
         }
 
         let frames = self.sample_frames;
-        if let (Some(ls), Some(le)) = (self.loop_start, self.loop_end) {
-            if le > ls && le <= frames && self.pos >= le as f64 {
-                let loop_len = (le - ls) as f64;
-                self.pos = ls as f64 + ((self.pos - ls as f64) % loop_len);
+        let has_valid_loop = match (self.loop_start, self.loop_end) {
+            (Some(ls), Some(le)) if le > ls && le <= frames => {
+                if self.pos >= le as f64 {
+                    let loop_len = (le - ls) as f64;
+                    self.pos = ls as f64 + ((self.pos - ls as f64) % loop_len);
+                }
+                true
             }
-        }
+            _ => false,
+        };
 
         let idx = self.pos as usize;
-        if idx >= frames - 1 {
+        if (!has_valid_loop && idx >= frames - 1) || idx >= frames {
             self.active = false;
             return (0.0, 0.0);
         }
@@ -774,4 +778,101 @@ pub fn allocate_voice(voices: &mut [Voice; MAX_VOICES]) -> usize {
         .max_by_key(|(_, v)| v.age_samples)
         .map(|(i, _)| i)
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sgig::{DecodedSample, SampleCodec, SampleEntryMeta};
+
+    fn make_sine_sample(
+        frames: usize,
+        loop_start: Option<u32>,
+        loop_end: Option<u32>,
+    ) -> DecodedSample {
+        let pcm: Vec<i16> = (0..frames)
+            .map(|i| (((i as f32) * 0.2).sin() * 16_000.0) as i16)
+            .collect();
+        DecodedSample {
+            meta: SampleEntryMeta {
+                name: "loop_test".into(),
+                root_note: 60,
+                key_low: 0,
+                key_high: 127,
+                vel_low: 1,
+                vel_high: 127,
+                sample_rate: 48_000,
+                channels: 1,
+                frames: frames as u32,
+                loop_start,
+                loop_end,
+                codec: SampleCodec::Pcm16,
+                data_offset: 0,
+                data_len: (frames * 2) as u64,
+            },
+            pcm: Arc::new(pcm),
+        }
+    }
+
+    #[test]
+    fn sample_voice_keeps_looping_when_loop_end_equals_sample_frames() {
+        let frames = 64;
+        let sample = make_sine_sample(frames, Some(16), Some(frames as u32));
+
+        // Exercise both linear (unity pitch) and Catmull-Rom cubic (pitched up) paths
+        for &(note, fast_interp) in &[(60_u8, true), (67_u8, false)] {
+            let mut voice = Voice::default();
+            voice.start_pcm(
+                &sample,
+                note,
+                note as i32,
+                110,
+                0,
+                1.0,
+                0.0,
+                18_000.0,
+                0.001,
+                0.2,
+                48_000.0,
+                1,
+            );
+
+            let mut non_zero_after_loop = 0usize;
+            for step in 0..(frames * 6) {
+                let (l, r) = voice.render_sample(1.0, 1.0, fast_interp);
+                assert!(
+                    l.is_finite() && r.is_finite(),
+                    "non-finite output at step {step}"
+                );
+                if step >= frames * 2 && (l.abs() > 1e-4 || r.abs() > 1e-4) {
+                    non_zero_after_loop += 1;
+                }
+            }
+            assert!(
+                voice.active,
+                "looping voice with loop_end == sample_frames died prematurely (note={note}, fast_interp={fast_interp})"
+            );
+            assert!(
+                non_zero_after_loop > frames,
+                "expected continuous looped audio past sample_frames (note={note}, fast_interp={fast_interp})"
+            );
+        }
+    }
+
+    #[test]
+    fn unlooped_sample_voice_deactivates_at_end_of_sample() {
+        let frames = 32;
+        let sample = make_sine_sample(frames, None, None);
+        let mut voice = Voice::default();
+        voice.start_pcm(
+            &sample, 60, 60, 110, 0, 1.0, 0.0, 18_000.0, 0.001, 0.2, 48_000.0, 1,
+        );
+        for _ in 0..(frames + 4) {
+            let _ = voice.render_sample(1.0, 1.0, true);
+        }
+        assert!(
+            !voice.active,
+            "unlooped voice must deactivate after sample ends"
+        );
+    }
 }

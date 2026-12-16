@@ -167,7 +167,7 @@ git push origin main --follow-tags
 
 If a release exhibits a P0/P1 regression (audio glitches, crash on startup, corrupted package, or security issue):
 
-1. **Quarantine the bad release:** Mark the GitHub Release as a pre-release or remove the affected binary assets immediately so new downloads default to the last known good tag (e.g., `v2.2.3`).
+1. **Quarantine the bad release:** Mark the GitHub Release as a pre-release or remove the affected binary assets immediately so new downloads default to the last known good tag (e.g., `v2.6.1`).
 2. **Verify prior tag integrity:** Check out the last known good tag in a clean workspace and confirm its `SHA256SUMS.txt` matches the published binaries.
 3. **Revert or hotfix on `main`:** Revert the offending commit(s) via `git revert <sha>` (never force-push `main` or rewrite published tags).
 4. **Re-run full parity gates** (Section 2) and cut a forward patch tag (`vX.Y.(Z+1)`) with fresh artifacts and updated `SHA256SUMS.txt`.

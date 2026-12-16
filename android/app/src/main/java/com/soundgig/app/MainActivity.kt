@@ -95,6 +95,17 @@ class MainActivity : ComponentActivity() {
         internal fun isFxPayloadSizeAllowed(fxStr: String?): Boolean =
             fxStr != null && fxStr.length <= MAX_FX_JSON_LEN
 
+        internal fun formatSyncFxResult(fxStr: String?, applied: Boolean): String {
+            if (!isFxPayloadSizeAllowed(fxStr)) {
+                return """{"ok":false,"error":"invalid_or_oversized_fx_payload"}"""
+            }
+            return if (applied) {
+                """{"ok":true}"""
+            } else {
+                """{"ok":false,"error":"native_set_fx_rejected"}"""
+            }
+        }
+
         internal fun clampNote(n: Int): Int = n.coerceIn(0, 127)
 
         internal fun clampVelocity(v: Int): Int = v.coerceIn(0, 127)
@@ -548,10 +559,15 @@ class MainActivity : ComponentActivity() {
                 "sg_sync_fx" -> {
                     val fxObj = args.optJSONObject("fx")
                     val fxStr = fxObj?.toString()
-                    if (isFxPayloadSizeAllowed(fxStr)) {
+                    val applied = if (isFxPayloadSizeAllowed(fxStr)) {
                         NativeAudio.setFxJson(fxStr!!)
+                    } else {
+                        false
                     }
-                    "null"
+                    if (!applied) {
+                        Log.w("SoundGig", "sg_sync_fx rejected (payloadLen=${fxStr?.length ?: 0})")
+                    }
+                    formatSyncFxResult(fxStr, applied)
                 }
                 "sg_stop_bank_note" -> {
                     NativeAudio.stopBankNote(clampNote(args.optInt("note", 60)))

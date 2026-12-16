@@ -3,8 +3,9 @@
 use serde::{Deserialize, Serialize};
 use soundgig_core::recorder::WavRecordingSession;
 use soundgig_core::{
-    sanitize_host_buffer_frames, ArpConfig, Engine, EngineHandle, FxConfig, LayerConfig,
-    LayerSource, PatchState, ScaleType, VaPatchConfig, VaWaveform, VelocityCurve, MAX_MASTER_GAIN,
+    finite_clamp, sanitize_fx, sanitize_host_buffer_frames, ArpConfig, Engine, EngineHandle,
+    FxConfig, LayerConfig, LayerSource, PatchState, ScaleType, VaPatchConfig, VaWaveform,
+    VelocityCurve, MAX_MASTER_GAIN,
 };
 use soundgig_host::audio_io::{self, list_output_devices, start_audio_output};
 use soundgig_host::bank_cache::BankCache;
@@ -26,11 +27,7 @@ mod licensing;
 
 #[inline]
 fn clamp_master_gain(gain: f32) -> f32 {
-    if gain.is_finite() {
-        gain.clamp(0.0, MAX_MASTER_GAIN)
-    } else {
-        2.85056
-    }
+    finite_clamp(gain, 0.0, MAX_MASTER_GAIN, 2.85056)
 }
 
 // ---------------------------------------------------------------------------
@@ -356,21 +353,14 @@ impl EngineSnapshot {
             }
         }
         let mut fx = self.fx;
+        sanitize_fx(&mut fx);
         fx.master_gain = clamp_master_gain(self.master_gain);
         handle.set_fx(fx);
         handle.set_drone(
             self.drone.enabled,
             self.drone.root_note.min(127),
-            if self.drone.volume.is_finite() {
-                self.drone.volume.clamp(0.0, 1.0)
-            } else {
-                0.45
-            },
-            if self.drone.brightness_hz.is_finite() {
-                self.drone.brightness_hz.clamp(200.0, 10_000.0)
-            } else {
-                950.0
-            },
+            finite_clamp(self.drone.volume, 0.0, 1.0, 0.45),
+            finite_clamp(self.drone.brightness_hz, 200.0, 10_000.0, 950.0),
         );
         handle.set_performance(
             self.performance.scale,
@@ -378,22 +368,14 @@ impl EngineSnapshot {
             self.performance.vel_curve,
         );
         handle.set_arp(self.arp);
-        handle.looper_volume(if self.looper.volume.is_finite() {
-            self.looper.volume.clamp(0.0, 1.5)
-        } else {
-            0.9
-        });
+        handle.looper_volume(finite_clamp(self.looper.volume, 0.0, 1.5, 0.9));
         if let Some(ref pcm) = self.media.pcm {
             handle.media_load(
                 Arc::clone(pcm),
                 self.media.channels.max(1),
                 self.media.sample_rate.max(8_000),
             );
-            handle.media_set_volume(if self.media.volume.is_finite() {
-                self.media.volume.clamp(0.0, 1.5)
-            } else {
-                0.85
-            });
+            handle.media_set_volume(finite_clamp(self.media.volume, 0.0, 1.5, 0.85));
             handle.media_set_loop(self.media.looping);
             if self.media.pos_frame > 0 {
                 handle.media_seek(self.media.pos_frame);
@@ -624,19 +606,19 @@ fn va_from_spec(spec: &VaSpecPayload) -> VaPatchConfig {
         osc1,
         osc2,
         osc3: None,
-        r1: spec.r1.unwrap_or(1.0),
-        r2: spec.r2.unwrap_or(1.005),
+        r1: finite_clamp(spec.r1.unwrap_or(1.0), 0.125, 16.0, 1.0),
+        r2: finite_clamp(spec.r2.unwrap_or(1.005), 0.125, 16.0, 1.005),
         r3: 0.5,
-        gain1: spec.gain1.unwrap_or(0.5),
-        gain2: spec.gain2.unwrap_or(0.35),
-        gain3: spec.gain3.unwrap_or(0.0),
-        cutoff_hz: spec.cutoff.unwrap_or(3200.0).clamp(120.0, 18000.0),
-        q: spec.q.unwrap_or(1.2).clamp(0.5, 10.0),
-        attack_s: spec.attack.unwrap_or(0.01).clamp(0.002, 4.0),
-        decay_s: spec.decay.unwrap_or(0.35).clamp(0.01, 4.0),
-        sustain: spec.sustain.unwrap_or(0.7).clamp(0.0, 1.0),
-        release_s: spec.release.unwrap_or(0.35).clamp(0.02, 5.0),
-        glide_s: spec.glide.unwrap_or(0.0).clamp(0.0, 0.5),
+        gain1: finite_clamp(spec.gain1.unwrap_or(0.5), 0.0, 2.0, 0.5),
+        gain2: finite_clamp(spec.gain2.unwrap_or(0.35), 0.0, 2.0, 0.35),
+        gain3: finite_clamp(spec.gain3.unwrap_or(0.0), 0.0, 2.0, 0.0),
+        cutoff_hz: finite_clamp(spec.cutoff.unwrap_or(3200.0), 120.0, 18000.0, 3200.0),
+        q: finite_clamp(spec.q.unwrap_or(1.2), 0.5, 10.0, 1.2),
+        attack_s: finite_clamp(spec.attack.unwrap_or(0.01), 0.002, 4.0, 0.01),
+        decay_s: finite_clamp(spec.decay.unwrap_or(0.35), 0.01, 4.0, 0.35),
+        sustain: finite_clamp(spec.sustain.unwrap_or(0.7), 0.0, 1.0, 0.7),
+        release_s: finite_clamp(spec.release.unwrap_or(0.35), 0.02, 5.0, 0.35),
+        glide_s: finite_clamp(spec.glide.unwrap_or(0.0), 0.0, 0.5, 0.0),
         is_percussive: false,
         sync_slave: false,
         unison_detune: if osc1 == VaWaveform::Saw { 0.005 } else { 0.0 },
@@ -648,48 +630,44 @@ fn va_from_spec(spec: &VaSpecPayload) -> VaPatchConfig {
     }
 }
 
-impl AppBackend {
-    fn build_patch_from_payload(&mut self, payload: &SyncPatchPayload) -> PatchState {
-        let available: Vec<&str> = self.cache.entries.iter().map(|e| e.id.as_str()).collect();
-        let mut layers = Vec::with_capacity(payload.layers.len().min(8));
-        let mut needed_banks: Vec<String> = Vec::new();
-        let mut primary_bank: Option<String> = None;
+fn build_patch_from_parts(
+    payload: &SyncPatchPayload,
+    cache: &BankCache,
+    triton: &TritonDatabase,
+    base_fx: FxConfig,
+    master_gain: f32,
+) -> (PatchState, Option<String>) {
+    let available: Vec<&str> = cache.entries.iter().map(|e| e.id.as_str()).collect();
+    let mut layers = Vec::with_capacity(payload.layers.len().min(8));
+    let mut needed_banks: Vec<String> = Vec::new();
+    let mut primary_bank: Option<String> = None;
 
-        for lp in payload.layers.iter().take(8) {
-            // 1. Check explicit Triton VA Program ID first
-            let mut source = LayerSource::None;
-            let mut trim = 1.0_f32;
-            let mut cutoff = lp.cutoff_hz.clamp(120.0, 20000.0);
-            let mut attack = lp.attack_s.clamp(0.001, 4.0);
-            let mut release = lp.release_s.clamp(0.02, 6.0);
+    for lp in payload.layers.iter().take(8) {
+        // 1. Check explicit Triton VA Program ID first
+        let mut source = LayerSource::None;
+        let mut trim = 1.0_f32;
+        let mut cutoff = finite_clamp(lp.cutoff_hz, 120.0, 20000.0, 18000.0);
+        let mut attack = finite_clamp(lp.attack_s, 0.001, 4.0, 0.004);
+        let mut release = finite_clamp(lp.release_s, 0.02, 6.0, 0.32);
 
-            let va_id_opt = lp
-                .va_prog_id
-                .as_deref()
-                .or_else(|| lp.inst.as_deref().and_then(|s| s.strip_prefix("va:")));
+        let va_id_opt = lp
+            .va_prog_id
+            .as_deref()
+            .or_else(|| lp.inst.as_deref().and_then(|s| s.strip_prefix("va:")));
 
-            if let Some(va_id) = va_id_opt {
-                if let Some(prog) = self
-                    .triton
-                    .banks
-                    .values()
-                    .flat_map(|b| b.programs.iter())
-                    .find(|p| p.id.eq_ignore_ascii_case(va_id))
-                {
-                    let va = build_va_config(prog);
-                    cutoff = va.cutoff_hz;
-                    attack = va.attack_s;
-                    release = va.release_s;
-                    trim = 0.85;
-                    source = LayerSource::Va(va);
-                } else if let Some(ref spec) = lp.va_spec {
-                    let va = va_from_spec(spec);
-                    cutoff = va.cutoff_hz;
-                    attack = va.attack_s;
-                    release = va.release_s;
-                    trim = 0.85;
-                    source = LayerSource::Va(va);
-                }
+        if let Some(va_id) = va_id_opt {
+            if let Some(prog) = triton
+                .banks
+                .values()
+                .flat_map(|b| b.programs.iter())
+                .find(|p| p.id.eq_ignore_ascii_case(va_id))
+            {
+                let va = build_va_config(prog);
+                cutoff = va.cutoff_hz;
+                attack = va.attack_s;
+                release = va.release_s;
+                trim = 0.85;
+                source = LayerSource::Va(va);
             } else if let Some(ref spec) = lp.va_spec {
                 let va = va_from_spec(spec);
                 cutoff = va.cutoff_hz;
@@ -698,73 +676,97 @@ impl AppBackend {
                 trim = 0.85;
                 source = LayerSource::Va(va);
             }
+        } else if let Some(ref spec) = lp.va_spec {
+            let va = va_from_spec(spec);
+            cutoff = va.cutoff_hz;
+            attack = va.attack_s;
+            release = va.release_s;
+            trim = 0.85;
+            source = LayerSource::Va(va);
+        }
 
-            // 2. Otherwise resolve PCM `.sgig` bank strictly (never silently fall back to an unrelated bank)
-            if matches!(source, LayerSource::None) {
-                if let Some(inst) = lp.inst.as_deref() {
-                    match resolve_bank_id_checked(inst, available.iter().copied()) {
-                        Ok(bank_id) => {
-                            if primary_bank.is_none() {
-                                primary_bank = Some(bank_id.clone());
-                            }
-                            trim = instrument_trim_gain(&bank_id);
-                            if let Some(loaded) = self.cache.get_cached(&bank_id) {
-                                source = LayerSource::Bank(loaded);
-                            } else {
-                                needed_banks.push(bank_id);
-                                // Instant warm fallback VA only if the bank isn't in RAM yet (rare <15ms window)
-                                source = LayerSource::Va(VaPatchConfig {
-                                    osc1: VaWaveform::Triangle,
-                                    osc2: VaWaveform::Sine,
-                                    gain1: 0.4,
-                                    gain2: 0.25,
-                                    cutoff_hz: 4200.0,
-                                    attack_s: 0.005,
-                                    release_s: 0.35,
-                                    ..VaPatchConfig::from_waveform(VaWaveform::Triangle)
-                                });
-                            }
+        // 2. Otherwise resolve PCM `.sgig` bank strictly (never silently fall back to an unrelated bank)
+        if matches!(source, LayerSource::None) {
+            if let Some(inst) = lp.inst.as_deref() {
+                match resolve_bank_id_checked(inst, available.iter().copied()) {
+                    Ok(bank_id) => {
+                        if primary_bank.is_none() {
+                            primary_bank = Some(bank_id.clone());
                         }
-                        Err(err) => {
-                            log::warn!("{err}");
+                        trim = instrument_trim_gain(&bank_id);
+                        if let Some(loaded) = cache.get_cached(&bank_id) {
+                            source = LayerSource::Bank(loaded);
+                        } else {
+                            needed_banks.push(bank_id);
+                            // Instant warm fallback VA only if the bank isn't in RAM yet (rare <15ms window)
+                            source = LayerSource::Va(VaPatchConfig {
+                                osc1: VaWaveform::Triangle,
+                                osc2: VaWaveform::Sine,
+                                gain1: 0.4,
+                                gain2: 0.25,
+                                cutoff_hz: 4200.0,
+                                attack_s: 0.005,
+                                release_s: 0.35,
+                                ..VaPatchConfig::from_waveform(VaWaveform::Triangle)
+                            });
                         }
+                    }
+                    Err(err) => {
+                        log::warn!("{err}");
                     }
                 }
             }
-
-            layers.push(LayerConfig {
-                name: lp.name.clone(),
-                enabled: lp.enabled,
-                mute: lp.mute,
-                solo: lp.solo,
-                source,
-                key_low: lp.key_low,
-                key_high: lp.key_high,
-                vel_low: lp.vel_low,
-                vel_high: lp.vel_high,
-                transpose: lp.oct.saturating_mul(12),
-                volume: (lp.gain * trim).clamp(0.0, MAX_MASTER_GAIN),
-                pan: lp.pan.clamp(-1.0, 1.0),
-                sustain_enabled: lp.sustain_enabled,
-                fx_bypass: lp.fx_bypass,
-                cutoff_hz: cutoff,
-                attack_s: attack,
-                release_s: release,
-            });
         }
 
-        for bank_id in needed_banks {
-            self.cache.request_load(&bank_id);
-        }
-        self.current_bank = primary_bank;
+        layers.push(LayerConfig {
+            name: lp.name.clone(),
+            enabled: lp.enabled,
+            mute: lp.mute,
+            solo: lp.solo,
+            source,
+            key_low: lp.key_low,
+            key_high: lp.key_high,
+            vel_low: lp.vel_low,
+            vel_high: lp.vel_high,
+            transpose: lp.oct.saturating_mul(12),
+            volume: finite_clamp(lp.gain * trim, 0.0, MAX_MASTER_GAIN, 0.85),
+            pan: finite_clamp(lp.pan, -1.0, 1.0, 0.0),
+            sustain_enabled: lp.sustain_enabled,
+            fx_bypass: lp.fx_bypass,
+            cutoff_hz: cutoff,
+            attack_s: attack,
+            release_s: release,
+        });
+    }
 
-        let mut fx = self.fx;
-        fx.master_gain = clamp_master_gain(self.master_gain);
+    for bank_id in needed_banks {
+        cache.request_load(&bank_id);
+    }
+
+    let mut fx = base_fx;
+    sanitize_fx(&mut fx);
+    fx.master_gain = clamp_master_gain(master_gain);
+    (
         PatchState {
             name: payload.name.clone(),
             layers,
             fx,
-        }
+        },
+        primary_bank,
+    )
+}
+
+impl AppBackend {
+    fn build_patch_from_payload(&mut self, payload: &SyncPatchPayload) -> PatchState {
+        let (patch, primary_bank) = build_patch_from_parts(
+            payload,
+            &self.cache,
+            &self.triton,
+            self.fx,
+            self.master_gain,
+        );
+        self.current_bank = primary_bank;
+        patch
     }
 
     fn apply_current_patch(&mut self, handle: &EngineHandle) {
@@ -806,22 +808,24 @@ fn sg_soft_pedal(down: bool, eng: State<'_, EngineState>) {
 
 #[tauri::command]
 fn sg_pitch_bend(semitones: f32, eng: State<'_, EngineState>) {
-    eng.handle().pitch_bend(semitones.clamp(-24.0, 24.0));
+    eng.handle()
+        .pitch_bend(finite_clamp(semitones, -24.0, 24.0, 0.0));
 }
 
 #[tauri::command]
 fn sg_mod_wheel(amount: f32, eng: State<'_, EngineState>) {
-    eng.handle().mod_wheel(amount.clamp(0.0, 1.0));
+    eng.handle().mod_wheel(finite_clamp(amount, 0.0, 1.0, 0.0));
 }
 
 #[tauri::command]
 fn sg_expression(amount: f32, eng: State<'_, EngineState>) {
-    eng.handle().expression(amount.clamp(0.0, 1.0));
+    eng.handle().expression(finite_clamp(amount, 0.0, 1.0, 1.0));
 }
 
 #[tauri::command]
 fn sg_filter_cutoff(scale: f32, eng: State<'_, EngineState>) {
-    eng.handle().filter_cutoff_scale(scale.clamp(0.15, 2.0));
+    eng.handle()
+        .filter_cutoff_scale(finite_clamp(scale, 0.15, 2.0, 1.0));
 }
 
 fn show_and_maximize(window: &tauri::WebviewWindow) {
@@ -868,7 +872,12 @@ fn sg_play_bank_note(
         }
         b.one_shot_banks.push(bid.clone());
     }
-    let eff_gain = (gain * instrument_trim_gain(&bid)).clamp(0.05, MAX_MASTER_GAIN);
+    let eff_gain = finite_clamp(
+        gain * instrument_trim_gain(&bid),
+        0.05,
+        MAX_MASTER_GAIN,
+        0.85,
+    );
     let safe_note = note.min(127);
     let safe_vel = velocity.clamp(1, 127);
     if let Some(bank) = b.cache.get_cached(&bid) {
@@ -945,7 +954,8 @@ fn sg_sync_fx(
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<(), String> {
     let mut b = backend.lock().map_err(|e| e.to_string())?;
-    fx.master_gain = b.master_gain;
+    sanitize_fx(&mut fx);
+    fx.master_gain = clamp_master_gain(b.master_gain);
     b.fx = fx;
     eng.handle().set_fx(fx);
     Ok(())
@@ -974,8 +984,8 @@ fn sg_set_drone(
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<(), String> {
     let mut b = backend.lock().map_err(|e| e.to_string())?;
-    let vol = volume.clamp(0.0, 1.0);
-    let bright = brightness_hz.clamp(200.0, 10000.0);
+    let vol = finite_clamp(volume, 0.0, 1.0, 0.45);
+    let bright = finite_clamp(brightness_hz, 200.0, 10000.0, 950.0);
     b.drone_state = DroneSnapshot {
         enabled,
         root_note,
@@ -1753,7 +1763,42 @@ mod security_tests {
         let snapshot_before = EngineSnapshot {
             patch_payload: Some(SyncPatchPayload {
                 name: "DeviceSwitchTest".into(),
-                layers: vec![],
+                layers: vec![SyncLayerPayload {
+                    name: "Saw".into(),
+                    inst: None,
+                    va_prog_id: None,
+                    va_spec: Some(VaSpecPayload {
+                        osc1: Some("sawtooth".into()),
+                        osc2: Some("sawtooth".into()),
+                        r1: Some(1.0),
+                        r2: Some(1.005),
+                        gain1: Some(0.5),
+                        gain2: Some(0.35),
+                        gain3: Some(0.0),
+                        cutoff: Some(8000.0),
+                        q: Some(1.2),
+                        attack: Some(0.002),
+                        decay: Some(0.35),
+                        sustain: Some(0.7),
+                        release: Some(0.2),
+                        glide: Some(0.0),
+                    }),
+                    enabled: true,
+                    mute: false,
+                    solo: false,
+                    gain: 0.9,
+                    pan: 0.0,
+                    oct: 0,
+                    key_low: 0,
+                    key_high: 127,
+                    vel_low: 1,
+                    vel_high: 127,
+                    sustain_enabled: true,
+                    fx_bypass: false,
+                    cutoff_hz: 8000.0,
+                    attack_s: 0.002,
+                    release_s: 0.2,
+                }],
             }),
             current_bank: Some("sf_acoustic_grand_piano".into()),
             one_shot_banks: vec!["sf_alto_sax".into(), "sf_tr808_kit".into()],
@@ -1796,12 +1841,28 @@ mod security_tests {
             recorder_active: true,
         };
 
-        let (mut eng2, h2) = Engine::new(48000.0);
-        snapshot_before.restore(&h2, Some(patch), Some(&session), None);
+        // Rebuild PatchState from snapshot_before.patch_payload via the production builder path
+        let empty_banks_dir =
+            std::env::temp_dir().join(format!("soundgig_dev_switch_banks_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&empty_banks_dir);
+        let cache = BankCache::scan(&empty_banks_dir);
+        let triton = TritonDatabase::load_embedded();
+        let (rebuilt_patch, _primary) = build_patch_from_parts(
+            snapshot_before.patch_payload.as_ref().unwrap(),
+            &cache,
+            &triton,
+            snapshot_before.fx,
+            snapshot_before.master_gain,
+        );
+        let _ = std::fs::remove_dir_all(&empty_banks_dir);
+        assert_eq!(rebuilt_patch.name, "DeviceSwitchTest");
+        assert_eq!(rebuilt_patch.layers.len(), 1);
+        assert!(matches!(rebuilt_patch.layers[0].source, LayerSource::Va(_)));
+        assert!((rebuilt_patch.fx.reverb_mix - 0.35).abs() < 1e-6);
+        assert!((rebuilt_patch.fx.master_gain - 0.88).abs() < 1e-6);
 
-        // Snapshot equality check: cloned/re-captured state matches every field verbatim
-        let snapshot_after = snapshot_before.clone();
-        assert_eq!(snapshot_before, snapshot_after);
+        let (mut eng2, h2) = Engine::new(48000.0);
+        snapshot_before.restore(&h2, Some(rebuilt_patch), Some(&session), None);
 
         // Trigger a note on the new engine without manually re-attaching patch, media, or recorder
         h2.note_on(67, 110);
@@ -1810,6 +1871,10 @@ mod security_tests {
         assert!(
             buf2.iter().any(|s| s.abs() > 0.001),
             "Engine 2 should render audible samples immediately after EngineSnapshot::restore"
+        );
+        assert!(
+            buf2.iter().all(|s| s.is_finite()),
+            "Engine 2 output must remain finite after restore"
         );
         let snap2 = h2.telemetry.snapshot();
         assert!(
@@ -1833,6 +1898,97 @@ mod security_tests {
             data_size, 4096,
             "WAV must preserve exact PCM audio from both engines across handle swap (got {data_size} bytes)"
         );
+    }
+
+    #[test]
+    fn tauri_ipc_sanitizes_non_finite_floats_and_fx_config() {
+        let mut fx = FxConfig {
+            drive_amount: f32::NAN,
+            tremolo_depth: f32::INFINITY,
+            tremolo_hz: f32::NEG_INFINITY,
+            chorus_mix: 99.0,
+            delay_mix: -5.0,
+            delay_ms: f32::NAN,
+            delay_feedback: f32::INFINITY,
+            reverb_mix: f32::NAN,
+            reverb_decay: f32::NEG_INFINITY,
+            shimmer_mix: f32::INFINITY,
+            stereo_width: f32::NAN,
+            master_gain: f32::INFINITY,
+            eq_low_db: f32::NAN,
+            eq_mid_db: f32::INFINITY,
+            eq_high_db: f32::NEG_INFINITY,
+            phaser_mix: f32::NAN,
+            rotary_speed: f32::INFINITY,
+            autopan_depth: f32::NAN,
+            autopan_hz: f32::INFINITY,
+            tape_sat: f32::NAN,
+            lofi_amount: f32::INFINITY,
+            comp_amount: f32::NAN,
+            formant_mix: f32::NEG_INFINITY,
+        };
+        sanitize_fx(&mut fx);
+        for v in [
+            fx.drive_amount,
+            fx.tremolo_depth,
+            fx.tremolo_hz,
+            fx.chorus_mix,
+            fx.delay_mix,
+            fx.delay_ms,
+            fx.delay_feedback,
+            fx.reverb_mix,
+            fx.reverb_decay,
+            fx.shimmer_mix,
+            fx.stereo_width,
+            fx.master_gain,
+            fx.eq_low_db,
+            fx.eq_mid_db,
+            fx.eq_high_db,
+            fx.phaser_mix,
+            fx.rotary_speed,
+            fx.autopan_depth,
+            fx.autopan_hz,
+            fx.tape_sat,
+            fx.lofi_amount,
+            fx.comp_amount,
+            fx.formant_mix,
+        ] {
+            assert!(v.is_finite(), "sanitize_fx left non-finite value: {v}");
+        }
+        assert!((fx.master_gain - 2.85056).abs() < 1e-5);
+
+        let va = va_from_spec(&VaSpecPayload {
+            osc1: Some("sawtooth".into()),
+            osc2: Some("square".into()),
+            r1: Some(f32::NAN),
+            r2: Some(f32::INFINITY),
+            gain1: Some(f32::NEG_INFINITY),
+            gain2: Some(f32::NAN),
+            gain3: Some(f32::INFINITY),
+            cutoff: Some(f32::NAN),
+            q: Some(f32::INFINITY),
+            attack: Some(f32::NAN),
+            decay: Some(f32::NEG_INFINITY),
+            sustain: Some(f32::NAN),
+            release: Some(f32::INFINITY),
+            glide: Some(f32::NAN),
+        });
+        for v in [
+            va.r1,
+            va.r2,
+            va.gain1,
+            va.gain2,
+            va.gain3,
+            va.cutoff_hz,
+            va.q,
+            va.attack_s,
+            va.decay_s,
+            va.sustain,
+            va.release_s,
+            va.glide_s,
+        ] {
+            assert!(v.is_finite(), "va_from_spec left non-finite value: {v}");
+        }
     }
 
     #[test]

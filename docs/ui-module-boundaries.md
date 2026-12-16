@@ -17,7 +17,7 @@
 
 ## 2. Native Bridge vs. Browser Fallback Rules
 
-- **Single bridge gateway:** `studio/src/audio/rust-native-bridge.js` (`rustBridge`) is the sole transport layer talking to Tauri (`window.__TAURI__`) on Windows and `window.SoundGigNative` on Android.
+- **Single bridge gateway:** `studio/src/audio/rust-native-bridge.js` (`rustBridge`) is the sole transport layer talking to Tauri (`window.__TAURI_INTERNALS__`) on Windows and `window.__SOUNDGIG_ANDROID__` on Android. (`withGlobalTauri` is disabled; `window.__TAURI__` is forbidden and enforced by `studio/tests/security-csp-xss.test.js`.)
 - **Audio engines own fallback parity:** `studio/src/audio/audio-core.js`, `studio/src/audio/multi-layer-engine.js`, `studio/src/audio/synth-engine.js`, and `studio/src/audio/sample-groove-player.js` route to `rustBridge` when native audio is active and fall back to Web Audio in browser-only sessions.
 - **UI components should not invoke raw Tauri/Android globals directly:** UI modules trigger actions through the audio engines, `registrationManager`, `masterRecorder`, or `rustBridge` helper methods.
 - **Module graph invariant:** Every JS file under `studio/src/` must remain reachable from `studio/src/app.js` or `studio/src/shims/desktop-stubs.js` (enforced by `studio/tests/no-orphaned-modules.test.js`).
@@ -45,7 +45,7 @@ The shared `3.4` master-gain ceiling is a hard contract across every host and mu
 |---|---|---|
 | Rust DSP core (canonical) | `crates/soundgig-core/src/dsp.rs` | `pub const MAX_MASTER_GAIN: f32 = 3.4;` (re-exported in `crates/soundgig-core/src/lib.rs`) |
 | Rust C-ABI / FFI | `crates/soundgig-ffi/src/lib.rs` | `finite_clamp(gain, 0.0, MAX_MASTER_GAIN, 2.85056)` and config clamp `0.0..=MAX_MASTER_GAIN` |
-| Windows Tauri host | `crates/soundgig-tauri/src/main.rs` | `gain.clamp(0.0, MAX_MASTER_GAIN)` |
+| Windows Tauri host | `crates/soundgig-tauri/src/main.rs` | `finite_clamp(gain, 0.0, MAX_MASTER_GAIN, 2.85056)` via `clamp_master_gain` |
 | Desktop native host | `crates/soundgig-desktop/src/main.rs` | `gain.clamp(0.0, MAX_MASTER_GAIN)` |
 | Android JNI bridge | `android/app/src/main/java/com/soundgig/app/MainActivity.kt` | `clampFinite(args.optDouble("gain", 2.85056).toFloat(), 0f, NativeAudio.MAX_MASTER_GAIN, 2.85056f)` (`MAX_MASTER_GAIN = 3.4f`) |
 | Studio JS frontend | `studio/src/audio/master-volume.js` | `export const MASTER_GAIN_MAX = 3.4;` (`masterGainFromNorm`, `masterGainFromPercent`, verified by `studio/tests/master-volume.test.js`) |

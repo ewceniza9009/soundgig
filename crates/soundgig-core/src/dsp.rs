@@ -15,6 +15,45 @@ use std::f32::consts::{PI, TAU};
 /// Shared master-gain ceiling for every SoundGig host (Web Audio, WASAPI, Oboe).
 pub const MAX_MASTER_GAIN: f32 = 3.4;
 
+/// Clamp an untrusted `f32` to `[lo, hi]`, substituting `fallback` for `NaN` or `±Inf`.
+#[inline]
+pub fn finite_clamp(v: f32, lo: f32, hi: f32, fallback: f32) -> f32 {
+    if v.is_finite() {
+        v.clamp(lo, hi)
+    } else {
+        fallback
+    }
+}
+
+/// Sanitize every field of an untrusted [`FxConfig`] in place so `NaN`/`±Inf` and
+/// out-of-range values can never enter the real-time DSP chain.
+#[inline]
+pub fn sanitize_fx(cfg: &mut FxConfig) {
+    cfg.drive_amount = finite_clamp(cfg.drive_amount, 0.0, 1.0, 0.0);
+    cfg.tremolo_depth = finite_clamp(cfg.tremolo_depth, 0.0, 1.0, 0.0);
+    cfg.tremolo_hz = finite_clamp(cfg.tremolo_hz, 0.2, 20.0, 4.5);
+    cfg.chorus_mix = finite_clamp(cfg.chorus_mix, 0.0, 1.0, 0.0);
+    cfg.delay_mix = finite_clamp(cfg.delay_mix, 0.0, 1.0, 0.0);
+    cfg.delay_ms = finite_clamp(cfg.delay_ms, 20.0, 1800.0, 340.0);
+    cfg.delay_feedback = finite_clamp(cfg.delay_feedback, 0.0, 0.92, 0.30);
+    cfg.reverb_mix = finite_clamp(cfg.reverb_mix, 0.0, 1.0, 0.12);
+    cfg.reverb_decay = finite_clamp(cfg.reverb_decay, 0.1, 0.96, 0.72);
+    cfg.shimmer_mix = finite_clamp(cfg.shimmer_mix, 0.0, 1.0, 0.0);
+    cfg.stereo_width = finite_clamp(cfg.stereo_width, 0.0, 2.0, 1.0);
+    cfg.master_gain = finite_clamp(cfg.master_gain, 0.0, MAX_MASTER_GAIN, 2.85056);
+    cfg.eq_low_db = finite_clamp(cfg.eq_low_db, -15.0, 15.0, 0.0);
+    cfg.eq_mid_db = finite_clamp(cfg.eq_mid_db, -15.0, 15.0, 0.0);
+    cfg.eq_high_db = finite_clamp(cfg.eq_high_db, -15.0, 15.0, 0.0);
+    cfg.phaser_mix = finite_clamp(cfg.phaser_mix, 0.0, 1.0, 0.0);
+    cfg.rotary_speed = finite_clamp(cfg.rotary_speed, 0.0, 1.0, 0.0);
+    cfg.autopan_depth = finite_clamp(cfg.autopan_depth, 0.0, 1.0, 0.0);
+    cfg.autopan_hz = finite_clamp(cfg.autopan_hz, 0.2, 8.0, 1.2);
+    cfg.tape_sat = finite_clamp(cfg.tape_sat, 0.0, 1.0, 0.0);
+    cfg.lofi_amount = finite_clamp(cfg.lofi_amount, 0.0, 1.0, 0.0);
+    cfg.comp_amount = finite_clamp(cfg.comp_amount, 0.0, 1.0, 0.0);
+    cfg.formant_mix = finite_clamp(cfg.formant_mix, 0.0, 1.0, 0.0);
+}
+
 /// 4-point Catmull-Rom cubic Hermite interpolation.
 #[inline(always)]
 pub fn catmull_rom(y0: f32, y1: f32, y2: f32, y3: f32, t: f32) -> f32 {

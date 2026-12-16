@@ -21,7 +21,7 @@ The design follows directly from it:
 1. **Trust the sound.** The audio and MIDI hot paths are zero-allocation on the audited paths. `Measured:` [`docs/rt-audit.md`](rt-audit.md).
 2. **Play anywhere.** One native engine, one bank format, on Windows and Android. `Source invariant:`.
 3. **Be ready on downbeat.** Local sounds, fast startup, and cached lookup/catalog timings reported in [`docs/perf-baseline.md`](perf-baseline.md). `Measured:`.
-4. **Be the whole rig.** 343 banks, a VA synth, combis, splits, FX, grooves, looper, drone, recording and an 88-key multitouch keyboard in one app. `Source invariant:`.
+4. **Be the whole rig.** 364 banks, a VA synth, combis, splits, FX, grooves, looper, drone, recording and an 88-key multitouch keyboard in one app. `Source invariant:`.
 
 ---
 
@@ -38,7 +38,7 @@ SoundGig is **instrument-shaped software**: a complete, offline performance rig 
 - [`docs/rt-audit.md`](rt-audit.md): 8 sequences — full FX render, >64 voice stealing, patch swaps, arpeggiator, looper, media deck, one-shots, recorder reattach and MIDI hotplug — at **0 allocations / 0 deallocations / 0 reallocations** (`crates/soundgig-core/tests/rt_alloc_audit.rs`, `crates/soundgig-host/tests/rt_midi_hotplug_audit.rs`).
 - The allocator harness includes a self-test that deliberately allocates, so the proof cannot pass silently.
 - `rt_gc_drops` telemetry is asserted at zero; retired heap owners are reclaimed off-thread through bounded lock-free rings.
-- [`docs/perf-baseline.md`](perf-baseline.md) publishes measured figures: ~0.87–1.05% RT CPU per voice, cached bank lookups at p50 `< 0.01 ms`, strict catalog resolution p95 `3.6 µs`.
+- [`docs/perf-baseline.md`](perf-baseline.md) records the current test-run timing budgets and coverage baselines (and notes where earlier per-patch microsecond and per-voice CPU figures were withdrawn pending a reproducible release-mode benchmark).
 
 **On stage:** the performance stays steady when voices stack, patches change, and hardware events arrive together.
 

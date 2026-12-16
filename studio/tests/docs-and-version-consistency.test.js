@@ -267,11 +267,22 @@ describe("M-4 & M-5: Required Documentation Presence, Link Integrity, and Hygien
     expect(cargoToml).toMatch(/^\s*license-file\s*=\s*"LICENSE"/m);
     expect(cargoToml).not.toMatch(/^\s*license\s*=\s*"MIT"/m);
 
-    // 2. studio/package.json description must not contain UTF-8 mojibake
+    // 2. studio/package.json and studio/src/version.js must not contain UTF-8 mojibake
     const studioPkg = JSON.parse(
       fs.readFileSync(path.join(STUDIO_ROOT, "package.json"), "utf8"),
     );
     expect(studioPkg.description).not.toMatch(/Ã|â€/);
+    const versionJsSrc = fs.readFileSync(path.join(STUDIO_ROOT, "src", "version.js"), "utf8");
+    expect(versionJsSrc).not.toMatch(/Ã|â€/);
+
+    // 2b. Canonical LLM guide and implementation skill must track APP_VERSION
+    const llmGuide = fs.readFileSync(path.join(REPO_ROOT, "docs", "LLM_PROJECT_GUIDE.md"), "utf8");
+    expect(llmGuide).toContain(`v${APP_VERSION}`);
+    const implSkill = fs.readFileSync(
+      path.join(REPO_ROOT, ".opencode", "skills", "soundgig-implementation", "SKILL.md"),
+      "utf8",
+    );
+    expect(implSkill).toContain(`v${APP_VERSION}`);
 
     // 3. Single-source assets/triton_programs.json + gitignored Android copy + sync wiring
     const canonicalCatalogPath = path.join(REPO_ROOT, "assets", "triton_programs.json");
