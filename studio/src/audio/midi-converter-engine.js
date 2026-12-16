@@ -257,12 +257,16 @@ export class MidiConverterEngine {
     }
 
     const totalDuration = notes[notes.length - 1].timeMs;
+    const lastNoteEnd = notes.reduce(
+      (maxEnd, n) => Math.max(maxEnd, n.timeMs + n.dur),
+      totalDuration,
+    );
     let windowStart = 0;
     let windowLen = durationMs;
 
     if (mode === "full") {
       windowStart = notes[0].timeMs;
-      windowLen = Math.max(durationMs, totalDuration - windowStart + 1000);
+      windowLen = Math.max(1000, Math.round(lastNoteEnd - windowStart + 600));
     } else if (mode === "start") {
       windowStart = notes[0].timeMs;
       windowLen = durationMs;
@@ -324,11 +328,18 @@ export class MidiConverterEngine {
 
     const songId = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const embeddedInsts = ["electric_piano_1", "string_ensemble_1", "synth_bass_1"];
+    const totalSec = Math.max(1, Math.round(windowLen / 1000));
+    const mins = Math.floor(totalSec / 60);
+    const secs = String(totalSec % 60).padStart(2, "0");
+    const defaultSubtitle =
+      mode === "full"
+        ? `Custom Imported MIDI • ${mins}:${secs} Full Song`
+        : `Custom Imported MIDI • ${totalSec}s Interactive Clip`;
 
     return {
       id: songId,
       title: detectedTitle,
-      subtitle: subtitle || "Custom Imported MIDI • 30s Interactive Clip",
+      subtitle: subtitle || defaultSubtitle,
       combi,
       fxPreset,
       durationMs: windowLen,

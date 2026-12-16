@@ -28,6 +28,7 @@ export class DemoStationUI {
     this.startTime = 0;
     this.timers = [];
     this.progressInterval = null;
+    this._demoRefillFn = null;
     this.activeMidiNotes = new Set();
     this.searchQuery = "";
     this.volume = 0.70;
@@ -73,7 +74,11 @@ export class DemoStationUI {
   saveCustomSongs() {
     try {
       localStorage.setItem("soundgig_custom_demo_songs", JSON.stringify(this.customSongs));
-    } catch (e) {}
+      return true;
+    } catch (e) {
+      console.warn("[Demo] Failed to persist custom MIDI songs to localStorage:", e);
+      return false;
+    }
   }
 
   get allSongs() {
@@ -342,13 +347,18 @@ export class DemoStationUI {
     try {
       const song = await MidiConverterEngine.fromFile(file, {
         combi: "clean_electric_piano",
-        mode: "30s",
+        mode: "full",
         velocityScale: 0.80,
         stripPedal: true,
       });
 
       this.customSongs.unshift(song);
-      this.saveCustomSongs();
+      const persisted = this.saveCustomSongs();
+      if (!persisted) {
+        alert(
+          "Song loaded for this session, but local storage is full. Remove older custom MIDI songs to save new ones permanently.",
+        );
+      }
       this.renderList();
       this.play(song);
     } catch (err) {
@@ -786,20 +796,42 @@ export class DemoStationUI {
       this.updateButtons();
 
       const volRatio = typeof this.volume === "number" ? this.volume : 0.70;
+      const author = "demo-" + song.id;
+      const events = Array.isArray(song.events) ? song.events : [];
+      let nextEventIdx = 0;
+      const STREAM_HORIZON_SEC = 0.5;
 
-      song.events.forEach((ev) => {
-        if (ev.type === "pedal") {
+      const enqueueWindow = (sched) => {
+        if (!this.isPlaying || this.currentSong !== song.id) return;
+        const limitTime = audioCore.now() + STREAM_HORIZON_SEC;
+        while (nextEventIdx < events.length) {
+          const ev = events[nextEventIdx];
           const at = songStart + ev.time / 1000;
-          noteScheduler.pedal(ev.down, at, "demo-" + song.id);
-        } else if (ev.note) {
-          const at = songStart + ev.time / 1000;
-          const scaledVel = Math.max(1, Math.min(127, Math.round((ev.vel || 80) * volRatio)));
-          noteScheduler.noteOn(ev.note, scaledVel, at, "demo-" + song.id);
-          this.activeMidiNotes.add(ev.note);
-          const offAt = songStart + (ev.time + (ev.dur || 600)) / 1000;
-          noteScheduler.noteOff(ev.note, offAt, "demo-" + song.id);
+          if (at > limitTime) break;
+          nextEventIdx++;
+          if (ev.type === "pedal") {
+            sched.pedal(ev.down, at, author);
+          } else if (ev.note) {
+            const scaledVel = Math.max(1, Math.min(127, Math.round((ev.vel || 80) * volRatio)));
+            sched.noteOn(ev.note, scaledVel, at, author);
+            this.activeMidiNotes.add(ev.note);
+            const offAt = songStart + (ev.time + (ev.dur || 600)) / 1000;
+            sched.noteOff(ev.note, offAt, author);
+          }
         }
-      });
+        if (nextEventIdx >= events.length && this._demoRefillFn) {
+          sched.removeRefill(this._demoRefillFn);
+          this._demoRefillFn = null;
+        }
+      };
+
+      if (this._demoRefillFn) {
+        noteScheduler.removeRefill(this._demoRefillFn);
+        this._demoRefillFn = null;
+      }
+      this._demoRefillFn = enqueueWindow;
+      noteScheduler.addRefill(enqueueWindow);
+      enqueueWindow(noteScheduler);
 
       noteScheduler.start();
 
@@ -814,7 +846,7 @@ export class DemoStationUI {
       }, 100);
 
       this.updateProgress(song.id, 0, song.durationMs);
-      console.log("[Demo] play() scheduled", song.events.length, "events");
+      console.log("[Demo] play() streaming", events.length, "events");
     } catch (e) {
       console.error("[Demo] play() failed:", e);
     } finally {
@@ -839,6 +871,10 @@ export class DemoStationUI {
     try {
       this.isPlaying = false;
       this.clearTimers();
+      if (this._demoRefillFn) {
+        noteScheduler.removeRefill(this._demoRefillFn);
+        this._demoRefillFn = null;
+      }
       if (this.currentSong) {
         noteScheduler.discard("demo-" + this.currentSong);
       }
