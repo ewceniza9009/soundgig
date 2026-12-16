@@ -600,4 +600,27 @@ button:active {
   margin: 2px 0;
 }
 
+/* ============================================================================
+   Gig Battery Saver (ECO Mode) — Opt-in power reduction for long live sessions
+   Disables GPU backdrop blurs & decorative infinite animations, and deepens
+   dark-theme surfaces toward true OLED black without touching audio/DSP.
+   ============================================================================ */
+html[data-battery-saver="true"]:not([data-theme="light"]) {
+  --bg-deep: #000000;
+  --bg-surface: #05070b;
+  --bg-surface-elevated: #0b0e14;
+  --bg-card: #0c1017;
+  --bg-card-hover: #121722;
+}
+
+html[data-battery-saver="true"] *,
+html[data-battery-saver="true"] *::before,
+html[data-battery-saver="true"] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
 

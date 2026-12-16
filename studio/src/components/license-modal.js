@@ -7,6 +7,7 @@ import { licenseManager } from "../security/license-manager.js";
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { sgIcon } from "../utils/icons.js";
+import { batterySaver } from "../utils/battery-saver.js";
 import { APP_VERSION, BUILD_NUMBER, getFullVersionString } from "../version.js";
 
 const esc = (s) =>
@@ -90,6 +91,7 @@ export class LicenseModalUI {
     const isLight =
       typeof document !== "undefined" &&
       (document.documentElement.getAttribute("data-theme") || "dark") === "light";
+    const isEco = batterySaver.isEnabled();
 
     this.container.innerHTML = `
       <div class="license-modal-backdrop ${this.isOpen ? "open" : ""}" id="license-backdrop">
@@ -108,6 +110,10 @@ export class LicenseModalUI {
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" class="hud-eco-pill-btn ${isEco ? "active" : ""}" id="license-battery-saver-btn" title="Gig Battery Saver (Reduces GPU blur, animations, and meter/telemetry rate for longer live sessions)" aria-label="Toggle Gig Battery Saver" aria-pressed="${isEco ? "true" : "false"}">
+                ${sgIcon("leaf", 12)}
+                <span>${isEco ? "ECO ON" : "ECO"}</span>
+              </button>
               <button type="button" class="hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}" id="license-theme-toggle-btn" title="Toggle Theme (Dark Studio / Sunlight Light)" aria-label="Toggle Theme (Dark or Light)" aria-pressed="${isLight ? "true" : "false"}">
                 <span class="theme-icon-indicator" id="license-theme-icon">
                   ${
@@ -228,6 +234,16 @@ export class LicenseModalUI {
     const codeInput = document.getElementById("license-code-input");
     const deactivateBtn = document.getElementById("deactivate-btn");
     const themeBtn = document.getElementById("license-theme-toggle-btn");
+    const ecoBtn = document.getElementById("license-battery-saver-btn");
+
+    ecoBtn?.addEventListener("click", () => {
+      const enabled = batterySaver.toggle();
+      announceStatus(
+        enabled ? "Gig Battery Saver enabled" : "Gig Battery Saver disabled",
+      );
+      this.render();
+      this.bindEvents();
+    });
 
     themeBtn?.addEventListener("click", () => {
       const curTheme = document.documentElement.getAttribute("data-theme") || "dark";

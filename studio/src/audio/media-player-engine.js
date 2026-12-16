@@ -1,4 +1,5 @@
 import { rustBridge } from "./rust-native-bridge.js";
+import { batterySaver } from "../utils/battery-saver.js";
 
 const STORAGE_KEY = "midikey.mediaPlayer.playlist.v1";
 
@@ -285,6 +286,60 @@ export class MediaPlayerEngine {
     this.audioEl.playbackRate = this.rate;
 
     this._initMediaSession();
+    this._installLifecycleResume();
+    if (!this._batteryUnsub) {
+      this._batteryUnsub = batterySaver.subscribe((enabled) => {
+        if (enabled && !this.isPlaying) {
+          this._suspendIdleContext();
+        }
+      });
+    }
+  }
+
+  _suspendIdleContext() {
+    const ctx = this._audioContext;
+    if (ctx && ctx.state === "running" && typeof ctx.suspend === "function") {
+      try {
+        Promise.resolve(ctx.suspend()).catch(() => {});
+      } catch (_e) {}
+    }
+  }
+
+  /**
+   * Restore playback after the WebView/window is hidden and shown again.
+   *
+   * Opening the native file picker (Android) or minimizing the window (PC) can
+   * suspend this engine's private AudioContext and/or pause the <audio> element.
+   * audioCore only resumes its own context, and native builds intentionally skip
+   * app.js's browser-only visibility handler, so without this the Player tab
+   * stays silent until the user taps Play again. User-initiated pause is
+   * respected: isPlaying stays false in that case.
+   */
+  _installLifecycleResume() {
+    if (this._lifecycleResumeInstalled) return;
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    this._lifecycleResumeInstalled = true;
+
+    const restore = () => {
+      if (!this.isPlaying) return;
+      const ctx = this._audioContext;
+      if (ctx && ctx.state === "suspended") {
+        try {
+          Promise.resolve(ctx.resume()).catch(() => {});
+        } catch (_e) {}
+      }
+      if (this.audioEl && this.audioEl.paused) {
+        try {
+          Promise.resolve(this.audioEl.play()).catch(() => {});
+        } catch (_e) {}
+      }
+    };
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) restore();
+    });
+    window.addEventListener("focus", restore);
+    window.addEventListener("pageshow", restore);
   }
 
   setOnState(cb) {
@@ -838,6 +893,9 @@ export class MediaPlayerEngine {
       this.audioEl.pause();
       this.isPlaying = false;
     }
+    if (batterySaver.isEnabled()) {
+      this._suspendIdleContext();
+    }
     this._updateMediaSession();
     this._onState();
   }
@@ -849,6 +907,9 @@ export class MediaPlayerEngine {
       this.audioEl.load();
       this.isPlaying = false;
       this._loadedMeta = false;
+    }
+    if (batterySaver.isEnabled()) {
+      this._suspendIdleContext();
     }
     this._updateMediaSession();
     this._onTime({ currentTime: 0, duration: 0 });

@@ -42,6 +42,7 @@ import {
   announceStatus,
 } from "../utils/keyboard-note-helper.js";
 import { sgIcon, setSvgIconIfChanged } from "../utils/icons.js";
+import { batterySaver } from "../utils/battery-saver.js";
 import { ShortcutsModal } from "./shortcuts-modal.js";
 import { SetlistDrawer } from "./setlist-drawer.js";
 
@@ -539,6 +540,12 @@ export class GigHudUI {
                 <button class="hud-setlist-pill-btn" id="hud-setlist-drawer-btn" aria-label="Open Live Setlist and Song Notes" title="Open Live Setlist & Song Notes">
                   ${sgIcon("music", 12)}
                   <span>SETLIST</span>
+                </button>
+
+                <!-- Gig Battery Saver (ECO) Pill -->
+                <button type="button" class="hud-eco-pill-btn ${batterySaver.isEnabled() ? "active" : ""}" id="hud-battery-saver-btn" aria-label="Toggle Gig Battery Saver" aria-pressed="${batterySaver.isEnabled() ? "true" : "false"}" title="Gig Battery Saver (Throttles meters/visualizers, disables GPU blurs & animations, deepens dark OLED surfaces — zero audio/DSP change)">
+                  ${sgIcon("leaf", 12)}
+                  <span>ECO</span>
                 </button>
 
                 <!-- MIDI Status Pill -->
@@ -1152,8 +1159,15 @@ export class GigHudUI {
   startMemoryLogger() {
     if (rustBridge.enabled || this._memLoggerTimer) return;
     this.updateMemoryLogger();
-    // Event-driven updates happen on layer/sound loads; keep only a low-frequency 10s fallback.
-    this._memLoggerTimer = setInterval(() => this.updateMemoryLogger(), 10000);
+    // Event-driven updates happen on layer/sound loads; keep only a low-frequency 10s fallback
+    // (30s in Gig Battery Saver mode, skipped while hidden).
+    let tickCount = 0;
+    this._memLoggerTimer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      tickCount += 1;
+      if (batterySaver.isEnabled() && tickCount % 3 !== 0) return;
+      this.updateMemoryLogger();
+    }, 10000);
   }
 
   toggleLoggerPanel() {
@@ -1236,6 +1250,29 @@ export class GigHudUI {
       e.stopPropagation();
       this.openLayerPickerSheet();
     });
+
+    // Gig Battery Saver (ECO) Toggle
+    const ecoBtn = document.getElementById("hud-battery-saver-btn");
+    const syncEcoBtn = (enabled) => {
+      if (!ecoBtn) return;
+      ecoBtn.classList.toggle("active", enabled);
+      ecoBtn.setAttribute("aria-pressed", enabled ? "true" : "false");
+    };
+    syncEcoBtn(batterySaver.isEnabled());
+    ecoBtn?.addEventListener("click", () => {
+      const enabled = batterySaver.toggle();
+      syncEcoBtn(enabled);
+      announceStatus(
+        enabled ? "Gig Battery Saver enabled" : "Gig Battery Saver disabled",
+      );
+      this.syncToolsIndicator();
+    });
+    if (!this._batterySaverUnsub) {
+      this._batterySaverUnsub = batterySaver.subscribe((enabled) => {
+        syncEcoBtn(enabled);
+        this.syncToolsIndicator();
+      });
+    }
 
     // Ambient Pad Sidechain Ducking Toggle
     const duckBtn = document.getElementById("btn-toggle-duck");
@@ -1546,6 +1583,7 @@ export class GigHudUI {
     if (isArpActive) activeTools.push("Arpeggiator");
     if (isDuckActive) activeTools.push("Pad Ducker");
     if (isRecActive) activeTools.push("Recorder");
+    if (batterySaver.isEnabled()) activeTools.push("Battery Saver");
     const activeToolsText = activeTools.length
       ? `Active tools: ${activeTools.join(", ")}`
       : "No active tools";
@@ -1622,10 +1660,10 @@ export class GigHudUI {
     const updateFrame = (now) => {
       if (!this._vuRunning) return;
 
-      // PF-1: Low-frequency 2Hz fallback (500ms), skipped when hidden, diff-only DOM writes.
+      // PF-1: Low-frequency 2Hz fallback (500ms; 2000ms in Battery Saver), skipped when hidden, diff-only DOM writes.
       if (
         !(typeof document !== "undefined" && document.hidden) &&
-        now - lastUpdate >= 500
+        now - lastUpdate >= batterySaver.getHudVuIntervalMs()
       ) {
         lastUpdate = now;
         this._paintLatencyPill(audioCore.measureLatency());

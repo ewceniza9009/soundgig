@@ -222,6 +222,9 @@ class MainActivity : ComponentActivity() {
         }
         banksDir = NativeAudio.initBanksLazy(this)
 
+        // Opt-in perf/battery harness: enabled only when launched with --ez perf_harness true.
+        PerfSampler.startIfRequested(applicationContext, intent)
+
         midiManager = MidiInputManager(
             context = this,
             onActivity = { midiActivityPulse.set(true) },
@@ -347,12 +350,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        PerfSampler.setForeground(false)
         NativeAudio.panic()
         NativeAudio.pause()
     }
 
     override fun onResume() {
         super.onResume()
+        PerfSampler.setForeground(true)
         NativeAudio.resume()
     }
 
@@ -377,6 +382,7 @@ class MainActivity : ComponentActivity() {
         trustedOriginActive.set(false)
         pendingPatchJson.set(null)
         midiManager?.stop()
+        PerfSampler.stop()
         webView?.destroy()
         webView = null
         ioExec.shutdownNow()

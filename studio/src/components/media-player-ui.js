@@ -1,6 +1,7 @@
 import { mediaPlayer } from "../audio/media-player-engine.js";
 import { licenseManager } from "../security/license-manager.js";
 import { sgIcon } from "../utils/icons.js";
+import { batterySaver } from "../utils/battery-saver.js";
 
 const SVG_PLAY = `<svg class="media-svg-icon media-svg-play" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 001.5.86l11-6.86a1 1 0 000-1.72l-11-6.86a1 1 0 00-1.5-.86z"/></svg>`;
 const SVG_PAUSE = `<svg class="media-svg-icon media-svg-pause" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 5a1 1 0 011 1v12a1 1 0 11-2 0V6a1 1 0 011-1zm10 0a1 1 0 011 1v12a1 1 0 11-2 0V6a1 1 0 011-1z"/></svg>`;
@@ -967,7 +968,8 @@ export class MediaPlayerUI {
       return;
     }
     const now = performance.now();
-    if (now - (this._lastTick || 0) < 16.0) {
+    const minInterval = batterySaver.getMediaVisualizerIntervalMs();
+    if (now - (this._lastTick || 0) < minInterval) {
       this._raf = requestAnimationFrame(() => this._tick());
       return;
     }
@@ -975,7 +977,10 @@ export class MediaPlayerUI {
 
     this._syncTimeReadout();
     this._updatePlayButtonState();
-    this._drawLiveVisualizer();
+    const canvasVisible = !this.canvas || this.canvas.offsetParent !== null;
+    if (canvasVisible) {
+      this._drawLiveVisualizer();
+    }
 
     // True stereo L/R RMS + ballistic peak hold meters
     const lvls = mediaPlayer.getStereoLevels();

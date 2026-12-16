@@ -5,6 +5,7 @@
  */
 
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
+import { batterySaver } from "../utils/battery-saver.js";
 
 export class ChannelDspModal {
   constructor() {
@@ -383,7 +384,7 @@ export class ChannelDspModal {
 
     const updateMeters = (now) => {
       if (!this._activeModal || !document.body.contains(overlay)) return;
-      if (document.hidden || now - lastMeterAt < 50) {
+      if (document.hidden || now - lastMeterAt < batterySaver.getChannelMeterIntervalMs()) {
         this._rafId = requestAnimationFrame(updateMeters);
         return;
       }

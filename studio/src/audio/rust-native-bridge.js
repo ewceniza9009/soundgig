@@ -11,6 +11,7 @@
  */
 
 import { MASTER_GAIN_MAX, masterGainFromPercent } from "./master-volume.js";
+import { batterySaver } from "../utils/battery-saver.js";
 
 /**
  * @typedef {{
@@ -1067,16 +1068,12 @@ class RustNativeBridge {
   }
 
   _nextPollIntervalMs() {
-    // Android @JavascriptInterface is synchronous -> 60 ms during active MIDI Learn,
-    // otherwise stay at 4 Hz (250 ms).
-    if (getAndroidBridge()) {
-      return this._midiControlSink?.isLearningActive?.() ? 60 : 250;
-    }
-    // Desktop Tauri IPC: stay responsive (33 ms) during active MIDI/notes/loading,
-    // then back off to a low-frequency 250 ms fallback while idle.
+    const isAndroid = Boolean(getAndroidBridge());
+    const isLearning = Boolean(this._midiControlSink?.isLearningActive?.());
     const now =
       typeof performance !== "undefined" ? performance.now() : Date.now();
-    return now - this._lastActivityAt < 1500 ? 33 : 250;
+    const isActive = now - this._lastActivityAt < 1500;
+    return batterySaver.getTelemetryPollMs({ isAndroid, isLearning, isActive });
   }
 
   startTelemetryLoop(mle) {
