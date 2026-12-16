@@ -1,0 +1,52 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, it, expect } from "vitest";
+import { GroovePlayerUI } from "../src/components/groove-player-ui.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const STUDIO_SRC = path.resolve(__dirname, "../src");
+
+describe("Grooves MPC Hardware Pads, Collapsible Samples & Chords Scroll Containment", () => {
+  it("renders Chord-Pad-style MPC pads without TRIGGER sub-buttons across SFX, Vox, Percussion & Drum Kits", () => {
+    const ui = Object.create(GroovePlayerUI.prototype);
+    ui.activeDrumKit = "rx7_drums";
+    ui.activePercFamily = "latin";
+
+    for (const cat of ["sax", "vox", "percussion", "drums"]) {
+      ui.activeSfxCategory = cat;
+      const html = ui.renderSfxPads();
+      expect(html).toContain("groove-mpc-pad");
+      expect(html).toContain("groove-pad-num");
+      expect(html).toContain("groove-pad-light");
+      expect(html).not.toContain("sfx-trigger-btn");
+    }
+  });
+
+  it("includes collapsible Samples / Backing Groove Loops controls and full-width CSS rules", () => {
+    const grooveJs = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/groove-player-ui.js"),
+      "utf8",
+    );
+    expect(grooveJs).toContain("btn-groove-loops-collapse");
+    expect(grooveJs).toContain("btn-groove-loops-expand");
+    expect(grooveJs).toContain("soundgig_grooves_loops_collapsed");
+
+    const grooveCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/workstation-grooves.css"),
+      "utf8",
+    );
+    expect(grooveCss).toContain(".groove-station-body.loops-collapsed");
+    expect(grooveCss).toContain(".sfx-pad-card.groove-mpc-pad");
+  });
+
+  it("clamps Chords tab height above the virtual keyboard so Basic Chords pads scroll cleanly", () => {
+    const chordsCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/workstation-responsive-chords.css"),
+      "utf8",
+    );
+    expect(chordsCss).toMatch(/\.workstation-middle-grid\s*\{[\s\S]*min-height:\s*0;[\s\S]*height:\s*100%;/);
+    expect(chordsCss).toMatch(/#chord-pads-mount[\s\S]*min-height:\s*0;[\s\S]*height:\s*100%;/);
+    expect(chordsCss).toMatch(/\.chord-pads-grid\s*\{[\s\S]*overflow-y:\s*auto;[\s\S]*overscroll-behavior:\s*contain;/);
+  });
+});

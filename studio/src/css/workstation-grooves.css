@@ -233,6 +233,94 @@
   min-height: 0;
   height: 100%;
   overflow: hidden;
+  transition: grid-template-columns 0.18s ease;
+}
+
+.groove-station-body.loops-collapsed {
+  grid-template-columns: 38px 1fr;
+}
+
+.groove-tracks-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.groove-tracks-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.groove-loops-rail-btn {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 34px;
+  height: 100%;
+  padding: 10px 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.85));
+  color: #6ee7b7;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.groove-loops-rail-btn:hover {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.28), rgba(15, 23, 42, 0.92));
+  border-color: #10b981;
+  color: #ffffff;
+}
+
+.groove-rail-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.groove-tracks-panel.is-collapsed .groove-tracks-inner {
+  display: none;
+}
+
+.groove-tracks-panel.is-collapsed .groove-loops-rail-btn {
+  display: flex;
+}
+
+.groove-loops-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  margin-left: auto;
+  flex-shrink: 0;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.groove-loops-collapse-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.groove-station-body.loops-collapsed .sfx-pads-container:not(.drum-mpc-grid) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 @media (max-width: 700px) and (orientation: portrait) {
@@ -506,13 +594,196 @@
 
 .sfx-pads-container {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(72px, auto);
+  gap: 7px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 4px;
+  overflow-x: hidden;
+  padding: 2px 4px 10px 2px;
   align-content: start;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.28) transparent;
+}
+
+/* Unified Chord-Pad-Inspired Hardware MPC Pad Surface (SFX, Vox, Percussion & Drums) */
+.sfx-pad-card.groove-mpc-pad {
+  --pad-accent: var(--stage-amber, #f59e0b);
+  --pad-accent-soft: rgba(245, 158, 11, 0.42);
+  --pad-glow: rgba(245, 158, 11, 0.32);
+  --pad-active-bg: rgba(245, 158, 11, 0.24);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 74px;
+  padding: 7px 9px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 3px solid var(--pad-accent-soft);
+  background: linear-gradient(180deg, #1b2232 0%, #111622 100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  text-align: left;
+  transition: transform 0.08s ease, border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.sfx-pad-card.groove-mpc-pad:hover {
+  background: linear-gradient(180deg, #242d40 0%, #161d2c 100%);
+  border-color: var(--pad-accent-soft);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.sfx-pad-card.groove-mpc-pad:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #38bdf8);
+  outline-offset: 1px;
+}
+
+.sfx-pad-card.groove-mpc-pad:active,
+.sfx-pad-card.groove-mpc-pad.firing {
+  background: linear-gradient(180deg, var(--pad-active-bg) 0%, rgba(16, 20, 30, 0.96) 100%) !important;
+  border-color: var(--pad-accent) !important;
+  border-bottom-color: var(--pad-accent) !important;
+  box-shadow: 0 0 16px var(--pad-glow), inset 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+  transform: translateY(1px) scale(0.975);
+}
+
+.groove-pad-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  width: 100%;
+}
+
+.groove-pad-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.54rem;
+  font-weight: 800;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.groove-pad-badge {
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--pad-accent);
+  text-transform: uppercase;
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: auto;
+}
+
+.groove-pad-light {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pad-accent-soft);
+  box-shadow: 0 0 5px var(--pad-glow);
+  flex-shrink: 0;
+  transition: background 0.1s ease, box-shadow 0.1s ease, transform 0.1s ease;
+}
+
+.sfx-pad-card.groove-mpc-pad:active .groove-pad-light,
+.sfx-pad-card.groove-mpc-pad.firing .groove-pad-light {
+  background: #ffffff;
+  box-shadow: 0 0 10px var(--pad-accent), 0 0 4px #ffffff;
+  transform: scale(1.3);
+}
+
+.groove-pad-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sfx-pad-card.groove-mpc-pad .sfx-pad-icon {
+  color: var(--pad-accent);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.sfx-pad-card.groove-mpc-pad .sfx-pad-name {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sfx-pad-card.groove-mpc-pad .sfx-pad-desc {
+  font-size: 0.58rem;
+  font-weight: 600;
+  color: rgba(148, 163, 184, 0.82);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Color-coded SFX & Vox category families */
+.sfx-cat-sax {
+  --pad-accent: #f59e0b;
+  --pad-accent-soft: rgba(245, 158, 11, 0.45);
+  --pad-glow: rgba(245, 158, 11, 0.34);
+  --pad-active-bg: rgba(245, 158, 11, 0.24);
+}
+.sfx-cat-crowd {
+  --pad-accent: #22d3ee;
+  --pad-accent-soft: rgba(34, 211, 238, 0.45);
+  --pad-glow: rgba(34, 211, 238, 0.34);
+  --pad-active-bg: rgba(34, 211, 238, 0.24);
+}
+.sfx-cat-vox {
+  --pad-accent: #a78bfa;
+  --pad-accent-soft: rgba(167, 139, 250, 0.45);
+  --pad-glow: rgba(167, 139, 250, 0.34);
+  --pad-active-bg: rgba(167, 139, 250, 0.24);
+}
+.sfx-cat-nature {
+  --pad-accent: #10b981;
+  --pad-accent-soft: rgba(16, 185, 129, 0.45);
+  --pad-glow: rgba(16, 185, 129, 0.34);
+  --pad-active-bg: rgba(16, 185, 129, 0.24);
+}
+.sfx-cat-percussion {
+  --pad-accent: #fb923c;
+  --pad-accent-soft: rgba(251, 146, 60, 0.45);
+  --pad-glow: rgba(251, 146, 60, 0.34);
+  --pad-active-bg: rgba(251, 146, 60, 0.24);
+}
+.sfx-cat-dj {
+  --pad-accent: #818cf8;
+  --pad-accent-soft: rgba(129, 140, 248, 0.45);
+  --pad-glow: rgba(129, 140, 248, 0.34);
+  --pad-active-bg: rgba(129, 140, 248, 0.24);
+}
+.sfx-cat-weird {
+  --pad-accent: #f472b6;
+  --pad-accent-soft: rgba(244, 114, 182, 0.45);
+  --pad-glow: rgba(244, 114, 182, 0.34);
+  --pad-active-bg: rgba(244, 114, 182, 0.24);
 }
 
 .drumkit-pill-row {
@@ -585,70 +856,50 @@
 }
 
 .drum-mpc-pad {
-  --pad-accent: #38bdf8;
-  --pad-bg: rgba(56, 189, 248, 0.09);
-  min-height: 82px;
-  padding: 8px 8px 7px;
-  border-radius: 10px;
-  border: 1.5px solid rgba(255, 255, 255, 0.12);
-  border-top: 3px solid var(--pad-accent);
-  background: linear-gradient(180deg, var(--pad-bg) 0%, #131824 68%, #0f141e 100%);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: stretch;
-  text-align: left;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-.drum-mpc-pad:hover {
-  border-color: var(--pad-accent);
-  background: linear-gradient(180deg, var(--pad-bg) 0%, #1b2335 100%);
-}
-
-.drum-mpc-pad:active,
-.drum-mpc-pad.firing {
-  transform: scale(0.95);
-  border-color: var(--pad-accent) !important;
-  background: var(--pad-accent) !important;
-  box-shadow: 0 0 20px var(--pad-accent), inset 0 0 10px rgba(255, 255, 255, 0.7) !important;
+  min-height: 78px;
 }
 
 .drum-mpc-pad.firing .drum-pad-title,
 .drum-mpc-pad.firing .drum-pad-tag,
-.drum-mpc-pad.firing .drum-pad-midi,
 .drum-mpc-pad.firing .drum-pad-foot {
-  color: #07101c !important;
-}
-
-.drum-mpc-pad.firing .drum-pad-led {
-  background: #ffffff;
-  box-shadow: 0 0 8px #ffffff;
+  color: #ffffff !important;
 }
 
 .drum-group-kick {
-  --pad-accent: #f97316;
-  --pad-bg: rgba(249, 115, 22, 0.16);
+  --pad-accent: #f59e0b;
+  --pad-accent-soft: rgba(245, 158, 11, 0.48);
+  --pad-glow: rgba(245, 158, 11, 0.36);
+  --pad-active-bg: rgba(245, 158, 11, 0.26);
 }
 .drum-group-snare {
-  --pad-accent: #38bdf8;
-  --pad-bg: rgba(56, 189, 248, 0.15);
+  --pad-accent: #fb7185;
+  --pad-accent-soft: rgba(251, 113, 133, 0.48);
+  --pad-glow: rgba(251, 113, 133, 0.36);
+  --pad-active-bg: rgba(251, 113, 133, 0.26);
 }
 .drum-group-hat {
-  --pad-accent: #10b981;
-  --pad-bg: rgba(16, 185, 129, 0.15);
+  --pad-accent: #22d3ee;
+  --pad-accent-soft: rgba(34, 211, 238, 0.48);
+  --pad-glow: rgba(34, 211, 238, 0.36);
+  --pad-active-bg: rgba(34, 211, 238, 0.26);
 }
 .drum-group-tom {
-  --pad-accent: #a855f7;
-  --pad-bg: rgba(168, 85, 247, 0.15);
+  --pad-accent: #a78bfa;
+  --pad-accent-soft: rgba(167, 139, 250, 0.48);
+  --pad-glow: rgba(167, 139, 250, 0.36);
+  --pad-active-bg: rgba(167, 139, 250, 0.26);
 }
 .drum-group-cymbal {
-  --pad-accent: #facc15;
-  --pad-bg: rgba(250, 204, 21, 0.15);
+  --pad-accent: #34d399;
+  --pad-accent-soft: rgba(52, 211, 153, 0.48);
+  --pad-glow: rgba(52, 211, 153, 0.36);
+  --pad-active-bg: rgba(52, 211, 153, 0.26);
 }
 .drum-group-perc {
-  --pad-accent: #ec4899;
-  --pad-bg: rgba(236, 72, 153, 0.15);
+  --pad-accent: #f472b6;
+  --pad-accent-soft: rgba(244, 114, 182, 0.48);
+  --pad-glow: rgba(244, 114, 182, 0.36);
+  --pad-active-bg: rgba(244, 114, 182, 0.26);
 }
 
 .drum-pad-top {
