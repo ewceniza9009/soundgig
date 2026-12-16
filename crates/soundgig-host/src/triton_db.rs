@@ -2533,6 +2533,8 @@ mod tests {
                 "eos_ob_strings".into(),
                 "abletunes_fm_piano".into(),
                 "sf_x5d_ice_bells".into(),
+                "sf_x5d_chorusclavi".into(),
+                "sf_x5d_rock_organ".into(),
             ]
         };
 
