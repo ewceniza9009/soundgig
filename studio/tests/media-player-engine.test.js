@@ -93,7 +93,8 @@ describe("MediaPlayerEngine", () => {
 
       const ctx = { state: "suspended", resume: vi.fn(async () => { ctx.state = "running"; }) };
       player._audioContext = ctx;
-      player.isPlaying = true;
+      player._wantsPlayback = true;
+      player.isPlaying = false; // simulates Android WebView firing <audio> "pause" while hidden
       player.audioEl.paused = true;
 
       globalThis.document.hidden = true;
@@ -146,6 +147,7 @@ describe("MediaPlayerEngine", () => {
       player.init();
       const ctx = { state: "suspended", resume: vi.fn(async () => { ctx.state = "running"; }) };
       player._audioContext = ctx;
+      player._wantsPlayback = false;
       player.isPlaying = false;
       player.audioEl.paused = true;
       const play = vi.spyOn(player.audioEl, "play");

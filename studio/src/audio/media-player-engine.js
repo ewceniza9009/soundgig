@@ -193,6 +193,7 @@ export class MediaPlayerEngine {
     this.playlist = [];
     this.currentIndex = -1;
     this.isPlaying = false;
+    this._wantsPlayback = false;
     this.volume = DEFAULT_MEDIA_VOLUME;
     this.rate = 1.0;
     this.loopMode = "off"; // off | one | all
@@ -321,7 +322,7 @@ export class MediaPlayerEngine {
     this._lifecycleResumeInstalled = true;
 
     const restore = () => {
-      if (!this.isPlaying) return;
+      if (!this._wantsPlayback) return;
       const ctx = this._audioContext;
       if (ctx && ctx.state === "suspended") {
         try {
@@ -334,9 +335,23 @@ export class MediaPlayerEngine {
         } catch (_e) {}
       }
     };
+    this._restorePlaybackIfWanted = restore;
 
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) restore();
+      if (!document.hidden) {
+        restore();
+      } else if (this._wantsPlayback && this.audioEl) {
+        // Some Android WebViews auto-pause <audio> when hidden (e.g. file picker
+        // or switching apps). Attempt one polite keep-alive; if the OS blocks
+        // background audio, _wantsPlayback stays true so restore() resumes on return.
+        setTimeout(() => {
+          if (this._wantsPlayback && this.audioEl && this.audioEl.paused) {
+            try {
+              Promise.resolve(this.audioEl.play()).catch(() => {});
+            } catch (_e) {}
+          }
+        }, 120);
+      }
     });
     window.addEventListener("focus", restore);
     window.addEventListener("pageshow", restore);
@@ -557,6 +572,7 @@ export class MediaPlayerEngine {
     }
     this.persist();
     this._onState();
+    this._restorePlaybackIfWanted?.();
     return added;
   }
 
@@ -630,6 +646,7 @@ export class MediaPlayerEngine {
     }
     this.persist();
     this._onState();
+    this._restorePlaybackIfWanted?.();
     return added;
   }
 
@@ -876,12 +893,14 @@ export class MediaPlayerEngine {
     this._applyGain();
 
     try {
+      this._wantsPlayback = true;
       await this.audioEl.play();
       this.isPlaying = true;
       this.error = null;
     } catch (err) {
       console.warn("[MediaPlayer] Play failed:", err);
       this.isPlaying = false;
+      this._wantsPlayback = false;
       this.error = err.message || "PLAYBACK ERROR";
     }
     this._updateMediaSession();
@@ -889,6 +908,7 @@ export class MediaPlayerEngine {
   }
 
   pause() {
+    this._wantsPlayback = false;
     if (this.audioEl) {
       this.audioEl.pause();
       this.isPlaying = false;
@@ -901,6 +921,7 @@ export class MediaPlayerEngine {
   }
 
   stop() {
+    this._wantsPlayback = false;
     if (this.audioEl) {
       this.audioEl.pause();
       this.audioEl.removeAttribute("src");
@@ -984,6 +1005,7 @@ export class MediaPlayerEngine {
       this.next();
     } else {
       this.isPlaying = false;
+      this._wantsPlayback = false;
       this._onState();
     }
   }

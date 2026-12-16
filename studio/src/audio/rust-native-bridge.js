@@ -101,6 +101,7 @@ export const ALLOWED_NATIVE_COMMANDS = new Set([
   "sg_list_devices",
   "sg_set_audio_device",
   "sg_set_midi_device",
+  "sg_trim_cache",
   "sg_recorder_toggle",
   "pick_media",
   "read_media",
@@ -859,6 +860,15 @@ class RustNativeBridge {
   async toggleNativeRecorder() {
     if (!this.enabled) return null;
     return await this._invoke("sg_recorder_toggle");
+  }
+
+  /** Ask native Android host to trim cold .sgig banks from RAM (active patch stays pinned). */
+  async trimNativeCache(targetMb = 64) {
+    if (!this.enabled) return null;
+    const clamped = Math.max(32, Math.min(512, Math.round(Number(targetMb) || 64)));
+    const res = await this._invoke("sg_trim_cache", { targetMb: clamped });
+    this.wakeTelemetry();
+    return res;
   }
 
   onTelemetry(fn) {

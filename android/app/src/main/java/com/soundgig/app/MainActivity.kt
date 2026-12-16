@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
             "sg_list_devices",
             "sg_set_audio_device",
             "sg_set_midi_device",
+            "sg_trim_cache",
             "get_machine_code",
             "get_entitlement",
             "import_license_code",
@@ -351,8 +352,11 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         PerfSampler.setForeground(false)
-        NativeAudio.panic()
-        NativeAudio.pause()
+        // Keep audio alive while the user is just picking a file inside SoundGig's file chooser.
+        if (pendingFileCallback == null) {
+            NativeAudio.panic()
+            NativeAudio.pause()
+        }
     }
 
     override fun onResume() {
@@ -684,6 +688,13 @@ class MainActivity : ComponentActivity() {
                     midiManager?.stop()
                     midiManager?.start()
                     JSONObject.quote(midiDeviceName.get())
+                }
+                "sg_trim_cache" -> {
+                    val targetMb = args.optInt("targetMb", 64).coerceIn(32, 512)
+                    if (!ioExec.isShutdown) {
+                        ioExec.execute { NativeAudio.trimCache(targetMb) }
+                    }
+                    """{"ok":true,"targetMb":$targetMb}"""
                 }
 
                 // Offline .sglic licensing: every decision is made by native Rust verification.

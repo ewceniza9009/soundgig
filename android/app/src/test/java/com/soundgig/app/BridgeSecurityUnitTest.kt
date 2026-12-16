@@ -82,10 +82,11 @@ class BridgeSecurityUnitTest {
 
     @Test
     fun commandAllowList_acceptsDocumentedCommandsAndRejectsUnknowns() {
-        assertEquals(26, MainActivity.ALLOWED_COMMANDS.size)
+        assertEquals(27, MainActivity.ALLOWED_COMMANDS.size)
         for (cmd in MainActivity.ALLOWED_COMMANDS) {
             assertTrue("Expected command to be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }
+        assertTrue("Cache trim command must be allowed", MainActivity.isAllowedCommand("sg_trim_cache"))
         for (cmd in listOf("get_machine_code", "get_entitlement", "import_license_code", "clear_license")) {
             assertTrue("Offline licensing command must be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }
