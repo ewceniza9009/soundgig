@@ -8,11 +8,20 @@
 import { DEMO_SONGS } from "../audio/demo-songs/index.js";
 import { MidiConverterEngine } from "../audio/midi-converter-engine.js";
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
+import { rustBridge } from "../audio/rust-native-bridge.js";
 import { audioCore } from "../audio/audio-core.js";
 import { noteScheduler } from "../audio/lookahead-scheduler.js";
 import { arpeggiator } from "../audio/arpeggiator.js";
 import { escapeHtml } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
+import {
+  KEYBOARD_SIZE_LIST,
+  KEYBOARD_SIZE_PRESETS,
+  detectKeyboardSizeFromMidiName,
+  formatMidiRange,
+  midiToNoteName,
+  normalizeKeyRange,
+} from "../utils/keyboard-range.js";
 import { PianoTutorCanvas } from "./piano-tutor-canvas.js";
 import { TheoryCourseDeck } from "./theory-course-deck.js";
 import { THEORY_EXERCISES } from "./theory-exercises.js";
@@ -42,6 +51,9 @@ export class DemoStationUI {
     this.isPracticing = false;
     this.currentPracticeSong = null;
     this._unsubNoteHook = null;
+    this.tutorKeyRange = this.loadTutorKeyRange();
+    this._rangeLearnStep = null; // null | "low" | "high"
+    this._rangeLearnLow = null;
 
     this.render();
     this.renderList();
@@ -74,6 +86,47 @@ export class DemoStationUI {
     try {
       localStorage.setItem("soundgig_custom_demo_songs", JSON.stringify(this.customSongs));
     } catch (e) {}
+  }
+
+  loadTutorKeyRange() {
+    try {
+      const raw = localStorage.getItem("soundgig_tutor_key_range");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const norm = normalizeKeyRange(parsed);
+        return {
+          ...norm,
+          outOfRangeMode: parsed?.outOfRangeMode === "auto" ? "auto" : "fold",
+          userSet: Boolean(parsed?.userSet),
+        };
+      }
+    } catch (e) {}
+    return { keys: 88, low: 21, high: 108, outOfRangeMode: "fold", userSet: false };
+  }
+
+  saveTutorKeyRange() {
+    try {
+      localStorage.setItem("soundgig_tutor_key_range", JSON.stringify(this.tutorKeyRange));
+    } catch (e) {}
+  }
+
+  _tryAutoDetectMidiKeyRange() {
+    if (this.tutorKeyRange?.userSet) return;
+    const devName =
+      rustBridge?._lastDetectedMidiDevice ||
+      (typeof window !== "undefined" ? window.__soundgigMidiDeviceName : "") ||
+      "";
+    const detectedKeys = detectKeyboardSizeFromMidiName(devName);
+    if (detectedKeys && KEYBOARD_SIZE_PRESETS[detectedKeys]) {
+      const preset = KEYBOARD_SIZE_PRESETS[detectedKeys];
+      this.tutorKeyRange = {
+        ...this.tutorKeyRange,
+        keys: preset.keys,
+        low: preset.low,
+        high: preset.high,
+        userSet: false,
+      };
+    }
   }
 
   get allSongs() {
@@ -368,6 +421,9 @@ export class DemoStationUI {
     }
     this.isPracticing = true;
     this.currentPracticeSong = song;
+    this._rangeLearnStep = null;
+    this._rangeLearnLow = null;
+    this._tryAutoDetectMidiKeyRange();
 
     // 1. Prepare stage audio rig for the song preset
     try {
@@ -413,6 +469,8 @@ export class DemoStationUI {
       mode: "wait",
       speed: 1.0,
       hand: "both",
+      keyRange: this.tutorKeyRange,
+      outOfRangeMode: this.tutorKeyRange.outOfRangeMode,
       onScoreUpdate: (stats) => this.updateTutorStats(stats),
       onSongComplete: (stats) => this.handleTutorComplete(stats),
       onWaitNotesChange: (notes, satisfied, chordName) =>
@@ -423,6 +481,10 @@ export class DemoStationUI {
     if (typeof multiLayerEngine.registerNoteHook === "function") {
       if (this._unsubNoteHook) this._unsubNoteHook();
       this._unsubNoteHook = multiLayerEngine.registerNoteHook((note, pressed, _vel) => {
+        if (pressed && this._rangeLearnStep) {
+          this._handleRangeLearnNote(note);
+          return;
+        }
         if (this.tutorCanvas) {
           this.tutorCanvas.handleUserNote(note, pressed);
         }
@@ -438,6 +500,8 @@ export class DemoStationUI {
     if (!this.isPracticing && !this.tutorCanvas) return;
     this.isPracticing = false;
     this.currentPracticeSong = null;
+    this._rangeLearnStep = null;
+    this._rangeLearnLow = null;
 
     if (this._unsubNoteHook) {
       this._unsubNoteHook();
@@ -516,6 +580,18 @@ export class DemoStationUI {
           <button class="tutor-pill-btn" data-hand="left" title="Practice left hand bass (< C4)">LEFT</button>
         </div>
 
+        <!-- Physical MIDI Keyboard Range -->
+        <div class="tutor-control-group">
+          <span class="tutor-grp-label">KEYS:</span>
+          <select class="tutor-range-select" id="tutor-key-range-select" title="Match your physical MIDI keyboard size"></select>
+          <button class="tutor-pill-btn ${this.tutorKeyRange.outOfRangeMode === "fold" ? "active" : ""}" id="tutor-oor-mode-btn" title="FOLD: shift out-of-range notes by octave into your keyboard | AUTO: auto-play out-of-range notes">
+            ${this.tutorKeyRange.outOfRangeMode === "auto" ? "AUTO-PLAY OOR" : "FOLD"}
+          </button>
+          <button class="tutor-pill-btn" id="tutor-learn-range-btn" title="Press lowest then highest key on your MIDI keyboard to calibrate">
+            DETECT
+          </button>
+        </div>
+
         <!-- Score & Streak HUD -->
         <div class="tutor-stats-hud">
           <div class="tutor-stat-item">
@@ -581,6 +657,85 @@ export class DemoStationUI {
       });
     });
 
+    // 4b. Keyboard Range selector, Out-of-Range mode toggle & 2-key Detect
+    const rangeSelect = deck.querySelector("#tutor-key-range-select");
+    if (rangeSelect) {
+      let matchedPreset = false;
+      for (const k of KEYBOARD_SIZE_LIST) {
+        const p = KEYBOARD_SIZE_PRESETS[k];
+        const opt = document.createElement("option");
+        opt.value = String(k);
+        opt.textContent = p.label;
+        if (this.tutorKeyRange.low === p.low && this.tutorKeyRange.high === p.high) {
+          opt.selected = true;
+          matchedPreset = true;
+        }
+        rangeSelect.appendChild(opt);
+      }
+      if (!matchedPreset) {
+        const customOpt = document.createElement("option");
+        customOpt.value = "custom";
+        customOpt.textContent = formatMidiRange(this.tutorKeyRange.low, this.tutorKeyRange.high);
+        customOpt.selected = true;
+        rangeSelect.appendChild(customOpt);
+      }
+    }
+    rangeSelect?.addEventListener("change", () => {
+      const val = Number(rangeSelect.value);
+      const preset = KEYBOARD_SIZE_PRESETS[val];
+      if (!preset) return;
+      this._rangeLearnStep = null;
+      this._rangeLearnLow = null;
+      this.tutorKeyRange = {
+        ...this.tutorKeyRange,
+        keys: preset.keys,
+        low: preset.low,
+        high: preset.high,
+        userSet: true,
+      };
+      this.saveTutorKeyRange();
+      if (this.tutorCanvas) {
+        this.tutorCanvas.setKeyRange(preset.low, preset.high);
+      }
+    });
+
+    const oorBtn = deck.querySelector("#tutor-oor-mode-btn");
+    oorBtn?.addEventListener("click", () => {
+      const next = this.tutorKeyRange.outOfRangeMode === "fold" ? "auto" : "fold";
+      this.tutorKeyRange.outOfRangeMode = next;
+      this.saveTutorKeyRange();
+      oorBtn.textContent = next === "auto" ? "AUTO-PLAY OOR" : "FOLD";
+      oorBtn.classList.toggle("active", next === "fold");
+      if (this.tutorCanvas) {
+        this.tutorCanvas.setOutOfRangeMode(next);
+      }
+    });
+
+    const learnBtn = deck.querySelector("#tutor-learn-range-btn");
+    learnBtn?.addEventListener("click", () => {
+      if (this._rangeLearnStep) {
+        this._rangeLearnStep = null;
+        this._rangeLearnLow = null;
+        learnBtn.classList.remove("active");
+        learnBtn.textContent = "DETECT";
+        if (this.tutorCanvas && this.tutorCanvas.isPaused) {
+          this.tutorCanvas.resume();
+        }
+        return;
+      }
+      this._rangeLearnStep = "low";
+      this._rangeLearnLow = null;
+      learnBtn.classList.add("active");
+      learnBtn.textContent = "PRESS LOW...";
+      if (this.tutorCanvas && !this.tutorCanvas.isPaused) {
+        this.tutorCanvas.pause();
+      }
+      const prompt = deck.querySelector("#tutor-target-keys-text");
+      if (prompt) {
+        prompt.textContent = "Press LOWEST key on your MIDI keyboard...";
+      }
+    });
+
     // 5. Transport buttons
     const pauseBtn = deck.querySelector("#tutor-pause-btn");
     pauseBtn?.addEventListener("click", () => {
@@ -606,6 +761,67 @@ export class DemoStationUI {
         }
       }
     });
+  }
+
+  _handleRangeLearnNote(midiNote) {
+    const deck = this.container?.querySelector("#tutor-deck-container");
+    const learnBtn = deck?.querySelector("#tutor-learn-range-btn");
+    const prompt = deck?.querySelector("#tutor-target-keys-text");
+    const rangeSelect = deck?.querySelector("#tutor-key-range-select");
+
+    if (this._rangeLearnStep === "low") {
+      this._rangeLearnLow = midiNote;
+      this._rangeLearnStep = "high";
+      if (learnBtn) learnBtn.textContent = "PRESS HIGH...";
+      if (prompt) {
+        prompt.textContent = `Lowest: ${midiToNoteName(midiNote)} — now press HIGHEST key...`;
+      }
+      return;
+    }
+
+    if (this._rangeLearnStep === "high") {
+      const norm = normalizeKeyRange({ low: this._rangeLearnLow, high: midiNote });
+      this._rangeLearnStep = null;
+      this._rangeLearnLow = null;
+      this.tutorKeyRange = {
+        ...this.tutorKeyRange,
+        keys: norm.keys,
+        low: norm.low,
+        high: norm.high,
+        userSet: true,
+      };
+      this.saveTutorKeyRange();
+      if (learnBtn) {
+        learnBtn.classList.remove("active");
+        learnBtn.textContent = "DETECT";
+      }
+      if (rangeSelect) {
+        const matchedPreset = KEYBOARD_SIZE_LIST.find(
+          (k) =>
+            KEYBOARD_SIZE_PRESETS[k].low === norm.low &&
+            KEYBOARD_SIZE_PRESETS[k].high === norm.high,
+        );
+        if (matchedPreset) {
+          rangeSelect.value = String(matchedPreset);
+        } else {
+          let customOpt = rangeSelect.querySelector('option[value="custom"]');
+          if (!customOpt) {
+            customOpt = document.createElement("option");
+            customOpt.value = "custom";
+            rangeSelect.appendChild(customOpt);
+          }
+          customOpt.textContent = formatMidiRange(norm.low, norm.high);
+          rangeSelect.value = "custom";
+        }
+      }
+      if (this.tutorCanvas) {
+        this.tutorCanvas.setKeyRange(norm.low, norm.high);
+        if (this.tutorCanvas.isPaused) this.tutorCanvas.resume();
+      }
+      if (prompt) {
+        prompt.textContent = `Range set: ${formatMidiRange(norm.low, norm.high)}`;
+      }
+    }
   }
 
   updateTutorStats(stats) {
