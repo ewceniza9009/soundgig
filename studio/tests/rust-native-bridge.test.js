@@ -100,4 +100,23 @@ describe("RustNativeBridge", () => {
     expect(parsed.fx.comp_amount).toBeGreaterThan(0.4);
     expect(parsed.fx.lofi_amount).toBeGreaterThan(0.3);
   });
+
+  it("surfaces Android sg_sync_fx rejections with a console warning and returns result", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockAndroid.invoke.mockImplementation((cmd) => {
+      if (cmd === "sg_sync_fx") {
+        return JSON.stringify({ ok: false, error: "native_set_fx_rejected" });
+      }
+      return "null";
+    });
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+
+    const result = await rustBridge.syncFxNow({ reverb: { enabled: true, mix: 0.3, decay: 2.0 } });
+    expect(result).toEqual({ ok: false, error: "native_set_fx_rejected" });
+    expect(warnSpy).toHaveBeenCalledWith(
+      "[SoundGig Native Bridge] sg_sync_fx rejected:",
+      "native_set_fx_rejected",
+    );
+    warnSpy.mockRestore();
+  });
 });

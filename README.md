@@ -93,6 +93,13 @@ Live-gig workflow, tablet/phone Player polish, and sound catalog quality release
 - **Phantom Of Tine (`A025` / `sc55_phantom_ep`) High-Key Fix:** Rolled off upper-tine cutoff (`6200 → 3600 Hz`, `Q 0.9 → 0.7`) and lowered calibrated trim (`0.78 → 0.56`) to eliminate high-key crackle/overload.
 - **Catalog Deduplication & `DJ01` Removal:** Removed `01 Authentic Vinyl Scratch` (`DJ01`) and deduplicated 9 cloned legacy banks out of `assets/triton_programs.json` (`402 KB → 230 KB`, 6 canonical banks / 366 unique programs) with runtime alias expansion in `triton_db.rs`.
 
+### 🛡️ Engine, Bridge & Build Hardening
+
+- **Sample Loop-End Boundary Fix (`voice.rs`):** Fixed an off-by-one deactivation when a looping sample's `loop_end` equals `sample_frames`, so sustained looped instruments keep playing smoothly across both linear and cubic interpolation paths.
+- **Shared Float & FX Sanitization (`soundgig-core` → `soundgig-ffi` & `soundgig-tauri`):** Unified `finite_clamp` and `sanitize_fx` in `soundgig-core` so Windows Tauri IPC and Android FFI apply identical `NaN`/`Infinity` protection across FX, synth, and performance controls, backed by a real device-switch patch-rebuild test.
+- **Observable Android `sg_sync_fx` Results:** `MainActivity.kt` now logs warnings and returns structured `{ ok, error }` JSON when `setFxJson()` or payload validation rejects an update, surfaced by `rust-native-bridge.js`.
+- **UI Version String, Preflight Parity & Docs Sync:** Fixed UTF-8 mojibake in `studio/src/version.js`, added `npm run lint`, `npm run typecheck`, and `npm audit` to `build-windows.ps1` preflight for CI parity, and synchronized canonical docs and `NOTICE.md` to `v2.7.0`.
+
 </details>
 
 <details>
@@ -365,6 +372,8 @@ Run these commands locally before pushing — they match `.github/workflows/ci.y
 # 1. Studio frontend (run before Tauri workspace checks: generate_context! needs studio/dist)
 cd studio
 npm ci
+npm run lint
+npm run typecheck
 npm test
 npm run build
 npm audit --audit-level=high
@@ -398,7 +407,7 @@ powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
 
 # 4. Build Signed Android ARM64 Release APK
 powershell -ExecutionPolicy Bypass -File .\build-android.ps1
-# Output: dist-apk\SoundGig-Studio-release.apk
+# Output: dist-apk-test\SoundGig-Studio-release.apk
 ```
 
 ---
@@ -409,6 +418,6 @@ Copyright © 2026 **Erwin Wilson Ceniza**. All rights reserved.
 
 - **Source code:** Source-available for portfolio review, learning, and welcome contributions — see [LICENSE](LICENSE) for full terms and permission-based usage.
 - **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) for development tools, repository areas, and pull request guidance.
-- **Audio assets & trademarks:** This repository contains code and synthetic CI fixtures only (no `.sgig` banks). All third-party synth/instrument names are used for descriptive reference only and belong to their respective owners — see [NOTICE.md](NOTICE.md).
+- **Audio assets & trademarks:** This repository contains source code, synthetic CI fixtures, and a small browser-fallback sample set (`studio/public/samples/synthesizer_you/`, 23 FLAC files; no `.sgig` banks). All third-party synth/instrument names are used for descriptive reference only and belong to their respective owners — see [NOTICE.md](NOTICE.md).
 
 Built with Rust, Tauri v2, Vite, and Google Oboe.

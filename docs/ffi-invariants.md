@@ -13,14 +13,14 @@ This document is the authoritative C-ABI audit table for `crates/soundgig-ffi/sr
 
 ## Float & Range Sanitization Rule
 
-Every floating-point input entering `soundgig-ffi` (directly or deserialized from JSON) passes through `finite_clamp(v, lo, hi, fallback)` or `sanitize_fx(&mut cfg)`. Raw `.clamp()` is never used on untrusted floats because Rust's `f32::NAN.clamp(lo, hi)` returns `NaN`.
+Every floating-point input entering `soundgig-ffi` or `soundgig-tauri` (directly or deserialized from JSON) passes through `soundgig_core::{finite_clamp, sanitize_fx}`. Raw `.clamp()` is never used on untrusted floats because Rust's `f32::NAN.clamp(lo, hi)` returns `NaN`.
 
 ## Exported `extern "C"` Symbol Audit Table (38 Symbols)
 
 | # | Symbol | Pointer Invariants | Length / Integer Bounds | Float / JSON Sanitization | Concurrency / RT Safety |
 |---|---|---|---|---|---|
 | 1 | `soundgig_max_supported_frames` | None | Returns `MAX_SUPPORTED_FRAMES` (`16_384`) | N/A | Pure constant, lock-free |
-| 2 | `soundgig_engine_create` | Returns non-null owned `*mut SgEngine` | N/A | `sample_rate` via `finite_clamp(8000..=384000, 48000)` | Control thread |
+| 2 | `soundgig_engine_create` | Returns non-null owned `*mut SgEngine` | N/A | `sample_rate` via `finite_clamp(4000..=384000, 48000)` | Control thread |
 | 3 | `soundgig_engine_destroy` | Null = no-op | N/A | N/A | SeqCst Dekker quiesce against `soundgig_engine_render` before `Box::from_raw` |
 | 4 | `soundgig_engine_render` | `out_interleaved == null` = no-op; `ptr == null` zeroes valid `frames * 2` | `frames == 0` or `frames > MAX_SUPPORTED_FRAMES` rejected without writing caller memory; `1..=MAX_SUPPORTED_FRAMES` always fills full `frames * 2` | Engine guarantees finite output | Real-time audio thread; zero locks, zero heap allocs, Dekker guarded |
 | 5 | `soundgig_note_on` | `ptr == null` = no-op | `note.min(127)`, `velocity.min(127)` | N/A | Lock-free SPSC ring via `EngineHandle` |

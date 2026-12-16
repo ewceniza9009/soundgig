@@ -10,5 +10,5 @@ export const APP_TITLE = "SOUNDGIG STUDIO";
 export const APP_ID = "com.soundgig.studio";
 
 export function getFullVersionString() {
-  return `${APP_TITLE} v${APP_VERSION} (Build ${BUILD_NUMBER} Ã¢â‚¬Â¢ ${BUILD_DATE})`;
+  return `${APP_TITLE} v${APP_VERSION} (Build ${BUILD_NUMBER} • ${BUILD_DATE})`;
 }

@@ -27,9 +27,9 @@ Document hierarchy, highest authority first:
 ## 1. Project identity and current state
 
 - Product: **SoundGig Studio** — portable live keyboard workstation UI over a native Rust audio engine (Windows WASAPI + Android Oboe/AAudio, with browser Web Audio fallback).
-- Active code & release baseline: release tag **v2.5.0** (PR #44 merged; tag published with all three installers); `main` is the v2.5.0 baseline (PRs through #44 merged, including Vite 8 & `rtrb 0.4.1`). Do not push follow-up commits to merged PRs; use new PRs.
-- Runtime metadata: `APP_VERSION = "2.5.0"`, `BUILD_NUMBER = 16`, `BUILD_DATE = "2026-12-06"` (`studio/src/version.js`); Android `versionCode = 20500`.
-- Public release: `v2.5.0` is published on GitHub with all three installers (`SoundGig-Studio-v2.5.0-win64-setup.exe`, `SoundGig-Studio-v2.5.0-win64-portable.7z`, signed `SoundGig-Studio-v2.5.0-android-arm64.apk`) plus `SHA256SUMS-v2.5.0.txt` and `RELEASE_NOTES-v2.5.0.md`. Earlier releases (`v2.4.x`) followed the same asset set.
+- Active code & release baseline: release target **v2.7.0** (PR #65 merged on top of `v2.6.1`; includes Live Setlist & Song Notes drawer, Portable Rig Backup v2, semitone `TRANSPOSE`, `MAIN` `FAV` flat list, FX `A/B` compare, tablet/phone `@container` Player volume fix, `triton_programs.json` dedup, `DJ01` removal, **True 83 Ballad** rebalance, and **Phantom Of Tine** high-key fix). Do not push follow-up commits to merged PRs; use new PRs.
+- Runtime metadata: `APP_VERSION = "2.7.0"`, `BUILD_NUMBER = 19`, `BUILD_DATE = "2026-12-15"` (`studio/src/version.js`); Android `versionCode = 20700`.
+- Public release assets: `dist-release\` stages all three installers (`SoundGig-Studio-v2.7.0-win64-setup.exe`, `SoundGig-Studio-v2.7.0-win64-portable.7z`, signed `SoundGig-Studio-v2.7.0-android-arm64.apk`) plus `SHA256SUMS-v2.7.0.txt` and `RELEASE_NOTES-v2.7.0.md`. Earlier releases (`v2.4.x`–`v2.6.x`) followed the same asset set.
 - Licensing & legal boundaries: Root `LICENSE` (source-available, all rights reserved — portfolio review, learning, personal evaluation, welcome contributions; prohibits unauthorized redistribution/rebranding/license bypass) and `NOTICE.md` (explicit code-vs-audio separation, no `.sgig` banks in Git, trademark disclaimer, third-party dependency notice).
 - Shipped baseline (`v2.4.0` + post-`v2.4.0` PRs on `main`):
   - **Per-patch FX history (PR #22) & Saved FX Settings workflow (PR #40):** versioned `fx-patch-memory.js` (`v1`→`v2` migration) with `SAVE NEW`, in-place `UPDATE SAVED` (`updateHistory`), `RENAME` (`renameHistory`), active/modified tracking, Keep protection, confirmed deletion, strict patch-key isolation on switches, and `beginProgramFxUpdate()`/`endProgramFxUpdate()` across M1/EOS/User Bank/Combi/Custom Patch switches.
@@ -125,7 +125,7 @@ Hard-won consequences:
 1. No changes to gain mapping or the shared **"3.4 gain"** contract.
 2. No changes to limiter or soft-clip behavior.
 3. No allocation, blocking locks, or logging in real-time callbacks (Rust render/MIDI callbacks remain lock-free; Oboe C++ `onAudioReady` uses non-blocking `try_to_lock`). Preserve SPSC rings and deferred-drop reclamation.
-4. FFI untrusted floats go through `finite_clamp(v, lo, hi, fallback)` or `sanitize_fx`. Raw `.clamp()` is forbidden because `f32::NAN.clamp(lo, hi)` returns `NaN`.
+4. Untrusted floats crossing FFI (`soundgig-ffi`) or desktop IPC (`soundgig-tauri`) go through `soundgig_core::{finite_clamp, sanitize_fx}`. Raw `.clamp()` is forbidden because `f32::NAN.clamp(lo, hi)` returns `NaN`.
 5. Preserve C-ABI bounds: `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`, `MAX_FFI_JSON_BYTES = 524_288`, sample rate `4_000..=384_000`; all pointer/length null checks and 38 exported symbols behave as documented in `docs/ffi-invariants.md`.
 6. Never print, commit, or upload signing material. `untracked/.env`, keystores, and passwords stay local.
 7. Never publish binary assets or bump versions without an explicit request.
@@ -143,7 +143,7 @@ Full source evidence: `untracked/docs/261130_Android_FX_Static_Noise_Investigati
 - `sg_sync_patch` payload contains only patch `name` + `layers` — **no FX**. The native patch is built with whatever `FxConfig` is cached in `SgEngine.fx`.
 - FX must be synchronized separately via `sg_sync_fx` → `NativeAudio.setFxJson()` → `soundgig_set_fx_json()`.
 - Android patch loads are deferred/coalesced on `ioExec`; FX sync is direct JNI. There is no shared transaction or sequence number.
-- Android `sg_sync_fx` ignores the boolean result from `setFxJson()` and always returns `"null"`; JS bridge errors are swallowed to `null`. A failed or superseded FX sync is invisible to callers.
+- Android `sg_sync_fx` returns structured JSON (`{"ok":true}` or `{"ok":false,"error":"..."}`) and logs a warning in Kotlin and `rust-native-bridge.js` if `setFxJson()` or payload validation rejects an update. Other bridge exceptions still return `null` from `_invoke()`.
 - FFI caches the last FX JSON in C++ (`oboe_engine.cpp`) and re-applies it after engine/stream recreation. `soundgig_sync_studio_patch()` copies cached `sg.fx` into every new native patch.
 
 ### 5.2 Native FX state survives switches
@@ -239,7 +239,7 @@ Clean-clone reproduction procedure is in `docs/runbook.md` §3 (`git archive HEA
    - Full release ("build all installers and release all") → `dist-release\` containing `RELEASE_NOTES-vX.Y.Z.md`, `SHA256SUMS-vX.Y.Z.txt`, `SoundGig-Studio-vX.Y.Z-android-arm64.apk`, `SoundGig-Studio-vX.Y.Z-win64-portable.7z`, and `SoundGig-Studio-vX.Y.Z-win64-setup.exe`. If the version was bumped, delete old-version files in `dist-release\` and retain only the current version; if not bumped, replace all files in `dist-release\`.
 3. `powershell -ExecutionPolicy Bypass -File .\build-windows.ps1` — full preflight, Vite, Tauri NSIS, portable staging.
 4. Package portable archive `< 2 GiB`; copy/rename NSIS installer; generate `SHA256SUMS-vX.Y.Z.txt`; verify every asset size and re-hash.
-5. Publish deliberately. Pushing a `v*` tag triggers `release-windows.yml` (including an Android companion job) as a packaging/verification gate only. Runners have no real `.sgig` corpus, so its `publish-github-release` job is opt-in (manual `workflow_dispatch` on a `v*` tag with `inputs.publish_release == true`) and never overwrites an existing release. Upload only the owner-approved artifacts manually (for `v2.5.0`: Windows setup `.exe`, Windows portable `.7z`, signed Android arm64 `.apk`, `SHA256SUMS-v2.5.0.txt`, `RELEASE_NOTES-v2.5.0.md`).
+5. Publish deliberately. Pushing a `v*` tag triggers `release-windows.yml` (including an Android companion job) as a packaging/verification gate only. Runners have no real `.sgig` corpus, so its `publish-github-release` job is opt-in (manual `workflow_dispatch` on a `v*` tag with `inputs.publish_release == true`) and never overwrites an existing release. Upload only the owner-approved artifacts manually (for `v2.7.0`: Windows setup `.exe`, Windows portable `.7z`, signed Android arm64 `.apk`, `SHA256SUMS-v2.7.0.txt`, `RELEASE_NOTES-v2.7.0.md`).
 6. Rollback: quarantine/pre-release the bad release, verify the last good tag, `git revert` on `main` (never force-push or rewrite tags), re-run all gates, cut a forward patch tag. See `docs/runbook.md` §5.
 7. Post-release cleanup: remove only generated/ignored bloat — `target/`, `android/app/build/`, duplicate APKs, stale `dist-windows/` stages. Preserve `untracked/`, archived docs, and verified local test APKs in `dist-apk-test/`.
 
@@ -294,7 +294,7 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 ### Android bridge contract (`MainActivity.kt`)
 
 - WebView content is trusted only from `https://appassets.androidplatform.net/assets/studio/`; `..`, `\`, and NUL in URLs are rejected.
-- Every bridge call must pass: trusted origin **and** bridge active **and** command in `ALLOWED_COMMANDS` (27 commands) **and** args size cap.
+- Every bridge call must pass: trusted origin **and** bridge active **and** command in `ALLOWED_COMMANDS` (26 commands) **and** args size cap.
 - Payload caps: patch JSON `262_144` chars, bridge args `+1_024`, FX JSON `65_536`, instrument name `128`. `clampFinite()` mirrors the Rust `finite_clamp` rule (non-finite → fallback).
 - Patch loads run on a single-thread `ioExec` with latest-wins coalescing (`pendingPatchJson`); FX sync is a separate direct JNI path with no shared transaction.
 - Entitlement features gate patch capabilities: `Combi4Timbre` for >1 layer, `SplitZones` for split bounds, `CustomBankImport` for custom instruments.
@@ -311,7 +311,7 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 - Jobs: Studio Biome lint + `tsc --noEmit` typecheck + Vitest + Vite build (Node 22); Rust fmt/clippy/tests for `soundgig-core`, `soundgig-ffi`, `soundgig-packer` on Ubuntu; a security job (npm audit high, RustSec audit, `Cargo.lock` must be tracked, forbids keystores/`untracked/` in the git index and private-key text outside `SECURITY.md`/the workflow itself); and a Windows full-workspace job that builds `studio` first, then fmt/clippy/tests.
 - `release-windows.yml` triggers on `v*` tags and `workflow_dispatch`; it always runs a companion Android APK job, so tagging runs Android CI even for a Windows-only release. `nightly.yml` exists for scheduled heavy runs.
 
-### Studio test inventory (`studio/tests/`, 24 files)
+### Studio test inventory (`studio/tests/`, 30 files)
 
 | Group | Tests |
 |---|---|

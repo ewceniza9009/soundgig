@@ -9,8 +9,14 @@ $root = $PSScriptRoot
 Write-Host "=== 1. Building Studio Frontend (Vite) ===" -ForegroundColor Cyan
 Push-Location (Join-Path $root "studio")
 if (-not $SkipPreflight) {
+    npm run lint
+    if ($LASTEXITCODE -ne 0) { throw "Frontend Biome lint failed!" }
+    npm run typecheck
+    if ($LASTEXITCODE -ne 0) { throw "Frontend TypeScript typecheck failed!" }
     npm test
     if ($LASTEXITCODE -ne 0) { throw "Frontend Vitest suite failed!" }
+    npm audit --audit-level=high
+    if ($LASTEXITCODE -ne 0) { throw "Frontend npm audit (high) failed!" }
 }
 npm run build
 if ($LASTEXITCODE -ne 0) { throw "Vite build failed!" }

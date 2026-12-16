@@ -828,7 +828,13 @@ class RustNativeBridge {
       formant_mix: Math.max(0.0, Math.min(1.0, formantVal)),
     };
 
-    this._invoke("sg_sync_fx", { fx: fxPayload });
+    const resPromise = this._invoke("sg_sync_fx", { fx: fxPayload });
+    resPromise.then((res) => {
+      if (res && typeof res === "object" && res.ok === false) {
+        console.warn("[SoundGig Native Bridge] sg_sync_fx rejected:", res.error || "unknown");
+      }
+    });
+    return resPromise;
   }
 
   async listDevices() {
