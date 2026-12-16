@@ -2829,8 +2829,6 @@ mod tests {
             ("A068", "dx7_lyle_mays"),
             ("A069", "dx7_wurlitzer"),
             ("A070", "dx7_solid_bass"),
-            ("A071", "dx7_synth_brass"),
-            ("A072", "roland_juno_strings"),
             ("A073", "korg_electric_piano_1"),
             ("A074", "wurlitzer_tibia_clausa"),
             ("A075", "wurlitzer_tibia_straight"),
@@ -2840,8 +2838,11 @@ mod tests {
             ("A079", "wurlitzer_concert_flute"),
             ("A080", "wurlitzer_tuba_horn"),
             ("A081", "wurlitzer_chrysoglott"),
-            ("A082", "sf_electric_piano_1"),
             ("A083", "sf_x5d_super_ep"),
+            ("A085", "roland_juno_strings"),
+            ("A086", "sf_x5d_chorusclavi"),
+            ("A087", "dx7_synth_brass"),
+            ("A088", "sf_x5d_rock_organ"),
         ] {
             let p = user_a
                 .programs
@@ -2940,16 +2941,6 @@ mod tests {
             .find(|x| x.id == "YEOS01")
             .expect("YEOS01");
         assert!(fx_from_triton(deep_roads).stereo_width >= 1.20);
-
-        let a082 = user_a
-            .programs
-            .iter()
-            .find(|x| x.id == "A082")
-            .expect("A082 San Francisco Street EP");
-        let a082_fx = fx_from_triton(a082);
-        assert_eq!(a082_fx.lofi_amount, 0.0);
-        assert!(a082_fx.autopan_depth <= 0.30);
-        assert!(a082_fx.stereo_width >= 1.20);
 
         let sun_rai = db
             .combis

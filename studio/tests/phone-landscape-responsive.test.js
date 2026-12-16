@@ -95,7 +95,9 @@ describe("Phone-landscape (6.67\" / 20:9) responsive layout invariants", () => {
     const playerCss = readCss("media-player.css");
     expect(playerCss).toContain("container-type: inline-size;");
     expect(playerCss).toContain("container-name: media-panel;");
-    expect(playerCss).toContain("@container media-panel (max-width: 680px)");
+    expect(playerCss).toContain("@container media-panel (max-width: 740px)");
+    expect(playerCss).toContain('input[type="range"].media-volume');
+    expect(playerCss).not.toMatch(/^\s*\.media-volume\s*\{/m);
 
     const playerBlock = extractPhoneLandscapeBlock(playerCss);
     expect(playerBlock).toContain(".media-player-panel");

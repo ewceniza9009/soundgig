@@ -68,7 +68,7 @@ describe("Android Tablet UX: Instrument Toggle, Patch Search Sheet & HUD PAD Pic
 
     const ui = Object.create(TritonWorkstationUI.prototype);
     const all = ui._getAllCanonicalProgramsWithSource();
-    expect(all.length).toBe(441);
+    expect(all.length).toBe(429);
     expect(all.some((p) => p.id === "DJ01")).toBe(false);
 
     for (const item of all) {
@@ -79,7 +79,11 @@ describe("Android Tablet UX: Instrument Toggle, Patch Search Sheet & HUD PAD Pic
     expect(byId.get("A083")?._instrumentCat).toBe("electric_piano");
     expect(byId.get("A084")?._instrumentCat).toBe("synth_pads");
     expect(byId.get("A085")?._instrumentCat).toBe("synth_pads");
-    expect(byId.get("A082")?._instrumentCat).toBe("electric_piano");
+    expect(byId.get("A086")?._instrumentCat).toBe("electric_piano");
+    expect(byId.get("A087")?._instrumentCat).toBe("brass");
+    expect(byId.get("A088")?._instrumentCat).toBe("organ");
+    expect(byId.get("locked_out_heaven_stack")?._instrumentCat).toBe("layered");
+    expect(byId.get("locked_out_heaven_split")?._instrumentCat).toBe("layered");
     expect(byId.get("A074")?._instrumentCat).toBe("organ");
     expect(byId.get("A081")?._instrumentCat).toBe("bells");
     expect(byId.get("A058")?._instrumentCat).toBe("bells");

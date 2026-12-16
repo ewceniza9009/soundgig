@@ -1036,28 +1036,6 @@
           "resolvedVa": false
         },
         {
-          "id": "A071",
-          "num": "071",
-          "name": "DX7 80s FM Synth Brass",
-          "category": "Brass",
-          "instId": "dx7_synth_brass",
-          "ifx": "Stereo Chorus",
-          "mfx": "Concert Hall",
-          "resolvedInst": "dx7_synth_brass",
-          "resolvedVa": false
-        },
-        {
-          "id": "A072",
-          "num": "072",
-          "name": "Juno-106 Stereo Strings",
-          "category": "Strings & Choir",
-          "instId": "roland_juno_strings",
-          "ifx": "Stereo Ensemble",
-          "mfx": "Cathedral Hall",
-          "resolvedInst": "roland_juno_strings",
-          "resolvedVa": false
-        },
-        {
           "id": "A073",
           "num": "073",
           "name": "Korg Stage EP",
@@ -1173,19 +1151,6 @@
           "resolvedVa": false
         },
         {
-          "id": "A082",
-          "num": "082",
-          "name": "San Francisco Street EP",
-          "category": "Electric Piano",
-          "instId": "electric_piano_1",
-          "ifx": "1973 Suitcase Auto-Pan",
-          "mfx": "Studio Plate",
-          "attack": 0.004,
-          "release": 0.42,
-          "resolvedInst": "electric_piano_1",
-          "resolvedVa": false
-        },
-        {
           "id": "A083",
           "num": "083",
           "name": "01W Dyno Piano",
@@ -1236,6 +1201,45 @@
           "release": 1.85,
           "resolvedInst": "roland_juno_strings",
           "resolvedVa": false
+        },
+        {
+          "id": "A086",
+          "num": "086",
+          "name": "Heaven New-Wave Chop",
+          "category": "Clav & Funk",
+          "instId": "x5d_chorusclavi",
+          "cutoff": 5200,
+          "attack": 0.003,
+          "release": 0.26,
+          "ifx": "Stereo Chorus",
+          "mfx": "Studio Plate",
+          "resolvedInst": "x5d_chorusclavi"
+        },
+        {
+          "id": "A087",
+          "num": "087",
+          "name": "Heaven 80s Synth Brass",
+          "category": "Brass & Synth",
+          "instId": "dx7_synth_brass",
+          "cutoff": 5800,
+          "attack": 0.012,
+          "release": 0.48,
+          "ifx": "Dimension D Stereo Chorus",
+          "mfx": "Studio Plate",
+          "resolvedInst": "dx7_synth_brass"
+        },
+        {
+          "id": "A088",
+          "num": "088",
+          "name": "Heaven Paradise Organ",
+          "category": "Organ",
+          "instId": "x5d_rock_organ",
+          "cutoff": 4800,
+          "attack": 0.006,
+          "release": 0.42,
+          "ifx": "Rotary Speaker",
+          "mfx": "Studio Plate",
+          "resolvedInst": "x5d_rock_organ"
         }
       ]
     },
@@ -1774,16 +1778,6 @@
           "resolvedInst": "sax_scoop"
         },
         {
-          "id": "X5D_01",
-          "num": "47",
-          "name": "🎹 X5D Rock Organ",
-          "category": "Organ",
-          "instId": "x5d_rock_organ",
-          "ifx": "Leslie 122 Rotary (Fast)",
-          "mfx": "Warm Acoustic Room Reverb",
-          "resolvedInst": "x5d_rock_organ"
-        },
-        {
           "id": "X5D_02",
           "num": "48",
           "name": "⛪ X5D Cathedral Pipe Organ",
@@ -2034,16 +2028,6 @@
           "resolvedInst": "x5d_rock_piano"
         },
         {
-          "id": "X5D_27",
-          "num": "73",
-          "name": "⚡ X5D Super Dyno E.Piano",
-          "category": "Electric Piano",
-          "instId": "x5d_super_ep",
-          "ifx": "Dimension D Stereo Chorus",
-          "mfx": "Concert Hall",
-          "resolvedInst": "x5d_super_ep"
-        },
-        {
           "id": "X5D_28",
           "num": "74",
           "name": "🎹 X5D Stereo Keys (DX/Rhodes)",
@@ -2062,26 +2046,6 @@
           "ifx": "Dimension D Stereo Chorus",
           "mfx": "Concert Hall",
           "resolvedInst": "x5d_superkeys"
-        },
-        {
-          "id": "X5D_30",
-          "num": "76",
-          "name": "🎹 X5D Velo Roads Suitcase EP",
-          "category": "Electric Piano",
-          "instId": "x5d_velo_roads",
-          "ifx": "1973 Suitcase Auto-Pan",
-          "mfx": "Concert Hall",
-          "resolvedInst": "x5d_velo_roads"
-        },
-        {
-          "id": "X5D_31",
-          "num": "77",
-          "name": "🎹 X5D Chorus Clavinet",
-          "category": "Keyboard",
-          "instId": "x5d_chorusclavi",
-          "ifx": "Dimension D Stereo Chorus",
-          "mfx": "Warm Acoustic Room Reverb",
-          "resolvedInst": "x5d_chorusclavi"
         },
         {
           "id": "X5D_32",
@@ -2364,16 +2328,6 @@
           "resolvedInst": "x5d_ultraperc"
         },
         {
-          "id": "KX_STUDIO_01",
-          "num": "106",
-          "name": "🎹 X5D Studio Grand 96k",
-          "category": "Acoustic Piano",
-          "instId": "acoustic_grand_piano",
-          "ifx": "Studio Precision EQ",
-          "mfx": "Studio Plate Reverb",
-          "resolvedInst": "acoustic_grand_piano"
-        },
-        {
           "id": "KX_STUDIO_02",
           "num": "107",
           "name": "⚡ X5D Studio Stage Rhodes",
@@ -2472,16 +2426,6 @@
           "ifx": "Vinyl Warm Flutter",
           "mfx": "Space Dub Echo",
           "resolvedInst": "sc55_lofi_rhodes"
-        },
-        {
-          "id": "KX_LOFI_02",
-          "num": "117",
-          "name": "🌧️ X5D Lo-Fi Rainday Piano",
-          "category": "Acoustic Piano",
-          "instId": "abletunes_upright",
-          "ifx": "Cassette Tape Wobble",
-          "mfx": "Dark Cathedral Reverb",
-          "resolvedInst": "abletunes_upright"
         },
         {
           "id": "KX_LOFI_03",
@@ -2954,17 +2898,6 @@
           "resolvedInst": "eos_silky_pad"
         },
         {
-          "id": "YEOS35",
-          "num": "35",
-          "name": "En:Space Dream",
-          "category": "Ambient / Pad",
-          "eosType": "dreamn",
-          "instId": "eos_dreamn",
-          "ifx": "Dimension Chorus",
-          "mfx": "Cathedral Hall",
-          "resolvedInst": "eos_dreamn"
-        },
-        {
           "id": "YEOS36",
           "num": "36",
           "name": "Or:Triton Rock Organ",
@@ -3040,17 +2973,6 @@
           "resolvedInst": "jns_shakuhachi"
         },
         {
-          "id": "JNS03",
-          "num": "43",
-          "name": "Ba:Triton Upright Bass",
-          "category": "Bass / Acoustic",
-          "eosType": "upright_bass",
-          "instId": "eos_upright_bass",
-          "ifx": "Warm Bass Limiter",
-          "mfx": "Room Reverb",
-          "resolvedInst": "eos_upright_bass"
-        },
-        {
           "id": "JNS04",
           "num": "44",
           "name": "Ld:Charang Screamer",
@@ -3082,28 +3004,6 @@
           "ifx": "Phaser Dreamscape",
           "mfx": "Cathedral Hall",
           "resolvedInst": "jns_halo_pad"
-        },
-        {
-          "id": "JNS07",
-          "num": "47",
-          "name": "Pd:Triton Vibes",
-          "category": "Mallets / Bell",
-          "eosType": "vibes",
-          "instId": "eos_vibes",
-          "ifx": "Stereo Flanger",
-          "mfx": "Cathedral Hall",
-          "resolvedInst": "eos_vibes"
-        },
-        {
-          "id": "JNS08",
-          "num": "48",
-          "name": "Et:Deeproads World",
-          "category": "Ethnic / World",
-          "eosType": "deeproads",
-          "instId": "eos_deeproads",
-          "ifx": "Resonant Filter",
-          "mfx": "Warm Room Reverb",
-          "resolvedInst": "eos_deeproads"
         },
         {
           "id": "YEOS40",
@@ -3283,17 +3183,6 @@
           "ifx": "Tremolo Pulse",
           "mfx": "Cathedral Hall",
           "resolvedInst": "juno_vibes_harp"
-        },
-        {
-          "id": "YEOS53",
-          "num": "62",
-          "name": "Ep:Juno Jazz EP",
-          "category": "Electric Piano",
-          "eosType": "cp80",
-          "instId": "sc55_vintage_ep",
-          "ifx": "Stage Shimmer Chorus",
-          "mfx": "Warm Room Reverb",
-          "resolvedInst": "sc55_vintage_ep"
         },
         {
           "id": "YEOS54",
@@ -3489,17 +3378,6 @@
           "resolvedInst": "edm_retro_synthbass1"
         },
         {
-          "id": "C006",
-          "num": "016",
-          "name": "Br:Rave Brass Stab",
-          "category": "Rave / Stab",
-          "userType": "rave_brass_stab",
-          "instId": "edm_club_brass",
-          "ifx": "Overdrive Stack",
-          "mfx": "Gated Reverb",
-          "resolvedInst": "edm_club_brass"
-        },
-        {
           "id": "C007",
           "num": "017",
           "name": "Pd:K2500 Voice Oohs",
@@ -3586,17 +3464,6 @@
           "ifx": "Analog Ensemble",
           "mfx": "Plate Reverb",
           "resolvedInst": "omega_saw_gs"
-        },
-        {
-          "id": "D007",
-          "num": "027",
-          "name": "Ba:Acid Resonator",
-          "category": "Tech / 303 Acid",
-          "userType": "acid_resonator",
-          "instId": "eos_acid_bass",
-          "ifx": "Resonant Filter Sweep",
-          "mfx": "Tape Delay",
-          "resolvedInst": "eos_acid_bass"
         },
         {
           "id": "D008",
@@ -3784,17 +3651,6 @@
           "ifx": "Distortion Punch",
           "mfx": "Concert Hall",
           "resolvedInst": "animal_stadium_saw"
-        },
-        {
-          "id": "E018",
-          "num": "048",
-          "name": "Ld:Marshmello Lead",
-          "category": "Future Bass / Lead",
-          "userType": "marshmello_lead",
-          "instId": "edm_trance_synth",
-          "ifx": "Stereo Chorus",
-          "mfx": "Shimmer Reverb",
-          "resolvedInst": "edm_trance_synth"
         },
         {
           "id": "E019",
@@ -5297,6 +5153,7 @@
       "category": "Worship / Ballad",
       "layers": [
         {
+          "id": 0,
           "name": "Velo Piano Grand",
           "inst": "acoustic_grand_piano",
           "fx": "clean",
@@ -5308,28 +5165,31 @@
           "enabled": true
         },
         {
-          "name": "Triton Warm Strings",
-          "inst": "string_ensemble_1",
+          "id": 1,
+          "name": "Triton Full Strings",
+          "inst": "eos_jp_strings",
           "fx": "clean",
           "gain": 0.65,
-          "pan": 0,
+          "pan": -0.06,
           "oct": 0,
           "minVel": 1,
           "maxVel": 127,
           "enabled": true
         },
         {
-          "name": "Dyno Bell Tine",
-          "inst": "electric_piano_1",
+          "id": 2,
+          "name": "DX7 FM Bell Tine",
+          "inst": "abletunes_fm_piano",
           "fx": "clean",
           "gain": 0.55,
-          "pan": 0.05,
+          "pan": 0.06,
           "oct": 0,
           "minVel": 30,
           "maxVel": 127,
           "enabled": true
         },
         {
+          "id": 3,
           "name": "Shreddage Lead Guitar",
           "inst": "distortion_guitar",
           "fx": "tube_warm",
@@ -5703,12 +5563,13 @@
     },
     "shimmer_worship_celestial": {
       "id": "shimmer_worship_celestial",
-      "name": "★ Celestial Shimmer & Grand (Octave Reverb)",
+      "name": "Celestial Shimmer & Felt Upright (Octave Reverb)",
       "category": "Worship & Ambient",
       "layers": [
         {
-          "name": "Concert Grand Piano",
-          "inst": "acoustic_grand_piano",
+          "id": 0,
+          "name": "Intimate Studio Upright",
+          "inst": "abletunes_upright_piano",
           "fx": "air_eq",
           "gain": 1,
           "pan": 0,
@@ -5718,29 +5579,32 @@
           "enabled": true
         },
         {
-          "name": "Ethereal Shimmer Strings",
-          "inst": "string_ensemble_1",
+          "id": 1,
+          "name": "Ethereal Sweep Pad",
+          "inst": "eos_sweeppad",
           "fx": "reverb_hall",
-          "gain": 0.75,
-          "pan": -0.05,
+          "gain": 0.72,
+          "pan": -0.08,
           "oct": 0,
           "minVel": 1,
           "maxVel": 127,
           "enabled": true
         },
         {
-          "name": "Dyno 80s Bell Tine",
-          "inst": "electric_piano_1",
+          "id": 2,
+          "name": "Crystal FM EP Sparkle",
+          "inst": "abletunes_fm_piano",
           "fx": "clean",
-          "gain": 0.5,
-          "pan": 0.05,
+          "gain": 0.48,
+          "pan": 0.08,
           "oct": 1,
           "minVel": 30,
           "maxVel": 127,
           "enabled": true
         },
         {
-          "name": "Korg M1 Ooh-Ahh Formant",
+          "id": 3,
+          "name": "Cathedral Choir Aahs",
           "inst": "choir_aahs",
           "fx": "chorus_lush",
           "gain": 0.45,
@@ -7550,30 +7414,33 @@
       "category": "Rock / Metal",
       "layers": [
         {
+          "id": 0,
           "name": "Shreddage Lead Guitar",
           "inst": "distortion_guitar",
           "fx": "shred_stack",
           "gain": 1,
-          "pan": 0,
+          "pan": 0.14,
           "oct": 0,
           "minVel": 1,
           "maxVel": 127,
           "enabled": true
         },
         {
-          "name": "Overdrive Rhythm Double",
-          "inst": "overdriven_guitar",
+          "id": 1,
+          "name": "Wide Crunch Rhythm Double",
+          "inst": "sf_x5d_guitarman",
           "fx": "tube_warm",
           "gain": 0.8,
-          "pan": 0,
+          "pan": -0.18,
           "oct": 0,
           "minVel": 1,
           "maxVel": 127,
           "enabled": true
         },
         {
+          "id": 2,
           "name": "Punch Arena Bass",
-          "inst": "synth_bass_1",
+          "inst": "slap_bass_1",
           "fx": "punch_comp",
           "gain": 0.85,
           "pan": 0,
@@ -7583,8 +7450,9 @@
           "enabled": true
         },
         {
+          "id": 3,
           "name": "Arena Rock Organ Pad",
-          "inst": "drawbar_organ",
+          "inst": "sf_x5d_rock_organ",
           "fx": "clean",
           "gain": 0.5,
           "pan": 0,
@@ -8523,6 +8391,138 @@
           "minVel": 1,
           "maxVel": 127,
           "enabled": true
+        }
+      ]
+    },
+    "locked_out_heaven_stack": {
+      "id": "locked_out_heaven_stack",
+      "name": "Locked Out Of Heaven Stack (80s Pop-Rock)",
+      "category": "Signature Pop-Rock",
+      "fxPreset": "locked_out_heaven",
+      "layers": [
+        {
+          "id": 0,
+          "name": "Heaven 80s Chorus Brass",
+          "inst": "dx7_synth_brass",
+          "fx": "chorus",
+          "gain": 0.88,
+          "pan": -0.1,
+          "oct": 0,
+          "cutoffHz": 5600,
+          "attackS": 0.012,
+          "releaseS": 0.48,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 1,
+          "name": "New-Wave Funk Chop",
+          "inst": "x5d_chorusclavi",
+          "fx": "chorus",
+          "gain": 0.66,
+          "pan": 0.14,
+          "oct": 0,
+          "cutoffHz": 5200,
+          "attackS": 0.003,
+          "releaseS": 0.26,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 2,
+          "name": "Paradise Rock Organ",
+          "inst": "x5d_rock_organ",
+          "fx": "rotary",
+          "gain": 0.52,
+          "pan": -0.16,
+          "oct": 0,
+          "cutoffHz": 4600,
+          "attackS": 0.006,
+          "releaseS": 0.42,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 3,
+          "name": "80s Paradise Air Pad",
+          "inst": "roland_juno_strings",
+          "fx": "chorus_lush",
+          "gain": 0.34,
+          "pan": 0.12,
+          "oct": 0,
+          "cutoffHz": 3200,
+          "attackS": 0.22,
+          "releaseS": 1.4,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        }
+      ]
+    },
+    "locked_out_heaven_split": {
+      "id": "locked_out_heaven_split",
+      "name": "Locked Out Live Split (Bass + Chorus Hook)",
+      "category": "Split Stage",
+      "fxPreset": "locked_out_heaven",
+      "layers": [
+        {
+          "id": 0,
+          "name": "Right-Hand Chorus Brass",
+          "inst": "dx7_synth_brass",
+          "fx": "chorus",
+          "gain": 0.92,
+          "pan": -0.06,
+          "oct": 0,
+          "minNote": 60,
+          "maxNote": 108,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 1,
+          "name": "Right-Hand Paradise Organ",
+          "inst": "x5d_rock_organ",
+          "fx": "rotary",
+          "gain": 0.48,
+          "pan": 0.12,
+          "oct": 0,
+          "minNote": 60,
+          "maxNote": 108,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 2,
+          "name": "Left-Hand Funk Solid Bass",
+          "inst": "dx7_solid_bass",
+          "fx": "clean",
+          "gain": 0.9,
+          "pan": 0,
+          "oct": 0,
+          "minNote": 21,
+          "maxNote": 59,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": true
+        },
+        {
+          "id": 3,
+          "name": "Left-Hand Reggae Chop",
+          "inst": "x5d_chorusclavi",
+          "fx": "chorus",
+          "gain": 0.42,
+          "pan": 0.08,
+          "oct": 0,
+          "minNote": 21,
+          "maxNote": 59,
+          "minVel": 1,
+          "maxVel": 127,
+          "enabled": false
         }
       ]
     }

@@ -5,7 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 import { TRITON_BANKS } from "../src/triton/triton-soundbanks.js";
 import { resolveTritonProgram } from "../src/triton/combi-timbres.js";
 import { audioCore } from "../src/audio/audio-core.js";
-import { COMBI_PRESETS, MultiLayerEngine } from "../src/audio/multi-layer-engine.js";
+import {
+  COMBI_PRESETS,
+  DEFAULT_COMBI_FX_PRESETS,
+  MultiLayerEngine,
+} from "../src/audio/multi-layer-engine.js";
 import { getInstrumentTrimGain } from "../src/audio/native-pcm-engine.js";
 import { rustBridge } from "../src/audio/rust-native-bridge.js";
 import { HD_SOUNDBANKS, isPadSound } from "../src/audio/soundbanks.js";
@@ -207,8 +211,6 @@ describe("Patch & Combi Quality Regressions", () => {
       ["A068", "dx7_lyle_mays"],
       ["A069", "dx7_wurlitzer"],
       ["A070", "dx7_solid_bass"],
-      ["A071", "dx7_synth_brass"],
-      ["A072", "roland_juno_strings"],
     ];
     for (const [id, instKey] of dx7Programs) {
       const p = TRITON_BANKS.USER_A.programs.find((x) => x.id === id);
@@ -302,7 +304,7 @@ describe("Patch & Combi Quality Regressions", () => {
       ["A020", "electric_piano_1"],
       ["A025", "sc55_phantom_ep"],
       ["A069", "dx7_wurlitzer"],
-      ["A072", "roland_juno_strings"],
+      ["A085", "roland_juno_strings"],
     ];
     for (const [id, instKey] of preserved) {
       expect(resolveTritonProgram(byId(id)), `${id} routing changed`).toEqual({ type: "pcm", instKey });
@@ -357,12 +359,7 @@ describe("Patch & Combi Quality Regressions", () => {
     expect(new Set(activeInsts).size).toBe(4);
   });
 
-  it("delivers authentic Sun Rai San Francisco Street Rhodes in A082 and sun_rai_street Combi", () => {
-    const a082 = TRITON_BANKS.USER_A.programs.find((p) => p.id === "A082");
-    expect(a082).toBeTruthy();
-    expect(a082.name).toBe("San Francisco Street EP");
-    expect(resolveTritonProgram(a082)).toEqual({ type: "pcm", instKey: "electric_piano_1" });
-
+  it("delivers authentic Sun Rai San Francisco Street Rhodes in sun_rai_street Combi", () => {
     const combi = COMBI_PRESETS.sun_rai_street;
     expect(combi).toBeTruthy();
     const activeInsts = combi.layers.filter((l) => l.enabled !== false).map((l) => l.inst);
@@ -490,5 +487,78 @@ describe("Patch & Combi Quality Regressions", () => {
       if (prevWindow === undefined) delete globalThis.window;
       else globalThis.window = prevWindow;
     }
+  });
+
+  it("includes the Locked Out of Heaven pack (A086-A088, 2 Combis, and single locked_out_heaven FX preset)", () => {
+    const userA = TRITON_BANKS.USER_A.programs;
+    const expectedSolo = [
+      ["A086", "x5d_chorusclavi"],
+      ["A087", "dx7_synth_brass"],
+      ["A088", "x5d_rock_organ"],
+    ];
+    for (const [id, instKey] of expectedSolo) {
+      const prog = userA.find((p) => p.id === id);
+      expect(prog, `Missing ${id}`).toBeTruthy();
+      expect(resolveTritonProgram(prog)).toEqual({ type: "pcm", instKey });
+    }
+
+    const stack = COMBI_PRESETS.locked_out_heaven_stack;
+    expect(stack).toBeTruthy();
+    const stackActive = stack.layers.filter((l) => l.enabled !== false).map((l) => l.inst);
+    expect(stackActive.length).toBe(4);
+    expect(new Set(stackActive).size).toBe(4);
+    expect(DEFAULT_COMBI_FX_PRESETS.locked_out_heaven_stack).toBe("locked_out_heaven");
+
+    const split = COMBI_PRESETS.locked_out_heaven_split;
+    expect(split).toBeTruthy();
+    expect(split.layers.some((l) => l.minNote === 60)).toBe(true);
+    expect(split.layers.some((l) => l.maxNote === 59)).toBe(true);
+    expect(DEFAULT_COMBI_FX_PRESETS.locked_out_heaven_split).toBe("locked_out_heaven");
+
+    const fxMgrPath = resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      "../src/audio/fx-rack-manager.js",
+    );
+    const fxMgrSrc = readFileSync(fxMgrPath, "utf8");
+    const matches = fxMgrSrc.match(/case\s+"locked_out_heaven":/g) || [];
+    expect(matches.length).toBe(1);
+  });
+
+  it("keeps zero duplicate PCM banks across canonical solo programs and zero duplicate Combis", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const jsonPath = resolve(here, "../../assets/triton_programs.json");
+    const db = JSON.parse(readFileSync(jsonPath, "utf-8"));
+
+    const seenPcm = new Map();
+    const dupPcm = [];
+    for (const [bankId, bank] of Object.entries(db.banks)) {
+      for (const prog of bank.programs) {
+        if (prog.resolved_va) continue;
+        const inst = prog.resolved_inst || prog.instId || prog.inst;
+        if (!inst) continue;
+        if (seenPcm.has(inst)) {
+          dupPcm.push(`${inst}: ${seenPcm.get(inst)} == ${bankId}/${prog.id}`);
+        } else {
+          seenPcm.set(inst, `${bankId}/${prog.id}`);
+        }
+      }
+    }
+    expect(dupPcm, "Duplicate PCM solo programs found").toEqual([]);
+
+    const seenCombi = new Map();
+    const dupCombi = [];
+    for (const combi of Object.values(db.combis)) {
+      const sig = (combi.layers || [])
+        .filter((l) => l.enabled !== false)
+        .map((l) => `${l.inst}@${l.oct || 0}[${l.minNote ?? 0}-${l.maxNote ?? 127}]`)
+        .sort()
+        .join("+");
+      if (seenCombi.has(sig)) {
+        dupCombi.push(`${seenCombi.get(sig)} == ${combi.id}`);
+      } else {
+        seenCombi.set(sig, combi.id);
+      }
+    }
+    expect(dupCombi, "Duplicate Combi layer sets found").toEqual([]);
   });
 });

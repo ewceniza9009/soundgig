@@ -165,7 +165,7 @@ export function classifyPatchInstrument(patch) {
   }
 
   if (
-    /electric piano|electric grand/i.test(cat) ||
+    /electric piano|electric grand|\bclav/i.test(cat) ||
     /rhodes|roads|dyno|e\.?\s*p(?:iano)?\b|epiano|clavi|wurli|tine|galaxy ep/i.test(
       name,
     )

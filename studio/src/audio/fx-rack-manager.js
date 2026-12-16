@@ -695,6 +695,36 @@ export class FxRackManager {
           this.masterEq.setHighGain(1.8);
           break;
 
+        case "locked_out_heaven":
+          // 80s Police / New-Wave Pop-Rock ("Locked Out of Heaven" — 144 BPM)
+          this.setPresetTrim(1.0);
+          this.autopan.setBypass(true);
+          this.phaser.setBypass(true);
+          this.flanger.setBypass(true);
+          this.rotary.setBypass(true);
+          this.slapback.setBypass(true);
+          this.springReverb.setBypass(true);
+          this.gatedReverb.setBypass(true);
+          this.tapeSat.setBypass(true);
+          this.tube.setBypass(false);
+          this.tube.setDrive(0.18);
+          this.tube.setMix(0.24);
+          this.tube.setTone(5200);
+          this.chorus.setBypass(false);
+          this.chorus.setRate(0.78);
+          this.chorus.setDepth(0.72);
+          this.chorus.setMix(0.42);
+          this.delay.setBypass(false);
+          this.delay.setTime(0.208);
+          this.delay.setFeedback(0.22);
+          this.delay.setMix(0.18);
+          this.reverb.setBypass(false);
+          this.reverb.setMix(0.24);
+          this.reverb.setDecay(1.55);
+          this.masterEq.setLowGain(1.5);
+          this.masterEq.setHighGain(2.0);
+          break;
+
         case "triton_ep":
         case "rnb_ep":
         case "triton_dyno_ep":
