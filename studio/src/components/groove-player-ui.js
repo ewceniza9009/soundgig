@@ -182,6 +182,7 @@ export class GroovePlayerUI {
     }
     this.activeSfxCategory = savedCat;
     this.sfxTabsExpanded = false;
+    this.loopsCollapsed = safeGetStorage("soundgig_grooves_loops_collapsed") === "1";
     this.mobilePane = "pads";
 
     this.activeDrumKit = safeGetStorage("midikey_groove_drumkit", "rx7_drums");
@@ -350,30 +351,40 @@ export class GroovePlayerUI {
           </div>
         </div>
 
-        <!-- Main Body: Two Columns (Left: Backing Grooves / Sample Music, Right: SFX Soundboard) -->
-        <div class="groove-station-body">
-          <!-- Left Column: 5 Genre Backing Grooves -->
-          <div class="groove-tracks-panel">
-            <div class="panel-subhead">
-              <span>${sgIcon("music", 12)} SYNCHRONIZED BACKING GROOVE LOOPS</span>
-              <span class="panel-hint">Select a track to play backing music while you perform</span>
-            </div>
-            <div class="groove-tracks-grid">
-              ${GROOVE_TRACKS.map(
-                (track, idx) => `
-                <div class="groove-track-card ${idx === this.groovePlayer.activeTrackIndex ? "active" : ""}" data-track-index="${idx}" style="--track-accent: ${track.color}">
-                  <div class="track-card-top">
-                    <span class="track-genre-pill">${track.genre}</span>
-                    <span class="track-bpm-pill">${track.bpm} BPM</span>
+        <!-- Main Body: Two Columns (Left: Collapsible Backing Grooves / Sample Music, Right: SFX Soundboard) -->
+        <div class="groove-station-body ${this.loopsCollapsed ? "loops-collapsed" : ""}" id="groove-station-body">
+          <!-- Left Column: Collapsible Backing Grooves / Samples List -->
+          <div class="groove-tracks-panel ${this.loopsCollapsed ? "is-collapsed" : ""}" id="groove-tracks-panel">
+            <button type="button" class="groove-loops-rail-btn" id="btn-groove-loops-expand" aria-label="Show Samples & Backing Groove Loops" title="Expand Samples & Backing Groove Loops">
+              ${sgIcon("music", 13)}
+              <span class="groove-rail-label">SAMPLES</span>
+              ${sgIcon("chevronRight", 12)}
+            </button>
+            <div class="groove-tracks-inner">
+              <div class="panel-subhead">
+                <span>${sgIcon("music", 12)} SYNCHRONIZED BACKING GROOVE LOOPS</span>
+                <span class="panel-hint">Select a track to play backing music while you perform</span>
+                <button type="button" class="groove-loops-collapse-btn" id="btn-groove-loops-collapse" aria-expanded="${this.loopsCollapsed ? "false" : "true"}" aria-label="Collapse Samples List" title="Collapse Samples list to give pads full width">
+                  ${sgIcon("chevronLeft", 11)} <span>HIDE</span>
+                </button>
+              </div>
+              <div class="groove-tracks-grid">
+                ${GROOVE_TRACKS.map(
+                  (track, idx) => `
+                  <div class="groove-track-card ${idx === this.groovePlayer.activeTrackIndex ? "active" : ""}" data-track-index="${idx}" style="--track-accent: ${track.color}">
+                    <div class="track-card-top">
+                      <span class="track-genre-pill">${track.genre}</span>
+                      <span class="track-bpm-pill">${track.bpm} BPM</span>
+                    </div>
+                    <div class="track-card-title">${track.name}</div>
+                    <div class="track-card-desc">${track.description}</div>
+                    <button class="track-card-select-btn" data-track-index="${idx}">
+                      ${idx === this.groovePlayer.activeTrackIndex && this.groovePlayer.isPlaying ? "⏹ PLAYING" : "▶ LOAD & PLAY"}
+                    </button>
                   </div>
-                  <div class="track-card-title">${track.name}</div>
-                  <div class="track-card-desc">${track.description}</div>
-                  <button class="track-card-select-btn" data-track-index="${idx}">
-                    ${idx === this.groovePlayer.activeTrackIndex && this.groovePlayer.isPlaying ? "⏹ PLAYING" : "▶ LOAD & PLAY"}
-                  </button>
-                </div>
-              `,
-              ).join("")}
+                `,
+                ).join("")}
+              </div>
             </div>
           </div>
 
@@ -450,42 +461,48 @@ export class GroovePlayerUI {
     const isDrumsCategory = this.activeSfxCategory === "drums";
     const isPercussionCategory = this.activeSfxCategory === "percussion";
 
-    // Drum kit pads (GM map) - MPC-style tactile color-coded tablet pad grid
+    // Drum kit pads (GM map) - Chord-Pad-inspired tactile MPC hardware pad grid
     const activeKitLabel =
       DRUM_KITS.find((k) => k.id === this.activeDrumKit)?.label ||
       this.activeDrumKit;
-    const drumPads = GM_DRUM_PADS.map((pad) => {
+    const drumPads = GM_DRUM_PADS.map((pad, idx) => {
       const sfxId = `dkit_${this.activeDrumKit}_${pad.key}`;
+      const padNum = String(idx + 1).padStart(2, "0");
       return `
-    <div class="sfx-pad-card drum-mpc-pad drum-group-${escapeAttr(pad.group)}" data-sfx-id="${escapeAttr(sfxId)}" role="button" tabindex="0" aria-label="${escapeAttr(pad.name)} (${escapeAttr(activeKitLabel)})">
-      <div class="drum-pad-top">
-        <span class="drum-pad-led" aria-hidden="true"></span>
+    <div class="sfx-pad-card groove-mpc-pad drum-mpc-pad drum-group-${escapeAttr(pad.group)}" data-sfx-id="${escapeAttr(sfxId)}" role="button" tabindex="0" aria-label="${escapeAttr(pad.name)} (${escapeAttr(activeKitLabel)})">
+      <div class="groove-pad-top">
+        <span class="groove-pad-num">${padNum}</span>
         <span class="drum-pad-tag">${escapeHtml(pad.tag)}</span>
-        <span class="drum-pad-midi">M${escapeHtml(pad.key)}</span>
+        <span class="groove-pad-light" aria-hidden="true"></span>
       </div>
       <div class="drum-pad-center">
-        <span class="drum-pad-icon" aria-hidden="true">${sgIcon(pad.icon, 16)}</span>
+        <span class="drum-pad-icon" aria-hidden="true">${sgIcon(pad.icon, 15)}</span>
         <div class="drum-pad-title">${escapeHtml(pad.name)}</div>
       </div>
-      <div class="drum-pad-foot">${escapeHtml(activeKitLabel)}</div>
+      <div class="drum-pad-foot">${escapeHtml(activeKitLabel)} &bull; M${escapeHtml(pad.key)}</div>
     </div>
 `;
     }).join("");
 
-    // Percussion family pads - shown for percussion category
+    // Percussion family pads - Chord-Pad-inspired tactile MPC pads
     const percFamilyPads = (
       PERC_FAMILIES[percussionFamily] || PERC_FAMILIES.latin
     )
-      .map((pad) => {
+      .map((pad, idx) => {
+        const padNum = String(idx + 1).padStart(2, "0");
         if (pad.id) {
           return `
-    <div class="sfx-pad-card" data-sfx-id="${escapeAttr(pad.id)}">
-      <span class="sfx-pad-icon" aria-hidden="true">${sgIcon("drum", 16)}</span>
-      <div class="sfx-pad-info">
-        <div class="sfx-pad-name">${escapeHtml(pad.name)}</div>
-        <div class="sfx-pad-desc">Electronic &amp; 808 percussion</div>
+    <div class="sfx-pad-card groove-mpc-pad sfx-cat-percussion" data-sfx-id="${escapeAttr(pad.id)}" role="button" tabindex="0" aria-label="${escapeAttr(pad.name)}">
+      <div class="groove-pad-top">
+        <span class="groove-pad-num">${padNum}</span>
+        <span class="groove-pad-badge">808 / SYNTH</span>
+        <span class="groove-pad-light" aria-hidden="true"></span>
       </div>
-      <button class="sfx-trigger-btn" data-sfx-id="${escapeAttr(pad.id)}">TRIGGER</button>
+      <div class="groove-pad-main">
+        <span class="sfx-pad-icon" aria-hidden="true">${sgIcon("drum", 15)}</span>
+        <div class="sfx-pad-name">${escapeHtml(pad.name)}</div>
+      </div>
+      <div class="sfx-pad-desc">Electronic &amp; 808 percussion</div>
     </div>`;
         }
         const inst = pad.inst || this.activeDrumKit;
@@ -493,13 +510,17 @@ export class GroovePlayerUI {
         const hasSample = kitSamples.some((s) => s.m === pad.key);
         const percId = `perc_${inst}_${pad.key}`;
         return `
-    <div class="sfx-pad-card" data-sfx-id="${escapeAttr(percId)}">
-      <span class="sfx-pad-icon" aria-hidden="true">${sgIcon("drum", 16)}</span>
-      <div class="sfx-pad-info">
-        <div class="sfx-pad-name">${escapeHtml(pad.name)}</div>
-        <div class="sfx-pad-desc">${hasSample ? "Percussion sample" : "Acoustic GM percussion"}</div>
+    <div class="sfx-pad-card groove-mpc-pad sfx-cat-percussion" data-sfx-id="${escapeAttr(percId)}" role="button" tabindex="0" aria-label="${escapeAttr(pad.name)}">
+      <div class="groove-pad-top">
+        <span class="groove-pad-num">${padNum}</span>
+        <span class="groove-pad-badge">${escapeHtml(percussionFamily.toUpperCase())}</span>
+        <span class="groove-pad-light" aria-hidden="true"></span>
       </div>
-      <button class="sfx-trigger-btn" data-sfx-id="${escapeAttr(percId)}">TRIGGER</button>
+      <div class="groove-pad-main">
+        <span class="sfx-pad-icon" aria-hidden="true">${sgIcon("drum", 15)}</span>
+        <div class="sfx-pad-name">${escapeHtml(pad.name)}</div>
+      </div>
+      <div class="sfx-pad-desc">${hasSample ? "Percussion sample" : "Acoustic GM percussion"}</div>
     </div>
 `;
       })
@@ -964,21 +985,31 @@ export class GroovePlayerUI {
     };
 
     const pads = sfxMap[this.activeSfxCategory] || [];
+    const catMeta = SFX_CATEGORIES.find((c) => c.id === this.activeSfxCategory);
+    const catIcon = catMeta?.icon || "spark";
+    const catTag = (catMeta?.label || this.activeSfxCategory || "SFX").split(" ")[0];
     return pads
-      .map(
-        (pad) => `
-      <div class="sfx-pad-card" data-sfx-id="${escapeAttr(pad.id)}">
-        <span class="sfx-pad-icon" aria-hidden="true">${sgIcon(SFX_CATEGORIES.find(c => c.id === this.activeSfxCategory)?.icon || "spark", 15)}</span>
-        <div class="sfx-pad-info">
-          <div class="sfx-pad-name">${escapeHtml(String(pad.name || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]\uFE0F?\s*/gu, ""))}</div>
-          <div class="sfx-pad-desc">${escapeHtml(pad.desc)}</div>
+      .map((pad, idx) => {
+        const cleanName = String(pad.name || "").replace(
+          /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]\uFE0F?\s*/gu,
+          "",
+        );
+        const padNum = String(idx + 1).padStart(2, "0");
+        return `
+      <div class="sfx-pad-card groove-mpc-pad sfx-cat-${escapeAttr(this.activeSfxCategory)}" data-sfx-id="${escapeAttr(pad.id)}" role="button" tabindex="0" aria-label="${escapeAttr(cleanName)}">
+        <div class="groove-pad-top">
+          <span class="groove-pad-num">${padNum}</span>
+          <span class="groove-pad-badge">${escapeHtml(catTag)}</span>
+          <span class="groove-pad-light" aria-hidden="true"></span>
         </div>
-        <button class="sfx-trigger-btn" data-sfx-id="${escapeAttr(pad.id)}">
-          TRIGGER
-        </button>
+        <div class="groove-pad-main">
+          <span class="sfx-pad-icon" aria-hidden="true">${sgIcon(catIcon, 15)}</span>
+          <div class="sfx-pad-name">${escapeHtml(cleanName)}</div>
+        </div>
+        <div class="sfx-pad-desc">${escapeHtml(pad.desc)}</div>
       </div>
-    `,
-      )
+    `;
+      })
       .join("");
   }
 
@@ -988,6 +1019,21 @@ export class GroovePlayerUI {
 
     // 1. Delegated click listener on this.container
     this.container.addEventListener("click", (e) => {
+      // Collapsible Samples / Backing Groove Loops toggle
+      const collapseBtn = e.target.closest("#btn-groove-loops-collapse");
+      const expandBtn = e.target.closest("#btn-groove-loops-expand");
+      if (collapseBtn || expandBtn) {
+        this.loopsCollapsed = Boolean(collapseBtn);
+        safeSetStorage("soundgig_grooves_loops_collapsed", this.loopsCollapsed ? "1" : "0");
+        const bodyEl = this.container.querySelector("#groove-station-body");
+        const panelEl = this.container.querySelector("#groove-tracks-panel");
+        if (bodyEl) bodyEl.classList.toggle("loops-collapsed", this.loopsCollapsed);
+        if (panelEl) panelEl.classList.toggle("is-collapsed", this.loopsCollapsed);
+        const cBtn = this.container.querySelector("#btn-groove-loops-collapse");
+        if (cBtn) cBtn.setAttribute("aria-expanded", String(!this.loopsCollapsed));
+        return;
+      }
+
       // Phone-landscape LOOPS | PADS pane switcher
       const paneBtn = e.target.closest(".groove-pane-btn");
       if (paneBtn) {
