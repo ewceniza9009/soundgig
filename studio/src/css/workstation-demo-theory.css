@@ -173,6 +173,22 @@
   box-shadow: 0 0 8px rgba(16, 185, 129, 0.3);
 }
 
+.tutor-range-select {
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 3px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tutor-range-select:focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 1px;
+}
+
 .tutor-stats-hud {
   display: flex;
   align-items: center;

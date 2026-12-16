@@ -15,6 +15,8 @@
  * - Instant disposal: cancels animation loops and releases memory on close (0% background CPU)
  */
 
+import { foldNoteToRange, normalizeKeyRange } from "../utils/keyboard-range.js";
+
 export class PianoTutorCanvas {
   /**
    * @param {HTMLCanvasElement} canvas
@@ -35,6 +37,8 @@ export class PianoTutorCanvas {
     this.mode = options.mode || "wait"; // "wait" | "flow"
     this.speed = options.speed || 1.0;
     this.hand = options.hand || "both"; // "both" | "right" | "left"
+    this.keyRange = normalizeKeyRange(options.keyRange);
+    this.outOfRangeMode = options.outOfRangeMode === "auto" ? "auto" : "fold"; // "fold" | "auto"
 
     this.currentTimeMs = 0;
     this.durationMs = 0;
@@ -237,6 +241,9 @@ export class PianoTutorCanvas {
     // Filter events into practiced events vs background accompaniment
     this.events = [];
     this.accompanimentEvents = [];
+    const { low: rangeLow, high: rangeHigh } = this.keyRange;
+    const isRestrictedRange = rangeLow > 21 || rangeHigh < 108;
+    const seenFoldedClusterNotes = new Set();
 
     rawEvents.forEach((e) => {
       const isRight = e.hand ? e.hand === "right" : e.note >= 60;
@@ -244,9 +251,37 @@ export class PianoTutorCanvas {
       if (this.hand === "right" && !isRight) isPracticed = false;
       if (this.hand === "left" && isRight) isPracticed = false;
 
+      let mappedNote = e.note;
+      let wasFolded = false;
+      const isOutOfRange = isRestrictedRange && (e.note < rangeLow || e.note > rangeHigh);
+
+      if (isPracticed && isOutOfRange) {
+        if (this.outOfRangeMode === "auto") {
+          // Auto-play notes outside the user's physical keyboard as accompaniment
+          isPracticed = false;
+        } else {
+          // Octave-fold into [rangeLow, rangeHigh] so every note is playable
+          mappedNote = foldNoteToRange(e.note, rangeLow, rangeHigh);
+          wasFolded = mappedNote !== e.note;
+        }
+      }
+
+      if (isPracticed && isRestrictedRange) {
+        // Avoid stacked duplicate tiles when octave-doubled chord notes fold onto the same key
+        const clusterBucket = Math.round(e.time / 35) * 35;
+        const dedupKey = `${clusterBucket}_${mappedNote}`;
+        if (seenFoldedClusterNotes.has(dedupKey)) {
+          return;
+        }
+        seenFoldedClusterNotes.add(dedupKey);
+      }
+
       const normEvent = {
         time: e.time,
-        note: e.note,
+        note: mappedNote,
+        originalNote: e.note,
+        wasFolded,
+        isRightHand: isRight,
         vel: e.vel || 90,
         dur: Math.max(120, e.dur || 300),
         hit: false,
@@ -309,6 +344,24 @@ export class PianoTutorCanvas {
 
   setHand(hand) {
     this.hand = hand;
+    if (this.song) {
+      const cur = this.currentTimeMs;
+      this.loadSong(this.song);
+      this.currentTimeMs = cur;
+    }
+  }
+
+  setKeyRange(low, high) {
+    this.keyRange = normalizeKeyRange({ low, high });
+    if (this.song) {
+      const cur = this.currentTimeMs;
+      this.loadSong(this.song);
+      this.currentTimeMs = cur;
+    }
+  }
+
+  setOutOfRangeMode(mode) {
+    this.outOfRangeMode = mode === "auto" ? "auto" : "fold";
     if (this.song) {
       const cur = this.currentTimeMs;
       this.loadSong(this.song);
@@ -651,6 +704,36 @@ export class PianoTutorCanvas {
     }
     ctx.restore();
 
+    // 2b. Subtle out-of-range curtains when practicing on a <88-key controller
+    if (this.keyRange.low > 21 || this.keyRange.high < 108) {
+      const lowGeom = this._getKeyGeometry(this.keyRange.low);
+      const highGeom = this._getKeyGeometry(this.keyRange.high);
+      ctx.save();
+      ctx.fillStyle = "rgba(5, 7, 11, 0.56)";
+      if (lowGeom && lowGeom.x > 0) {
+        ctx.fillRect(0, 0, lowGeom.x, hitY);
+        ctx.strokeStyle = "rgba(0, 229, 255, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(lowGeom.x, 0);
+        ctx.lineTo(lowGeom.x, hitY);
+        ctx.stroke();
+      }
+      if (highGeom) {
+        const rightEdge = highGeom.x + highGeom.width;
+        if (rightEdge < w) {
+          ctx.fillRect(rightEdge, 0, w - rightEdge, hitY);
+          ctx.strokeStyle = "rgba(0, 229, 255, 0.45)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(rightEdge, 0);
+          ctx.lineTo(rightEdge, hitY);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
     // 3. Falling Notes Stream (Zero allocations per frame for max 60/120fps performance)
     const lookaheadMs = (hitY / this.pixelsPerSecond) * 1000;
     const minVisibleTime = this.currentTimeMs - 1200;
@@ -678,7 +761,7 @@ export class PianoTutorCanvas {
 
       if (topY > h || noteY < -20) continue;
 
-      const isRightHand = ev.note >= 60;
+      const isRightHand = ev.isRightHand !== undefined ? ev.isRightHand : ev.note >= 60;
       const isTarget = this.isWaitingForKey && this.pendingWaitNotes.has(ev.note);
       const isSatisfied = this.isWaitingForKey && this.satisfiedWaitNotes.has(ev.note);
 
