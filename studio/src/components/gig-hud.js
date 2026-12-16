@@ -488,7 +488,6 @@ export class GigHudUI {
                 </div>
                 <div class="rig-actions-capsule">
                   <button class="rig-save-btn" id="hud-rig-save-btn" aria-label="Store Current Rig to Active Slot" title="Store Current Sound & FX to Active Slot (Shift+F${curSlot})">${sgIcon("save", 12)}</button>
-                  <button class="rig-save-btn" id="hud-setlist-drawer-btn" aria-label="Open Live Setlist and Song Notes" title="Open Live Setlist & Song Notes">${sgIcon("music", 12)}</button>
                   <button class="rig-save-btn" id="hud-setlist-export" aria-label="Export Rigs and Setlist" title="Export Rigs & Setlist (.mkgig)">${sgIcon("download", 12)}</button>
                   <button class="rig-save-btn" id="hud-setlist-import-btn" aria-label="Import Rigs and Setlist" title="Import Rigs & Setlist (.mkgig)">${sgIcon("upload", 12)}</button>
                 </div>
@@ -533,12 +532,13 @@ export class GigHudUI {
               </div>
             </div>
 
-            <!-- Bay 5: Live Status Cluster -->
+            <!-- Bay 5: Live Setlist & Status Cluster -->
             <div class="hud-drawer-bay status-bay">
               <div class="hud-status-cluster">
-                <!-- GIG Mode Pill -->
-                <button class="gig-mode-btn ${this.gigMode ? "active" : ""}" id="hud-gig-btn" aria-label="Toggle Gig Mode" aria-pressed="${this.gigMode ? "true" : "false"}" title="GIG MODE: Disables background UI meters to eliminate audio jitter during live stage gigs">
-                  GIG
+                <!-- Dedicated Live Setlist & Song Notes Pill -->
+                <button class="hud-setlist-pill-btn" id="hud-setlist-drawer-btn" aria-label="Open Live Setlist and Song Notes" title="Open Live Setlist & Song Notes">
+                  ${sgIcon("music", 12)}
+                  <span>SETLIST</span>
                 </button>
 
                 <!-- MIDI Status Pill -->
@@ -558,18 +558,6 @@ export class GigHudUI {
                   <!-- Memory opens the existing Performance Logger. -->
                   <span class="hud-mem-logger" id="hud-mem-logger" role="button" tabindex="0" aria-label="Memory Usage and Performance Logger" title="Memory Logger: decoded sample RAM vs budget (green = healthy, yellow = warning, red = over budget)">MEM --</span>
                 </div>
-
-                <!-- Hardware Theme & Stage Contrast Capsule Switch -->
-                <button class="hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}" id="hud-sunlight-btn" title="Toggle Theme (Dark / Light)" aria-label="Toggle Theme (Dark or Light)" aria-pressed="${isLight ? "true" : "false"}">
-                  <span class="theme-icon-indicator" id="hud-theme-icon">
-                    ${
-                      isLight
-                        ? `<svg class="theme-svg theme-svg-sun" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`
-                        : `<svg class="theme-svg theme-svg-moon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`
-                    }
-                  </span>
-                  <span class="theme-toggle-label" id="hud-theme-label">${isLight ? "LIGHT" : "DARK"}</span>
-                </button>
               </div>
             </div>
           </div>
@@ -1469,36 +1457,7 @@ export class GigHudUI {
       this.shortcutsModal.open(shortcutsBtn);
     });
 
-    // 7. Theme Toggle (Dark / Light Mode)
-    const sunBtn = document.getElementById("hud-sunlight-btn");
-    sunBtn?.addEventListener("click", () => {
-      const curTheme =
-        document.documentElement.getAttribute("data-theme") || "dark";
-      const nextTheme = curTheme === "light" ? "dark" : "light";
-      const isLight = nextTheme === "light";
-
-      multiLayerEngine.updateSetting("theme", nextTheme);
-      this.sunlightMode = isLight;
-      document.body.classList.toggle("stage-sunlight-mode", isLight);
-      localStorage.setItem("soundgig_sunlight_mode", isLight ? "1" : "0");
-
-      sunBtn.className = `hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}`;
-      sunBtn.setAttribute("aria-pressed", isLight ? "true" : "false");
-      announceStatus(
-        isLight ? "Sunlight Light theme enabled" : "Dark Studio theme enabled",
-      );
-      const iconSpan = document.getElementById("hud-theme-icon");
-      const labelSpan = document.getElementById("hud-theme-label");
-
-      if (iconSpan) {
-        iconSpan.innerHTML = isLight
-          ? `<svg class="theme-svg theme-svg-sun" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`
-          : `<svg class="theme-svg theme-svg-moon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
-      }
-      if (labelSpan) {
-        labelSpan.textContent = isLight ? "LIGHT" : "DARK";
-      }
-    });
+    // 7. Theme Toggle moved to LicenseModalUI for a compact, touch-friendly top HUD.
 
     // 8. Master Volume Slider (sync persisted/default volume to native + Web Audio immediately on boot)
     const volSlider = document.getElementById("hud-master-vol");

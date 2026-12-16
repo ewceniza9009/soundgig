@@ -72,6 +72,9 @@ export class TritonWorkstationUI {
     } catch (_e) {}
     this.browseMode = savedBrowseMode;
     this.favoriteIds = this._loadFavorites();
+    this.favArrangeMode = false;
+    this._lastMovedFavId = null;
+    this._suppressNextGridClick = false;
     this.activeInstrumentCat = savedInstrumentCat;
 
     // Find initial program strictly respecting savedBank
@@ -319,13 +322,50 @@ export class TritonWorkstationUI {
     return next;
   }
 
+  getOrderedFavoriteIds() {
+    if (!this.favoriteIds) this.favoriteIds = this._loadFavorites();
+    return Array.from(this.favoriteIds);
+  }
+
+  moveFavorite(progId, delta) {
+    if (!progId || !delta) return false;
+    const order = this.getOrderedFavoriteIds();
+    const idx = order.indexOf(progId);
+    if (idx === -1) return false;
+    const targetIdx = idx + (delta > 0 ? 1 : -1);
+    if (targetIdx < 0 || targetIdx >= order.length) return false;
+    order.splice(idx, 1);
+    order.splice(targetIdx, 0, progId);
+    this.favoriteIds = new Set(order);
+    this._lastMovedFavId = progId;
+    this._saveFavorites();
+    return true;
+  }
+
+  reorderFavorite(sourceId, targetId) {
+    if (!sourceId || !targetId || sourceId === targetId) return false;
+    const order = this.getOrderedFavoriteIds();
+    const fromIdx = order.indexOf(sourceId);
+    const toIdx = order.indexOf(targetId);
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return false;
+    order.splice(fromIdx, 1);
+    order.splice(toIdx, 0, sourceId);
+    this.favoriteIds = new Set(order);
+    this._lastMovedFavId = sourceId;
+    this._saveFavorites();
+    return true;
+  }
+
   // Normalized grid list for the active bank or instrument category (unfiltered by search modal)
   getGridPrograms() {
     if (this.browseMode === "FAV") {
-      const favs = this.favoriteIds || new Set();
-      return this._getAllCanonicalProgramsWithSource().filter((p) =>
-        favs.has(p.id),
-      );
+      const favOrder = this.getOrderedFavoriteIds();
+      if (favOrder.length === 0) return [];
+      const byId = new Map();
+      for (const p of this._getAllCanonicalProgramsWithSource()) {
+        if (!byId.has(p.id)) byId.set(p.id, p);
+      }
+      return favOrder.map((id) => byId.get(id)).filter(Boolean);
     }
     if (this.browseMode === "INSTRUMENTS") {
       const targetCat = isValidInstrumentCategory(this.activeInstrumentCat)
@@ -463,27 +503,76 @@ export class TritonWorkstationUI {
       return this.renderArpView();
     }
 
+    const isFavMode = this.browseMode === "FAV";
+    const isArrangingFav = isFavMode && this.favArrangeMode && programs.length > 1;
+    if (isFavMode && programs.length <= 1 && this.favArrangeMode) {
+      this.favArrangeMode = false;
+    }
+    const movedId = this._lastMovedFavId;
+    this._lastMovedFavId = null;
+
+    const favToolbarHtml =
+      isFavMode && programs.length > 0
+        ? `
+      <div class="triton-fav-bar ${isArrangingFav ? "is-arranging" : ""}">
+        <div class="triton-fav-bar-info">
+          <span class="triton-fav-bar-icon">${sgIcon("spark", 12)}</span>
+          <span class="triton-fav-bar-count">${programs.length} ${programs.length === 1 ? "Favorite" : "Favorites"}</span>
+          <span class="triton-fav-bar-hint">${
+            programs.length <= 1
+              ? "Pin more patches to arrange your gig order"
+              : isArrangingFav
+                ? "Drag any patch or tap arrows to set your stage order"
+                : "Drag to reorder or tap ARRANGE"
+          }</span>
+        </div>
+        ${
+          programs.length > 1
+            ? `<button type="button" class="triton-fav-arrange-btn ${isArrangingFav ? "active" : ""}" id="triton-fav-arrange-btn" aria-pressed="${isArrangingFav ? "true" : "false"}" title="${isArrangingFav ? "Finish rearranging favorites" : "Rearrange favorite patches"}">
+                ${sgIcon(isArrangingFav ? "check" : "sliders", 11)}
+                <span>${isArrangingFav ? "DONE" : "ARRANGE"}</span>
+              </button>`
+            : ""
+        }
+      </div>
+    `
+        : "";
+
     return `
       <!-- Bank / Instrument Selectors Row (omitted in FAV mode for a single flat list) -->
       ${this.renderBanksOrInstrumentsRow()}
+      ${favToolbarHtml}
 
       <!-- TouchView Program Grid -->
-      <div class="touchview-program-grid">
+      <div class="touchview-program-grid ${isFavMode ? "is-fav-grid" : ""} ${isArrangingFav ? "is-fav-arranging" : ""}">
         ${
-          programs.length === 0 && this.browseMode === "FAV"
+          programs.length === 0 && isFavMode
             ? `<div class="triton-fav-empty" style="grid-column:1/-1;padding:18px 12px;text-align:center;color:var(--text-muted,#94a3b8);font-size:0.74rem;font-weight:700;">No pinned favorites yet — tap the star on any patch in BANKS or INSTRUMENTS.</div>`
             : programs
-                .map(p => {
+                .map((p, idx) => {
                   const cellBankId = p._sourceBankId || this.activeBankId;
                   const isCombiCell = cellBankId === "COMBI";
                   const cellBadge = isCombiCell
                     ? `${sgIcon(this._getCombiIconName(p), 10)} COMBI`
                     : escapeHtml(p._sourceBankLabel || cellBankId.replace("_", " "));
+                  const isFirst = idx === 0;
+                  const isLast = idx === programs.length - 1;
+                  const justMovedClass = movedId && movedId === p.id ? "fav-just-moved" : "";
                   return `
-          <button type="button" class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}" tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(p.name)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
+          <button type="button" class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""} ${justMovedClass}" data-prog-id="${escapeAttr(p.id)}" data-fav-index="${idx}" tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(p.name)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
+            ${isArrangingFav ? `<span class="fav-drag-grip" aria-hidden="true">${sgIcon("grip", 11)}</span>` : ""}
+            ${isFavMode ? `<span class="fav-order-badge" aria-hidden="true">#${idx + 1}</span>` : ""}
             <span class="prog-bank-code">${cellBadge}</span>
             <span class="prog-num">${escapeHtml(p.num)}</span>
             <span class="prog-name-label">${escapeHtml(p.name)}</span>
+            ${
+              isArrangingFav
+                ? `<span class="fav-nudge-group" data-fav-id="${escapeAttr(p.id)}">
+                    <span role="button" tabindex="0" class="fav-nudge-btn ${isFirst ? "is-disabled" : ""}" data-fav-move="-1" data-fav-id="${escapeAttr(p.id)}" aria-label="Move ${escapeAttr(p.name)} earlier" aria-disabled="${isFirst ? "true" : "false"}" title="Move earlier">${sgIcon("chevronLeft", 11)}</span>
+                    <span role="button" tabindex="0" class="fav-nudge-btn ${isLast ? "is-disabled" : ""}" data-fav-move="1" data-fav-id="${escapeAttr(p.id)}" aria-label="Move ${escapeAttr(p.name)} later" aria-disabled="${isLast ? "true" : "false"}" title="Move later">${sgIcon("chevronRight", 11)}</span>
+                  </span>`
+                : ""
+            }
             <span class="prog-star ${this.favoriteIds?.has(p.id) ? "is-fav" : ""}" data-fav-id="${escapeAttr(p.id)}" title="Pin or unpin favorite patch">${sgIcon("spark", 10)}</span>
           </button>
         `;
@@ -877,6 +966,9 @@ export class TritonWorkstationUI {
         if (nextMode !== "BANKS" && nextMode !== "INSTRUMENTS" && nextMode !== "FAV") return;
         const modeChanged = this.browseMode !== nextMode;
         this.browseMode = nextMode;
+        if (nextMode !== "FAV") {
+          this.favArrangeMode = false;
+        }
         try {
           localStorage.setItem("soundgig_triton_browse_mode", this.browseMode);
         } catch (_e) {}
@@ -1132,12 +1224,177 @@ export class TritonWorkstationUI {
     }
   }
 
+  _refreshTouchViewGrid() {
+    const screen = this.container?.querySelector(".touchview-screen");
+    if (!screen) return;
+    screen.innerHTML = this.renderTouchViewContent(this.getGridPrograms());
+    this.bindBankButtons();
+    this.bindProgramGrid();
+    this.bindFastScroll();
+  }
+
+  _bindFavPointerDrag(grid) {
+    if (!grid.classList.contains("is-fav-grid")) return;
+    const DRAG_THRESHOLD_PX = 8;
+
+    grid.addEventListener("pointerdown", (e) => {
+      if (this.browseMode !== "FAV") return;
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      // On touchscreens, only drag when Arrange Mode is active so normal tapping/scrolling stays effortless
+      if (e.pointerType !== "mouse" && !this.favArrangeMode) return;
+      if (e.target.closest?.(".prog-star, .fav-nudge-btn")) return;
+
+      const sourceCell = e.target.closest?.(".triton-prog-cell");
+      if (!sourceCell || !grid.contains(sourceCell)) return;
+      const sourceId = sourceCell.getAttribute("data-prog-id");
+      if (!sourceId || this.getOrderedFavoriteIds().length < 2) return;
+
+      const pointerId = e.pointerId;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const rect = sourceCell.getBoundingClientRect();
+      const offsetX = startX - rect.left;
+      const offsetY = startY - rect.top;
+
+      let dragging = false;
+      let ghost = null;
+      let currentTargetCell = null;
+
+      const cleanup = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+        ghost = null;
+        sourceCell.classList.remove("is-dragging-source");
+        if (currentTargetCell) {
+          currentTargetCell.classList.remove("is-drop-target");
+          currentTargetCell = null;
+        }
+        grid.classList.remove("is-fav-dragging-active");
+      };
+
+      const onMove = (ev) => {
+        if (ev.pointerId !== pointerId) return;
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+
+        if (!dragging) {
+          if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+          dragging = true;
+          grid.classList.add("is-fav-dragging-active");
+          sourceCell.classList.add("is-dragging-source");
+
+          ghost = document.createElement("div");
+          ghost.className = "triton-fav-drag-ghost";
+          ghost.style.width = `${rect.width}px`;
+          ghost.style.height = `${rect.height}px`;
+          const nameText =
+            sourceCell.querySelector(".prog-name-label")?.textContent || sourceId;
+          const badgeText =
+            sourceCell.querySelector(".fav-order-badge")?.textContent || "";
+          const numSpan = document.createElement("span");
+          numSpan.className = "fav-ghost-badge";
+          numSpan.textContent = badgeText;
+          const titleSpan = document.createElement("span");
+          titleSpan.className = "fav-ghost-title";
+          titleSpan.textContent = nameText;
+          ghost.append(numSpan, titleSpan);
+          document.body.appendChild(ghost);
+        }
+
+        ev.preventDefault();
+        if (ghost) {
+          ghost.style.transform = `translate3d(${Math.round(ev.clientX - offsetX)}px, ${Math.round(ev.clientY - offsetY)}px, 0) scale(1.04)`;
+        }
+
+        const under = document.elementFromPoint(ev.clientX, ev.clientY);
+        const overCell = under?.closest?.(".triton-prog-cell");
+        const validTarget =
+          overCell && grid.contains(overCell) && overCell !== sourceCell ? overCell : null;
+
+        if (currentTargetCell !== validTarget) {
+          if (currentTargetCell) currentTargetCell.classList.remove("is-drop-target");
+          currentTargetCell = validTarget;
+          if (currentTargetCell) currentTargetCell.classList.add("is-drop-target");
+        }
+      };
+
+      const onUp = (ev) => {
+        if (ev.pointerId !== pointerId) return;
+        const targetId = currentTargetCell?.getAttribute("data-prog-id") || null;
+        const didDrag = dragging;
+        cleanup();
+        if (didDrag) {
+          this._suppressNextGridClick = true;
+          setTimeout(() => {
+            this._suppressNextGridClick = false;
+          }, 80);
+          if (targetId && targetId !== sourceId && this.reorderFavorite(sourceId, targetId)) {
+            this._refreshTouchViewGrid();
+          }
+        }
+      };
+
+      const onCancel = (ev) => {
+        if (ev.pointerId !== pointerId) return;
+        cleanup();
+      };
+
+      window.addEventListener("pointermove", onMove, { passive: false });
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+    });
+  }
+
   bindProgramGrid() {
+    const arrangeBtn = this.container?.querySelector("#triton-fav-arrange-btn");
+    if (arrangeBtn && arrangeBtn.dataset.bound !== "1") {
+      arrangeBtn.dataset.bound = "1";
+      arrangeBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.favArrangeMode = !this.favArrangeMode;
+        this._refreshTouchViewGrid();
+      });
+    }
+
     const grid = this.container?.querySelector(".touchview-program-grid");
     if (!grid || grid.dataset.delegatedBound === "1") return;
     grid.dataset.delegatedBound = "1";
 
+    this._bindFavPointerDrag(grid);
+
+    grid.addEventListener("keydown", (e) => {
+      const nudgeBtn = e.target.closest?.(".fav-nudge-btn");
+      if (nudgeBtn && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        e.stopPropagation();
+        nudgeBtn.click();
+      }
+    });
+
     grid.addEventListener("click", (e) => {
+      if (this._suppressNextGridClick) {
+        this._suppressNextGridClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
+      const nudgeEl = e.target.closest?.(".fav-nudge-btn");
+      if (nudgeEl && grid.contains(nudgeEl)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (nudgeEl.classList.contains("is-disabled")) return;
+        const favId = nudgeEl.getAttribute("data-fav-id");
+        const delta = Number(nudgeEl.getAttribute("data-fav-move")) || 0;
+        if (favId && delta && this.moveFavorite(favId, delta)) {
+          this._refreshTouchViewGrid();
+        }
+        return;
+      }
+
       const starEl = e.target.closest?.(".prog-star");
       if (starEl && grid.contains(starEl)) {
         e.preventDefault();
@@ -1149,16 +1406,13 @@ export class TritonWorkstationUI {
           const isNowFav = this.toggleFavorite(favId);
           starEl.classList.toggle("is-fav", isNowFav);
           if (this.browseMode === "FAV") {
-            const screen = this.container.querySelector(".touchview-screen");
-            if (screen) {
-              screen.innerHTML = this.renderTouchViewContent(this.getGridPrograms());
-              this.bindProgramGrid();
-              this.bindFastScroll();
-            }
+            this._refreshTouchViewGrid();
           }
         }
         return;
       }
+
+      // In Arrange Mode, tapping the card body still lets you audition the patch!
 
       const cell = e.target.closest?.(".triton-prog-cell");
       if (!cell || !grid.contains(cell)) return;

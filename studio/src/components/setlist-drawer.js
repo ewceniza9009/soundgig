@@ -1,16 +1,24 @@
 /**
- * SoundGig Studio — Live Setlist & Song Notes Slide-Over Drawer (Phase 2)
+ * SoundGig Studio — Live Setlist & Song Notes Drawer
  *
- * Zero impact on main tab layouts: renders only as an overlay when opened from
- * the Stage Tools drawer, providing giant PREV/NEXT SONG stage buttons,
- * registration/BPM/transpose recall, and plain-text Song Notes / Chord Charts.
+ * Musician-first stage companion opened from the Stage Tools drawer:
+ * - Now Playing + Up Next stage transport banner with giant PREV / NEXT controls
+ * - Inline song metadata editing (Title, Key, BPM, Rig Bank/Slot, Transpose, "Use Current Rig")
+ * - Touch + mouse drag-and-drop reordering + safe two-tap delete confirmation
+ * - Stage-readable Chord & Cue Chart viewer (section pills, Cue highlights, A-/A+ font sizing)
+ *   plus Edit mode with quick-insert section chips ([Intro], [Verse], [Chorus], [Bridge], [Outro])
  */
 
-import { setlistStore } from "../storage/setlist-store.js";
+import { formatSetlistNotesHtml, setlistStore } from "../storage/setlist-store.js";
 import { registrationManager } from "./registration-manager.js";
 import { getComponent } from "./component-registry.js";
 import { sgIcon } from "../utils/icons.js";
 import { escapeAttr, escapeHtml } from "../utils/escape-html.js";
+
+const FONT_SIZE_KEY = "soundgig_setlist_font_px";
+const SECTION_CHIPS = ["[Intro]", "[Verse]", "[Chorus]", "[Bridge]", "[Outro]", "Cue: "];
+
+export { formatSetlistNotesHtml };
 
 export class SetlistDrawer {
   /**
@@ -21,17 +29,64 @@ export class SetlistDrawer {
     this.getContext = opts.getContext || null;
     this.isOpen = false;
     this._backdrop = null;
+    this._stageMode = false; // false = EDIT (full controls + editor), true = STAGE (big clean reader)
+    this._searchQuery = "";
+    this._confirmDeleteId = null;
+    this._confirmDeleteTimer = null;
+    this._savedFlashTimer = null;
+    this._lastMovedSongId = null;
+    this._suppressNextRowClick = false;
+    this._notesFontPx = this._loadFontPx();
+
     this._onKeyDown = (e) => {
-      if (e.key === "Escape" && this.isOpen) {
+      if (!this.isOpen) return;
+      if (e.key === "Escape") {
         e.preventDefault();
         this.close();
+        return;
+      }
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      if (e.key === "ArrowLeft" || e.key === "PageUp") {
+        if (setlistStore.songs.length > 1) {
+          e.preventDefault();
+          const prevIdx =
+            (setlistStore.activeIndex - 1 + setlistStore.songs.length) %
+            setlistStore.songs.length;
+          this.recallIndex(prevIdx);
+        }
+      } else if (e.key === "ArrowRight" || e.key === "PageDown") {
+        if (setlistStore.songs.length > 1) {
+          e.preventDefault();
+          const nextIdx = (setlistStore.activeIndex + 1) % setlistStore.songs.length;
+          this.recallIndex(nextIdx);
+        }
       }
     };
+  }
+
+  _loadFontPx() {
+    try {
+      const n = Number(localStorage.getItem(FONT_SIZE_KEY));
+      if (Number.isFinite(n) && n >= 12 && n <= 24) return Math.round(n);
+    } catch {
+      // Ignore storage errors
+    }
+    return 14;
+  }
+
+  _saveFontPx() {
+    try {
+      localStorage.setItem(FONT_SIZE_KEY, String(this._notesFontPx));
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   open() {
     if (this.isOpen) return;
     this.isOpen = true;
+    this._confirmDeleteId = null;
     setlistStore.songs = setlistStore.load();
     this._mount();
     window.addEventListener("keydown", this._onKeyDown);
@@ -40,6 +95,8 @@ export class SetlistDrawer {
   close() {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this._clearTimers();
+    this._confirmDeleteId = null;
     window.removeEventListener("keydown", this._onKeyDown);
     if (this._backdrop) {
       this._backdrop.remove();
@@ -47,9 +104,32 @@ export class SetlistDrawer {
     }
   }
 
+  _clearTimers() {
+    if (this._confirmDeleteTimer) {
+      clearTimeout(this._confirmDeleteTimer);
+      this._confirmDeleteTimer = null;
+    }
+    if (this._savedFlashTimer) {
+      clearTimeout(this._savedFlashTimer);
+      this._savedFlashTimer = null;
+    }
+  }
+
   toggle() {
     if (this.isOpen) this.close();
     else this.open();
+  }
+
+  _captureCurrentRigContext() {
+    return (
+      this.getContext?.() || {
+        title: `Song ${setlistStore.songs.length + 1}`,
+        bank: registrationManager.currentBank || "A",
+        slot: registrationManager.currentSlot || 1,
+        bpm: null,
+        transpose: getComponent("virtualKeyboard")?.transposeSemitones || 0,
+      }
+    );
   }
 
   /**
@@ -80,6 +160,53 @@ export class SetlistDrawer {
     this._renderContents();
   }
 
+  _flashSavedIndicator() {
+    const badge = this._backdrop?.querySelector("#setlist-saved-badge");
+    if (!badge) return;
+    badge.classList.add("visible");
+    if (this._savedFlashTimer) clearTimeout(this._savedFlashTimer);
+    this._savedFlashTimer = setTimeout(() => {
+      badge.classList.remove("visible");
+      this._savedFlashTimer = null;
+    }, 1200);
+  }
+
+  _syncActiveDisplays(song) {
+    if (!this._backdrop || !song) return;
+    const nowTitle = this._backdrop.querySelector(".setlist-now-title");
+    if (nowTitle) nowTitle.textContent = song.title;
+
+    const activeRow = this._backdrop.querySelector(
+      `.setlist-song-row[data-song-id="${CSS.escape(song.id)}"]`,
+    );
+    if (activeRow) {
+      const nameEl = activeRow.querySelector(".setlist-song-name");
+      if (nameEl) nameEl.textContent = song.title;
+      const rigEl = activeRow.querySelector(".setlist-song-badge");
+      if (rigEl) rigEl.textContent = `${song.bank}${song.slot}`;
+      const keyEl = activeRow.querySelector(".setlist-song-key");
+      if (keyEl) {
+        keyEl.textContent = song.key || "";
+        keyEl.style.display = song.key ? "" : "none";
+      }
+    }
+
+    const metaWrap = this._backdrop.querySelector("#setlist-now-meta");
+    if (metaWrap) {
+      metaWrap.innerHTML = this._renderNowMetaHtml(song);
+    }
+  }
+
+  _renderNowMetaHtml(song) {
+    const trStr = song.transpose > 0 ? `+${song.transpose}` : String(song.transpose);
+    return `
+      ${song.key ? `<span class="setlist-meta-pill is-key">KEY ${escapeHtml(song.key)}</span>` : ""}
+      <span class="setlist-meta-pill is-rig">RIG ${escapeHtml(song.bank)}${song.slot}</span>
+      ${song.bpm ? `<span class="setlist-meta-pill">${song.bpm} BPM</span>` : ""}
+      <span class="setlist-meta-pill">TR ${escapeHtml(trStr)}</span>
+    `;
+  }
+
   _mount() {
     const existing = document.getElementById("sg-setlist-drawer-backdrop");
     if (existing) existing.remove();
@@ -107,18 +234,44 @@ export class SetlistDrawer {
     const songs = setlistStore.songs;
     const active = setlistStore.getActiveSong();
     const activeIdx = setlistStore.activeIndex;
+    const nextSong =
+      songs.length > 1 ? songs[(activeIdx + 1) % songs.length] : null;
+    const query = this._searchQuery.trim().toLowerCase();
+    const visibleSongs = songs
+      .map((s, i) => ({ song: s, index: i }))
+      .filter(({ song }) => {
+        if (!query) return true;
+        return (
+          song.title.toLowerCase().includes(query) ||
+          (song.key || "").toLowerCase().includes(query) ||
+          `${song.bank}${song.slot}`.toLowerCase().includes(query)
+        );
+      });
+
+    const movedId = this._lastMovedSongId;
+    this._lastMovedSongId = null;
 
     this._backdrop.innerHTML = `
-      <div class="setlist-drawer-panel">
+      <div class="setlist-drawer-panel ${this._stageMode ? "is-stage-mode" : ""}">
         <div class="setlist-drawer-header">
           <div class="setlist-drawer-title-wrap">
             <span class="setlist-drawer-icon">${sgIcon("music", 14)}</span>
-            <h2 class="setlist-drawer-title">LIVE SETLIST &amp; SONG NOTES</h2>
-            <span class="setlist-count-pill">${songs.length} SONGS</span>
+            <h2 class="setlist-drawer-title">LIVE SETLIST</h2>
+            <span class="setlist-count-pill">${
+              songs.length > 0 ? `${activeIdx + 1} / ${songs.length}` : "0 SONGS"
+            }</span>
           </div>
           <div class="setlist-drawer-header-actions">
-            <button type="button" class="setlist-btn setlist-btn-primary" id="btn-setlist-add-current">
-              ${sgIcon("plus", 12)} ADD CURRENT RIG
+            ${
+              songs.length > 0
+                ? `<button type="button" class="setlist-btn setlist-btn-mode ${this._stageMode ? "active" : ""}" id="btn-setlist-stage-mode" aria-pressed="${this._stageMode ? "true" : "false"}" title="Toggle clean Stage Reader vs Song Editor">
+                    ${sgIcon(this._stageMode ? "edit" : "book", 12)}
+                    <span>${this._stageMode ? "EDIT" : "STAGE VIEW"}</span>
+                  </button>`
+                : ""
+            }
+            <button type="button" class="setlist-btn setlist-btn-primary" id="btn-setlist-add-current" title="Add a new song using your current Rig and Transpose">
+              ${sgIcon("plus", 12)} <span>ADD SONG</span>
             </button>
             <button type="button" class="setlist-btn setlist-btn-close" id="btn-setlist-close" aria-label="Close Setlist">
               ${sgIcon("close", 14)}
@@ -127,68 +280,287 @@ export class SetlistDrawer {
         </div>
 
         <div class="setlist-stage-transport">
-          <button type="button" class="setlist-nav-btn" id="btn-setlist-prev" ${songs.length < 2 ? "disabled" : ""}>
-            &laquo; PREV SONG
+          <button type="button" class="setlist-nav-btn" id="btn-setlist-prev" ${songs.length < 2 ? "disabled" : ""} aria-label="Previous song">
+            ${sgIcon("chevronLeft", 14)} <span>PREV</span>
           </button>
           <div class="setlist-now-playing">
             ${
               active
                 ? `<div class="setlist-now-title">${escapeHtml(active.title)}</div>
-                   <div class="setlist-now-meta">
-                     <span>RIG ${escapeHtml(active.bank)}${active.slot}</span>
-                     ${active.bpm ? `<span>${active.bpm} BPM</span>` : ""}
-                     <span>TR ${active.transpose > 0 ? `+${active.transpose}` : active.transpose}</span>
-                   </div>`
-                : `<div class="setlist-now-empty">No songs in setlist — tap ADD CURRENT RIG to start.</div>`
+                   <div class="setlist-now-meta" id="setlist-now-meta">${this._renderNowMetaHtml(active)}</div>
+                   ${
+                     nextSong
+                       ? `<div class="setlist-up-next">UP NEXT: <span>${escapeHtml(nextSong.title)}${nextSong.key ? ` (${escapeHtml(nextSong.key)})` : ""}</span></div>`
+                       : ""
+                   }`
+                : `<div class="setlist-now-empty">Ready for your set — tap ADD SONG to capture your current Rig.</div>`
             }
           </div>
-          <button type="button" class="setlist-nav-btn setlist-nav-next" id="btn-setlist-next" ${songs.length < 2 ? "disabled" : ""}>
-            NEXT SONG &raquo;
+          <button type="button" class="setlist-nav-btn setlist-nav-next" id="btn-setlist-next" ${songs.length < 2 ? "disabled" : ""} aria-label="Next song">
+            <span>NEXT</span> ${sgIcon("chevronRight", 14)}
           </button>
         </div>
 
-        <div class="setlist-drawer-body">
-          <div class="setlist-songs-col" role="list">
-            ${
-              songs.length === 0
-                ? `<div class="setlist-empty-hint">Build your gig order here. Each song saves its Rig slot, BPM, Transpose, and Chord/Stage Notes.</div>`
-                : songs
-                    .map(
-                      (s, i) => `
-                  <div class="setlist-song-row ${i === activeIdx ? "active" : ""}" data-song-idx="${i}" role="listitem">
-                    <button type="button" class="setlist-song-select" data-song-idx="${i}">
-                      <span class="setlist-song-num">${String(i + 1).padStart(2, "0")}</span>
-                      <span class="setlist-song-name">${escapeHtml(s.title)}</span>
-                      <span class="setlist-song-badge">${escapeHtml(s.bank)}${s.slot}</span>
-                    </button>
-                    <div class="setlist-row-actions">
-                      <button type="button" class="setlist-mini-btn" data-move-up="${escapeAttr(s.id)}" aria-label="Move up" ${i === 0 ? "disabled" : ""}>▲</button>
-                      <button type="button" class="setlist-mini-btn" data-move-down="${escapeAttr(s.id)}" aria-label="Move down" ${i === songs.length - 1 ? "disabled" : ""}>▼</button>
-                      <button type="button" class="setlist-mini-btn setlist-mini-del" data-del-song="${escapeAttr(s.id)}" aria-label="Delete song">${sgIcon("close", 11)}</button>
+        <div class="setlist-drawer-body ${songs.length === 0 ? "is-empty" : ""}">
+          ${
+            songs.length === 0
+              ? `
+                <div class="setlist-empty-card">
+                  <div class="setlist-empty-icon">${sgIcon("music", 26)}</div>
+                  <div class="setlist-empty-heading">Build Your Live Gig Setlist</div>
+                  <div class="setlist-empty-hint">Each song remembers its Rig slot, Musical Key, BPM, Transpose, and a stage-readable Chord &amp; Cue chart.</div>
+                  <button type="button" class="setlist-btn setlist-btn-primary setlist-empty-cta" id="btn-setlist-empty-add">
+                    ${sgIcon("plus", 13)} <span>CAPTURE FIRST SONG</span>
+                  </button>
+                </div>
+              `
+              : `
+                <div class="setlist-songs-pane">
+                  ${
+                    songs.length >= 5
+                      ? `<div class="setlist-search-wrap">
+                          <span class="setlist-search-icon">${sgIcon("search", 12)}</span>
+                          <input type="text" id="setlist-search-input" class="setlist-search-input" placeholder="Filter songs or key..." value="${escapeAttr(this._searchQuery)}" autocomplete="off" />
+                        </div>`
+                      : ""
+                  }
+                  <div class="setlist-songs-col" role="list">
+                    ${visibleSongs
+                      .map(({ song: s, index: i }) => {
+                        const isConfirmDel = this._confirmDeleteId === s.id;
+                        const movedClass = movedId && movedId === s.id ? "setlist-just-moved" : "";
+                        return `
+                          <div class="setlist-song-row ${i === activeIdx ? "active" : ""} ${movedClass}" data-song-idx="${i}" data-song-id="${escapeAttr(s.id)}" role="listitem">
+                            <span class="setlist-drag-grip" aria-hidden="true" title="Drag to reorder">${sgIcon("grip", 12)}</span>
+                            <button type="button" class="setlist-song-select" data-song-idx="${i}">
+                              <span class="setlist-song-num">${String(i + 1).padStart(2, "0")}</span>
+                              <span class="setlist-song-name">${escapeHtml(s.title)}</span>
+                              <span class="setlist-song-key" style="${s.key ? "" : "display:none"}">${escapeHtml(s.key || "")}</span>
+                              <span class="setlist-song-badge">${escapeHtml(s.bank)}${s.slot}</span>
+                            </button>
+                            ${
+                              !this._stageMode
+                                ? `<div class="setlist-row-actions">
+                                    <button type="button" class="setlist-mini-btn" data-move-up="${escapeAttr(s.id)}" aria-label="Move ${escapeAttr(s.title)} up" ${i === 0 ? "disabled" : ""}>${sgIcon("chevronUp", 11)}</button>
+                                    <button type="button" class="setlist-mini-btn" data-move-down="${escapeAttr(s.id)}" aria-label="Move ${escapeAttr(s.title)} down" ${i === songs.length - 1 ? "disabled" : ""}>${sgIcon("chevronDown", 11)}</button>
+                                    <button type="button" class="setlist-mini-btn setlist-mini-del ${isConfirmDel ? "is-confirm" : ""}" data-del-song="${escapeAttr(s.id)}" aria-label="${isConfirmDel ? "Confirm delete song" : "Delete song"}" title="${isConfirmDel ? "Tap again to delete" : "Delete song"}">${isConfirmDel ? "DEL?" : sgIcon("close", 11)}</button>
+                                  </div>`
+                                : ""
+                            }
+                          </div>
+                        `;
+                      })
+                      .join("")}
+                  </div>
+                </div>
+
+                <div class="setlist-notes-col">
+                  ${
+                    !this._stageMode && active
+                      ? `
+                        <div class="setlist-meta-editor">
+                          <div class="setlist-meta-row">
+                            <input type="text" id="setlist-edit-title" class="setlist-input setlist-input-title" value="${escapeAttr(active.title)}" maxlength="120" placeholder="Song title..." aria-label="Song title" />
+                            <input type="text" id="setlist-edit-key" class="setlist-input setlist-input-key" value="${escapeAttr(active.key || "")}" maxlength="12" placeholder="Key" title="Musical key (e.g. G, Eb, F#m)" aria-label="Musical key" />
+                            <input type="number" id="setlist-edit-bpm" class="setlist-input setlist-input-bpm" value="${active.bpm ?? ""}" min="40" max="240" placeholder="BPM" title="Tempo BPM (40-240)" aria-label="Tempo BPM" />
+                          </div>
+                          <div class="setlist-meta-row setlist-meta-row-compact">
+                            <label class="setlist-inline-field">
+                              <span>RIG</span>
+                              <select id="setlist-edit-bank" class="setlist-select" aria-label="Rig bank"></select>
+                              <select id="setlist-edit-slot" class="setlist-select" aria-label="Rig slot"></select>
+                            </label>
+                            <label class="setlist-inline-field">
+                              <span>TR</span>
+                              <select id="setlist-edit-transpose" class="setlist-select" aria-label="Transpose semitones"></select>
+                            </label>
+                            <button type="button" class="setlist-btn setlist-btn-subtle" id="btn-setlist-sync-rig" title="Update this song's Rig Bank/Slot and Transpose to your current live sound">
+                              ${sgIcon("refresh", 11)} <span>USE LIVE RIG</span>
+                            </button>
+                          </div>
+                        </div>
+                      `
+                      : ""
+                  }
+
+                  <div class="setlist-notes-toolbar">
+                    <span class="setlist-notes-label">
+                      ${this._stageMode ? "STAGE CHORD CHART" : "SONG NOTES & CHORDS"}
+                    </span>
+                    <div class="setlist-notes-tools">
+                      <span class="setlist-saved-badge" id="setlist-saved-badge">${sgIcon("check", 10)} Saved</span>
+                      <button type="button" class="setlist-mini-btn setlist-font-btn" id="btn-setlist-font-down" title="Smaller text" aria-label="Decrease notes font size">A-</button>
+                      <button type="button" class="setlist-mini-btn setlist-font-btn" id="btn-setlist-font-up" title="Larger text" aria-label="Increase notes font size">A+</button>
                     </div>
                   </div>
-                `,
-                    )
-                    .join("")
-            }
-          </div>
 
-          <div class="setlist-notes-col">
-            <label class="setlist-notes-label" for="setlist-notes-textarea">
-              SONG NOTES / CHORD CHART ${active ? `— ${escapeHtml(active.title)}` : ""}
-            </label>
-            <textarea
-              id="setlist-notes-textarea"
-              class="setlist-notes-textarea"
-              placeholder="Intro: Gmaj7 - Em7 - Bm7 - D&#10;Cue: Bring strings up on chorus..."
-              ${active ? "" : "disabled"}
-            >${active ? escapeHtml(active.notes) : ""}</textarea>
-          </div>
+                  ${
+                    !this._stageMode && active
+                      ? `
+                        <div class="setlist-section-chips">
+                          ${SECTION_CHIPS.map(
+                            (chip) =>
+                              `<button type="button" class="setlist-chip-btn" data-insert-chip="${escapeAttr(chip)}">${escapeHtml(chip.trim())}</button>`,
+                          ).join("")}
+                        </div>
+                        <textarea
+                          id="setlist-notes-textarea"
+                          class="setlist-notes-textarea"
+                          style="font-size:${this._notesFontPx}px"
+                          placeholder="[Intro]&#10;Gmaj7 - Em7 - Bm7 - D&#10;&#10;[Chorus]&#10;Cue: Bring strings up on bridge..."
+                        >${escapeHtml(active.notes)}</textarea>
+                      `
+                      : `
+                        <div class="setlist-notes-reader" id="setlist-notes-reader" style="font-size:${this._notesFontPx}px">
+                          ${active ? formatSetlistNotesHtml(active.notes) : ""}
+                        </div>
+                      `
+                  }
+                </div>
+              `
+          }
         </div>
       </div>
     `;
 
+    this._populateEditorSelects(active);
     this._bindEvents();
+  }
+
+  _populateEditorSelects(active) {
+    if (!this._backdrop || !active || this._stageMode) return;
+    const bankSel = this._backdrop.querySelector("#setlist-edit-bank");
+    if (bankSel) {
+      for (const b of ["A", "B", "C", "D"]) {
+        const opt = document.createElement("option");
+        opt.value = b;
+        opt.textContent = b;
+        if (active.bank === b) opt.selected = true;
+        bankSel.appendChild(opt);
+      }
+    }
+    const slotSel = this._backdrop.querySelector("#setlist-edit-slot");
+    if (slotSel) {
+      for (let s = 1; s <= 8; s++) {
+        const opt = document.createElement("option");
+        opt.value = String(s);
+        opt.textContent = String(s);
+        if (active.slot === s) opt.selected = true;
+        slotSel.appendChild(opt);
+      }
+    }
+    const trSel = this._backdrop.querySelector("#setlist-edit-transpose");
+    if (trSel) {
+      for (let t = -6; t <= 6; t++) {
+        const opt = document.createElement("option");
+        opt.value = String(t);
+        opt.textContent = t > 0 ? `+${t}` : String(t);
+        if ((active.transpose || 0) === t) opt.selected = true;
+        trSel.appendChild(opt);
+      }
+    }
+  }
+
+  _bindPointerReorder() {
+    const col = this._backdrop?.querySelector(".setlist-songs-col");
+    if (!col || setlistStore.songs.length < 2) return;
+    const DRAG_THRESHOLD_PX = 8;
+
+    col.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (e.target.closest?.(".setlist-row-actions")) return;
+      // On touchscreens, initiate drag from the grip handle so scrolling the list stays effortless
+      if (e.pointerType !== "mouse" && !e.target.closest?.(".setlist-drag-grip")) return;
+
+      const sourceRow = e.target.closest?.(".setlist-song-row");
+      if (!sourceRow || !col.contains(sourceRow)) return;
+      const sourceId = sourceRow.getAttribute("data-song-id");
+      if (!sourceId) return;
+
+      const pointerId = e.pointerId;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const rect = sourceRow.getBoundingClientRect();
+      const offsetX = startX - rect.left;
+      const offsetY = startY - rect.top;
+
+      let dragging = false;
+      let ghost = null;
+      let targetRow = null;
+
+      const cleanup = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+        ghost = null;
+        sourceRow.classList.remove("is-dragging-source");
+        if (targetRow) {
+          targetRow.classList.remove("is-drop-target");
+          targetRow = null;
+        }
+      };
+
+      const onMove = (ev) => {
+        if (ev.pointerId !== pointerId) return;
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (!dragging) {
+          if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+          dragging = true;
+          sourceRow.classList.add("is-dragging-source");
+          ghost = document.createElement("div");
+          ghost.className = "setlist-drag-ghost";
+          ghost.style.width = `${rect.width}px`;
+          const numSpan = document.createElement("span");
+          numSpan.className = "setlist-song-num";
+          numSpan.textContent = sourceRow.querySelector(".setlist-song-num")?.textContent || "";
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "setlist-song-name";
+          nameSpan.textContent = sourceRow.querySelector(".setlist-song-name")?.textContent || "";
+          ghost.append(numSpan, nameSpan);
+          document.body.appendChild(ghost);
+        }
+        ev.preventDefault();
+        if (ghost) {
+          ghost.style.transform = `translate3d(${Math.round(ev.clientX - offsetX)}px, ${Math.round(ev.clientY - offsetY)}px, 0) scale(1.02)`;
+        }
+        const under = document.elementFromPoint(ev.clientX, ev.clientY);
+        const overRow = under?.closest?.(".setlist-song-row");
+        const valid = overRow && col.contains(overRow) && overRow !== sourceRow ? overRow : null;
+        if (targetRow !== valid) {
+          if (targetRow) targetRow.classList.remove("is-drop-target");
+          targetRow = valid;
+          if (targetRow) targetRow.classList.add("is-drop-target");
+        }
+      };
+
+      const onUp = (ev) => {
+        if (ev.pointerId !== pointerId) return;
+        const targetId = targetRow?.getAttribute("data-song-id") || null;
+        const didDrag = dragging;
+        cleanup();
+        if (didDrag) {
+          this._suppressNextRowClick = true;
+          setTimeout(() => {
+            this._suppressNextRowClick = false;
+          }, 80);
+          if (targetId && targetId !== sourceId && setlistStore.reorderSong(sourceId, targetId)) {
+            this._lastMovedSongId = sourceId;
+            this._renderContents();
+          }
+        }
+      };
+
+      const onCancel = (ev) => {
+        if (ev.pointerId !== pointerId) return;
+        cleanup();
+      };
+
+      window.addEventListener("pointermove", onMove, { passive: false });
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+    });
   }
 
   _bindEvents() {
@@ -198,17 +570,29 @@ export class SetlistDrawer {
       .querySelector("#btn-setlist-close")
       ?.addEventListener("click", () => this.close());
 
+    const addSongHandler = () => {
+      this._stageMode = false;
+      this._searchQuery = "";
+      const ctx = this._captureCurrentRigContext();
+      setlistStore.addSong(ctx);
+      this._renderContents();
+      const titleInput = this._backdrop?.querySelector("#setlist-edit-title");
+      titleInput?.focus();
+      titleInput?.select?.();
+    };
+
     this._backdrop
       .querySelector("#btn-setlist-add-current")
+      ?.addEventListener("click", addSongHandler);
+    this._backdrop
+      .querySelector("#btn-setlist-empty-add")
+      ?.addEventListener("click", addSongHandler);
+
+    this._backdrop
+      .querySelector("#btn-setlist-stage-mode")
       ?.addEventListener("click", () => {
-        const ctx = this.getContext?.() || {
-          title: `Song ${setlistStore.songs.length + 1}`,
-          bank: registrationManager.currentBank || "A",
-          slot: registrationManager.currentSlot || 1,
-          bpm: null,
-          transpose: getComponent("virtualKeyboard")?.transposeSemitones || 0,
-        };
-        setlistStore.addSong(ctx);
+        this._stageMode = !this._stageMode;
+        this._confirmDeleteId = null;
         this._renderContents();
       });
 
@@ -230,8 +614,24 @@ export class SetlistDrawer {
         this.recallIndex(nextIdx);
       });
 
+    const searchInput = this._backdrop.querySelector("#setlist-search-input");
+    searchInput?.addEventListener("input", (e) => {
+      this._searchQuery = e.target.value || "";
+      const pos = e.target.selectionStart ?? this._searchQuery.length;
+      this._renderContents();
+      const refreshed = this._backdrop?.querySelector("#setlist-search-input");
+      if (refreshed) {
+        refreshed.focus();
+        refreshed.setSelectionRange?.(pos, pos);
+      }
+    });
+
     this._backdrop.querySelectorAll(".setlist-song-select").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (this._suppressNextRowClick) {
+          this._suppressNextRowClick = false;
+          return;
+        }
         const idx = Number.parseInt(btn.getAttribute("data-song-idx") || "-1", 10);
         if (idx >= 0) this.recallIndex(idx);
       });
@@ -240,32 +640,189 @@ export class SetlistDrawer {
     this._backdrop.querySelectorAll("[data-move-up]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-move-up");
-        if (id && setlistStore.moveSong(id, -1)) this._renderContents();
+        if (id && setlistStore.moveSong(id, -1)) {
+          this._lastMovedSongId = id;
+          this._renderContents();
+        }
       });
     });
 
     this._backdrop.querySelectorAll("[data-move-down]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-move-down");
-        if (id && setlistStore.moveSong(id, 1)) this._renderContents();
+        if (id && setlistStore.moveSong(id, 1)) {
+          this._lastMovedSongId = id;
+          this._renderContents();
+        }
       });
     });
 
     this._backdrop.querySelectorAll("[data-del-song]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-del-song");
-        if (id && setlistStore.removeSong(id)) this._renderContents();
+        if (!id) return;
+        if (this._confirmDeleteId === id) {
+          this._confirmDeleteId = null;
+          if (this._confirmDeleteTimer) {
+            clearTimeout(this._confirmDeleteTimer);
+            this._confirmDeleteTimer = null;
+          }
+          if (setlistStore.removeSong(id)) this._renderContents();
+          return;
+        }
+        this._confirmDeleteId = id;
+        if (this._confirmDeleteTimer) clearTimeout(this._confirmDeleteTimer);
+        this._confirmDeleteTimer = setTimeout(() => {
+          this._confirmDeleteId = null;
+          this._confirmDeleteTimer = null;
+          if (this.isOpen) this._renderContents();
+        }, 3000);
+        this._renderContents();
       });
     });
 
+    // Inline Song Metadata Editor bindings
+    const titleInput = this._backdrop.querySelector("#setlist-edit-title");
+    titleInput?.addEventListener("input", () => {
+      const active = setlistStore.getActiveSong();
+      const val = titleInput.value.trim();
+      if (active && val) {
+        const updated = setlistStore.updateSong(active.id, { title: val });
+        if (updated) {
+          this._syncActiveDisplays(updated);
+          this._flashSavedIndicator();
+        }
+      }
+    });
+
+    const keyInput = this._backdrop.querySelector("#setlist-edit-key");
+    keyInput?.addEventListener("input", () => {
+      const active = setlistStore.getActiveSong();
+      if (active) {
+        const updated = setlistStore.updateSong(active.id, { key: keyInput.value });
+        if (updated) {
+          this._syncActiveDisplays(updated);
+          this._flashSavedIndicator();
+        }
+      }
+    });
+
+    const bpmInput = this._backdrop.querySelector("#setlist-edit-bpm");
+    bpmInput?.addEventListener("change", () => {
+      const active = setlistStore.getActiveSong();
+      if (active) {
+        const raw = bpmInput.value.trim();
+        const bpm = raw === "" ? null : Number(raw);
+        const updated = setlistStore.updateSong(active.id, { bpm });
+        if (updated) {
+          bpmInput.value = updated.bpm ?? "";
+          this._syncActiveDisplays(updated);
+          this._flashSavedIndicator();
+        }
+      }
+    });
+
+    const bankSel = this._backdrop.querySelector("#setlist-edit-bank");
+    bankSel?.addEventListener("change", () => {
+      const active = setlistStore.getActiveSong();
+      if (active) {
+        const updated = setlistStore.updateSong(active.id, { bank: bankSel.value });
+        if (updated) {
+          this._syncActiveDisplays(updated);
+          this._flashSavedIndicator();
+        }
+      }
+    });
+
+    const slotSel = this._backdrop.querySelector("#setlist-edit-slot");
+    slotSel?.addEventListener("change", () => {
+      const active = setlistStore.getActiveSong();
+      if (active) {
+        const updated = setlistStore.updateSong(active.id, { slot: Number(slotSel.value) });
+        if (updated) {
+          this._syncActiveDisplays(updated);
+          this._flashSavedIndicator();
+        }
+      }
+    });
+
+    const trSel = this._backdrop.querySelector("#setlist-edit-transpose");
+    trSel?.addEventListener("change", () => {
+      const active = setlistStore.getActiveSong();
+      if (active) {
+        const tr = Number(trSel.value) || 0;
+        const updated = setlistStore.updateSong(active.id, { transpose: tr });
+        if (updated) {
+          try {
+            getComponent("virtualKeyboard")?.setTranspose?.(updated.transpose);
+          } catch {
+            // Ignore if keyboard not mounted
+          }
+          this._syncActiveDisplays(updated);
+          this._flashSavedIndicator();
+        }
+      }
+    });
+
+    this._backdrop
+      .querySelector("#btn-setlist-sync-rig")
+      ?.addEventListener("click", () => {
+        const active = setlistStore.getActiveSong();
+        if (!active) return;
+        const ctx = this._captureCurrentRigContext();
+        setlistStore.updateSong(active.id, {
+          bank: ctx.bank,
+          slot: ctx.slot,
+          transpose: ctx.transpose,
+          ...(ctx.bpm ? { bpm: ctx.bpm } : {}),
+        });
+        this._renderContents();
+        this._flashSavedIndicator();
+      });
+
+    // Font size controls
+    const applyFontSize = (nextPx) => {
+      this._notesFontPx = Math.max(12, Math.min(24, nextPx));
+      this._saveFontPx();
+      const target =
+        this._backdrop?.querySelector("#setlist-notes-textarea") ||
+        this._backdrop?.querySelector("#setlist-notes-reader");
+      if (target) target.style.fontSize = `${this._notesFontPx}px`;
+    };
+    this._backdrop
+      .querySelector("#btn-setlist-font-down")
+      ?.addEventListener("click", () => applyFontSize(this._notesFontPx - 2));
+    this._backdrop
+      .querySelector("#btn-setlist-font-up")
+      ?.addEventListener("click", () => applyFontSize(this._notesFontPx + 2));
+
+    // Quick-insert section chips
     const notesEl = /** @type {HTMLTextAreaElement | null} */ (
       this._backdrop.querySelector("#setlist-notes-textarea")
     );
+    this._backdrop.querySelectorAll("[data-insert-chip]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!notesEl) return;
+        const active = setlistStore.getActiveSong();
+        if (!active) return;
+        const chip = btn.getAttribute("data-insert-chip") || "";
+        const prefix = notesEl.value && !notesEl.value.endsWith("\n") ? "\n" : "";
+        const suffix = chip.startsWith("[") ? "\n" : "";
+        notesEl.value = `${notesEl.value}${prefix}${chip}${suffix}`;
+        setlistStore.updateSong(active.id, { notes: notesEl.value });
+        this._flashSavedIndicator();
+        notesEl.focus();
+      });
+    });
+
     notesEl?.addEventListener("input", () => {
       const active = setlistStore.getActiveSong();
       if (active) {
         setlistStore.updateSong(active.id, { notes: notesEl.value });
+        this._flashSavedIndicator();
       }
     });
+
+    this._bindPointerReorder();
   }
 }

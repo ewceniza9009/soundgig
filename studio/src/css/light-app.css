@@ -702,4 +702,147 @@
   border-color: #d97706;
 }
 
+/* Favorites reorder bar & controls — Sunlight Light Mode */
+[data-theme="light"] .triton-fav-bar {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), rgba(248, 250, 252, 0.95));
+  border-color: rgba(217, 119, 6, 0.34);
+}
+
+[data-theme="light"] .triton-fav-bar-count {
+  color: #92400e;
+}
+
+[data-theme="light"] .triton-fav-bar-hint {
+  color: #525a6e;
+}
+
+[data-theme="light"] .triton-fav-arrange-btn {
+  background: rgba(245, 158, 11, 0.16);
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.45);
+}
+
+[data-theme="light"] .triton-fav-arrange-btn.active {
+  background: #059669;
+  color: #ffffff;
+  border-color: #047857;
+}
+
+[data-theme="light"] .fav-order-badge {
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(217, 119, 6, 0.35);
+}
+
+[data-theme="light"] .fav-drag-grip {
+  color: #b45309;
+}
+
+[data-theme="light"] .fav-nudge-btn {
+  background: rgba(245, 158, 11, 0.14);
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.38);
+}
+
+[data-theme="light"] .fav-nudge-btn:hover:not(.is-disabled) {
+  background: #d97706;
+  color: #ffffff;
+}
+
+[data-theme="light"] .triton-fav-drag-ghost {
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
+  border-color: #d97706;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.22);
+}
+
+[data-theme="light"] .fav-ghost-badge {
+  color: #92400e;
+}
+
+/* Dedicated SETLIST pill & Pro Setlist Drawer — Sunlight Light Mode */
+[data-theme="light"] .hud-setlist-pill-btn {
+  background: rgba(245, 158, 11, 0.16);
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.48);
+}
+
+[data-theme="light"] .hud-setlist-pill-btn:hover {
+  background: #d97706;
+  color: #ffffff;
+}
+
+[data-theme="light"] .setlist-drawer-panel {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #0f172a;
+  border-color: rgba(217, 119, 6, 0.45);
+}
+
+[data-theme="light"] .setlist-stage-transport {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .setlist-now-title {
+  color: #0f172a;
+}
+
+[data-theme="light"] .setlist-up-next,
+[data-theme="light"] .setlist-notes-label,
+[data-theme="light"] .setlist-inline-field {
+  color: #525a6e;
+}
+
+[data-theme="light"] .setlist-up-next span {
+  color: #0f172a;
+}
+
+[data-theme="light"] .setlist-nav-btn,
+[data-theme="light"] .setlist-btn {
+  background: #ffffff;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .setlist-btn-primary,
+[data-theme="light"] .setlist-nav-next {
+  background: rgba(245, 158, 11, 0.16);
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.5);
+}
+
+[data-theme="light"] .setlist-song-row {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+[data-theme="light"] .setlist-song-row.active {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: #d97706;
+}
+
+[data-theme="light"] .setlist-input,
+[data-theme="light"] .setlist-select,
+[data-theme="light"] .setlist-notes-textarea,
+[data-theme="light"] .setlist-notes-reader,
+[data-theme="light"] .setlist-search-wrap {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .setlist-search-input {
+  color: #0f172a;
+}
+
+[data-theme="light"] .setlist-note-section {
+  background: rgba(245, 158, 11, 0.18);
+  color: #92400e;
+}
+
+[data-theme="light"] .setlist-note-cue {
+  background: rgba(14, 165, 233, 0.1);
+  color: #0369a1;
+}
+
 

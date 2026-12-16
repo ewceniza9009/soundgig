@@ -6,13 +6,43 @@
  * semitone Transpose, and plain-text chord/performance notes.
  */
 
+import { escapeHtml } from "../utils/escape-html.js";
+
 export const SETLIST_STORAGE_KEY = "soundgig_setlist_v2";
 export const MAX_SETLIST_SONGS = 64;
+
+/**
+ * Safely format plain-text song notes / chord charts into stage-readable HTML.
+ * Escapes all user text before wrapping recognized section headers and cue lines.
+ * @param {string} raw
+ * @returns {string}
+ */
+export function formatSetlistNotesHtml(raw) {
+  const text = String(raw || "").trim();
+  if (!text) {
+    return `<div class="setlist-reader-empty">No song notes yet — switch to EDIT to add chords, cues, or structure.</div>`;
+  }
+  const lines = text.split(/\r?\n/);
+  return lines
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return `<div class="setlist-note-spacer"></div>`;
+      if (/^\[[^\]]{1,40}\]$/.test(trimmed)) {
+        return `<div class="setlist-note-section">${escapeHtml(trimmed.slice(1, -1))}</div>`;
+      }
+      if (/^(cue|note|patch|rig|tip)\s*:/i.test(trimmed)) {
+        return `<div class="setlist-note-cue">${escapeHtml(trimmed)}</div>`;
+      }
+      return `<div class="setlist-note-line">${escapeHtml(line)}</div>`;
+    })
+    .join("");
+}
 
 /**
  * @typedef {{
  *   id: string,
  *   title: string,
+ *   key: string,
  *   bank: string,
  *   slot: number,
  *   bpm: number | null,
@@ -39,6 +69,7 @@ export function normalizeSetlistSong(raw, idx = 0) {
   const r = /** @type {Record<string, unknown>} */ (raw);
   const title = String(r.title || "").trim().slice(0, 120);
   if (!title) return null;
+  const key = String(r.key || "").trim().slice(0, 12);
   const bankRaw = String(r.bank || "A").toUpperCase();
   const bank = ["A", "B", "C", "D"].includes(bankRaw) ? bankRaw : "A";
   const slotNum = Math.trunc(Number(r.slot) || 1);
@@ -50,12 +81,12 @@ export function normalizeSetlistSong(raw, idx = 0) {
       : null;
   const trNum = Math.trunc(Number(r.transpose) || 0);
   const transpose = Math.max(-6, Math.min(6, trNum));
-  const notes = String(r.notes || "").slice(0, 2000);
+  const notes = String(r.notes || "").slice(0, 4000);
   const id =
     typeof r.id === "string" && r.id.trim().length > 0
       ? r.id.trim().slice(0, 64)
       : `song_${Date.now()}_${idx}`;
-  return { id, title, bank, slot, bpm, transpose, notes };
+  return { id, title, key, bank, slot, bpm, transpose, notes };
 }
 
 export class SetlistStore {
@@ -165,6 +196,53 @@ export class SetlistStore {
     else if (this.activeIndex === nextIdx) this.activeIndex = idx;
     this.save();
     return true;
+  }
+
+  /**
+   * Reorder a song directly from sourceId's position to targetId's position.
+   * Preserves which song is currently active.
+   * @param {string} sourceId
+   * @param {string} targetId
+   */
+  reorderSong(sourceId, targetId) {
+    if (!sourceId || !targetId || sourceId === targetId) return false;
+    const fromIdx = this.songs.findIndex((s) => s.id === sourceId);
+    const toIdx = this.songs.findIndex((s) => s.id === targetId);
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return false;
+    const activeId = this.songs[this.activeIndex]?.id || null;
+    const [item] = this.songs.splice(fromIdx, 1);
+    this.songs.splice(toIdx, 0, item);
+    if (activeId) {
+      const nextActive = this.songs.findIndex((s) => s.id === activeId);
+      if (nextActive !== -1) this.activeIndex = nextActive;
+    }
+    this.save();
+    return true;
+  }
+
+  /**
+   * Duplicate an existing song right below it in the setlist.
+   * @param {string} id
+   * @returns {SetlistSong | null}
+   */
+  duplicateSong(id) {
+    if (this.songs.length >= MAX_SETLIST_SONGS) return null;
+    const idx = this.songs.findIndex((s) => s.id === id);
+    if (idx === -1) return null;
+    const src = this.songs[idx];
+    const copy = normalizeSetlistSong(
+      {
+        ...src,
+        id: `song_${Date.now()}_${this.songs.length}`,
+        title: `${src.title} (Copy)`.slice(0, 120),
+      },
+      this.songs.length,
+    );
+    if (!copy) return null;
+    this.songs.splice(idx + 1, 0, copy);
+    this.activeIndex = idx + 1;
+    this.save();
+    return copy;
   }
 
   /**

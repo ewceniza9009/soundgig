@@ -6,6 +6,7 @@ import {
   MAX_SETLIST_SONGS,
   SETLIST_STORAGE_KEY,
   SetlistStore,
+  formatSetlistNotesHtml,
 } from "../src/storage/setlist-store.js";
 import { RIG_BACKUP_EXTRA_KEYS } from "../src/storage/rig-backup.js";
 
@@ -108,5 +109,41 @@ describe("Phase 2 & 3: Setlist Store, Favorites, FX A/B, and SVG Icon Hygiene", 
     expect(groovesUi).not.toContain(">🔊<");
     expect(groovesUi).toContain('sgIcon("volume", 13)');
     expect(groovesUi).toContain('sgIcon("music", 12)');
+
+    // Dedicated SETLIST pill replaces unused GIG button; theme toggle lives in License modal
+    expect(gigHud).toContain("hud-setlist-pill-btn");
+    expect(gigHud).not.toContain('id="hud-gig-btn"');
+    expect(gigHud).not.toContain('id="hud-sunlight-btn"');
+    const licenseModal = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/license-modal.js"),
+      "utf8",
+    );
+    expect(licenseModal).toContain('id="license-theme-toggle-btn"');
+  });
+
+  it("supports musical key, drag reorderSong, duplicateSong, and XSS-safe chord chart formatting", () => {
+    const storage = createMemoryStorage();
+    const store = new SetlistStore(storage);
+
+    const s1 = store.addSong({ title: "Song A", key: "G", bank: "A", slot: 1, bpm: 76 });
+    const s2 = store.addSong({ title: "Song B", key: "Eb", bank: "B", slot: 2, bpm: 120 });
+    const s3 = store.addSong({ title: "Song C", key: "F#m", bank: "C", slot: 3, bpm: 92 });
+
+    expect(s1?.key).toBe("G");
+    expect(store.activeIndex).toBe(2); // s3 active
+    expect(store.reorderSong(s3.id, s1.id)).toBe(true);
+    expect(store.songs.map((s) => s.id)).toEqual([s3.id, s1.id, s2.id]);
+    expect(store.getActiveSong()?.id).toBe(s3.id);
+
+    const dup = store.duplicateSong(s1.id);
+    expect(dup?.title).toBe("Song A (Copy)");
+    expect(dup?.key).toBe("G");
+    expect(store.songs.length).toBe(4);
+
+    const html = formatSetlistNotesHtml("[Chorus]\nGmaj7 - Em7\nCue: Swell pad <script>alert(1)</script>");
+    expect(html).toContain('class="setlist-note-section">Chorus</div>');
+    expect(html).toContain('class="setlist-note-cue"');
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
   });
 });

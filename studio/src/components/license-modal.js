@@ -4,6 +4,8 @@
  */
 
 import { licenseManager } from "../security/license-manager.js";
+import { multiLayerEngine } from "../audio/multi-layer-engine.js";
+import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { sgIcon } from "../utils/icons.js";
 import { APP_VERSION, BUILD_NUMBER, getFullVersionString } from "../version.js";
 
@@ -85,6 +87,9 @@ export class LicenseModalUI {
     const activeFeatures = PRO_FEATURES.filter((feature) =>
       access.features.includes(feature),
     ).length;
+    const isLight =
+      typeof document !== "undefined" &&
+      (document.documentElement.getAttribute("data-theme") || "dark") === "light";
 
     this.container.innerHTML = `
       <div class="license-modal-backdrop ${this.isOpen ? "open" : ""}" id="license-backdrop">
@@ -103,6 +108,16 @@ export class LicenseModalUI {
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" class="hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}" id="license-theme-toggle-btn" title="Toggle Theme (Dark Studio / Sunlight Light)" aria-label="Toggle Theme (Dark or Light)" aria-pressed="${isLight ? "true" : "false"}">
+                <span class="theme-icon-indicator" id="license-theme-icon">
+                  ${
+                    isLight
+                      ? `<svg class="theme-svg theme-svg-sun" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`
+                      : `<svg class="theme-svg theme-svg-moon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`
+                  }
+                </span>
+                <span class="theme-toggle-label" id="license-theme-label">${isLight ? "LIGHT" : "DARK"}</span>
+              </button>
               <div class="hud-drawer-version" id="license-modal-version" title="${esc(getFullVersionString())}">
                 <span class="version-dot"></span>
                 <span class="version-text">v${esc(APP_VERSION)}b${esc(BUILD_NUMBER)}</span>
@@ -212,6 +227,24 @@ export class LicenseModalUI {
     const codeBtn = document.getElementById("license-code-btn");
     const codeInput = document.getElementById("license-code-input");
     const deactivateBtn = document.getElementById("deactivate-btn");
+    const themeBtn = document.getElementById("license-theme-toggle-btn");
+
+    themeBtn?.addEventListener("click", () => {
+      const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
+      const nextTheme = curTheme === "light" ? "dark" : "light";
+      const isLight = nextTheme === "light";
+
+      multiLayerEngine.updateSetting("theme", nextTheme);
+      document.body.classList.toggle("stage-sunlight-mode", isLight);
+      try {
+        localStorage.setItem("soundgig_sunlight_mode", isLight ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+      announceStatus(isLight ? "Sunlight Light theme enabled" : "Dark Studio theme enabled");
+      this.render();
+      this.bindEvents();
+    });
 
     closeBtn?.addEventListener("click", () => this.close());
     backdrop?.addEventListener("click", (e) => {
