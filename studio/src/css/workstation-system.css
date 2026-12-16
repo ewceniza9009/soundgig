@@ -253,6 +253,23 @@ html.sg-android-native #btn-toggle-fullscreen {
   color: #ffffff;
 }
 
+.logger-btn-eco {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #6ee7b7;
+}
+
+.logger-btn-eco:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.32);
+  border-color: #10b981;
+  color: #ffffff;
+}
+
+.logger-btn-eco:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
 .logger-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));

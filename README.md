@@ -81,10 +81,13 @@ Live-gig workflow, tablet/phone Player polish, and sound catalog quality release
 
 ### 🎛️ Live-Gig Workflow & Cross-Device Continuity
 
-- **Live Setlist & Song Notes Slide-Over Drawer (PR #65):** Ordered gig setlists (`soundgig_setlist_v2`, up to 64 songs) opened from `TOOLS` with large `PREV SONG` / `NEXT SONG` controls, Registration/BPM/Transpose recall, song reordering, and auto-saving plain-text chord/stage notes.
+- **Live Setlist & Song Notes Slide-Over Drawer (PR #65 / #69):** Ordered gig setlists (`soundgig_setlist_v2`, up to 64 songs) opened from the dedicated `SETLIST` pill in `TOOLS` with large `PREV SONG` / `NEXT SONG` controls, Registration/BPM/Transpose recall, song reordering, and auto-saving plain-text chord/stage notes.
 - **Portable Rig Backup v2 (Windows ↔ Android):** Upgraded `TOOLS` Export/Import (`.mkgig`) to back up and restore Registrations, Saved FX Settings, Setlist v2, Favorites, User Presets, MIDI Learn mappings, Custom Demo Songs, and Chord Bank (2 MiB cap, license keys excluded, backwards-compatible with legacy v1 `.mkgig`).
 - **Semitone `TRANSPOSE (-6 … +6)`:** Compact `- | TR 0 | +` capsule beside Octave with stuck-note protection (`_transposedNoteMap`) and 1-tap reset to `0`.
-- **`MAIN` `FAV` Single Flat List, FX `A/B` Compare & SVG Icon Polish:** 1-tap star pinning with a clean flat `FAV` list (no bank/category clutter), instant FX `A/B` compare in `.fx-memory-bar`, and `sgIcon()` stroke SVG cleanup in `GROOVES`.
+- **`MAIN` `FAV` Reordering, Compact Top HUD & Theme Placement (PR #69):** 1-tap star pinning with a clean flat `FAV` list and tactile reordering, streamlined top HUD (`GIG` removed, Dark/Light theme moved to the License modal), instant FX `A/B` compare in `.fx-memory-bar`, and `sgIcon()` stroke SVG cleanup.
+- **Full-Song MIDI Import & Practice Mode Keyboard Range Detection (PR #67 / #68):** Streaming `LookaheadScheduler` refill for full-length MIDI songs (beyond the previous 30-second cap) plus Practice Mode range support (`88 / 76 / 61 / 49 / 37 / 25` keys, USB MIDI auto-detect, 2-key `DETECT`, and `FOLD` / `AUTO` out-of-range handling).
+- **Grooves MPC Pads, Collapsible Samples Rail & Chords Scroll Fix (PR #71):** Styled `GROOVES` drum & SFX pads as tactile MPC hardware pads, added a collapsible Samples rail, and contained `CHORDS` tab scrolling cleanly above the virtual keyboard.
+- **Gig Battery Saver (`ECO`) Mode & Media Player Lifecycle Resume:** Opt-in `ECO` toggle in `TOOLS` and the License modal that backs off native telemetry polling, throttles Media Player canvas visualizer and UI meters, suspends idle Media Player `AudioContext`s, disables GPU backdrop blurs & decorative animations, and deepens dark-theme surfaces toward OLED black — with zero DSP/audio changes. Active Media Player playback also resumes automatically when returning from file pickers or backgrounding, without waking idle/paused contexts.
 - **Player Tab Volume Slider Fix (11" Tablets & 6.67"–6.9" Phones):** Enabled `.media-transport` wrapping and added `@container media-panel (max-width: 680px)` so the volume slider never overlaps or clips on any tablet or phone.
 
 ### 🎹 Sound Catalog & Patch Quality
@@ -98,6 +101,7 @@ Live-gig workflow, tablet/phone Player polish, and sound catalog quality release
 - **Sample Loop-End Boundary Fix (`voice.rs`):** Fixed an off-by-one deactivation when a looping sample's `loop_end` equals `sample_frames`, so sustained looped instruments keep playing smoothly across both linear and cubic interpolation paths.
 - **Shared Float & FX Sanitization (`soundgig-core` → `soundgig-ffi` & `soundgig-tauri`):** Unified `finite_clamp` and `sanitize_fx` in `soundgig-core` so Windows Tauri IPC and Android FFI apply identical `NaN`/`Infinity` protection across FX, synth, and performance controls, backed by a real device-switch patch-rebuild test.
 - **Observable Android `sg_sync_fx` Results:** `MainActivity.kt` now logs warnings and returns structured `{ ok, error }` JSON when `setFxJson()` or payload validation rejects an update, surfaced by `rust-native-bridge.js`.
+- **Opt-In Android Perf & Battery Harness:** Added ADB-launched `PerfSampler` (`--ez perf_harness true`) and `scripts/collect-android-perf.ps1` for measuring real device battery draw and render telemetry (off by default; zero runtime overhead in normal use).
 - **UI Version String, Preflight Parity & Docs Sync:** Fixed UTF-8 mojibake in `studio/src/version.js`, added `npm run lint`, `npm run typecheck`, and `npm audit` to `build-windows.ps1` preflight for CI parity, and synchronized canonical docs and `NOTICE.md` to `v2.7.0`.
 
 </details>

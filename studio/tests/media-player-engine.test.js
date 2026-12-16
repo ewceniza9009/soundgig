@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { MediaPlayerEngine } from "../src/audio/media-player-engine.js";
 
 describe("MediaPlayerEngine", () => {
@@ -50,5 +50,119 @@ describe("MediaPlayerEngine", () => {
 
     player.setVolume(1.5);
     expect(player.volume).toBeCloseTo(1.5);
+  });
+
+  // Regression: browsing a song (native file picker) or minimizing the window
+  // hides the WebView. The media engine's own AudioContext / <audio> element can
+  // be suspended while hidden; nothing resumed them on the way back, so the
+  // Player tab was silent until the user tapped Play again.
+  it("restores a suspended media context and element after hide/show", async () => {
+    const listeners = { visibilitychange: [], focus: [], pageshow: [] };
+    const prevDoc = globalThis.document;
+    const prevWin = globalThis.window;
+    const prevAudio = globalThis.Audio;
+
+    class FakeAudio {
+      constructor() {
+        this.paused = true;
+        this.src = "";
+      }
+      addEventListener() {}
+      removeAttribute() {}
+      load() {}
+      play() {
+        this.paused = false;
+        return Promise.resolve();
+      }
+      pause() {
+        this.paused = true;
+      }
+    }
+    globalThis.document = {
+      hidden: false,
+      addEventListener: (type, fn) => listeners[type].push(fn),
+    };
+    globalThis.window = {
+      addEventListener: (type, fn) => listeners[type].push(fn),
+    };
+    globalThis.Audio = FakeAudio;
+
+    try {
+      player.init();
+      expect(listeners.visibilitychange).toHaveLength(1);
+
+      const ctx = { state: "suspended", resume: vi.fn(async () => { ctx.state = "running"; }) };
+      player._audioContext = ctx;
+      player._wantsPlayback = true;
+      player.isPlaying = false; // simulates Android WebView firing <audio> "pause" while hidden
+      player.audioEl.paused = true;
+
+      globalThis.document.hidden = true;
+      for (const fn of listeners.visibilitychange) fn();
+      expect(ctx.resume).not.toHaveBeenCalled();
+
+      globalThis.document.hidden = false;
+      for (const fn of listeners.visibilitychange) fn();
+      await Promise.resolve();
+      expect(ctx.resume).toHaveBeenCalledTimes(1);
+      expect(player.audioEl.paused).toBe(false);
+    } finally {
+      globalThis.document = prevDoc;
+      globalThis.window = prevWin;
+      globalThis.Audio = prevAudio;
+    }
+  });
+
+  it("does not auto-resume playback after restore when the user paused", async () => {
+    const listeners = { visibilitychange: [], focus: [], pageshow: [] };
+    const prevDoc = globalThis.document;
+    const prevWin = globalThis.window;
+    const prevAudio = globalThis.Audio;
+
+    class FakeAudio {
+      constructor() {
+        this.paused = true;
+      }
+      addEventListener() {}
+      removeAttribute() {}
+      load() {}
+      play() {
+        this.paused = false;
+        return Promise.resolve();
+      }
+      pause() {
+        this.paused = true;
+      }
+    }
+    globalThis.document = {
+      hidden: false,
+      addEventListener: (type, fn) => listeners[type].push(fn),
+    };
+    globalThis.window = {
+      addEventListener: (type, fn) => listeners[type].push(fn),
+    };
+    globalThis.Audio = FakeAudio;
+
+    try {
+      player.init();
+      const ctx = { state: "suspended", resume: vi.fn(async () => { ctx.state = "running"; }) };
+      player._audioContext = ctx;
+      player._wantsPlayback = false;
+      player.isPlaying = false;
+      player.audioEl.paused = true;
+      const play = vi.spyOn(player.audioEl, "play");
+
+      globalThis.document.hidden = false;
+      for (const fn of listeners.visibilitychange) fn();
+      for (const fn of listeners.focus) fn();
+      await Promise.resolve();
+      expect(ctx.resume).not.toHaveBeenCalled();
+      expect(play).not.toHaveBeenCalled();
+      expect(player.audioEl.paused).toBe(true);
+    } finally {
+      globalThis.document = prevDoc;
+      globalThis.window = prevWin;
+      globalThis.Audio = prevAudio;
+    }
   });
 });

@@ -100,6 +100,10 @@ Record separate test conditions and results before publishing such figures:
 - Browser-only mode: browser/version, operating system, audio device,
   `AudioContext` sample rate/state, and workload.
 
+The opt-in Android sampler and capture procedure for recording these
+conditions are defined in `docs/android-perf-battery-harness.md`. It is
+off by default and adds no work to the real-time audio path.
+
 No values in this document should be read as a cross-platform latency or
 throughput guarantee.
 

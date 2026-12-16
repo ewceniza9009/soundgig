@@ -11,6 +11,7 @@
  */
 
 import { MASTER_GAIN_MAX, masterGainFromPercent } from "./master-volume.js";
+import { batterySaver } from "../utils/battery-saver.js";
 
 /**
  * @typedef {{
@@ -100,6 +101,7 @@ export const ALLOWED_NATIVE_COMMANDS = new Set([
   "sg_list_devices",
   "sg_set_audio_device",
   "sg_set_midi_device",
+  "sg_trim_cache",
   "sg_recorder_toggle",
   "pick_media",
   "read_media",
@@ -860,6 +862,15 @@ class RustNativeBridge {
     return await this._invoke("sg_recorder_toggle");
   }
 
+  /** Ask native Android host to trim cold .sgig banks from RAM (active patch stays pinned). */
+  async trimNativeCache(targetMb = 64) {
+    if (!this.enabled) return null;
+    const clamped = Math.max(32, Math.min(512, Math.round(Number(targetMb) || 64)));
+    const res = await this._invoke("sg_trim_cache", { targetMb: clamped });
+    this.wakeTelemetry();
+    return res;
+  }
+
   onTelemetry(fn) {
     if (typeof fn === "function") this._telemetryListeners.add(fn);
     return () => this._telemetryListeners.delete(fn);
@@ -1067,16 +1078,12 @@ class RustNativeBridge {
   }
 
   _nextPollIntervalMs() {
-    // Android @JavascriptInterface is synchronous -> 60 ms during active MIDI Learn,
-    // otherwise stay at 4 Hz (250 ms).
-    if (getAndroidBridge()) {
-      return this._midiControlSink?.isLearningActive?.() ? 60 : 250;
-    }
-    // Desktop Tauri IPC: stay responsive (33 ms) during active MIDI/notes/loading,
-    // then back off to a low-frequency 250 ms fallback while idle.
+    const isAndroid = Boolean(getAndroidBridge());
+    const isLearning = Boolean(this._midiControlSink?.isLearningActive?.());
     const now =
       typeof performance !== "undefined" ? performance.now() : Date.now();
-    return now - this._lastActivityAt < 1500 ? 33 : 250;
+    const isActive = now - this._lastActivityAt < 1500;
+    return batterySaver.getTelemetryPollMs({ isAndroid, isLearning, isActive });
   }
 
   startTelemetryLoop(mle) {

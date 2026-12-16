@@ -5,8 +5,9 @@
  * and frame timing for CPU spikes. Desktop fallback uses same metrics.
  */
 
-import { getMemoryStats } from "../audio/memory-manager.js";
+import { getMemoryStats, emergencyFlushAll, forceGC } from "../audio/memory-manager.js";
 import { audioCore } from "../audio/audio-core.js";
+import { rustBridge } from "../audio/rust-native-bridge.js";
 import { getDeviceConfig } from "../audio/device-capabilities.js";
 import { synthEngine } from "../audio/synth-engine.js";
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
@@ -111,6 +112,7 @@ export class LoggerUI {
             <span class="logger-chip" id="logger-tier">${this.deviceConfig.tier.toUpperCase()}</span>
           </div>
           <div class="logger-meta">
+            <button id="logger-optimize-ram" class="logger-btn logger-btn-eco" title="Flush unused sample caches without stopping the current sound">OPTIMIZE RAM</button>
             <button id="logger-copy" class="logger-btn">COPY</button>
             <button id="logger-clear" class="logger-btn">CLEAR</button>
             <button id="logger-export" class="logger-btn">EXPORT</button>
@@ -233,6 +235,9 @@ export class LoggerUI {
   }
 
   bind() {
+    this.container.querySelector("#logger-optimize-ram")?.addEventListener("click", (e) => {
+      this.optimizeRam(e.currentTarget);
+    });
     this.container.querySelector("#logger-copy")?.addEventListener("click", () => this.copyLogs());
     this.container.querySelector("#logger-clear")?.addEventListener("click", () => {
       this.logs = [];
@@ -599,6 +604,51 @@ export class LoggerUI {
     }
     body.replaceChildren(frag);
     this._setStatText("count", this._els.count, filtered.length);
+  }
+
+  async optimizeRam(btnEl = null) {
+    if (this._optimizingRam) return;
+    this._optimizingRam = true;
+    const btn = btnEl || this.container?.querySelector("#logger-optimize-ram");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "OPTIMIZING...";
+    }
+    const beforeNative = typeof rustBridge.telemetry?.ramMb === "number"
+      ? Math.round(rustBridge.telemetry.ramMb)
+      : null;
+    const beforeHeap = getMemoryStats().usedMB ?? null;
+
+    try {
+      await emergencyFlushAll();
+      forceGC();
+      if (rustBridge.enabled) {
+        await rustBridge.trimNativeCache(64);
+      }
+      this.sample();
+      const afterNative = typeof rustBridge.telemetry?.ramMb === "number"
+        ? Math.round(rustBridge.telemetry.ramMb)
+        : null;
+      const afterHeap = getMemoryStats().usedMB ?? null;
+      const detail = beforeNative !== null
+        ? `native cache trimmed (was ${beforeNative}MB${afterNative !== null ? `, now ${afterNative}MB` : ""})`
+        : beforeHeap !== null
+          ? `JS heap ${beforeHeap}MB -> ${afterHeap ?? beforeHeap}MB`
+          : "cold sample caches flushed";
+      this.log(`RAM optimized: ${detail} — active patch preserved`, "info");
+      if (btn) btn.textContent = "OPTIMIZED ✓";
+    } catch (err) {
+      this.log(`RAM optimize warning: ${err?.message || "cache trim partial"}`, "warn");
+      if (btn) btn.textContent = "OPTIMIZE RAM";
+    } finally {
+      setTimeout(() => {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "OPTIMIZE RAM";
+        }
+        this._optimizingRam = false;
+      }, 1400);
+    }
   }
 
   copyLogs() {

@@ -1,4 +1,5 @@
 import { rustBridge } from "./rust-native-bridge.js";
+import { batterySaver } from "../utils/battery-saver.js";
 
 const STORAGE_KEY = "midikey.mediaPlayer.playlist.v1";
 
@@ -192,6 +193,7 @@ export class MediaPlayerEngine {
     this.playlist = [];
     this.currentIndex = -1;
     this.isPlaying = false;
+    this._wantsPlayback = false;
     this.volume = DEFAULT_MEDIA_VOLUME;
     this.rate = 1.0;
     this.loopMode = "off"; // off | one | all
@@ -285,6 +287,74 @@ export class MediaPlayerEngine {
     this.audioEl.playbackRate = this.rate;
 
     this._initMediaSession();
+    this._installLifecycleResume();
+    if (!this._batteryUnsub) {
+      this._batteryUnsub = batterySaver.subscribe((enabled) => {
+        if (enabled && !this.isPlaying) {
+          this._suspendIdleContext();
+        }
+      });
+    }
+  }
+
+  _suspendIdleContext() {
+    const ctx = this._audioContext;
+    if (ctx && ctx.state === "running" && typeof ctx.suspend === "function") {
+      try {
+        Promise.resolve(ctx.suspend()).catch(() => {});
+      } catch (_e) {}
+    }
+  }
+
+  /**
+   * Restore playback after the WebView/window is hidden and shown again.
+   *
+   * Opening the native file picker (Android) or minimizing the window (PC) can
+   * suspend this engine's private AudioContext and/or pause the <audio> element.
+   * audioCore only resumes its own context, and native builds intentionally skip
+   * app.js's browser-only visibility handler, so without this the Player tab
+   * stays silent until the user taps Play again. User-initiated pause is
+   * respected: isPlaying stays false in that case.
+   */
+  _installLifecycleResume() {
+    if (this._lifecycleResumeInstalled) return;
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    this._lifecycleResumeInstalled = true;
+
+    const restore = () => {
+      if (!this._wantsPlayback) return;
+      const ctx = this._audioContext;
+      if (ctx && ctx.state === "suspended") {
+        try {
+          Promise.resolve(ctx.resume()).catch(() => {});
+        } catch (_e) {}
+      }
+      if (this.audioEl && this.audioEl.paused) {
+        try {
+          Promise.resolve(this.audioEl.play()).catch(() => {});
+        } catch (_e) {}
+      }
+    };
+    this._restorePlaybackIfWanted = restore;
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        restore();
+      } else if (this._wantsPlayback && this.audioEl) {
+        // Some Android WebViews auto-pause <audio> when hidden (e.g. file picker
+        // or switching apps). Attempt one polite keep-alive; if the OS blocks
+        // background audio, _wantsPlayback stays true so restore() resumes on return.
+        setTimeout(() => {
+          if (this._wantsPlayback && this.audioEl && this.audioEl.paused) {
+            try {
+              Promise.resolve(this.audioEl.play()).catch(() => {});
+            } catch (_e) {}
+          }
+        }, 120);
+      }
+    });
+    window.addEventListener("focus", restore);
+    window.addEventListener("pageshow", restore);
   }
 
   setOnState(cb) {
@@ -502,6 +572,7 @@ export class MediaPlayerEngine {
     }
     this.persist();
     this._onState();
+    this._restorePlaybackIfWanted?.();
     return added;
   }
 
@@ -575,6 +646,7 @@ export class MediaPlayerEngine {
     }
     this.persist();
     this._onState();
+    this._restorePlaybackIfWanted?.();
     return added;
   }
 
@@ -821,12 +893,14 @@ export class MediaPlayerEngine {
     this._applyGain();
 
     try {
+      this._wantsPlayback = true;
       await this.audioEl.play();
       this.isPlaying = true;
       this.error = null;
     } catch (err) {
       console.warn("[MediaPlayer] Play failed:", err);
       this.isPlaying = false;
+      this._wantsPlayback = false;
       this.error = err.message || "PLAYBACK ERROR";
     }
     this._updateMediaSession();
@@ -834,21 +908,29 @@ export class MediaPlayerEngine {
   }
 
   pause() {
+    this._wantsPlayback = false;
     if (this.audioEl) {
       this.audioEl.pause();
       this.isPlaying = false;
+    }
+    if (batterySaver.isEnabled()) {
+      this._suspendIdleContext();
     }
     this._updateMediaSession();
     this._onState();
   }
 
   stop() {
+    this._wantsPlayback = false;
     if (this.audioEl) {
       this.audioEl.pause();
       this.audioEl.removeAttribute("src");
       this.audioEl.load();
       this.isPlaying = false;
       this._loadedMeta = false;
+    }
+    if (batterySaver.isEnabled()) {
+      this._suspendIdleContext();
     }
     this._updateMediaSession();
     this._onTime({ currentTime: 0, duration: 0 });
@@ -923,6 +1005,7 @@ export class MediaPlayerEngine {
       this.next();
     } else {
       this.isPlaying = false;
+      this._wantsPlayback = false;
       this._onState();
     }
   }
