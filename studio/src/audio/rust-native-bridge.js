@@ -102,6 +102,7 @@ export const ALLOWED_NATIVE_COMMANDS = new Set([
   "sg_set_audio_device",
   "sg_set_midi_device",
   "sg_trim_cache",
+  "sg_media_playback_state",
   "sg_recorder_toggle",
   "pick_media",
   "read_media",
@@ -869,6 +870,15 @@ class RustNativeBridge {
     const res = await this._invoke("sg_trim_cache", { targetMb: clamped });
     this.wakeTelemetry();
     return res;
+  }
+
+  /** Notify Android host of active Media Player playback so Foreground Service keeps background audio alive. */
+  setMediaPlaybackState(playing, title = "") {
+    if (!this.enabled || !getAndroidBridge()) return;
+    this._invoke("sg_media_playback_state", {
+      playing: Boolean(playing),
+      title: String(title || "").slice(0, 120),
+    }).catch(() => {});
   }
 
   onTelemetry(fn) {

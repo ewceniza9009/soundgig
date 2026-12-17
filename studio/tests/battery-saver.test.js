@@ -137,4 +137,12 @@ describe("Gig Battery Saver", () => {
     player.pause();
     expect(ctx.suspend).toHaveBeenCalledTimes(1);
   });
+
+  it("exposes sg_trim_cache and sg_media_playback_state on ALLOWED_NATIVE_COMMANDS", async () => {
+    const { ALLOWED_NATIVE_COMMANDS } = await import(
+      "../src/audio/rust-native-bridge.js"
+    );
+    expect(ALLOWED_NATIVE_COMMANDS.has("sg_trim_cache")).toBe(true);
+    expect(ALLOWED_NATIVE_COMMANDS.has("sg_media_playback_state")).toBe(true);
+  });
 });

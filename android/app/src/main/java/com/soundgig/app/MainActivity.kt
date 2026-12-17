@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
             "sg_set_audio_device",
             "sg_set_midi_device",
             "sg_trim_cache",
+            "sg_media_playback_state",
             "get_machine_code",
             "get_entitlement",
             "import_license_code",
@@ -155,6 +156,7 @@ class MainActivity : ComponentActivity() {
     private val midiActivityPulse = AtomicBoolean(false)
     private val trustedOriginActive = AtomicBoolean(false)
     private val bridgeActive = AtomicBoolean(true)
+    private val mediaPlayingActive = AtomicBoolean(false)
     private val jsBridge = StudioJsBridge()
 
     // Latest-wins patch coalescing: rapid taps through presets skip stale intermediate loads
@@ -352,8 +354,8 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         PerfSampler.setForeground(false)
-        // Keep audio alive while the user is just picking a file inside SoundGig's file chooser.
-        if (pendingFileCallback == null) {
+        // Keep audio alive while picking files or while Media Player background playback is active.
+        if (pendingFileCallback == null && !mediaPlayingActive.get()) {
             NativeAudio.panic()
             NativeAudio.pause()
         }
@@ -367,10 +369,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // Release cold sample banks when backgrounded so MIUI / Android LMK never kills the launcher
-        NativeAudio.panic()
-        NativeAudio.pause()
-        ioExec.execute { NativeAudio.trimCache(96) }
+        // Keep audio alive during file picker or active Media Player background playback.
+        if (pendingFileCallback == null && !mediaPlayingActive.get()) {
+            // Release cold sample banks when backgrounded so MIUI / Android LMK never kills the launcher
+            NativeAudio.panic()
+            NativeAudio.pause()
+            ioExec.execute { NativeAudio.trimCache(96) }
+        }
     }
 
     override fun onTrimMemory(level: Int) {
@@ -387,6 +392,8 @@ class MainActivity : ComponentActivity() {
         pendingPatchJson.set(null)
         midiManager?.stop()
         PerfSampler.stop()
+        mediaPlayingActive.set(false)
+        MediaPlaybackService.stop(applicationContext)
         webView?.destroy()
         webView = null
         ioExec.shutdownNow()
@@ -695,6 +702,17 @@ class MainActivity : ComponentActivity() {
                         ioExec.execute { NativeAudio.trimCache(targetMb) }
                     }
                     """{"ok":true,"targetMb":$targetMb}"""
+                }
+                "sg_media_playback_state" -> {
+                    val playing = args.optBoolean("playing", false)
+                    val title = args.optString("title", "").take(120)
+                    mediaPlayingActive.set(playing)
+                    if (playing) {
+                        MediaPlaybackService.start(applicationContext, title)
+                    } else {
+                        MediaPlaybackService.stop(applicationContext)
+                    }
+                    """{"ok":true,"playing":$playing}"""
                 }
 
                 // Offline .sglic licensing: every decision is made by native Rust verification.

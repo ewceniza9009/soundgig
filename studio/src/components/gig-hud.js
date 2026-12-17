@@ -371,11 +371,12 @@ export class GigHudUI {
           <!-- LEFT: Brand & Live Performance Readout + Stacks Selector -->
           <div class="hud-section hud-left-group">
             <div class="brand-logo">
-              <span class="logo-accent">SOUNDGIG</span><span class="brand-sub"> PRO</span>
+              <div class="brand-logo-main"><span class="logo-accent">SOUNDGIG</span><span class="brand-sub"> PRO</span></div>
+              <span class="brand-credit-note">by EWC</span>
             </div>
 
-            <!-- Integrated Master Sound Cockpit (Touch-friendly, zero collisions) -->
-            <div class="hud-sound-cockpit" id="hud-sound-cockpit" title="Active Sound & Performance Preset Selector">
+            <!-- Integrated Master Sound Cockpit (Touch-friendly searchable sheet trigger) -->
+            <div class="hud-sound-cockpit" id="hud-sound-cockpit" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Choose Active Sound or Performance Preset" title="Tap to search Signature Combis, Keyboard Splits & Solo Rigs">
               <span class="sound-cockpit-icon" id="hud-live-icon" aria-hidden="true">${sgIcon(soundIcon, 13)}</span>
               <span class="sound-cockpit-text" id="hud-live-text">${escapeHtml(activeSoundName)}</span>
               <select class="hud-perf-select" id="hud-perf-select" aria-label="Active Sound and Performance Preset" title="Switch Signature Combis, Keyboard Splits & Solo Rigs">
@@ -1223,13 +1224,25 @@ export class GigHudUI {
       });
     }
 
-    // 1. Performance Stacks & Signature Sounds Picker
+    // 1. Performance Stacks & Signature Sounds Picker (searchable sheet + synced hidden select)
+    const soundCockpit = document.getElementById("hud-sound-cockpit");
     const perfSelect = document.getElementById("hud-perf-select");
     perfSelect?.addEventListener("change", (e) => {
       this.applySelectedSound(e.target.value);
       this.syncSoundDisplay();
       announceStatus(`Preset loaded: ${this.getActiveSoundName()}`);
     });
+    if (soundCockpit) {
+      const openSoundSheet = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.openSoundPickerSheet();
+      };
+      soundCockpit.addEventListener("click", openSoundSheet);
+      soundCockpit.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") openSoundSheet(e);
+      });
+    }
 
     // 3. Layer Toggle & Sound Selection
     const layerBtn = document.getElementById("btn-toggle-layer");
@@ -2598,6 +2611,206 @@ export class GigHudUI {
     window.visualViewport?.addEventListener("resize", syncViewportHeight);
 
     this._layerPickerCleanup = () => {
+      overlay.removeEventListener("click", onBackdropClick);
+      window.removeEventListener("keydown", onKeyDown);
+      window.visualViewport?.removeEventListener("resize", syncViewportHeight);
+    };
+
+    if (!window.matchMedia?.("(pointer: coarse)")?.matches) {
+      requestAnimationFrame(() => input?.focus());
+    }
+  }
+
+  openSoundPickerSheet() {
+    if (typeof document === "undefined") return;
+    let overlay = document.getElementById("hud-sound-picker-sheet");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "hud-sound-picker-sheet";
+      overlay.className = "triton-search-sheet-backdrop";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      overlay.setAttribute("aria-label", "Choose Active Sound or Performance Preset");
+      document.body.appendChild(overlay);
+    }
+
+    const groups = this.getPerformancePresetGroups();
+    const tabs = [
+      { id: "all", label: "ALL" },
+      ...groups.map((g, idx) => ({
+        id: `grp_${idx}`,
+        label: g.label.replace(/^[^\w]+/, "").trim() || g.label,
+      })),
+    ];
+    const items = [];
+    groups.forEach((g, idx) => {
+      const tabId = `grp_${idx}`;
+      const tabLabel = g.label.replace(/^[^\w]+/, "").trim() || g.label;
+      for (const s of g.items || []) {
+        items.push({ id: s.id, name: s.name, tabId, tabLabel });
+      }
+    });
+
+    const activeSoundId = this.getActiveSoundId();
+    let activeTab = "all";
+    let query = "";
+
+    overlay.innerHTML = `
+      <div class="triton-search-sheet-panel hud-layer-picker-panel" id="hud-sound-picker-panel">
+        <div class="triton-search-sheet-header">
+          <div class="triton-search-sheet-input-wrap">
+            <span class="search-ico" aria-hidden="true">${sgIcon("search", 14)}</span>
+            <input type="text" inputmode="search" id="hud-sound-sheet-input" class="triton-sheet-input" placeholder="Search combis, splits, pianos, EPs, pads & synths…" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+            <button type="button" class="triton-search-clear" id="hud-sound-sheet-clear" aria-label="Clear sound search" title="Clear search">${sgIcon("close", 12)}</button>
+          </div>
+          <span class="triton-sheet-count" id="hud-sound-sheet-count"></span>
+          <button type="button" class="triton-sheet-close" id="hud-sound-sheet-close" aria-label="Close sound picker" title="Close (Esc)">${sgIcon("close", 14)}</button>
+        </div>
+        <div class="triton-sheet-cats" role="tablist" aria-label="Sound categories">
+          ${tabs
+            .map(
+              (tab) => `
+            <button type="button" class="triton-sheet-cat ${activeTab === tab.id ? "active" : ""}" data-sound-tab="${escapeAttr(tab.id)}" aria-pressed="${activeTab === tab.id ? "true" : "false"}">${escapeHtml(tab.label)}</button>
+          `,
+            )
+            .join("")}
+        </div>
+        <div class="hud-layer-picker-grid" id="hud-sound-sheet-results" role="listbox" aria-label="Performance sounds and presets"></div>
+      </div>
+    `;
+
+    overlay.classList.add("open");
+
+    const panel = document.getElementById("hud-sound-picker-panel");
+    const input = document.getElementById("hud-sound-sheet-input");
+    const clearBtn = document.getElementById("hud-sound-sheet-clear");
+    const closeBtn = document.getElementById("hud-sound-sheet-close");
+    const countEl = document.getElementById("hud-sound-sheet-count");
+    const resultsEl = document.getElementById("hud-sound-sheet-results");
+
+    const syncViewportHeight = () => {
+      if (!panel) return;
+      const vh = window.visualViewport?.height || window.innerHeight || 600;
+      panel.style.maxHeight = `${Math.max(180, Math.floor(vh - 16))}px`;
+    };
+    syncViewportHeight();
+
+    const closeSheet = () => {
+      query = "";
+      if (input) input.value = "";
+      clearBtn?.classList.remove("visible");
+      input?.blur();
+      overlay.classList.remove("open");
+      if (this._soundPickerCleanup) {
+        this._soundPickerCleanup();
+        this._soundPickerCleanup = null;
+      }
+    };
+
+    const pickSound = (soundId) => {
+      if (!soundId) return;
+      this.applySelectedSound(soundId);
+      const perfSel = document.getElementById("hud-perf-select");
+      if (perfSel) perfSel.value = soundId;
+      this.syncSoundDisplay();
+      announceStatus(`Preset loaded: ${this.getActiveSoundName()}`);
+      closeSheet();
+    };
+
+    const renderResults = () => {
+      const q = query.trim().toLowerCase();
+      const filtered = items.filter((item) => {
+        if (activeTab !== "all" && item.tabId !== activeTab) return false;
+        if (!q) return true;
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.tabLabel.toLowerCase().includes(q)
+        );
+      });
+      if (countEl) countEl.textContent = `${filtered.length}`;
+      if (!resultsEl) return;
+      if (!filtered.length) {
+        resultsEl.innerHTML = `<div class="triton-sheet-empty">No matching sounds or presets</div>`;
+        return;
+      }
+      const currentId = this.getActiveSoundId() || activeSoundId;
+      resultsEl.innerHTML = filtered
+        .map(
+          (item) => `
+          <button type="button" class="hud-layer-tile ${item.id === currentId ? "active" : ""}" data-sound-id="${escapeAttr(item.id)}" role="option" aria-selected="${item.id === currentId ? "true" : "false"}">
+            <span class="hud-layer-tile-name">${escapeHtml(item.name)}</span>
+            <span class="hud-layer-tile-cat">${escapeHtml(item.tabLabel)}</span>
+          </button>
+        `,
+        )
+        .join("");
+    };
+
+    renderResults();
+
+    input?.addEventListener("input", (e) => {
+      query = e.target.value;
+      clearBtn?.classList.toggle("visible", !!query.trim());
+      renderResults();
+    });
+
+    input?.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeSheet();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        const first = resultsEl?.querySelector(".hud-layer-tile");
+        if (first) pickSound(first.getAttribute("data-sound-id"));
+      }
+    });
+
+    clearBtn?.addEventListener("click", () => {
+      query = "";
+      if (input) {
+        input.value = "";
+        input.focus();
+      }
+      clearBtn.classList.remove("visible");
+      renderResults();
+    });
+
+    closeBtn?.addEventListener("click", closeSheet);
+
+    overlay.querySelectorAll(".triton-sheet-cat").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.getAttribute("data-sound-tab") || "all";
+        overlay.querySelectorAll(".triton-sheet-cat").forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        if (window.matchMedia?.("(pointer: coarse)")?.matches) {
+          input?.blur();
+        }
+        renderResults();
+      });
+    });
+
+    resultsEl?.addEventListener("click", (e) => {
+      const tile = e.target.closest?.(".hud-layer-tile");
+      if (tile) pickSound(tile.getAttribute("data-sound-id"));
+    });
+
+    const onBackdropClick = (e) => {
+      if (e.target === overlay) closeSheet();
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeSheet();
+      }
+    };
+    overlay.addEventListener("click", onBackdropClick);
+    window.addEventListener("keydown", onKeyDown);
+    window.visualViewport?.addEventListener("resize", syncViewportHeight);
+
+    this._soundPickerCleanup = () => {
       overlay.removeEventListener("click", onBackdropClick);
       window.removeEventListener("keydown", onKeyDown);
       window.visualViewport?.removeEventListener("resize", syncViewportHeight);

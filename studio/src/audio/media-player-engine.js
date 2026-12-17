@@ -897,10 +897,12 @@ export class MediaPlayerEngine {
       await this.audioEl.play();
       this.isPlaying = true;
       this.error = null;
+      rustBridge.setMediaPlaybackState(true, track.name || "");
     } catch (err) {
       console.warn("[MediaPlayer] Play failed:", err);
       this.isPlaying = false;
       this._wantsPlayback = false;
+      rustBridge.setMediaPlaybackState(false);
       this.error = err.message || "PLAYBACK ERROR";
     }
     this._updateMediaSession();
@@ -913,6 +915,7 @@ export class MediaPlayerEngine {
       this.audioEl.pause();
       this.isPlaying = false;
     }
+    rustBridge.setMediaPlaybackState(false);
     if (batterySaver.isEnabled()) {
       this._suspendIdleContext();
     }
@@ -929,6 +932,7 @@ export class MediaPlayerEngine {
       this.isPlaying = false;
       this._loadedMeta = false;
     }
+    rustBridge.setMediaPlaybackState(false);
     if (batterySaver.isEnabled()) {
       this._suspendIdleContext();
     }
@@ -1006,6 +1010,7 @@ export class MediaPlayerEngine {
     } else {
       this.isPlaying = false;
       this._wantsPlayback = false;
+      rustBridge.setMediaPlaybackState(false);
       this._onState();
     }
   }

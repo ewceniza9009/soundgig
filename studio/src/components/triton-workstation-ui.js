@@ -62,7 +62,7 @@ export class TritonWorkstationUI {
     let savedInstrumentCat = "grand_piano";
     try {
       const storedMode = localStorage.getItem("soundgig_triton_browse_mode");
-      if (storedMode === "BANKS" || storedMode === "INSTRUMENTS") {
+      if (storedMode === "BANKS" || storedMode === "INSTRUMENTS" || storedMode === "FAV") {
         savedBrowseMode = storedMode;
       }
       const storedInstCat = localStorage.getItem("soundgig_triton_active_instrument_cat");
@@ -396,7 +396,7 @@ export class TritonWorkstationUI {
         <div class="triton-top-header">
           <div class="korg-badge">
             <span class="korg-logo-text">SOUNDGIG</span>
-            <span class="korg-dev-credit">by @ewceniza</span>
+            <span class="korg-dev-credit">EWCENIZA EDITION</span>
           </div>
 
           <!-- Realtime Controls 1-4 -->

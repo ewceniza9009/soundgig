@@ -336,11 +336,29 @@ body.piano-collapsed .keyboard-controls-bar {
 
 /* Brand Logo */
 .brand-logo {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1;
   font-size: 0.85rem;
   font-weight: 900;
   letter-spacing: 0.5px;
   color: #ffffff;
   white-space: nowrap;
+}
+
+.brand-logo-main {
+  line-height: 1.05;
+}
+
+.brand-credit-note {
+  font-family: var(--font-family-mono);
+  font-size: 0.48rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(226, 232, 240, 0.56);
+  margin-top: 1px;
+  line-height: 1;
 }
 
 .logo-accent {
@@ -514,8 +532,8 @@ body.piano-collapsed .keyboard-controls-bar {
   width: 100%;
   height: 100%;
   opacity: 0;
-  cursor: pointer;
-  z-index: 2;
+  pointer-events: none;
+  z-index: 1;
   font-size: 0.75rem;
 }
 
