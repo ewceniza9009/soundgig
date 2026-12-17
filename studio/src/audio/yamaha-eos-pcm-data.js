@@ -514,16 +514,11 @@ export const YAMAHA_EOS_PCM_BANKS = {
     id: "eos_jp_strings",
     name: "St:JP Strings",
     anchors: {
-      "49": "banks/yamaha-eos/eos_jp_strings/49.mp3",
+      "48": "banks/yamaha-eos/eos_jp_strings/49.mp3",
       "60": "banks/yamaha-eos/eos_jp_strings/60.mp3",
-      "66": "banks/yamaha-eos/eos_jp_strings/66.mp3",
-      "78": "banks/yamaha-eos/eos_jp_strings/78.mp3",
-      "90": "banks/yamaha-eos/eos_jp_strings/90.mp3",
-      "53": "banks/yamaha-eos/eos_jp_strings/49.mp3",
-      "62": "banks/yamaha-eos/eos_jp_strings/60.mp3",
-      "74": "banks/yamaha-eos/eos_jp_strings/66.mp3",
-      "98": "banks/yamaha-eos/eos_jp_strings/90.mp3",
-      "86": "banks/yamaha-eos/eos_jp_strings/78.mp3",
+      "72": "banks/yamaha-eos/eos_jp_strings/66.mp3",
+      "84": "banks/yamaha-eos/eos_jp_strings/78.mp3",
+      "96": "banks/yamaha-eos/eos_jp_strings/90.mp3",
     }
   },
   "eos_ob_strings": {
