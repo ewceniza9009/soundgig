@@ -53,6 +53,8 @@ import {
   LAYER_PICKER_TABS,
   getLayerPickerCatalog,
   getLayerSoundbankName,
+  getHudLastPresetGroupIndex,
+  setHudLastPresetGroupIndex,
 } from "./hud/hud-preset-catalog.js";
 export class GigHudUI {
   constructor(containerId, onOpenLicenseModal) {
@@ -121,6 +123,10 @@ export class GigHudUI {
     } else {
       this.toolsExpanded = window.innerWidth > 1024;
     }
+
+    // Restore last-selected preset group index (single canonical storage key)
+    this.presetGroupIndex = getHudLastPresetGroupIndex();
+    setHudLastPresetGroupIndex(this.presetGroupIndex);
 
     if (this.sunlightMode) {
       document.body.classList.add("stage-sunlight-mode");
@@ -1638,7 +1644,8 @@ export class GigHudUI {
       typeof this._latencySmoothed === "number" &&
       !isNaN(this._latencySmoothed)
     ) {
-      const nextText = `${l.estimated ? "~" : ""}${this._latencySmoothed.toFixed(1)}ms`;
+      const inputCompact = latencyMeter.getCompactSummary?.();
+      const nextText = `${l.estimated ? "~" : ""}${this._latencySmoothed.toFixed(1)}ms${inputCompact !== null && inputCompact !== undefined ? ` · IN ${inputCompact}` : ""}`;
       setTextIfChanged(latencyVal, this._lastState, "latText", nextText);
       const warm = this._latencySmoothed > 20;
       const hot = this._latencySmoothed > 50;
@@ -2650,7 +2657,17 @@ export class GigHudUI {
     });
 
     const activeSoundId = this.getActiveSoundId();
-    let activeTab = "all";
+    const savedTabLabel = (() => {
+      try {
+        return localStorage.getItem("soundgig_sound_picker_group") || "";
+      } catch {
+        return "";
+      }
+    })();
+    const restoredTab = tabs.find(
+      (t) => t.id === savedTabLabel || t.label === savedTabLabel,
+    );
+    let activeTab = restoredTab ? restoredTab.id : "all";
     let query = "";
 
     overlay.innerHTML = `
@@ -2778,6 +2795,20 @@ export class GigHudUI {
     overlay.querySelectorAll(".triton-sheet-cat").forEach((btn) => {
       btn.addEventListener("click", () => {
         activeTab = btn.getAttribute("data-sound-tab") || "all";
+        const matchedTab = tabs.find((t) => t.id === activeTab);
+        try {
+          localStorage.setItem(
+            "soundgig_sound_picker_group",
+            matchedTab ? (matchedTab.id === "all" ? "all" : matchedTab.label) : "all",
+          );
+        } catch {
+          // Ignore storage quota / private mode errors
+        }
+        if (activeTab.startsWith("grp_")) {
+          setHudLastPresetGroupIndex(
+            Math.max(0, Number(activeTab.slice(4)) || 0),
+          );
+        }
         overlay.querySelectorAll(".triton-sheet-cat").forEach((b) => {
           const active = b === btn;
           b.classList.toggle("active", active);

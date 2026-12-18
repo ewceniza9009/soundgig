@@ -18,6 +18,7 @@ import { initMobileDevice } from "./mobile/device.js";
 import { batterySaver } from "./utils/battery-saver.js";
 import { initMemoryMonitor, emergencyFlushAll, onMemoryPressure } from "./audio/memory-manager.js";
 import { rustBridge } from "./audio/rust-native-bridge.js";
+import { onboardingModal, shouldShowOnboarding } from "./components/onboarding-modal.js";
 
 class MidiKeyEliteApp {
   constructor() {
@@ -595,6 +596,15 @@ class MidiKeyEliteApp {
           setTimeout(() => loader.remove(), 350);
         }
       }, 200);
+    }
+
+    // Show skippable Quick-Start Tour once on first launch
+    if (shouldShowOnboarding()) {
+      setTimeout(() => {
+        if (shouldShowOnboarding() && !onboardingModal.isOpen) {
+          onboardingModal.open();
+        }
+      }, 650);
     }
   }
 }

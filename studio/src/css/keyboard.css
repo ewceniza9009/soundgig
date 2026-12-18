@@ -1845,3 +1845,165 @@ html.sg-android-native .qwerty-toggle-unit {
   }
 }
 
+/* Compact inline SVG velocity response curve preview */
+.curve-preview-svg {
+  display: inline-block;
+  flex-shrink: 0;
+  margin-right: 3px;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.curve-preview-ref {
+  stroke: rgba(148, 163, 184, 0.32);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.curve-preview-line {
+  fill: none;
+  stroke: var(--accent-cyan, #38bdf8);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:root[data-theme="light"] .curve-preview-svg {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.18);
+}
+
+:root[data-theme="light"] .curve-preview-ref {
+  stroke: rgba(15, 23, 42, 0.22);
+}
+
+:root[data-theme="light"] .curve-preview-line {
+  stroke: #0284c7;
+}
+
+.xy-touch-surface.is-dragging {
+  border-color: rgba(0, 210, 255, 0.65);
+  box-shadow: inset 0 0 16px rgba(0, 210, 255, 0.22);
+}
+
+/* P4: inline visual velocity-curve editor */
+.curve-preview-trigger {
+  cursor: pointer;
+}
+.curve-preview-trigger:hover,
+.curve-preview-trigger:focus-visible {
+  border-color: #38bdf8;
+  outline: none;
+}
+.curve-editor-pop {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9400;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 176px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 9px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  color: #e2e8f0;
+}
+.curve-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.curve-editor-title {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #38bdf8;
+}
+.curve-editor-close {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.curve-editor-graph {
+  align-self: center;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 5px;
+}
+.curve-editor-axis {
+  stroke: rgba(148, 163, 184, 0.3);
+  stroke-width: 1;
+}
+.curve-editor-line {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.curve-editor-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+}
+.curve-editor-range {
+  width: 100%;
+  accent-color: #38bdf8;
+}
+.curve-editor-presets {
+  display: flex;
+  gap: 4px;
+}
+.curve-editor-presets button {
+  flex: 1;
+  padding: 4px 2px;
+  border-radius: 5px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(14, 165, 233, 0.14);
+  color: #7dd3fc;
+  font-size: 0.6rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.curve-editor-presets button:hover {
+  background: rgba(14, 165, 233, 0.28);
+}
+:root[data-theme="light"] .curve-editor-pop {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.16);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
+  color: #0f172a;
+}
+:root[data-theme="light"] .curve-editor-title {
+  color: #0369a1;
+}
+:root[data-theme="light"] .curve-editor-close {
+  color: #475569;
+}
+:root[data-theme="light"] .curve-editor-graph {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+:root[data-theme="light"] .curve-editor-axis {
+  stroke: rgba(15, 23, 42, 0.25);
+}
+:root[data-theme="light"] .curve-editor-line {
+  stroke: #0284c7;
+}
+:root[data-theme="light"] .curve-editor-presets button {
+  background: #e0f2fe;
+  border-color: #93c5fd;
+  color: #0369a1;
+}
+

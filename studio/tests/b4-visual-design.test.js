@@ -148,4 +148,101 @@ describe("B4 Visual Design Tokens, Contrast & Non-Overlap Guards", () => {
       /body\.stage-sunlight-mode\s*\{[^}]*background:\s*#252b3b/,
     );
   });
+
+  it("V-9: Sunlight Light keeps theory deck cards and labels readable in every module", () => {
+    const theoryCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/workstation-demo-theory.css"),
+      "utf8",
+    );
+    const moduleSelectors = [
+      // Module 3: progression banner + "Iconic Songs" list
+      ".magic-progression-banner",
+      ".prog-step",
+      ".prog-step .step-desc",
+      ".prog-arrow",
+      ".famous-songs-list",
+      // Module 4: pro mindset cards
+      ".pro-mindset-card",
+      ".mindset-title",
+      ".mindset-p",
+      ".nashville-example-box",
+      ".pedal-rule-box",
+      // Modules 5 & 10: chord cards, badges, note chips
+      ".theory-chord-card",
+      ".chord-title",
+      ".chord-name",
+      ".chord-badge",
+      ".chord-formula",
+      ".color-notes",
+      ".chord-mini-btn",
+      // Modules 6 & 11: scale formula box + note chips
+      ".pentatonic-formula-box",
+      ".penta-title",
+      ".penta-degree",
+      ".penta-note",
+      ".penta-note.penta-blue-note",
+      ".penta-note-sub",
+      ".penta-why",
+    ];
+    for (const selector of moduleSelectors) {
+      expect(theoryCss).toContain(selector);
+      expect(lightAppCss).toContain(`[data-theme="light"] ${selector}`);
+    }
+
+    // Text that used to be pale-on-white must now use an AA-safe dark color.
+    expect(lightAppCss).toMatch(
+      /\[data-theme="light"\] \.famous-songs-list[\s\S]*?color:\s*#334155\s*!important/,
+    );
+    expect(lightAppCss).toMatch(
+      /\[data-theme="light"\] \.chord-title[\s\S]*?color:\s*#0f172a\s*!important/,
+    );
+    expect(lightAppCss).toMatch(
+      /\[data-theme="light"\] \.penta-degree[\s\S]*?color:\s*#475569\s*!important/,
+    );
+
+    // Inline accents on formula parts need light-theme compensation too.
+    for (const inline of ["#f59e0b", "#00e5ff", "#10b981"]) {
+      expect(lightAppCss).toContain(`.f-part[style*="color:${inline}"]`);
+    }
+  });
+
+  it("V-10: HUD compact toggle, FX preset browser and curve editor are wired", () => {
+    const hudSrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/gig-hud.js"),
+      "utf8",
+    );
+    const fxSrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/fx-rack-ui.js"),
+      "utf8",
+    );
+    const keyboardSrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/virtual-keyboard.js"),
+      "utf8",
+    );
+    const latencySrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "audio/latency-meter.js"),
+      "utf8",
+    );
+    const keyboardCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/keyboard.css"),
+      "utf8",
+    );
+
+    // TOOLS is the single drawer control; no redundant COMPACT clone.
+    expect(hudSrc).toContain('id="btn-hud-toggle-tools"');
+    expect(hudSrc).not.toContain("btn-hud-tools-compact");
+    expect(hudSrc).not.toContain("toolsCompact");
+    expect(hudSrc).toContain("getCompactSummary");
+    expect(latencySrc).toContain("getCompactSummary()");
+
+    // FX preset browser loads a factory preset through applyPreset().
+    expect(fxSrc).toContain('id="fx-preset-browser"');
+    expect(fxSrc).toContain("applyPreset(name)");
+
+    // Curve editor is reachable from the preview and the CUSTOM option.
+    expect(keyboardSrc).toContain('id="hud-curve-preview"');
+    expect(keyboardSrc).toContain('value="custom"');
+    expect(keyboardSrc).toContain("_openCurveEditor");
+    expect(keyboardCss).toContain(".curve-editor-pop");
+  });
 });

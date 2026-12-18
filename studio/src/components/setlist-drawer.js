@@ -12,6 +12,8 @@
 import { formatSetlistNotesHtml, setlistStore } from "../storage/setlist-store.js";
 import { registrationManager } from "./registration-manager.js";
 import { getComponent } from "./component-registry.js";
+import { CustomModal } from "./custom-modal.js";
+import { downloadBlob } from "../utils/download-blob.js";
 import { sgIcon } from "../utils/icons.js";
 import { escapeAttr, escapeHtml } from "../utils/escape-html.js";
 
@@ -262,6 +264,13 @@ export class SetlistDrawer {
             }</span>
           </div>
           <div class="setlist-drawer-header-actions">
+            <button type="button" class="setlist-btn" id="btn-setlist-export" ${songs.length === 0 ? "disabled" : ""} title="Export setlist as JSON">
+              ${sgIcon("download", 12)} <span>EXP</span>
+            </button>
+            <button type="button" class="setlist-btn" id="btn-setlist-import" title="Import setlist from JSON">
+              ${sgIcon("upload", 12)} <span>IMP</span>
+            </button>
+            <input type="file" id="setlist-import-file" accept=".json,application/json" hidden />
             ${
               songs.length > 0
                 ? `<button type="button" class="setlist-btn setlist-btn-mode ${this._stageMode ? "active" : ""}" id="btn-setlist-stage-mode" aria-pressed="${this._stageMode ? "true" : "false"}" title="Toggle clean Stage Reader vs Song Editor">
@@ -595,6 +604,44 @@ export class SetlistDrawer {
         this._confirmDeleteId = null;
         this._renderContents();
       });
+
+    this._backdrop
+      .querySelector("#btn-setlist-export")
+      ?.addEventListener("click", async () => {
+        if (setlistStore.songs.length === 0) return;
+        const stamp = new Date().toISOString().slice(0, 10);
+        const blob = new Blob([setlistStore.exportJson()], {
+          type: "application/json",
+        });
+        await downloadBlob(`soundgig-setlist-${stamp}.json`, blob);
+      });
+
+    const importFileInput = this._backdrop.querySelector("#setlist-import-file");
+    this._backdrop
+      .querySelector("#btn-setlist-import")
+      ?.addEventListener("click", () => {
+        importFileInput?.click();
+      });
+    importFileInput?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const result = setlistStore.importJson(text, { mode: "replace" });
+        if (!result.ok) {
+          await CustomModal.alert("Import Setlist Failed", result.error || "Invalid setlist file.");
+          return;
+        }
+        this._searchQuery = "";
+        this._confirmDeleteId = null;
+        this._renderContents();
+        this._flashSavedIndicator();
+      } catch {
+        await CustomModal.alert("Import Setlist Failed", "Could not read the selected file.");
+      } finally {
+        e.target.value = "";
+      }
+    });
 
     this._backdrop
       .querySelector("#btn-setlist-prev")

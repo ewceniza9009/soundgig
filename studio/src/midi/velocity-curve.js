@@ -17,24 +17,89 @@ const POWER = {
   soft: 1.85,  // Late bloom — gentle touches stay soft, dark and acoustic; hard touches punch forte
 };
 
+const CUSTOM_EXPONENT_KEY = "midikey_vel_curve_exp";
+const EXP_MIN = 0.35;
+const EXP_MAX = 2.5;
+
 let currentCurve = "linear";
+let customExponent = 0.9;
 try {
   const saved = localStorage.getItem("midikey_vel_curve");
-  if (saved && POWER[saved] !== undefined) currentCurve = saved;
-} catch (e) {}
+  if (saved === "custom" || POWER[saved] !== undefined) currentCurve = saved;
+  const savedExp = Number(localStorage.getItem(CUSTOM_EXPONENT_KEY));
+  if (Number.isFinite(savedExp)) {
+    customExponent = Math.max(EXP_MIN, Math.min(EXP_MAX, savedExp));
+  }
+} catch (_e) {}
+
+function exponentFor(name) {
+  if (name === "custom") return customExponent;
+  return POWER[name] !== undefined ? POWER[name] : 1.0;
+}
 
 export function setVelocityCurve(name) {
-  currentCurve = POWER[name] !== undefined ? name : "linear";
-  try { localStorage.setItem("midikey_vel_curve", currentCurve); } catch (e) {}
+  currentCurve = name === "custom" || POWER[name] !== undefined ? name : "linear";
+  try { localStorage.setItem("midikey_vel_curve", currentCurve); } catch (_e) {}
 }
 
 export function getVelocityCurve() {
   return currentCurve;
 }
 
+/** Set a free-form response exponent and switch the active curve to "custom". */
+export function setCurveExponent(value) {
+  const n = Number(value);
+  customExponent = Number.isFinite(n)
+    ? Math.max(EXP_MIN, Math.min(EXP_MAX, n))
+    : 1.0;
+  currentCurve = "custom";
+  try {
+    localStorage.setItem(CUSTOM_EXPONENT_KEY, String(customExponent));
+    localStorage.setItem("midikey_vel_curve", currentCurve);
+  } catch (_e) {}
+  return customExponent;
+}
+
+export function getCurveExponent() {
+  return exponentFor(currentCurve);
+}
+
 export function shapeVelocity(v) {
   const raw = Math.max(1, Math.min(127, v | 0));
-  const p = POWER[currentCurve];
+  const p = exponentFor(currentCurve);
   if (p === 1.0) return raw;
   return Math.max(1, Math.min(127, Math.round(127 * Math.pow(raw / 127, p))));
+}
+
+/**
+ * Sample normalized (0..1) points along a named velocity response curve for UI visualization.
+ * @param {string} [name]
+ * @param {number} [steps]
+ * @returns {Array<{ x: number, y: number }>}
+ */
+export function getVelocityCurvePoints(name = currentCurve, steps = 16) {
+  const p = exponentFor(name);
+  const count = Math.max(2, steps | 0);
+  const pts = [];
+  for (let i = 0; i <= count; i++) {
+    const x = i / count;
+    const y = p === 1.0 ? x : Math.pow(x, p);
+    pts.push({ x, y });
+  }
+  return pts;
+}
+
+/**
+ * Build an SVG polyline `points` attribute string for a compact velocity curve preview.
+ * @param {string} [name]
+ * @param {number} [width]
+ * @param {number} [height]
+ * @param {number} [pad]
+ */
+export function getVelocityCurveSvgPoints(name = currentCurve, width = 28, height = 16, pad = 2) {
+  const innerW = Math.max(2, width - pad * 2);
+  const innerH = Math.max(2, height - pad * 2);
+  return getVelocityCurvePoints(name, 14)
+    .map(({ x, y }) => `${(pad + x * innerW).toFixed(1)},${(pad + (1 - y) * innerH).toFixed(1)}`)
+    .join(" ");
 }

@@ -21,6 +21,9 @@ import {
   shapeVelocity,
   setVelocityCurve,
   getVelocityCurve,
+  getVelocityCurveSvgPoints,
+  setCurveExponent,
+  getCurveExponent,
 } from "../midi/velocity-curve.js";
 import { scaleLock, ROOT_NAMES, SCALES } from "../midi/scale-lock.js";
 import { arpeggiator } from "../audio/arpeggiator.js";
@@ -60,6 +63,74 @@ const KEY_WIDTH_PRESETS = {
   compact: 32,
   full: 22,
 };
+
+// Auto-detect appropriate key width preset based on window width
+function detectDeviceWidthPreset() {
+  if (typeof window === "undefined") return "full";
+  const width = window.innerWidth;
+  if (width >= 1366) return "full";
+  if (width >= 800) return "wide";
+  if (width >= 600) return "touch";
+  return "compact";
+}
+
+function setKeyWidthPreset(presetName) {
+  const preset = KEY_WIDTH_PRESETS[presetName];
+  if (preset === undefined) return false;
+
+  // Apply to all white key elements
+  const whiteKeys = document.querySelectorAll(".white-key");
+  const blackKeys = document.querySelectorAll(".black-key");
+
+  whiteKeys.forEach((el) => {
+    el.style.flexBasis = `${preset}px`;
+    el.style.minWidth = `${preset}px`;
+  });
+
+  blackKeys.forEach((el) => {
+    // Black keys are proportionally smaller (typically ~70% of white key)
+    el.style.flexBasis = `${Math.max(22, Math.round(preset * 0.7))}px`;
+    el.style.minWidth = `${Math.max(22, Math.round(preset * 0.7))}px`;
+  });
+
+  // Store the active preset for persistence
+  deviceWidthPreset = presetName;
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem("soundgig_keywidth_preset", presetName);
+    }
+  } catch {
+    // Ignore storage errors in headless/private environments
+  }
+
+  return true;
+}
+
+let deviceWidthPreset = (() => {
+  try {
+    return (typeof localStorage !== "undefined" && localStorage.getItem("soundgig_keywidth_preset")) || detectDeviceWidthPreset();
+  } catch {
+    return detectDeviceWidthPreset();
+  }
+})();
+
+// Apply stored or detected preset on init
+if (typeof window !== "undefined") {
+  setKeyWidthPreset(deviceWidthPreset);
+
+  // Re-apply on resize
+  let resizeTimeout = null;
+  window.addEventListener(
+    "resize",
+    () => {
+      clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(() => {
+        setKeyWidthPreset(detectDeviceWidthPreset());
+      }, 150);
+    },
+    { passive: true }
+  );
+}
 
 function detectTabletOrTouch() {
   try {
@@ -457,10 +528,15 @@ export class VirtualKeyboardUI {
           <!-- Velocity Curve (keybed feel) -->
           <div class="velocity-accent-unit velocity-curve-unit" title="Keybed response curve for MIDI & touch keys — springy keys bite sooner on PUNCH">
             <span class="velocity-readout" id="hud-curve-readout" style="margin-right:4px;">CURVE</span>
+            <svg class="curve-preview-svg curve-preview-trigger" id="hud-curve-preview" viewBox="0 0 28 16" width="28" height="16" role="button" tabindex="0" aria-label="Edit velocity response curve" title="Click to edit the velocity curve">
+              <line x1="2" y1="14" x2="26" y2="2" class="curve-preview-ref" />
+              <polyline id="hud-curve-preview-line" class="curve-preview-line" points="${getVelocityCurveSvgPoints(getVelocityCurve())}" />
+            </svg>
             <select class="hud-dropdown-select curve-dropdown-select" id="hud-curve-select" aria-label="Velocity Response Curve" title="Choose Velocity Response Curve">
               <option value="linear" selected>LIN (Flat)</option>
               <option value="punch">PUNCH (Bite)</option>
               <option value="soft">SOFT (Wide)</option>
+              <option value="custom">CUSTOM (Edit)</option>
             </select>
             <div class="accent-preset-btns" id="hud-curve-btns">
               <button class="accent-mini-btn active" data-curve="linear" title="Flat, as played">LIN</button>
@@ -2238,13 +2314,25 @@ export class VirtualKeyboardUI {
   initCurveButtons() {
     const wrapper = document.getElementById("hud-curve-btns");
     const curveSelect = document.getElementById("hud-curve-select");
+    const previewLine = document.getElementById("hud-curve-preview-line");
+    const previewTrigger = document.getElementById("hud-curve-preview");
     const saved = getVelocityCurve();
+    const syncPreview = (curveName) => {
+      if (previewLine) {
+        previewLine.setAttribute("points", getVelocityCurveSvgPoints(curveName));
+      }
+    };
+    syncPreview(saved || "linear");
 
     if (curveSelect) {
       curveSelect.value = saved || "linear";
       curveSelect.addEventListener("change", (e) => {
         const val = e.target.value;
         setVelocityCurve(val);
+        syncPreview(val);
+        if (val === "custom") {
+          this._openCurveEditor({ syncPreview, curveSelect });
+        }
         if (wrapper) {
           const btns = wrapper.querySelectorAll(".accent-mini-btn");
           btns.forEach((b) =>
@@ -2253,6 +2341,18 @@ export class VirtualKeyboardUI {
         }
       });
     }
+
+    const openEditor = (e) => {
+      if (e?.cancelable) e.preventDefault();
+      curveSelect.value = "custom";
+      setVelocityCurve("custom");
+      syncPreview("custom");
+      this._openCurveEditor({ syncPreview, curveSelect });
+    };
+    previewTrigger?.addEventListener("click", openEditor);
+    previewTrigger?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") openEditor(e);
+    });
 
     if (!wrapper) return;
 
@@ -2273,12 +2373,83 @@ export class VirtualKeyboardUI {
         btn.classList.add("active");
         const val = btn.getAttribute("data-curve");
         setVelocityCurve(val);
+        syncPreview(val);
         if (curveSelect) curveSelect.value = val;
       };
 
       btn.addEventListener("touchstart", handleCurve, { passive: false });
       btn.addEventListener("click", handleCurve);
     });
+  }
+
+  /** Compact visual velocity-curve editor: drag RESPONSE or pick a preset. */
+  _openCurveEditor({ syncPreview, curveSelect }) {
+    const existing = document.getElementById("sg-curve-editor");
+    if (existing) return;
+
+    const pop = document.createElement("div");
+    pop.id = "sg-curve-editor";
+    pop.className = "curve-editor-pop";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", "Velocity curve editor");
+    // Static markup only — no user data is interpolated here.
+    pop.innerHTML = `
+      <div class="curve-editor-head">
+        <span class="curve-editor-title">VELOCITY CURVE</span>
+        <button type="button" class="curve-editor-close" id="sg-curve-editor-close" aria-label="Close velocity curve editor">×</button>
+      </div>
+      <svg class="curve-editor-graph" id="sg-curve-graph" viewBox="0 0 120 80" width="120" height="80" aria-hidden="true">
+        <line x1="6" y1="74" x2="114" y2="74" class="curve-editor-axis" />
+        <line x1="6" y1="74" x2="6" y2="6" class="curve-editor-axis" />
+        <polyline id="sg-curve-graph-line" class="curve-editor-line" points="" />
+      </svg>
+      <label class="curve-editor-label" for="sg-curve-exp">RESPONSE <span id="sg-curve-exp-val"></span></label>
+      <input type="range" id="sg-curve-exp" class="curve-editor-range" min="0.35" max="2.5" step="0.05" />
+      <div class="curve-editor-presets">
+        <button type="button" data-edit-curve="linear">LIN</button>
+        <button type="button" data-edit-curve="punch">PUNCH</button>
+        <button type="button" data-edit-curve="soft">SOFT</button>
+      </div>
+    `;
+    document.body.appendChild(pop);
+
+    const graphLine = pop.querySelector("#sg-curve-graph-line");
+    const expRange = pop.querySelector("#sg-curve-exp");
+    const expVal = pop.querySelector("#sg-curve-exp-val");
+
+    const redraw = () => {
+      const name = getVelocityCurve();
+      const exponent = getCurveExponent();
+      graphLine?.setAttribute(
+        "points",
+        getVelocityCurveSvgPoints(name, 120, 80, 6),
+      );
+      if (expRange) expRange.value = String(exponent);
+      if (expVal) expVal.textContent = exponent.toFixed(2);
+      syncPreview(name);
+      if (curveSelect) curveSelect.value = name;
+    };
+    redraw();
+
+    expRange?.addEventListener("input", () => {
+      setCurveExponent(expRange.value);
+      redraw();
+    });
+    pop.querySelectorAll("[data-edit-curve]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setVelocityCurve(btn.getAttribute("data-edit-curve"));
+        redraw();
+      });
+    });
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") closeEditor();
+    };
+    const closeEditor = () => {
+      pop.remove();
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+    pop.querySelector("#sg-curve-editor-close")?.addEventListener("click", closeEditor);
+    document.addEventListener("keydown", onKeyDown, true);
   }
 
   _isPointInsideControlBay(clientX, clientY) {

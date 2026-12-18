@@ -265,6 +265,65 @@ export class SetlistStore {
     this.activeIndex = clamped;
     return this.songs[clamped];
   }
+
+  /**
+   * Serialize the current setlist to a portable JSON string.
+   * @returns {string}
+   */
+  exportJson() {
+    return JSON.stringify(
+      {
+        format: "soundgig-setlist",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        songs: this.songs,
+      },
+      null,
+      2,
+    );
+  }
+
+  /**
+   * Validate and import a setlist JSON payload (either `{ songs: [...] }` or `[...]`).
+   * @param {string} rawText
+   * @param {{ mode?: "replace" | "append" }} [opts]
+   * @returns {{ ok: boolean, count?: number, error?: string }}
+   */
+  importJson(rawText, opts = {}) {
+    if (typeof rawText !== "string" || !rawText.trim()) {
+      return { ok: false, error: "Empty setlist file." };
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      return { ok: false, error: "Invalid JSON file." };
+    }
+    const rawList = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.songs)
+        ? parsed.songs
+        : null;
+    if (!rawList) {
+      return { ok: false, error: "Setlist JSON must contain a songs array." };
+    }
+    const normalized = rawList
+      .slice(0, MAX_SETLIST_SONGS)
+      .map((item, idx) => normalizeSetlistSong(item, idx))
+      .filter(Boolean);
+    if (normalized.length === 0) {
+      return { ok: false, error: "No valid songs found in setlist file." };
+    }
+    if (opts.mode === "append") {
+      const merged = [...this.songs, ...normalized].slice(0, MAX_SETLIST_SONGS);
+      this.songs = merged;
+    } else {
+      this.songs = normalized;
+      this.activeIndex = 0;
+    }
+    this.save();
+    return { ok: true, count: normalized.length };
+  }
 }
 
 export const setlistStore = new SetlistStore();
