@@ -19,8 +19,9 @@ const FRAME_STATS_INTERVAL_MS = 250;
 const PRUNE_INTERVAL_MS = 20 * 60 * 1000; // auto-clean non-critical logs every 20 min
 
 export class LoggerUI {
-  constructor(containerId) {
+  constructor(containerId, options = {}) {
     this.container = document.getElementById(containerId);
+    this._onClose = typeof options?.onClose === "function" ? options.onClose : null;
     this.logs = [];
     this._nextLogId = 1;
     this._logById = new Map();
@@ -117,6 +118,7 @@ export class LoggerUI {
             <button id="logger-clear" class="logger-btn">CLEAR</button>
             <button id="logger-export" class="logger-btn">EXPORT</button>
             <button id="logger-pause" class="logger-btn logger-btn-accent">PAUSE</button>
+            ${this._onClose ? `<button id="logger-close" type="button" class="logger-close-btn" aria-label="Close Performance Logger" title="Close (Esc)">${sgIcon("close", 14)}<span>CLOSE</span></button>` : ""}
           </div>
         </div>
 
@@ -178,7 +180,7 @@ export class LoggerUI {
 
         <div id="logger-modal" class="logger-modal">
           <div class="logger-modal-content">
-            <button type="button" class="logger-modal-close" aria-label="Close">&times;</button>
+            <button type="button" class="logger-modal-close" aria-label="Close">${sgIcon("close", 14)}</button>
             <pre id="logger-modal-body"></pre>
           </div>
         </div>
@@ -235,6 +237,22 @@ export class LoggerUI {
   }
 
   bind() {
+    this.container.querySelector("#logger-close")?.addEventListener("click", () => {
+      this._onClose?.();
+    });
+    if (this._onClose && !this._escHandler) {
+      this._escHandler = (e) => {
+        if (e.key === "Escape" && this._visible) {
+          const modal = this._els.modal;
+          if (modal?.classList.contains("open")) {
+            modal.classList.remove("open");
+          } else {
+            this._onClose?.();
+          }
+        }
+      };
+      window.addEventListener("keydown", this._escHandler);
+    }
     this.container.querySelector("#logger-optimize-ram")?.addEventListener("click", (e) => {
       this.optimizeRam(e.currentTarget);
     });

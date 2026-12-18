@@ -2270,3 +2270,979 @@
   border-color: #cbd5e1 !important;
   color: #0f172a !important;
 }
+
+/* ============================================================================
+   SUNLIGHT LIGHT · UNIFIED CONTROL LANGUAGE (HUD pills, layer button, keyboard
+   strip, logger, patch buttons). One surface, one border, one accent.
+     surface #ffffff · border #cbd5e1 · ink #334155 · active sky #0284c7
+   ============================================================================ */
+
+/* ---- LAYER / PAD toggle (was a black chip) ---- */
+[data-theme="light"] .layer-toggle-btn {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 0.58rem;
+  letter-spacing: 0.04em;
+}
+[data-theme="light"] .layer-toggle-btn:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .layer-toggle-btn.active {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .layer-toggle-btn.is-pad {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #6d28d9 !important;
+}
+[data-theme="light"] .layer-toggle-btn.is-pad.active {
+  background: #ede9fe !important;
+  border-color: #7c3aed !important;
+  color: #5b21b6 !important;
+}
+[data-theme="light"] .hud-layer-select {
+  color: #475569 !important;
+  background: transparent !important;
+}
+
+/* ---- MIDI · LATENCY · MEM status pills: one clean family ---- */
+[data-theme="light"] .midi-status-pill,
+[data-theme="light"] .latency-hud-pill,
+[data-theme="light"] .hud-mem-logger {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  gap: 5px;
+}
+[data-theme="light"] .midi-status-pill span,
+[data-theme="light"] .latency-hud-pill span,
+[data-theme="light"] .hud-mem-logger {
+  color: #334155 !important;
+  text-shadow: none !important;
+}
+[data-theme="light"] .latency-hud-pill .system-status-label {
+  color: #64748b !important;
+  font-weight: 800;
+}
+[data-theme="light"] #hud-latency-val {
+  color: #047857 !important;
+  text-shadow: none !important;
+}
+[data-theme="light"] .latency-hud-pill.interactive:hover,
+[data-theme="light"] .midi-status-pill:hover,
+[data-theme="light"] .hud-mem-logger:hover {
+  background: #f1f5f9 !important;
+  border-color: #0284c7 !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .latency-dot,
+[data-theme="light"] .midi-indicator {
+  background: #10b981 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .latency-hud-pill.latency-warm {
+  border-color: #f59e0b !important;
+  background: #fffbeb !important;
+}
+[data-theme="light"] .latency-hud-pill.latency-warm #hud-latency-val {
+  color: #b45309 !important;
+}
+[data-theme="light"] .latency-hud-pill.latency-warm .latency-dot {
+  background: #f59e0b !important;
+}
+[data-theme="light"] .latency-hud-pill.latency-hot {
+  border-color: #ef4444 !important;
+  background: #fef2f2 !important;
+}
+[data-theme="light"] .latency-hud-pill.latency-hot #hud-latency-val {
+  color: #b91c1c !important;
+}
+[data-theme="light"] .latency-hud-pill.latency-hot .latency-dot {
+  background: #ef4444 !important;
+}
+[data-theme="light"] .hud-mem-logger.good {
+  color: #047857 !important;
+  border-color: #6ee7b7 !important;
+  background: #ecfdf5 !important;
+}
+[data-theme="light"] .hud-mem-logger.warn {
+  color: #b45309 !important;
+  border-color: #fcd34d !important;
+  background: #fffbeb !important;
+}
+[data-theme="light"] .hud-mem-logger.error {
+  color: #b91c1c !important;
+  border-color: #fca5a5 !important;
+  background: #fef2f2 !important;
+}
+[data-theme="light"] .hud-mem-logger.logger-open {
+  border-color: #0284c7 !important;
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+}
+
+/* ---- Keyboard HUD strip: ONE compact, uniform control language ---- */
+[data-theme="light"] .keyboard-controls-bar {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 7px;
+  box-shadow: none !important;
+  height: 30px;
+  min-height: 30px;
+  max-height: 30px;
+  padding: 3px 6px;
+  gap: 5px;
+}
+
+/* Compound capsules and standalone chips share the exact same surface */
+[data-theme="light"] .keyboard-controls-bar .octave-hud-unit,
+[data-theme="light"] .keyboard-controls-bar .transpose-hud-unit,
+[data-theme="light"] .keyboard-controls-bar .scale-hud-unit,
+[data-theme="light"] .keyboard-controls-bar .velocity-accent-unit,
+[data-theme="light"] .keyboard-controls-bar .key-zoom-unit {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px;
+  box-shadow: none !important;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 3px;
+  gap: 2px;
+}
+[data-theme="light"] .keyboard-controls-bar .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .accent-mini-btn,
+[data-theme="light"] .keyboard-controls-bar .zoom-btn {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  border-radius: 6px;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 8px;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+/* Buttons that live inside a capsule become flat segments */
+[data-theme="light"] .keyboard-controls-bar .octave-hud-unit .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .transpose-hud-unit .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .velocity-accent-unit .accent-mini-btn,
+[data-theme="light"] .keyboard-controls-bar .key-zoom-unit .zoom-btn {
+  background: transparent !important;
+  border: none !important;
+  height: 18px;
+  min-height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+}
+[data-theme="light"] .keyboard-controls-bar .hud-btn:hover,
+[data-theme="light"] .keyboard-controls-bar .accent-mini-btn:hover,
+[data-theme="light"] .keyboard-controls-bar .zoom-btn:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .keyboard-controls-bar .octave-hud-unit .hud-btn:hover,
+[data-theme="light"] .keyboard-controls-bar .transpose-hud-unit .hud-btn:hover,
+[data-theme="light"] .keyboard-controls-bar .velocity-accent-unit .accent-mini-btn:hover {
+  background: #e2e8f0 !important;
+  border: none !important;
+}
+
+/* Single ON state for every toggle in the strip */
+[data-theme="light"] .keyboard-controls-bar .hud-btn.active,
+[data-theme="light"] .keyboard-controls-bar .hud-btn[aria-pressed="true"],
+[data-theme="light"] .keyboard-controls-bar .accent-mini-btn.active,
+[data-theme="light"] .keyboard-controls-bar .zoom-btn.active,
+[data-theme="light"] .keyboard-controls-bar .octave-hud-unit .hud-btn.range-btn,
+[data-theme="light"] .keyboard-controls-bar .transpose-readout.active {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .keyboard-controls-bar .octave-hud-unit .hud-btn.range-btn {
+  border: none !important;
+}
+[data-theme="light"] .keyboard-controls-bar .octave-hud-unit .hud-btn.range-btn:hover {
+  background: #bae6fd !important;
+  color: #075985 !important;
+}
+[data-theme="light"] .keyboard-controls-bar .octave-hud-unit .hud-btn.active,
+[data-theme="light"] .keyboard-controls-bar .transpose-hud-unit .hud-btn.active,
+[data-theme="light"] .keyboard-controls-bar .velocity-accent-unit .accent-mini-btn.active {
+  border: none !important;
+}
+
+/* Readouts: same mono ink everywhere */
+[data-theme="light"] .keyboard-controls-bar .octave-readout,
+[data-theme="light"] .keyboard-controls-bar .transpose-readout,
+[data-theme="light"] .keyboard-controls-bar .velocity-readout,
+[data-theme="light"] .keyboard-controls-bar .accent-badge {
+  color: #0f172a !important;
+  text-shadow: none !important;
+  font-weight: 800;
+}
+[data-theme="light"] .keyboard-controls-bar .octave-readout {
+  color: #0369a1 !important;
+  font-size: 0.68rem;
+}
+[data-theme="light"] .keyboard-controls-bar .accent-badge {
+  background: #e0f2fe !important;
+  border: 1px solid #7dd3fc !important;
+  color: #0369a1 !important;
+  border-radius: 4px;
+  box-shadow: none !important;
+}
+[data-theme="light"] .keyboard-controls-bar .scale-label,
+[data-theme="light"] .keyboard-controls-bar .zoom-label,
+[data-theme="light"] .keyboard-controls-bar .key-width-label {
+  color: #64748b !important;
+}
+
+/* Dropdowns: same height, white surface, dark ink (no blue text) */
+[data-theme="light"] .keyboard-controls-bar .hud-select,
+[data-theme="light"] .keyboard-controls-bar .hud-root-select,
+[data-theme="light"] .keyboard-controls-bar .hud-scale-select,
+[data-theme="light"] .keyboard-controls-bar .hud-dropdown-select {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 5px;
+  height: 20px;
+  font-weight: 700;
+}
+
+/* KEYS width trigger, KB pill, PHONE KEYS, HIDE KEYS: same chip */
+[data-theme="light"] .keyboard-controls-bar .key-width-trigger-btn,
+[data-theme="light"] .keyboard-controls-bar .stage-mode-btn,
+[data-theme="light"] .keyboard-controls-bar .collapse-keys-btn,
+[data-theme="light"] .keyboard-controls-bar .qwerty-toggle-unit .toggle-pill {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  border-radius: 6px;
+  box-shadow: none !important;
+  height: 24px;
+  min-height: 24px;
+}
+[data-theme="light"] .keyboard-controls-bar .key-width-trigger-btn:hover,
+[data-theme="light"] .keyboard-controls-bar .stage-mode-btn:hover,
+[data-theme="light"] .keyboard-controls-bar .collapse-keys-btn:hover,
+[data-theme="light"] .keyboard-controls-bar .qwerty-toggle-unit .toggle-pill:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .keyboard-controls-bar .key-width-trigger-btn .key-width-value {
+  color: #0369a1 !important;
+  font-weight: 800;
+}
+[data-theme="light"] .keyboard-controls-bar .collapse-keys-btn .collapse-text,
+[data-theme="light"] .keyboard-controls-bar .stage-mode-btn .stage-mode-label {
+  color: inherit !important;
+}
+[data-theme="light"] .keyboard-controls-bar .qwerty-toggle-unit .toggle-pill span {
+  color: #334155 !important;
+}
+[data-theme="light"] .keyboard-controls-bar .toggle-pill input[type="checkbox"] {
+  accent-color: #0284c7;
+}
+
+/* LEDs: neutral when off, sky when on — no glow, no rainbow */
+[data-theme="light"] .keyboard-controls-bar .xy-led,
+[data-theme="light"] .keyboard-controls-bar .wheels-led,
+[data-theme="light"] .keyboard-controls-bar .pedal-led {
+  background: #cbd5e1 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .keyboard-controls-bar .xy-btn.active .xy-led,
+[data-theme="light"] .keyboard-controls-bar .wheels-btn.active .wheels-led,
+[data-theme="light"] .keyboard-controls-bar .sustain-btn.active .pedal-led {
+  background: #0284c7 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .keyboard-controls-bar .sustain-btn.active {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+}
+
+/* PANIC keeps its warning colour but matches the chip geometry */
+[data-theme="light"] .keyboard-controls-bar .panic-unit {
+  background: #f1f5f9 !important;
+  box-shadow: -8px 0 8px #f1f5f9 !important;
+}
+[data-theme="light"] .keyboard-controls-bar .panic-btn {
+  background: #fee2e2 !important;
+  border: 1px solid #fca5a5 !important;
+  color: #b91c1c !important;
+}
+[data-theme="light"] .keyboard-controls-bar .panic-btn:hover {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+  color: #ffffff !important;
+}
+
+/* ---- Performance Logger (RAM) modal in Sunlight Light ---- */
+[data-theme="light"] .logger-panel-overlay {
+  background: rgba(15, 23, 42, 0.45) !important;
+}
+[data-theme="light"] .logger-close-btn {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .logger-close-btn:hover {
+  background: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #b91c1c !important;
+}
+[data-theme="light"] .logger-modal-close {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .logger-modal-close:hover {
+  background: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #b91c1c !important;
+}
+
+/* ---- Patch buttons: structure divider + tidy tone in light ---- */
+[data-theme="light"] .triton-prog-cell .prog-num {
+  border-right-color: #e2e8f0 !important;
+}
+[data-theme="light"] .triton-prog-cell.active .prog-num {
+  border-right-color: #fdba74 !important;
+}
+[data-theme="light"] .triton-prog-cell .prog-star {
+  color: #94a3b8 !important;
+}
+[data-theme="light"] .triton-prog-cell .prog-star.is-fav {
+  color: #d97706 !important;
+}
+
+/* ---- ECO (Gig Battery Saver) toggle: always show ON / OFF state ---- */
+.hud-eco-pill-btn::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #64748b;
+  flex-shrink: 0;
+  margin-left: 1px;
+}
+.hud-eco-pill-btn.active::after {
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.8);
+}
+[data-theme="light"] .hud-eco-pill-btn {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #475569 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .hud-eco-pill-btn::after {
+  background: #cbd5e1;
+  box-shadow: none;
+}
+[data-theme="light"] .hud-eco-pill-btn:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .hud-eco-pill-btn.active {
+  background: #d1fae5 !important;
+  border-color: #059669 !important;
+  color: #047857 !important;
+  box-shadow: inset 0 0 0 1px #059669 !important;
+}
+[data-theme="light"] .hud-eco-pill-btn.active::after {
+  background: #059669;
+  box-shadow: none;
+}
+[data-theme="light"] .hud-eco-pill-btn.active span,
+[data-theme="light"] .hud-eco-pill-btn.active svg {
+  color: #047857 !important;
+}
+
+/* ---- Minimal tactile protrusion on light-mode buttons & patch cards ---- */
+[data-theme="light"] .triton-prog-cell,
+[data-theme="light"] .triton-bank-card,
+[data-theme="light"] .layer-toggle-btn,
+[data-theme="light"] .midi-status-pill,
+[data-theme="light"] .latency-hud-pill,
+[data-theme="light"] .hud-mem-logger,
+[data-theme="light"] .hud-eco-pill-btn,
+[data-theme="light"] .keyboard-controls-bar .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .octave-hud-unit,
+[data-theme="light"] .keyboard-controls-bar .transpose-hud-unit,
+[data-theme="light"] .keyboard-controls-bar .scale-hud-unit,
+[data-theme="light"] .keyboard-controls-bar .velocity-accent-unit,
+[data-theme="light"] .keyboard-controls-bar .key-zoom-unit {
+  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+[data-theme="light"] .triton-prog-cell:active,
+[data-theme="light"] .triton-bank-card:active,
+[data-theme="light"] .keyboard-controls-bar .hud-btn:active {
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.1) !important;
+}
+[data-theme="light"] .triton-prog-cell.active,
+[data-theme="light"] .triton-bank-card.active {
+  box-shadow: inset 3px 0 0 #ea580c, 0 1px 2px rgba(234, 88, 12, 0.12) !important;
+}
+
+/* ---- Grooves MPC pads pressed / firing / playing in Sunlight Light ---- */
+[data-theme="light"] .sfx-pad-card.groove-mpc-pad:active,
+[data-theme="light"] .sfx-pad-card.groove-mpc-pad.firing,
+[data-theme="light"] .sfx-pad-card.groove-mpc-pad.playing {
+  background: #e0f2fe !important;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--pad-accent, #0284c7) 22%, #ffffff) 0%,
+    color-mix(in srgb, var(--pad-accent, #0284c7) 10%, #f8fafc) 100%
+  ) !important;
+  border-color: var(--pad-accent, #0284c7) !important;
+  border-bottom-color: var(--pad-accent, #0284c7) !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.1), 0 0 0 1px var(--pad-accent, #0284c7) !important;
+  transform: translateY(1px);
+}
+[data-theme="light"] .sfx-pad-card.groove-mpc-pad:active .sfx-pad-name,
+[data-theme="light"] .sfx-pad-card.groove-mpc-pad.firing .sfx-pad-name,
+[data-theme="light"] .sfx-pad-card.groove-mpc-pad.playing .sfx-pad-name,
+[data-theme="light"] .sfx-pad-card.groove-mpc-pad:active .drum-pad-title,
+[data-theme="light"] .sfx-pad-card.groove-mpc-pad.firing .drum-pad-title,
+[data-theme="light"] .drum-mpc-pad.firing .drum-pad-title {
+  color: #0f172a !important;
+  text-shadow: none !important;
+}
+[data-theme="light"] .sfx-pad-card.groove-mpc-pad:active .sfx-pad-desc,
+[data-theme="light"] .sfx-pad-card.groove-mpc-pad.firing .sfx-pad-desc,
+[data-theme="light"] .sfx-pad-card.groove-mpc-pad.playing .sfx-pad-desc,
+[data-theme="light"] .drum-mpc-pad.firing .drum-pad-tag,
+[data-theme="light"] .drum-mpc-pad.firing .drum-pad-foot {
+  color: #334155 !important;
+  text-shadow: none !important;
+}
+
+/* ---- START GROOVE & Demo PLAY / STOP transport buttons in Sunlight Light ---- */
+[data-theme="light"] .groove-transport-btn,
+[data-theme="light"] .demo-station-play-btn {
+  background: #059669 !important;
+  border: 1px solid #047857 !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(5, 150, 105, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  text-shadow: none !important;
+}
+[data-theme="light"] .groove-transport-btn:hover,
+[data-theme="light"] .demo-station-play-btn:hover {
+  background: #047857 !important;
+  border-color: #065f46 !important;
+  color: #ffffff !important;
+}
+[data-theme="light"] .groove-transport-btn.playing,
+[data-theme="light"] .demo-station-play-btn.playing {
+  background: #dc2626 !important;
+  border: 1px solid #b91c1c !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(220, 38, 38, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  text-shadow: none !important;
+}
+[data-theme="light"] .groove-transport-btn.playing:hover,
+[data-theme="light"] .demo-station-play-btn.playing:hover {
+  background: #b91c1c !important;
+  border-color: #991b1b !important;
+  color: #ffffff !important;
+}
+
+/* ---- Demo Station header, badges, and labels in Sunlight Light ---- */
+[data-theme="light"] .demo-station-header {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 8px;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+[data-theme="light"] .demo-station-header .station-badge {
+  background: #fff7ed !important;
+  border: 1px solid #fdba74 !important;
+  color: #9a3412 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .demo-station-header .genre-tag {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .demo-hint,
+[data-theme="light"] .demo-drop-hint,
+[data-theme="light"] .demo-vol-label,
+[data-theme="light"] .demo-vol-icon {
+  color: #475569 !important;
+}
+[data-theme="light"] .demo-custom-badge {
+  background: #e0f2fe !important;
+  border: 1px solid #7dd3fc !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .demo-song-delete-btn {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #64748b !important;
+}
+[data-theme="light"] .demo-song-delete-btn:hover {
+  background: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #b91c1c !important;
+}
+
+/* ---- Interactive Tutor / Practice Deck in Sunlight Light ---- */
+[data-theme="light"] .tutor-deck-container {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .tutor-header-bar,
+[data-theme="light"] .tutor-controls-bar {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+[data-theme="light"] .tutor-back-btn,
+[data-theme="light"] .tutor-pill-btn,
+[data-theme="light"] .tutor-transport-btn,
+[data-theme="light"] .tutor-range-select {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.05) !important;
+  text-shadow: none !important;
+}
+[data-theme="light"] .tutor-back-btn:hover,
+[data-theme="light"] .tutor-pill-btn:hover,
+[data-theme="light"] .tutor-transport-btn:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .tutor-pill-btn.active {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .tutor-badge {
+  background: #fff7ed !important;
+  border: 1px solid #fdba74 !important;
+  color: #9a3412 !important;
+}
+[data-theme="light"] .tutor-song-title {
+  color: #0f172a !important;
+}
+[data-theme="light"] .tutor-song-sub,
+[data-theme="light"] .tutor-grp-label,
+[data-theme="light"] .tutor-stat-lbl,
+[data-theme="light"] .tutor-prompt-label {
+  color: #475569 !important;
+}
+[data-theme="light"] .tutor-target-prompt {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+}
+[data-theme="light"] .tutor-prompt-keys {
+  color: #0369a1 !important;
+  text-shadow: none !important;
+}
+[data-theme="light"] .tutor-stats-hud {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+}
+[data-theme="light"] .tutor-stat-val.text-green {
+  color: #047857 !important;
+}
+[data-theme="light"] .tutor-stat-val.text-orange {
+  color: #c2410c !important;
+}
+[data-theme="light"] .tutor-stat-val.text-cyan {
+  color: #0369a1 !important;
+}
+
+/* ============================================================================
+   SUNLIGHT LIGHT · COMPLETE COVERAGE SWEEP
+   Covers every remaining modal, popover, drawer, and secondary view so nothing
+   falls back to dark-on-dark or white-on-white.
+   ============================================================================ */
+
+/* 1 · Channel DSP Modal (4-Band EQ & Compressor) */
+[data-theme="light"] .dsp-modal-window {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18) !important;
+}
+[data-theme="light"] .dsp-modal-header,
+[data-theme="light"] .dsp-modal-footer {
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .dsp-title-text {
+  color: #0f172a !important;
+}
+[data-theme="light"] .dsp-badge {
+  background: #e0f2fe !important;
+  border: 1px solid #7dd3fc !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .dsp-close-btn {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .dsp-close-btn:hover {
+  background: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #b91c1c !important;
+}
+[data-theme="light"] .dsp-bypass-btn {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #475569 !important;
+}
+[data-theme="light"] .dsp-bypass-btn.active {
+  background: #d1fae5 !important;
+  border-color: #059669 !important;
+  color: #047857 !important;
+}
+[data-theme="light"] .dsp-done-btn {
+  background: #0284c7 !important;
+  border: 1px solid #0369a1 !important;
+  color: #ffffff !important;
+}
+[data-theme="light"] .eq-band-card,
+[data-theme="light"] .comp-cell,
+[data-theme="light"] .comp-meter-deck {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .eq-val-badge,
+[data-theme="light"] .comp-cell-val,
+[data-theme="light"] .comp-meter-val {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .comp-param-label {
+  color: #475569 !important;
+}
+[data-theme="light"] .comp-meter-track {
+  background: #e2e8f0 !important;
+}
+
+/* 2 · Custom Confirm / Rename / Prompt Modal */
+[data-theme="light"] .custom-modal-overlay {
+  background: rgba(15, 23, 42, 0.45) !important;
+}
+[data-theme="light"] .custom-modal-card {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18) !important;
+}
+[data-theme="light"] .custom-modal-title {
+  color: #0f172a !important;
+}
+[data-theme="light"] .custom-modal-input {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .custom-modal-btn.secondary {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+/* 3 · Keyboard Shortcuts Modal */
+[data-theme="light"] .sg-shortcuts-dialog {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18) !important;
+}
+[data-theme="light"] .sg-shortcuts-header,
+[data-theme="light"] .sg-shortcuts-footer {
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .sg-shortcuts-title,
+[data-theme="light"] .sg-shortcuts-desc {
+  color: #0f172a !important;
+}
+[data-theme="light"] .sg-shortcuts-subtitle {
+  color: #475569 !important;
+}
+[data-theme="light"] .sg-shortcuts-group {
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+}
+[data-theme="light"] .sg-shortcuts-group-title {
+  color: #9a3412 !important;
+}
+[data-theme="light"] .sg-shortcuts-kbd {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .sg-shortcuts-close {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+/* 4 · Live Setlist Drawer pills, empty state & buttons */
+[data-theme="light"] .setlist-count-pill,
+[data-theme="light"] .setlist-meta-pill {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .setlist-meta-pill.is-key,
+[data-theme="light"] .setlist-meta-pill.is-rig {
+  background: #e0f2fe !important;
+  border-color: #7dd3fc !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .setlist-empty-heading {
+  color: #0f172a !important;
+}
+[data-theme="light"] .setlist-empty-hint,
+[data-theme="light"] .setlist-empty-icon,
+[data-theme="light"] .setlist-drag-grip {
+  color: #64748b !important;
+}
+[data-theme="light"] .setlist-btn-subtle,
+[data-theme="light"] .setlist-chip-btn,
+[data-theme="light"] .setlist-mini-btn {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .setlist-drag-ghost {
+  background: #ffffff !important;
+  border: 1px solid #0284c7 !important;
+  color: #0f172a !important;
+}
+
+/* 5 · Latency & Buffer Popover */
+[data-theme="light"] .latency-pop-body,
+[data-theme="light"] .latency-device-section,
+[data-theme="light"] .latency-profile-section {
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .latency-device-select,
+[data-theme="light"] .midi-out-select {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .latency-pop-tip {
+  color: #475569 !important;
+}
+[data-theme="light"] .buffer-profile-btn,
+[data-theme="light"] .popover-diag-btn {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .buffer-profile-btn.active {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+}
+
+/* 6 · Media Player dropzone, transport play/stop & volume wrap */
+[data-theme="light"] .media-dropzone,
+[data-theme="light"] .media-dropzone-compact {
+  background: #ffffff !important;
+  border: 1px dashed #94a3b8 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .media-dropzone-over {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+}
+[data-theme="light"] .media-drop-icon,
+[data-theme="light"] .media-vol-icon {
+  color: #475569 !important;
+}
+[data-theme="light"] .media-header-badge {
+  background: #fff7ed !important;
+  border: 1px solid #fdba74 !important;
+  color: #9a3412 !important;
+}
+[data-theme="light"] .media-vol-wrap {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+}
+[data-theme="light"] .media-tbtn-play {
+  background: #059669 !important;
+  border: 1px solid #047857 !important;
+  color: #ffffff !important;
+}
+[data-theme="light"] .media-tbtn-play.media-tbtn-playing {
+  background: #dc2626 !important;
+  border: 1px solid #b91c1c !important;
+  color: #ffffff !important;
+}
+
+/* 7 · Side Wheels & Kaoss X/Y Pad bays */
+[data-theme="light"] .side-wheels-bay,
+[data-theme="light"] .xy-pad-widget {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .side-wheel-title,
+[data-theme="light"] .xy-readout-strip {
+  color: #334155 !important;
+}
+[data-theme="light"] .side-wheel-badge {
+  background: #e0f2fe !important;
+  border: 1px solid #7dd3fc !important;
+  color: #0369a1 !important;
+}
+
+/* 8 · Chords & Looper mobile pane toggle & controls */
+[data-theme="light"] .chords-mobile-pane-toggle {
+  background: #e2e8f0 !important;
+  border: 1px solid #cbd5e1 !important;
+}
+[data-theme="light"] .chords-pane-btn {
+  color: #334155 !important;
+}
+[data-theme="light"] .chords-pane-btn.active {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+}
+[data-theme="light"] .pad-name {
+  color: #0f172a !important;
+}
+[data-theme="light"] .mute-btn,
+[data-theme="light"] .clear-btn {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .looper-ctrl-stop {
+  background: #fee2e2 !important;
+  border: 1px solid #fca5a5 !important;
+  color: #b91c1c !important;
+}
+
+/* 9 · FX Rack bay & tags + Combi search chips */
+[data-theme="light"] .devices-scroll-bay {
+  background: #f1f5f9 !important;
+}
+[data-theme="light"] .fx-filter-empty {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #475569 !important;
+}
+[data-theme="light"] .rack-tag,
+[data-theme="light"] .fx-history-active-badge {
+  background: #e0f2fe !important;
+  border: 1px solid #7dd3fc !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .combi-search-chip {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .combi-search-chip.active {
+  background: #0284c7 !important;
+  border-color: #0284c7 !important;
+  color: #ffffff !important;
+}
+[data-theme="light"] .combi-search-input {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .badge-pcm {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .badge-va {
+  color: #6d28d9 !important;
+}
+
+/* ---- Remove nested borders inside vKeyboard HUD capsules & wrappers ---- */
+[data-theme="light"] .keyboard-controls-bar .key-zoom-unit {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+[data-theme="light"] .keyboard-controls-bar .scale-hud-unit .hud-select,
+[data-theme="light"] .keyboard-controls-bar .scale-hud-unit .hud-root-select,
+[data-theme="light"] .keyboard-controls-bar .scale-hud-unit .hud-scale-select,
+[data-theme="light"] .keyboard-controls-bar .velocity-accent-unit .hud-dropdown-select {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 4px;
+  height: 20px;
+}
+[data-theme="light"] .keyboard-controls-bar .scale-hud-unit .hud-scale-select {
+  border-left: 1px solid #e2e8f0 !important;
+  border-radius: 0 4px 4px 0;
+  padding-left: 5px;
+}
+[data-theme="light"] .keyboard-controls-bar .velocity-accent-unit .accent-badge {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* ---- Grooves compact Drum Kit & Percussion pills in Sunlight Light ---- */
+[data-theme="light"] .drumkit-pill-btn,
+[data-theme="light"] .perc-pill-btn {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.05) !important;
+}
+[data-theme="light"] .drumkit-pill-btn:hover:not(.active),
+[data-theme="light"] .perc-pill-btn:hover:not(.active) {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .drumkit-pill-btn.active,
+[data-theme="light"] .perc-pill-btn.active {
+  background: #0284c7 !important;
+  border-color: #0284c7 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}

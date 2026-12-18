@@ -494,12 +494,12 @@
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  gap: 4px;
+  gap: 6px;
   flex: 1;
   min-width: 0;
   margin-bottom: 0;
   border-bottom: none;
-  padding-bottom: 0;
+  padding: 2px 2px;
   transition: all 0.2s ease;
 }
 
@@ -545,14 +545,18 @@
 }
 
 .sfx-cat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: rgba(255, 255, 255, 0.04);
   color: #94a3b8;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 0.60rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.62rem;
   font-weight: 800;
-  letter-spacing: 0.3px;
-  padding: 3px 8px;
-  border-radius: 4px;
+  letter-spacing: 0.35px;
+  padding: 5px 11px;
+  min-height: 26px;
+  border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
@@ -788,10 +792,12 @@
 
 .drumkit-pill-row {
   display: flex;
-  gap: 4px;
-  margin-bottom: 8px;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 5px;
+  margin-bottom: 4px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding: 2px 0;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -807,17 +813,18 @@
   align-items: center;
   justify-content: center;
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 18px;
-  padding: 6px 14px;
-  font-size: 11.5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  padding: 0 9px;
+  font-size: 0.62rem;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: #cbd5e1;
-  min-width: 68px;
-  min-height: 32px;
+  min-width: auto;
+  height: 24px;
+  min-height: 24px;
   text-align: center;
-  transition: all 0.15s ease;
+  transition: all 0.14s ease;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;

@@ -140,8 +140,7 @@
 .octave-hud-unit,
 .transpose-hud-unit,
 .scale-hud-unit,
-.velocity-accent-unit,
-.key-zoom-unit {
+.velocity-accent-unit {
   height: 24px;
   min-height: 24px;
   display: inline-flex;
@@ -156,12 +155,13 @@
   box-shadow: none;
 }
 
-/* Standalone Button Wrappers */
+/* Standalone Button Wrappers (no outer border — the inner button owns the border) */
 .xy-toggle-unit,
 .wheels-toggle-unit,
 .chord-hud-unit,
 .layout-hud-unit,
 .sustain-latch-unit,
+.key-zoom-unit,
 .qwerty-toggle-unit,
 .stage-toggle-unit,
 .panic-unit,

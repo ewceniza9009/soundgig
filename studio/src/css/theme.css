@@ -43,13 +43,13 @@
   --border-medium: rgba(255, 255, 255, 0.14);
   --border-strong: rgba(255, 255, 255, 0.22);
   --border-active: var(--accent-amber);
-  --inner-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  --inner-bevel-card: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --inner-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --inner-bevel-card: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.02);
 
-  /* Elevation Shadows & Ambient Glows */
-  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.7);
+  /* Elevation Shadows & Ambient Glows (refined minimal tactile protrusion) */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.26);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.56);
   --shadow-glow-amber: 0 0 18px rgba(255, 118, 77, 0.35);
   --shadow-glow-cyan: 0 0 18px rgba(0, 229, 255, 0.35);
 
@@ -71,7 +71,7 @@
   /* Micro-Chamfers & Precision Milled Bevels */
   --bevel-chamfer-top: inset 0 1px 0 var(--chassis-bevel-highlight), inset 0 -1px 0 var(--chassis-bevel-shadow);
   --bevel-recessed-well: inset 0 2px 4px rgba(0, 0, 0, 0.75), inset 0 0 1px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.05);
-  --bevel-tactile-pad: 0 2px 5px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+  --bevel-tactile-pad: 0 1px 2px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.26);
   --milled-groove: inset 0 1px 2px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.06);
 
   /* OLED & Phosphor Optical Displays */
@@ -141,9 +141,9 @@
   --text-inverse: #f3f4f6;
   --border-subtle: rgba(15, 23, 42, 0.12);
   --border-medium: rgba(15, 23, 42, 0.22);
-  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.08);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.12);
-  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.18);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 2px 7px rgba(15, 23, 42, 0.09);
+  --shadow-lg: 0 8px 22px rgba(15, 23, 42, 0.14);
   --focus-ring-color: #c2410c;
   --stage-amber: #92400e;
   --stage-amber-bg: rgba(217, 119, 6, 0.1);

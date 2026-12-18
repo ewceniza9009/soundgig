@@ -5089,22 +5089,21 @@
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface-elevated);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
-  transition: background-color 0.16s ease, border-color 0.16s ease,
-    box-shadow 0.16s ease, transform 0.16s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: background-color 0.14s ease, border-color 0.14s ease,
+    box-shadow 0.14s ease;
 }
 
 .triton-bank-card:hover {
   background: var(--bg-card-hover);
   border-color: var(--border-medium);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
-  transform: translateY(-1px);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .triton-bank-card.active {
   background: var(--selected-bg);
   border-color: #ea580c;
-  box-shadow: inset 3px 0 0 #ea580c, 0 2px 8px rgba(234, 88, 12, 0.18);
+  box-shadow: inset 3px 0 0 #ea580c, 0 1px 4px rgba(234, 88, 12, 0.14);
 }
 
 .bank-thumb-preview {
@@ -5136,7 +5135,7 @@
   border-radius: 7px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface-elevated);
-  box-shadow: none;
+  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   transition: background-color 0.14s ease, border-color 0.14s ease,
     box-shadow 0.14s ease;
 }
@@ -5144,7 +5143,7 @@
 .triton-prog-cell:hover {
   background: var(--bg-card-hover);
   border-color: var(--border-medium);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
 }
 
 .triton-prog-cell.active {
@@ -5200,3 +5199,83 @@
 
 
 
+
+/* ==========================================================================
+   Professional patch buttons — one tight, aligned row per patch:
+   [BANK] [NUM | NAME ........................ ★]
+   Fixed-width id columns so every name starts on the same vertical line.
+   ========================================================================== */
+.touchview-program-grid {
+  gap: 6px;
+  padding: 4px 6px 8px 2px;
+}
+
+.triton-prog-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.triton-prog-cell .prog-bank-code {
+  flex: 0 0 auto;
+  min-width: 34px;
+  max-width: 52px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+  opacity: 0.9;
+}
+
+.triton-prog-cell .prog-num {
+  flex: 0 0 auto;
+  min-width: 26px;
+  padding-right: 8px;
+  border-right: 1px solid var(--border-subtle);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.triton-prog-cell .prog-name-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 2px;
+  line-height: 1.15;
+}
+
+.triton-prog-cell .prog-star {
+  flex: 0 0 auto;
+  margin-left: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.triton-prog-cell.active .prog-num {
+  border-right-color: var(--selected-border, #ea580c);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .touchview-program-grid {
+    grid-auto-rows: 44px;
+    gap: 6px;
+  }
+  .triton-prog-cell {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 6px 0 10px;
+  }
+  .triton-prog-cell .prog-star {
+    width: 32px;
+    height: 32px;
+  }
+}

@@ -546,7 +546,7 @@ export class GigHudUI {
                 <!-- Gig Battery Saver (ECO) Pill -->
                 <button type="button" class="hud-eco-pill-btn ${batterySaver.isEnabled() ? "active" : ""}" id="hud-battery-saver-btn" aria-label="Toggle Gig Battery Saver" aria-pressed="${batterySaver.isEnabled() ? "true" : "false"}" title="Gig Battery Saver (Throttles meters/visualizers, disables GPU blurs & animations, deepens dark OLED surfaces — zero audio/DSP change)">
                   ${sgIcon("leaf", 12)}
-                  <span>ECO</span>
+                  <span id="hud-battery-saver-label">${batterySaver.isEnabled() ? "ECO ON" : "ECO"}</span>
                 </button>
 
                 <!-- MIDI Status Pill -->
@@ -1176,28 +1176,24 @@ export class GigHudUI {
     if (!overlay) {
       overlay = document.createElement("div");
       overlay.id = "logger-panel-overlay";
+      overlay.className = "logger-panel-overlay";
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
       overlay.setAttribute("aria-label", "Performance Logger");
-      overlay.style.cssText =
-        "position:fixed;inset:0;background:rgba(0,0,0,0.78);display:none;align-items:center;justify-content:center;z-index:9998;padding:24px;";
-      const close = document.createElement("button");
-      close.type = "button";
-      close.textContent = "\u00d7";
-      close.setAttribute("aria-label", "Close Performance Logger");
-      close.style.cssText =
-        "position:absolute;top:10px;right:22px;color:#e5e7eb;background:transparent;border:none;font-size:30px;min-width:48px;min-height:48px;cursor:pointer;z-index:9999;line-height:1;";
-      close.addEventListener("click", () => this.toggleLoggerPanel());
+      overlay.style.display = "none";
       const mount = document.createElement("div");
       mount.id = "logger-mount";
-      mount.style.cssText = "width:min(1500px,98vw);height:min(950px,96vh);";
-      overlay.appendChild(close);
+      mount.className = "logger-panel-mount";
       overlay.appendChild(mount);
       overlay.addEventListener("click", (e) => {
         if (e.target === overlay) this.toggleLoggerPanel();
       });
       document.body.appendChild(overlay);
-      this._loggerUI = new LoggerUI("logger-mount");
+      this._loggerUI = new LoggerUI("logger-mount", {
+        onClose: () => {
+          if (overlay.style.display !== "none") this.toggleLoggerPanel();
+        },
+      });
     }
     const isOpen = overlay.style.display !== "none";
     const willOpen = !isOpen;
@@ -1270,6 +1266,8 @@ export class GigHudUI {
       if (!ecoBtn) return;
       ecoBtn.classList.toggle("active", enabled);
       ecoBtn.setAttribute("aria-pressed", enabled ? "true" : "false");
+      const ecoLabel = ecoBtn.querySelector("#hud-battery-saver-label");
+      if (ecoLabel) ecoLabel.textContent = enabled ? "ECO ON" : "ECO";
     };
     syncEcoBtn(batterySaver.isEnabled());
     ecoBtn?.addEventListener("click", () => {

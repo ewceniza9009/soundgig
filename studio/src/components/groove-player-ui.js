@@ -28,22 +28,22 @@ export const SFX_CATEGORIES = [
 ];
 
 export const DRUM_KITS = [
-  { id: "rx7_drums", label: "RX7 1987" },
-  { id: "mth_std1", label: "STN 1" },
-  { id: "mth_std2", label: "STN 2" },
-  { id: "mth_room88", label: "ROOM 88" },
-  { id: "mth_room55", label: "ROOM 55" },
-  { id: "mth_power", label: "POWER" },
-  { id: "mth_electronic", label: "ELEC" },
+  { id: "rx7_drums", label: "Yamaha RX7" },
+  { id: "mth_std1", label: "Standard 1" },
+  { id: "mth_std2", label: "Standard 2" },
+  { id: "mth_room88", label: "Room Kit 88" },
+  { id: "mth_room55", label: "Room Kit 55" },
+  { id: "mth_power", label: "Power Rock" },
+  { id: "mth_electronic", label: "Electronic" },
   { id: "mth_tr909", label: "TR-909" },
-  { id: "mth_dance", label: "DANCE" },
-  { id: "mth_jazz", label: "JAZZ" },
-  { id: "mth_brush", label: "BRUSH" },
-  { id: "mth_orchestra", label: "ORCH" },
-  { id: "mth_kicksnare", label: "K&S" },
-  { id: "mth_chaos", label: "CHAOS" },
-  { id: "mth_cm64", label: "CM-64" },
-  { id: "dsp", label: "STUDIO" },
+  { id: "mth_dance", label: "Dance" },
+  { id: "mth_jazz", label: "Jazz" },
+  { id: "mth_brush", label: "Brush" },
+  { id: "mth_orchestra", label: "Orchestra" },
+  { id: "mth_kicksnare", label: "Kick & Snare" },
+  { id: "mth_chaos", label: "FX / Chaos" },
+  { id: "mth_cm64", label: "Roland CM-64" },
+  { id: "dsp", label: "Studio Acoustic" },
 ];
 
 // Dedicated studio acoustic single-hit banks for "STUDIO" (dsp) kit and broken/missing MTH drum keys
