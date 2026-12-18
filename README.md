@@ -3,11 +3,11 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.0)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.0)
+[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.1)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.1)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.7.0](https://img.shields.io/badge/Version-v2.7.0-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.0)
+[![Version: v2.7.1](https://img.shields.io/badge/Version-v2.7.1-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.1)
 
 ---
 
@@ -41,13 +41,13 @@ The details below are there when you want them — you do not need to read the w
 
 ---
 
-## 🚀 Official Production Downloads (`v2.7.0`)
+## 🚀 Official Production Downloads (`v2.7.1`)
 
 | Package / Distribution                    | Target Platform                                |    Architecture     | Notes                                                                                                  |                                     Download                                      |
 | :---------------------------------------- | :--------------------------------------------- | :-----------------: | :----------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------: |
-| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.7.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.0) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.7.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.0) |
-| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.7.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.0) |
+| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.7.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.1) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.7.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.1) |
+| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.7.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.1) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 364 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -75,7 +75,25 @@ SoundGig Studio brings the browser-style workstation workflow to a compact, perf
 Expand a version to see what changed.
 
 <details open>
-<summary>🆕 v2.7.0 — current release</summary>
+<summary>🆕 v2.7.1 — current release</summary>
+
+UI/UX refinement release on top of `v2.7.0` (Build 20, `2026-12-18`, Android `versionCode = 20701`). The shared `3.4` master-gain contract, limiter/soft-clip stages, and real-time zero-allocation audio/MIDI callbacks remain untouched.
+
+### 🎨 Touch, Visual & HUD Refinements (PR #73)
+
+- **Theory & Pro Crash Course — Sunlight Light Contrast:** All 12 modules now use AA-safe dark text on light cards and chips, including the progression banner, "Iconic Songs" list, chord/formula cards, note chips, and inline accents.
+- **Touch & Tablet:** Automatic key-width preset detection by window width with resize handling; Kaoss X/Y pad finger inset and jitter suppression for stable holds.
+- **HUD & Workspace:** TOOLS remains the single Stage Tools toggle; last-used sound category is remembered; the latency pill shows measured input delivery once a note is played.
+- **Velocity Curve Editor (desktop):** Click the curve preview beside `CURVE` for a larger live graph, a free-form RESPONSE control, and LIN / PUNCH / SOFT presets. The HUD hides this unit on Android by design.
+- **FX Rack:** Factory preset browser (33 presets), one-tap `BYPASS ALL`, live knob hints, and double-click reset.
+- **Live Setlist:** JSON export/import with validation alongside the existing search and reordering.
+- **First-Run Quick-Start Tour:** Skippable 4-step orientation, replayable from Keyboard Shortcuts.
+- **Hygiene:** Root `node_modules/` is ignored so local Vitest caches no longer appear as untracked files.
+
+</details>
+
+<details>
+<summary>🆕 v2.7.0</summary>
 
 Live-gig workflow, tablet/phone Player polish, and sound catalog quality release on top of `v2.6.1` (Build 19, `2026-12-15`, Android `versionCode = 20700`). The shared `3.4` master-gain contract, limiter/soft-clip stages, and real-time zero-allocation audio/MIDI callbacks remain untouched.
 
