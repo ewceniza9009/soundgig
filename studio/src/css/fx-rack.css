@@ -42,6 +42,34 @@
   border-radius: var(--radius-full);
 }
 
+.rack-knob-hint {
+  font-size: 0.56rem;
+  font-weight: 700;
+  color: var(--text-muted, #94a3b8);
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 38%;
+}
+
+:root[data-theme="light"] .rack-knob-hint {
+  color: #475569;
+}
+
+.fx-preset-browser {
+  max-width: 116px;
+  padding: 2px 4px;
+  font-size: 0.56rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+:root[data-theme="light"] .fx-preset-browser {
+  background: #e0f2fe;
+  color: #0369a1;
+  border-color: #93c5fd;
+}
+
 .rack-preset-tag {
   font-size: 0.58rem;
   font-weight: 800;

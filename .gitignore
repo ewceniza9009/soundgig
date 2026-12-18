@@ -4,6 +4,7 @@
 /crates/soundgig-tauri/gen/schemas/
 
 # Node / Vite frontend
+/node_modules/
 /studio/node_modules/
 /studio/dist/
 **/.vite/

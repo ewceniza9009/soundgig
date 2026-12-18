@@ -62,20 +62,39 @@ export class XyPadUI {
     this._holdBtn = holdBtn;
     this._resetBtn = resetBtn;
 
-    const setFromPoint = (clientX, clientY) => {
+    const setFromPoint = (clientX, clientY, { isTouch = false, isStart = false } = {}) => {
       const rect = surface.getBoundingClientRect();
-      const rawX = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const rawY = Math.max(0, Math.min(1, 1 - (clientY - rect.top) / rect.height)); // Bottom = 0, Top = 1
+      if (!rect.width || !rect.height) return;
+      // Give finger input a small inner bezel margin so 0% and 100% are reachable
+      // without the fingertip slipping off the pad edge.
+      const padInset = isTouch ? Math.min(8, rect.width * 0.06, rect.height * 0.06) : 0;
+      const effW = Math.max(1, rect.width - padInset * 2);
+      const effH = Math.max(1, rect.height - padInset * 2);
+      const targetX = Math.max(0, Math.min(1, (clientX - (rect.left + padInset)) / effW));
+      const targetY = Math.max(0, Math.min(1, 1 - (clientY - (rect.top + padInset)) / effH)); // Bottom = 0, Top = 1
 
-      this.xVal = rawX;
-      this.yVal = rawY;
+      if (isTouch && !isStart) {
+        const dx = targetX - this.xVal;
+        const dy = targetY - this.yVal;
+        // Suppress sub-pixel fingertip jitter when holding a spot steady
+        if (Math.hypot(dx, dy) < 0.004) return;
+        const alpha = 0.48;
+        this.xVal = Math.max(0, Math.min(1, this.xVal + dx * alpha));
+        this.yVal = Math.max(0, Math.min(1, this.yVal + dy * alpha));
+      } else {
+        this.xVal = targetX;
+        this.yVal = targetY;
+      }
+
       this.updatePuckVisual();
       this.applyModulation();
     };
 
     let activePointerId = null;
+    let activeTouchId = null;
 
     this._onPointerDown = (e) => {
+      if (e.pointerType === "touch" && activeTouchId !== null) return;
       if (e.cancelable) e.preventDefault();
       e.stopPropagation();
       activePointerId = e.pointerId;
@@ -83,22 +102,32 @@ export class XyPadUI {
         surface.setPointerCapture(e.pointerId);
       } catch (_) {}
       this.isDragging = true;
-      setFromPoint(e.clientX, e.clientY);
+      surface.classList.add("is-dragging");
+      setFromPoint(e.clientX, e.clientY, {
+        isTouch: e.pointerType === "touch",
+        isStart: true,
+      });
     };
 
     this._onPointerMove = (e) => {
+      if (e.pointerType === "touch" && activeTouchId !== null) return;
       if (this.isDragging && e.pointerId === activePointerId) {
         if (e.cancelable) e.preventDefault();
         e.stopPropagation();
-        setFromPoint(e.clientX, e.clientY);
+        setFromPoint(e.clientX, e.clientY, {
+          isTouch: e.pointerType === "touch",
+          isStart: false,
+        });
       }
     };
 
     this._onPointerUp = (e) => {
+      if (e.pointerType === "touch" && activeTouchId !== null) return;
       if (this.isDragging && (activePointerId === null || e.pointerId === activePointerId)) {
         e.stopPropagation();
         this.isDragging = false;
         activePointerId = null;
+        surface.classList.remove("is-dragging");
         try {
           surface.releasePointerCapture(e.pointerId);
         } catch (_) {}
@@ -127,7 +156,6 @@ export class XyPadUI {
 
     // Explicit non-passive touch listeners so Android WebView never steals X/Y drags
     // and supports simultaneous multi-touch (left hand Kaoss X/Y + right hand piano chords)
-    let activeTouchId = null;
     this._onTouchStart = (e) => {
       if (e.cancelable) e.preventDefault();
       e.stopPropagation();
@@ -135,7 +163,8 @@ export class XyPadUI {
       if (!t) return;
       activeTouchId = t.identifier;
       this.isDragging = true;
-      setFromPoint(t.clientX, t.clientY);
+      surface.classList.add("is-dragging");
+      setFromPoint(t.clientX, t.clientY, { isTouch: true, isStart: true });
     };
     this._onTouchMove = (e) => {
       if (activeTouchId === null) return;
@@ -144,7 +173,7 @@ export class XyPadUI {
       for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i];
         if (t.identifier === activeTouchId) {
-          setFromPoint(t.clientX, t.clientY);
+          setFromPoint(t.clientX, t.clientY, { isTouch: true, isStart: false });
           break;
         }
       }
@@ -156,6 +185,7 @@ export class XyPadUI {
         if (e.changedTouches[i].identifier === activeTouchId) {
           activeTouchId = null;
           this.isDragging = false;
+          surface.classList.remove("is-dragging");
           if (!this.isHolding) {
             this.reset(true);
           }

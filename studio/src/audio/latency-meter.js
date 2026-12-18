@@ -112,6 +112,23 @@ export const latencyMeter = {
     };
   },
 
+  /**
+   * Short always-visible readout of the best trusted input-delivery sample.
+   * Returns null until a real, timestamped input has been measured, so the HUD
+   * pill never shows a fabricated number.
+   * @returns {number|null}
+   */
+  getCompactSummary() {
+    let best = null;
+    for (const source of ["midi", "touch", "qwerty"]) {
+      const st = this.getStats(source);
+      if (st?.trusted && typeof st.deliveryMs === "number") {
+        best = best === null ? st.deliveryMs : Math.min(best, st.deliveryMs);
+      }
+    }
+    return best === null ? null : round1(best);
+  },
+
   reset() {
     sources.clear();
   },

@@ -1997,6 +1997,166 @@
   color: #ffffff !important;
 }
 
+/* Remaining Theory deck cards/labels that still carry dark-theme colors.
+   Every module (3, 4, 5, 6, 10, 11, 12) uses these shared partials, so one
+   override set keeps Sunlight Light readable everywhere. */
+[data-theme="light"] .magic-progression-banner {
+  background: #e0f2fe !important;
+  border-color: #93c5fd !important;
+}
+[data-theme="light"] .prog-step {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .prog-step .step-num {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .prog-step .step-chord {
+  color: #0f172a !important;
+}
+[data-theme="light"] .prog-step .step-desc,
+[data-theme="light"] .chord-formula,
+[data-theme="light"] .chord-finger-line,
+[data-theme="light"] .color-desc,
+[data-theme="light"] .color-p,
+[data-theme="light"] .formula-desc,
+[data-theme="light"] .penta-degree {
+  color: #475569 !important;
+}
+[data-theme="light"] .prog-arrow {
+  color: #334155 !important;
+}
+[data-theme="light"] .famous-songs-list,
+[data-theme="light"] .mindset-p,
+[data-theme="light"] .penta-why {
+  color: #334155 !important;
+}
+
+[data-theme="light"] .pro-mindset-card,
+[data-theme="light"] .chord-card,
+[data-theme="light"] .color-chord-card {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .mindset-title,
+[data-theme="light"] .chord-title,
+[data-theme="light"] .chord-name,
+[data-theme="light"] .color-title,
+[data-theme="light"] .section-title {
+  color: #0f172a !important;
+}
+[data-theme="light"] .nashville-example-box,
+[data-theme="light"] .pentatonic-formula-box {
+  background: #e0f2fe !important;
+  border-color: #93c5fd !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .pedal-rule-box {
+  background: #fef9c3 !important;
+  border-color: #f59e0b !important;
+  color: #78350f !important;
+}
+
+[data-theme="light"] .chord-badge,
+[data-theme="light"] .chord-type-pill.major,
+[data-theme="light"] .color-badge.add9 {
+  background: #e0f2fe !important;
+  border-color: #93c5fd !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .chord-type-pill.minor,
+[data-theme="light"] .color-badge.slash {
+  background: #f3e8ff !important;
+  border-color: #c4b5fd !important;
+  color: #6b21a8 !important;
+}
+[data-theme="light"] .color-badge.sus4 {
+  background: #fef9c3 !important;
+  border-color: #f59e0b !important;
+  color: #78350f !important;
+}
+[data-theme="light"] .chord-notes-line,
+[data-theme="light"] .color-notes {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .chord-mini-btn {
+  background: #e0f2fe !important;
+  border-color: #93c5fd !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .chord-mini-btn:hover {
+  background: #bae6fd !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] .penta-title,
+[data-theme="light"] .formula-item .formula-label {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .formula-item.formula-minor .formula-label {
+  color: #6b21a8 !important;
+}
+[data-theme="light"] .formula-item {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .formula-item.formula-minor {
+  background: #faf5ff !important;
+  border-color: #c4b5fd !important;
+}
+[data-theme="light"] .formula-item .formula-math {
+  color: #0f172a !important;
+}
+[data-theme="light"] .penta-note {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0c4a6e !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .penta-note.penta-blue-note {
+  background: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #78350f !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .penta-note-sub {
+  background: #fef3c7 !important;
+  border-color: #f59e0b !important;
+  color: #78350f !important;
+}
+
+[data-theme="light"] .theory-action-btn:hover {
+  background: #bae6fd !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .theory-btn-preview:hover {
+  background: #cffafe !important;
+  border-color: #0891b2 !important;
+  color: #0369a1 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .theory-chord-card:hover {
+  border-color: #93c5fd !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+}
+
+/* Inline accent colors on formula parts are too pale on light chips. */
+[data-theme="light"] .f-part[style*="color:#f59e0b"] {
+  color: #92400e !important;
+}
+[data-theme="light"] .f-part[style*="color:#00e5ff"] {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .f-part[style*="color:#10b981"] {
+  color: #166534 !important;
+}
+
 /* ---- Professional BANKS / INSTRUMENTS browse controls (light) ---- */
 [data-theme="light"] .triton-browse-mode-toggle {
   background: #e2e8f0 !important;

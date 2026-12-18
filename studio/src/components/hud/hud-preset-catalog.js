@@ -5,6 +5,25 @@
 
 import { HD_SOUNDBANKS, isPadSound } from "../../audio/multi-layer-engine.js";
 
+/** @returns {number} The index of the last-selected preset group, or 0 if none saved. */
+export function getHudLastPresetGroupIndex() {
+  try {
+    return Number(localStorage.getItem("soundgig_hud_preset_group_index")) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Preset group index persists across sessions so the last‑used signature combo
+  stays selected when the HUD is reopened. */
+export function setHudLastPresetGroupIndex(index) {
+  try {
+    localStorage.setItem("soundgig_hud_preset_group_index", String(index));
+  } catch {
+    /* persist failure — not critical */
+  }
+}
+
 export function getPerformancePresetGroups() {
   return [
     {

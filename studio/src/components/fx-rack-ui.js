@@ -30,6 +30,43 @@ function formatKnobValue(v, unit) {
   return `${v.toFixed(1)}${unit}`;
 }
 
+/** Curated factory FX presets exposed in the rack's preset browser. */
+const FX_BROWSER_PRESETS = [
+  ["grand", "Grand Piano"],
+  ["foster_ballad", "Foster Ballad"],
+  ["whitney_ballad", "Whitney Ballad"],
+  ["rnb_ep", "R&B EP"],
+  ["triton_ep", "Triton EP"],
+  ["triton_dyno_ep", "Triton Dyno EP"],
+  ["dx7_ep1", "DX7 EP1"],
+  ["surf_synth", "Surf Synth"],
+  ["juno_synth_pad", "Juno Pad"],
+  ["warm_strings", "Warm Strings"],
+  ["string_ensemble_1", "String Ensemble"],
+  ["brass_section", "Brass Section"],
+  ["synth_lead", "Synth Lead"],
+  ["rock_lead", "Rock Lead"],
+  ["shreddage_lead_guitar", "Shred Lead"],
+  ["distortion_guitar", "Distortion Guitar"],
+  ["surf_guitar", "Surf Guitar"],
+  ["overdriven_guitar", "Overdriven Guitar"],
+  ["drawbar_organ", "Drawbar Organ"],
+  ["m1_organ", "M1 Organ"],
+  ["m1_rock_organ", "M1 Rock Organ"],
+  ["m1_choir", "M1 Choir"],
+  ["m1_universe", "M1 Universe"],
+  ["dub_space_echo", "Dub Space Echo"],
+  ["reggae_dub", "Reggae Dub"],
+  ["funk_auto_wah", "Funk Auto-Wah"],
+  ["talkbox_vocal", "Talkbox Vocal"],
+  ["slapback_vocal", "Slapback Vocal"],
+  ["gated_snare_room", "Gated Snare Room"],
+  ["lofi_vinyl_tape", "Lo-Fi Vinyl Tape"],
+  ["shimmer_ethereal", "Shimmer Ethereal"],
+  ["worship_shimmer", "Worship Shimmer"],
+  ["rooftop_cathedral", "Rooftop Cathedral"],
+];
+
 const FX_DISPLAY_NAMES = {
   pianoAcoustics: "Piano Acoustics",
   compressor: "Compressor",
@@ -406,6 +443,14 @@ export class FxRackUI {
         applyFxSnapshot(rack, compareTarget);
         return "A/B: Previewing saved/baseline FX";
       }],
+      ["fx-bypass-all-btn", () => {
+        const activeBtns = this.container?.querySelectorAll(".dev-power-btn.active");
+        if (!activeBtns || activeBtns.length === 0) {
+          return "All FX devices are already bypassed";
+        }
+        activeBtns.forEach((b) => b.click());
+        return `Bypassed ${activeBtns.length} active FX device${activeBtns.length === 1 ? "" : "s"}`;
+      }],
     ];
 
     bindings.forEach(([id, action]) => {
@@ -437,6 +482,29 @@ export class FxRackUI {
       };
       // Use click (not touchstart) so scrolling on Android never accidentally triggers Reset/Off/Save/Recall.
       btn.addEventListener("click", handle);
+    });
+
+    const presetBrowser = this.container?.querySelector("#fx-preset-browser");
+    presetBrowser?.addEventListener("change", async (event) => {
+      const name = event.target.value;
+      if (!name) return;
+      const label = event.target.options?.[event.target.selectedIndex]?.textContent || name;
+      if (!audioCore.fxRack) audioCore.init();
+      const rack = audioCore.fxRack;
+      if (!rack) return;
+      try {
+        await rack.applyPreset(name);
+        this._syncFxPatchMemory();
+        this.syncWithRack();
+        audioCore._diagToast?.(`FX preset loaded: ${label}`);
+      } catch (error) {
+        await CustomModal.alert(
+          "FX Preset Error",
+          error instanceof Error ? error.message : "The FX preset could not be loaded.",
+        );
+      } finally {
+        event.target.value = "";
+      }
     });
   }
 
@@ -566,11 +634,17 @@ export class FxRackUI {
         <div class="fx-rack-header">
           <span class="rack-title">WORKSTATION DEVICE RACK</span>
           <span class="rack-tag">ZERO-BUFFER ARCHITECTURE</span>
+          <span class="rack-knob-hint" id="fx-knob-hint" aria-live="polite">Drag knob vertically · Double-click to reset</span>
           <span class="rack-preset-tag" id="rack-active-preset">MASTER FX: DEFAULT</span>
         </div>
         <div class="fx-memory-bar" role="group" aria-label="Per-patch FX settings controls">
           <span class="fx-patch-chip" id="fx-patch-chip">PATCH FX: FACTORY</span>
+          <select class="fx-memory-btn fx-preset-browser" id="fx-preset-browser" aria-label="Browse factory FX presets" title="Load a factory FX preset (replaces current knob positions)">
+            <option value="">BROWSE FX…</option>
+            ${FX_BROWSER_PRESETS.map(([id, label]) => `<option value="${id}">${label}</option>`).join("")}
+          </select>
           <button class="fx-memory-btn" id="fx-power-btn" aria-pressed="true" title="Non-destructive FX bypass for this patch">FX ON</button>
+          <button type="button" class="fx-memory-btn" id="fx-bypass-all-btn" title="Turn off every active FX device (keeps knob positions)">BYPASS ALL</button>
           <button class="fx-memory-btn" id="fx-save-btn" title="Save current FX knobs as a new named setting for this patch">SAVE NEW</button>
           <button class="fx-memory-btn" id="fx-update-btn" disabled title="Overwrite the active saved setting with your current FX knobs">UPDATE SAVED</button>
           <button class="fx-memory-btn" id="fx-recall-btn" disabled title="Load the latest saved FX setting for this patch">RECALL</button>
@@ -1099,18 +1173,31 @@ export class FxRackUI {
 
   bindKnobs() {
     const knobs = this.container.querySelectorAll(".rotary-knob");
+    const hintEl = this.container.querySelector("#fx-knob-hint");
 
     knobs.forEach(knob => {
       const param = knob.getAttribute("data-param");
       const min = parseFloat(knob.getAttribute("data-min"));
       const max = parseFloat(knob.getAttribute("data-max"));
       const unit = knob.getAttribute("data-unit");
+      const defaultVal = parseFloat(knob.getAttribute("data-val"));
       const pointer = knob.querySelector(".knob-pointer");
       const valEl = knob.querySelector(".knob-value");
+      const labelText = knob.querySelector(".knob-label")?.textContent?.trim() || param || "PARAM";
+      const deviceName = knob.closest(".ableton-device-box")?.querySelector(".dev-name")?.textContent?.trim() || "FX";
+      const minStr = formatKnobValue(min, unit);
+      const maxStr = formatKnobValue(max, unit);
 
       const readCurrentVal = () => {
         const parsed = parseFloat(knob.getAttribute("data-val"));
         return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : min;
+      };
+
+      const updateHint = (v) => {
+        const formatted = formatKnobValue(v, unit);
+        const hint = `${deviceName} · ${labelText}: ${formatted} (${minStr}–${maxStr} · dbl-click reset)`;
+        knob.title = hint;
+        if (hintEl) hintEl.textContent = `${deviceName} · ${labelText}: ${formatted}`;
       };
 
       const updateKnobUi = v => {
@@ -1123,14 +1210,16 @@ export class FxRackUI {
         if (valEl) valEl.innerText = formatKnobValue(clamped, unit);
       };
 
-      updateKnobUi(readCurrentVal());
+      const initVal = readCurrentVal();
+      updateKnobUi(initVal);
+      knob.title = `${deviceName} · ${labelText}: ${formatKnobValue(initVal, unit)} (${minStr}–${maxStr} · dbl-click reset)`;
 
       let isDragging = false;
       let dragLocked = false;
       let isTouch = false;
       let startX = 0;
       let startY = 0;
-      let startVal = readCurrentVal();
+      let startVal = initVal;
 
       const onPointerStart = e => {
         isTouch = e.type === "touchstart";
@@ -1138,6 +1227,7 @@ export class FxRackUI {
         if (!pt) return;
         // Read fresh data-val synced from audioCore.fxRack so touching a knob never jumps to a stale value
         startVal = readCurrentVal();
+        updateHint(startVal);
         startX = pt.clientX;
         startY = pt.clientY;
         isDragging = true;
@@ -1175,6 +1265,7 @@ export class FxRackUI {
         const range = max - min;
         const nextVal = Math.max(min, Math.min(max, startVal + dy * range * sensitivity));
         updateKnobUi(nextVal);
+        updateHint(nextVal);
         this.dispatchParam(param, nextVal);
       };
 
@@ -1188,6 +1279,14 @@ export class FxRackUI {
         window.removeEventListener("touchcancel", onPointerEnd);
       };
 
+      knob.addEventListener("mouseenter", () => updateHint(readCurrentVal()));
+      knob.addEventListener("dblclick", (e) => {
+        e.preventDefault();
+        const resetVal = Number.isFinite(defaultVal) ? defaultVal : min;
+        updateKnobUi(resetVal);
+        updateHint(resetVal);
+        this.dispatchParam(param, resetVal);
+      });
       knob.addEventListener("mousedown", onPointerStart);
       knob.addEventListener("touchstart", onPointerStart, { passive: true });
     });

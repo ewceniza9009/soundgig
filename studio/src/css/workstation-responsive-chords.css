@@ -85,12 +85,14 @@
     padding: 3px 6px !important;
   }
   .tools-drawer-inner {
-    gap: 6px !important;
-    justify-content: space-between !important;
+    gap: 5px !important;
+    justify-content: flex-start !important;
+    padding: 0 2px !important;
   }
   .hud-drawer-bay {
     height: 36px !important;
     padding: 2px 5px !important;
+    flex-shrink: 0 !important;
   }
   .rig-label { font-size: 0.58rem !important; }
   .rig-bank-pill { min-width: 36px !important; height: 32px !important; font-size: 0.76rem !important; padding: 0 6px !important; }

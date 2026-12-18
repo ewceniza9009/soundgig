@@ -8,6 +8,7 @@
 
 import "../css/shortcuts-modal.css";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
+import { onboardingModal } from "./onboarding-modal.js";
 
 /**
  * Canonical keyboard shortcut groups matching live SoundGig Studio bindings
@@ -241,6 +242,17 @@ export class ShortcutsModal {
     const footerHint = document.createElement("span");
     footerHint.textContent = "Press Escape or click Close to return to your session.";
     footer.appendChild(footerHint);
+
+    const tourBtn = document.createElement("button");
+    tourBtn.type = "button";
+    tourBtn.id = "sg-shortcuts-tour-btn";
+    tourBtn.className = "sg-shortcuts-close";
+    tourBtn.textContent = "Quick Tour";
+    tourBtn.addEventListener("click", () => {
+      this.close();
+      onboardingModal.open({ startStep: 0 });
+    });
+    footer.appendChild(tourBtn);
 
     dialog.appendChild(header);
     dialog.appendChild(body);
