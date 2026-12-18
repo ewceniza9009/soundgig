@@ -88,4 +88,64 @@ describe("B4 Visual Design Tokens, Contrast & Non-Overlap Guards", () => {
     expect(workstationCss).toContain(".hud-panic-fallback::after");
     expect(workstationCss).toContain(".triton-search-trigger::after");
   });
+
+  it("V-7: workspace tabs are a labelled, icon-bearing segmented control", () => {
+    const hudSrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/gig-hud.js"),
+      "utf8",
+    );
+    for (const view of [
+      "triton",
+      "combi",
+      "split",
+      "fx",
+      "chords",
+      "grooves",
+      "demo",
+      "player",
+    ]) {
+      expect(hudSrc).toContain(`data-view="${view}"`);
+    }
+    expect(hudSrc).toContain('class="ws-tab-label"');
+    expect(hudSrc).toMatch(/\$\{sgIcon\("(synth|layers|split|sliders|music|drum|play|headphones)"/);
+    expect(workstationCss).toContain(".ws-tabs-buttons .ws-tab-btn.active");
+    expect(workstationCss).toContain(".ws-tabs-buttons .ws-tab-btn:focus-visible");
+    expect(lightAppCss).toContain(
+      '[data-theme="light"] .ws-tabs-buttons .ws-tab-btn.active',
+    );
+    expect(lightAppCss).not.toContain("EXCLUDED from light theme");
+  });
+
+  it("V-8: Sunlight Light keeps shells, search fields and dialogs light", () => {
+    expect(themeCss).toMatch(
+      /\[data-theme="light"\] #app-root[\s\S]*background:\s*radial-gradient/,
+    );
+    expect(themeCss).toMatch(
+      /\[data-theme="light"\] input\[type="text"\]:focus[\s\S]*background:\s*#ffffff/,
+    );
+    expect(lightAppCss).toContain('[data-theme="light"] .license-dialog');
+    expect(lightAppCss).toContain(
+      '[data-theme="light"] .triton-search-sheet-panel',
+    );
+    expect(lightAppCss).toContain('[data-theme="light"] .fx-rack-strip');
+    expect(lightAppCss).toContain(
+      '[data-theme="light"] .fx-history[open] .fx-history-list',
+    );
+    expect(lightAppCss).toContain('[data-theme="light"] .triton-mode-btn.active');
+    expect(lightAppCss).toContain('[data-theme="light"] .theory-lesson-card');
+    expect(lightAppCss).toContain('[data-theme="light"] .transpose-hud-unit');
+    expect(lightAppCss).toContain('[data-theme="light"] .pad-num');
+    expect(lightAppCss).toContain('[data-theme="light"] .split-master-area');
+    expect(lightAppCss).toContain('[data-theme="light"] .knob-value');
+    expect(lightAppCss).toContain('[data-theme="light"] .logger-modal-content');
+    expect(themeCss).toContain('[data-theme="light"] select option');
+    expect(lightAppCss).toContain('[data-theme="light"] .patch-browser-locked');
+    const groovesCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/workstation-grooves.css"),
+      "utf8",
+    );
+    expect(groovesCss).not.toMatch(
+      /body\.stage-sunlight-mode\s*\{[^}]*background:\s*#252b3b/,
+    );
+  });
 });

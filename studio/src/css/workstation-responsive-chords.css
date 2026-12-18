@@ -363,6 +363,36 @@
 }
 
 
+/* Segmented workspace tabs — compact but legible at every breakpoint.
+   Scoped so the KEYS / FULLSCREEN pills keep their own compact rules above. */
+@media (max-width: 1024px) {
+  .ws-tabs-buttons .ws-tab-btn {
+    height: 26px !important;
+    padding: 0 8px !important;
+    font-size: 0.62rem !important;
+    gap: 4px !important;
+  }
+}
+
+@media (max-width: 650px), (max-height: 520px) and (orientation: landscape) {
+  .ws-tabs-buttons .ws-tab-btn {
+    height: 25px !important;
+    padding: 0 6px !important;
+    font-size: 0.58rem !important;
+  }
+  .ws-tabs-buttons .ws-tab-btn .sg-svg-ico {
+    width: 11px !important;
+    height: 11px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .ws-tabs-buttons .ws-tab-btn {
+    padding: 0 5px !important;
+    font-size: 0.55rem !important;
+  }
+}
+
 /* Quick Patch Selector Strip */
 .patch-quick-strip {
   display: flex;

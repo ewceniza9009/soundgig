@@ -5038,5 +5038,165 @@
   }
 }
 
+/* ==========================================================================
+   Professional browse controls — BANKS / INSTRUMENTS / FAV segmented toggle,
+   tidy bank cards and patch rows. Uses semantic tokens so both themes match.
+   ========================================================================== */
+.triton-browse-mode-toggle {
+  padding: 3px;
+  gap: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.triton-mode-btn {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  box-shadow: none;
+}
+
+.triton-mode-btn:hover {
+  background: var(--border-subtle);
+  border-color: var(--border-medium);
+  color: var(--text-primary);
+}
+
+.triton-mode-btn.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(2, 132, 199, 0.35);
+}
+
+.triton-mode-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.triton-bank-card {
+  gap: 6px;
+  min-height: 40px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  transition: background-color 0.16s ease, border-color 0.16s ease,
+    box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.triton-bank-card:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-medium);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+  transform: translateY(-1px);
+}
+
+.triton-bank-card.active {
+  background: var(--selected-bg);
+  border-color: #ea580c;
+  box-shadow: inset 3px 0 0 #ea580c, 0 2px 8px rgba(234, 88, 12, 0.18);
+}
+
+.bank-thumb-preview {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
+}
+
+.bank-card-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
+}
+
+.bank-card-desc {
+  font-size: 0.55rem;
+  color: var(--text-muted);
+}
+
+.triton-prog-cell {
+  height: 32px;
+  min-height: 32px;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  box-shadow: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.triton-prog-cell:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-medium);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.triton-prog-cell.active {
+  background: var(--selected-bg);
+  border-color: #ea580c;
+  box-shadow: inset 3px 0 0 #ea580c;
+}
+
+.prog-bank-code {
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.triton-prog-cell.active .prog-bank-code {
+  color: var(--stage-amber);
+}
+
+.prog-num {
+  font-size: 0.62rem;
+  color: #ea580c;
+}
+
+.triton-prog-cell.active .prog-num {
+  color: var(--stage-amber);
+}
+
+.prog-name-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.triton-prog-cell.active .prog-name-label {
+  color: var(--text-primary);
+  font-weight: 700;
+  text-shadow: none;
+}
+
+.triton-search-trigger {
+  border-radius: 8px;
+  border-color: var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.triton-search-trigger:hover {
+  border-color: var(--border-medium);
+  color: var(--text-primary);
+}
+
 
 

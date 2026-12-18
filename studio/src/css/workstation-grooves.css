@@ -1211,32 +1211,33 @@
   display: block;
 }
 
-/* 4. Stage Daylight Styling */
+/* 4. Stage Sunlight Styling — this class is added only when Sunlight Light is
+   active. It must follow the light palette, not force the dark stage scheme. */
 
 body.stage-sunlight-mode {
-  background: #252b3b !important;
+  background: #e8eaed !important;
 }
 
 body.stage-sunlight-mode #app-root {
-  background: #1e2433 !important;
+  background: radial-gradient(circle at 50% 0%, #ffffff 0%, #e9edf3 100%) !important;
 }
 
 body.stage-sunlight-mode .studio-stage-deck {
-  background: #1a202c !important;
+  background: transparent !important;
 }
 
 body.stage-sunlight-mode .gig-hud-bar {
-  background: #2d3748 !important;
-  border-color: #fbbf24 !important;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6) !important;
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%) !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
 }
 
 body.stage-sunlight-mode .brand-logo {
-  color: #ffffff !important;
+  color: #9a3412 !important;
 }
 
 body.stage-sunlight-mode .text-secondary {
-  color: #e2e8f0 !important;
+  color: #334155 !important;
 }
 
 /* 5. MIDI Learn Active Highlight */

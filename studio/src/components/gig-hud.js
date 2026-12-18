@@ -420,14 +420,14 @@ export class GigHudUI {
                 <option value="player">PLAYER</option>
               </select>
               <div class="ws-tabs-buttons" role="tablist" aria-label="Workspace Tabs">
-                <button class="ws-tab-btn active" data-view="triton" role="tab" aria-selected="true" title="Main Workstation Console">MAIN</button>
-                <button class="ws-tab-btn" data-view="combi" role="tab" aria-selected="false" title="SoundGig Stage Console & 4-Timbre Mixer">STAGE</button>
-                <button class="ws-tab-btn" data-view="split" role="tab" aria-selected="false" title="Split Keyboard Console">SPLIT</button>
-                <button class="ws-tab-btn" data-view="fx" role="tab" aria-selected="false" title="Master FX Rack">FX</button>
-                <button class="ws-tab-btn" data-view="chords" role="tab" aria-selected="false" title="Chord Harmony Pads">CHORDS</button>
-                <button class="ws-tab-btn" data-view="grooves" role="tab" aria-selected="false" title="Backing Grooves">GROOVES</button>
-                <button class="ws-tab-btn" data-view="demo" role="tab" aria-selected="false" title="30s Interactive Song Clips">DEMO</button>
-                <button class="ws-tab-btn" data-view="player" role="tab" aria-selected="false" title="Media Player">PLAYER</button>
+                <button class="ws-tab-btn active" data-view="triton" role="tab" aria-selected="true" title="Main Workstation Console">${sgIcon("synth", 13)}<span class="ws-tab-label">MAIN</span></button>
+                <button class="ws-tab-btn" data-view="combi" role="tab" aria-selected="false" title="SoundGig Stage Console &amp; 4-Timbre Mixer">${sgIcon("layers", 13)}<span class="ws-tab-label">STAGE</span></button>
+                <button class="ws-tab-btn" data-view="split" role="tab" aria-selected="false" title="Split Keyboard Console">${sgIcon("split", 13)}<span class="ws-tab-label">SPLIT</span></button>
+                <button class="ws-tab-btn" data-view="fx" role="tab" aria-selected="false" title="Master FX Rack">${sgIcon("sliders", 13)}<span class="ws-tab-label">FX</span></button>
+                <button class="ws-tab-btn" data-view="chords" role="tab" aria-selected="false" title="Chord Harmony Pads">${sgIcon("music", 13)}<span class="ws-tab-label">CHORDS</span></button>
+                <button class="ws-tab-btn" data-view="grooves" role="tab" aria-selected="false" title="Backing Grooves">${sgIcon("drum", 13)}<span class="ws-tab-label">GROOVES</span></button>
+                <button class="ws-tab-btn" data-view="demo" role="tab" aria-selected="false" title="30s Interactive Song Clips">${sgIcon("play", 13)}<span class="ws-tab-label">DEMO</span></button>
+                <button class="ws-tab-btn" data-view="player" role="tab" aria-selected="false" title="Media Player">${sgIcon("headphones", 13)}<span class="ws-tab-label">PLAYER</span></button>
               </div>
             </nav>
           </div>

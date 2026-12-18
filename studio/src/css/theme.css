@@ -128,8 +128,11 @@
 [data-theme="light"] {
   color-scheme: light;
   --bg-deep: #e8eaed;
+  --bg-base: #f8fafc;
   --bg-surface: #f1f3f5;
   --bg-surface-elevated: #ffffff;
+  --bg-glass: rgba(255, 255, 255, 0.92);
+  --bg-glass-elevated: rgba(255, 255, 255, 0.97);
   --bg-card: #ffffff;
   --bg-card-hover: #f0f0f0;
   --text-primary: #0f172a;
@@ -151,6 +154,52 @@
   --selected-bg: rgba(2, 132, 199, 0.14);
   --selected-border: #0284c7;
   --selected-text: #0f172a;
+}
+
+/* Sunlight Light: the app canvas and form controls must not inherit the dark
+   studio gradients. This is what keeps every search field (Patch Search Sheet,
+   layer/sound pickers, setlist, modals) light and readable when focused. */
+[data-theme="light"] #app-root,
+[data-theme="light"] .studio-stage-deck {
+  background: radial-gradient(circle at 50% 0%, #ffffff 0%, #e9edf3 100%);
+}
+
+[data-theme="light"] input[type="text"],
+[data-theme="light"] input[type="number"],
+[data-theme="light"] input[type="search"],
+[data-theme="light"] input[type="password"] {
+  color: #0f172a;
+  background: #ffffff;
+  border-color: #cbd5e1;
+  border-top-color: #cbd5e1;
+  border-bottom-color: #b8c2d0;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+[data-theme="light"] input[type="text"]:hover,
+[data-theme="light"] input[type="number"]:hover,
+[data-theme="light"] input[type="search"]:hover {
+  border-color: #94a3b8;
+}
+
+[data-theme="light"] input[type="text"]:focus,
+[data-theme="light"] input[type="number"]:focus,
+[data-theme="light"] input[type="search"]:focus {
+  border-color: var(--selected-border);
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2);
+}
+
+[data-theme="light"] select {
+  color-scheme: light;
+}
+
+/* Dark Studio: small labels that need light ink on dark instrument surfaces. */
+[data-theme="dark"] .step-num {
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .groove-transport-btn:not(.playing) {
+  color: #052e16 !important;
 }
 
 /* Base reset & box-sizing */
@@ -334,6 +383,17 @@ select option, select optgroup {
   color: #f1f5f9;
   font-size: 0.75rem;
   padding: 4px 6px;
+}
+
+/* Sunlight Light: native dropdown option lists must not use the dark palette. */
+[data-theme="light"] select option,
+[data-theme="light"] select optgroup {
+  background: #ffffff;
+  color: #0f172a;
+}
+[data-theme="light"] select option:checked {
+  background: #e0f2fe;
+  color: #0369a1;
 }
 
 /* Universal Range Sliders (Webkit & Firefox) */

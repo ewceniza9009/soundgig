@@ -217,85 +217,83 @@
   color: #ffffff;
 }
 
-/* EXCLUDED from light theme (user directive): the WS tab strip
-   (COMBI / FX / DEMO / CHORDS / «all ws-tab-btns») keeps its dark base.
-   Base lives at workstation.css:1298-1341. Re-pin under light so the
-   app's native variable flip cannot white them out. */
-[data-theme="light"] .ws-tab-btn:hover,
-[data-theme="light"] .ws-tab-btn {
-  background: linear-gradient(180deg, #222836 0%, #171c26 100%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-top-color: rgba(255, 255, 255, 0.2);
-  color: #94a3b8;
-  font-size: 0.58rem;
-  font-weight: 800;
-  padding: 3px 5px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  white-space: nowrap;
-  letter-spacing: 0.3px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  transition: all 0.12s ease;
-  flex-shrink: 0 !important;
+/* Workspace tabs follow Sunlight Light (previous dark-exclusion removed on
+   owner request). The segmented control itself flips with the theme tokens. */
+[data-theme="light"] .ws-tabs-bar,
+[data-theme="light"] .ws-tabs-buttons {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  box-shadow: none;
 }
-[data-theme="light"] .ws-tab-btn:hover {
-  background: linear-gradient(180deg, #2d3546 0%, #202735 100%);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.25);
+[data-theme="light"] .ws-tabs-buttons .ws-tab-btn {
+  background: transparent;
+  border-color: transparent;
+  color: #475569;
 }
-[data-theme="light"] .ws-tab-btn.active {
-  background: linear-gradient(135deg, rgba(255, 118, 77, 0.35), rgba(255, 118, 77, 0.12));
-  border-color: var(--accent-amber);
-  color: #ffedd5;
-  box-shadow: 0 0 8px var(--accent-amber-glow), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+[data-theme="light"] .ws-tabs-buttons .ws-tab-btn:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+[data-theme="light"] .ws-tabs-buttons .ws-tab-btn.active {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+[data-theme="light"] .ws-tabs-buttons .ws-tab-btn.active .sg-svg-ico {
+  color: var(--selected-border);
+}
+[data-theme="light"] .ws-tabs-dropdown,
+[data-theme="light"] .ws-tabs-dropdown option {
+  background: #ffffff;
+  color: #0f172a;
 }
 
-/* CHORD PADS — excluded from the light theme like the ws tab strip.
-   Base dark: .chord-pad at workstation.css:2066 uses var(--bg-card) #282d3a
-   + var(--border-subtle) rgba(255,255,255,0.08); .active at :2090 uses
-   var(--accent-cyan). Users: pad should NOT follow the native light flip. */
+/* CHORD PADS — now follow Sunlight Light with the rest of the workstation. */
 [data-theme="light"] .chord-pad {
-  background: #282d3a;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
 }
 [data-theme="light"] .chord-pad:hover {
-  background: #2d3546;
-  border-color: rgba(255, 255, 255, 0.16);
+  background: #e2e8f0;
+  border-color: #94a3b8;
 }
 [data-theme="light"] .chord-pad.active {
-  background: linear-gradient(135deg, rgba(0, 210, 255, 0.35), rgba(0, 210, 255, 0.1));
-  border-color: var(--accent-cyan);
-  box-shadow: 0 0 16px var(--accent-cyan-glow);
+  background: rgba(2, 132, 199, 0.16);
+  border-color: #0284c7;
+  color: #0369a1;
+  box-shadow: 0 0 10px rgba(2, 132, 199, 0.2);
 }
 
-/* COMBICHEM LAYERS CONSOLE - excluded from the light theme like the ws
-   tab strip + chord pads. Base: .combi-layers-console at triton.css:478
-   uses var(--bg-surface) #181b22 (dark) / #f1f3f5 (LIGHT, theme.css:65) +
-   var(--border-subtle). Users: the console shell must NOT follow the flip. */
+/* COMBICHEM LAYERS CONSOLE — light shell with token-driven descendants. */
 [data-theme="light"] .combi-layers-console {
-  background: #181b22;
-  border: 1px solid var(--border-subtle);
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
 }
 
-/* combi layer rows / child surfaces - keep the console family dark */
+/* combi layer rows / child surfaces follow the light console */
 [data-theme="light"] .combi-layer-row,
 [data-theme="light"] .combi-layer-header,
 [data-theme="light"] .combi-layers-title,
 [data-theme="light"] .combi-layers-label {
-  background: #181b22;
-  border: 1px solid var(--border-subtle);
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
 }
 
-/* LAYER CHANNEL STRIP — re-pin the surface the user pasted to the TRUE dark base.
-   Base: triton.css:1092 background: var(--bg-card) (#282d3a dark, #ffffff light) ;
-         :1093 border: 1px solid var(--border-subtle) (rgba(255,255,255,0.08) dark) */
+/* LAYER CHANNEL STRIP — light channel surfaces.
+         Descendants inherit the light palette from the workstation shell. */
 [data-theme="light"] .layer-channel-strip {
-  background: #282d3a;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
 }
 [data-theme="light"] .layer-channel-strip.active,
 [data-theme="light"] .layer-channel-strip:hover {
-  background: #2d3546;
+  background: #e0f2fe;
 }
 
 /* CHORD-STATION + LOOPER-STATION CARDS — full console family via VARIABLE
@@ -311,11 +309,11 @@
    descendant inherits dark. No per-class list. No next-surface left. */
 [data-theme="light"] .chord-station-card,
 [data-theme="light"] .looper-station-card {
-  --bg-surface: #181b22 !important;
-  --bg-card: #282d3a !important;
-  --bg-card-hover: #313747 !important;
-  --border-subtle: rgba(255, 255, 255, 0.08) !important;
-  --border-medium: rgba(255, 255, 255, 0.15) !important;
+  --bg-surface: #f1f3f5 !important;
+  --bg-card: #ffffff !important;
+  --bg-card-hover: #f0f0f0 !important;
+  --border-subtle: rgba(15, 23, 42, 0.12) !important;
+  --border-medium: rgba(15, 23, 42, 0.22) !important;
 }
 
 /* FX RACK STRIP — same inheritance cure as the chord/looper station cards:
@@ -324,11 +322,11 @@
    stays dark under light. Mirror: triton.css:1905-family, verified dark
    literals from theme.css:10/12/13/32/33. */
 [data-theme="light"] .fx-rack-strip {
-  --bg-surface: #181b22;
-  --bg-card: #282d3a;
-  --bg-card-hover: #313747;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-medium: rgba(255, 255, 255, 0.15);
+  --bg-surface: #f1f3f5;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f0f0f0;
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --border-medium: rgba(15, 23, 42, 0.22);
 }
 [data-theme="light"] .fx-rack-strip .fx-rack,
 [data-theme="light"] .fx-rack-strip .fx-rack-frame,
@@ -347,23 +345,23 @@
 [data-theme="light"] .split-console-view,
 [data-theme="light"] .split-keyboard-console,
 [data-theme="light"] .fx-rack-strip {
-  --text-primary: #f3f4f6 !important;
-  --text-secondary: #cbd5e1 !important;
-  --text-subtle: #94a3b8 !important;
-  --text-muted: #94a3b8 !important;
+  --text-primary: #0f172a !important;
+  --text-secondary: #334155 !important;
+  --text-subtle: #525a6e !important;
+  --text-muted: #525a6e !important;
   --text-on-accent: #ffffff !important;
   color: var(--text-primary);
 }
 
 /* SPLIT CONSOLE VIEW — Complete light theme re-pin */
 [data-theme="light"] .split-console-view {
-  --bg-surface: #181b22 !important;
-  --bg-card: #282d3a !important;
-  --bg-card-hover: #313747 !important;
-  --border-subtle: rgba(255, 255, 255, 0.08) !important;
-  --border-medium: rgba(255, 255, 255, 0.15) !important;
-  background: linear-gradient(180deg, rgba(168, 85, 247, 0.1), rgba(10, 12, 18, 0.85)) !important;
-  border-color: rgba(168, 85, 247, 0.35) !important;
+  --bg-surface: #f1f3f5 !important;
+  --bg-card: #ffffff !important;
+  --bg-card-hover: #f0f0f0 !important;
+  --border-subtle: rgba(15, 23, 42, 0.12) !important;
+  --border-medium: rgba(15, 23, 42, 0.22) !important;
+  background: linear-gradient(180deg, rgba(168, 85, 247, 0.08), #f8fafc) !important;
+  border-color: rgba(147, 51, 234, 0.35) !important;
 }
 
 [data-theme="light"] .split-console-view.on {
@@ -490,16 +488,16 @@
 [data-theme="light"] .demo-station-card,
 [data-theme="light"] .demo-volume-control,
 [data-theme="light"] .demo-station-frame {
-  --bg-surface: #181b22 !important;
-  --bg-card: #282d3a !important;
-  --bg-card-hover: #313747 !important;
-  --border-subtle: rgba(255, 255, 255, 0.08) !important;
-  --border-medium: rgba(255, 255, 255, 0.15) !important;
-  --text-primary: #f3f4f6 !important;
-  --text-secondary: #9ca3af !important;
-  --text-muted: #6b7280 !important;
-  background: #181b22 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  --bg-surface: #f1f3f5 !important;
+  --bg-card: #ffffff !important;
+  --bg-card-hover: #f0f0f0 !important;
+  --border-subtle: rgba(15, 23, 42, 0.12) !important;
+  --border-medium: rgba(15, 23, 42, 0.22) !important;
+  --text-primary: #0f172a !important;
+  --text-secondary: #334155 !important;
+  --text-muted: #525a6e !important;
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
 }
 [data-theme="light"] .license-dialog {
   background: linear-gradient(180deg, #1d222e 0%, #12151d 100%) !important;
@@ -886,4 +884,1389 @@
   border-color: #cbd5e1;
 }
 
+/* ============================================================================
+   LIGHT THEME · SHELL, HUD & MODALS
+   Sunlight Light must actually be light. Hardware-style instrument displays
+   (Triton LCD, OLED readouts, piano keys, fader wells) intentionally stay dark
+   and keep their bright phosphor labels; every surrounding shell, chip and
+   dialog surface follows the light palette.
+   ============================================================================ */
 
+/* ---- Top HUD bar + Stage Tools drawer ---- */
+[data-theme="light"] .gig-hud-bar {
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%) !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+}
+[data-theme="light"] .hud-sound-cockpit,
+[data-theme="light"] .hud-volume-unit,
+[data-theme="light"] .hud-tools-toggle,
+[data-theme="light"] .hud-drawer-bay,
+[data-theme="light"] .hud-layer-box,
+[data-theme="light"] .tempo-control-box,
+[data-theme="light"] .hud-mem-logger,
+[data-theme="light"] .hud-eco-pill-btn,
+[data-theme="light"] .hud-drawer-version {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #1e293b !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .hud-tools-toggle.active {
+  background: #dbeafe !important;
+  color: #0369a1 !important;
+  border-color: #93c5fd !important;
+}
+[data-theme="light"] .hud-perf-select,
+[data-theme="light"] .hud-dropdown-select,
+[data-theme="light"] .velocity-dropdown-select,
+[data-theme="light"] .curve-dropdown-select,
+[data-theme="light"] .hud-sound-cockpit select {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .hud-active-rig-chip {
+  background: #fff7ed !important;
+  border-color: #fdba74 !important;
+  color: #9a3412 !important;
+}
+[data-theme="light"] .hud-active-rig-code,
+[data-theme="light"] .hud-active-rig-name,
+[data-theme="light"] .rig-label,
+[data-theme="light"] .sound-cockpit-text,
+[data-theme="light"] .bpm-counter,
+[data-theme="light"] .duck-toggle-btn.active,
+[data-theme="light"] .latency-hud-pill span {
+  color: #9a3412 !important;
+}
+[data-theme="light"] .duck-toggle-btn.active {
+  background: #fff7ed !important;
+  border-color: #fdba74 !important;
+}
+[data-theme="light"] .rig-bank-pills,
+[data-theme="light"] .rig-slot-pills {
+  background: #e2e8f0 !important;
+}
+[data-theme="light"] .rig-bank-pill,
+[data-theme="light"] .rig-slot-pill {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .rig-bank-pill.active,
+[data-theme="light"] .rig-slot-pill.active {
+  background: #0284c7 !important;
+  border-color: #0284c7 !important;
+  color: #ffffff !important;
+}
+[data-theme="light"] .hud-layer-trigger,
+[data-theme="light"] .hud-layer-trigger-label {
+  color: #334155 !important;
+}
+[data-theme="light"] .hud-layer-trigger.active,
+[data-theme="light"] .hud-layer-trigger.active .hud-layer-trigger-label {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .hud-rec-btn {
+  background: #fee2e2 !important;
+  color: #b91c1c !important;
+  border-color: #fca5a5 !important;
+}
+[data-theme="light"] .midi-status-pill,
+[data-theme="light"] .latency-hud-pill {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+  border-color: #a7f3d0 !important;
+}
+[data-theme="light"] .hud-vol-readout {
+  color: #0f172a !important;
+}
+[data-theme="light"] .hud-tools-drawer {
+  background: #e8edf3 !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* ---- MAIN Triton workstation shell ---- */
+[data-theme="light"] .triton-hardware-chassis {
+  background: linear-gradient(180deg, #ffffff 0%, #e8edf3 100%) !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .triton-top-header {
+  background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%) !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .triton-subtab-bar {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .triton-subtab {
+  background: transparent !important;
+  color: #475569 !important;
+  border-color: transparent !important;
+}
+[data-theme="light"] .triton-subtab:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .triton-subtab.active {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #0284c7 !important;
+}
+[data-theme="light"] .triton-browse-mode-toggle,
+[data-theme="light"] .touchview-screen {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .triton-bank-card,
+[data-theme="light"] .triton-prog-cell {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .triton-bank-card.active,
+[data-theme="light"] .triton-prog-cell.active {
+  background: #fff7ed !important;
+  border-color: #ea580c !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .triton-realtime-bay,
+[data-theme="light"] .triton-cat-card,
+[data-theme="light"] .triton-cat-name {
+  color: #0f172a !important;
+}
+[data-theme="light"] .korg-logo-text,
+[data-theme="light"] .triton-hero-text,
+[data-theme="light"] .rt-label,
+[data-theme="light"] .rt-section-title,
+[data-theme="light"] .bank-card-title,
+[data-theme="light"] .prog-name-label {
+  color: #0f172a !important;
+}
+[data-theme="light"] .korg-dev-credit,
+[data-theme="light"] .bank-card-desc {
+  color: #525a6e !important;
+}
+[data-theme="light"] .prog-bank-code {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .prog-num {
+  color: #9a3412 !important;
+}
+[data-theme="light"] .triton-brand-badge,
+[data-theme="light"] .triton-mode-btn,
+[data-theme="light"] .triton-search-trigger {
+  color: #1e293b !important;
+}
+
+/* ---- Virtual keyboard strip (labels only; keys stay physical black/white) ---- */
+[data-theme="light"] .virtual-instrument-station {
+  background: #e8edf3 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .panic-unit {
+  background: #fee2e2 !important;
+  color: #b91c1c !important;
+  border-color: #fca5a5 !important;
+}
+
+/* ---- Dialogs & popovers ---- */
+[data-theme="light"] .license-modal-backdrop,
+[data-theme="light"] .triton-search-sheet-backdrop,
+[data-theme="light"] .sg-shortcuts-backdrop {
+  background: rgba(15, 23, 42, 0.55) !important;
+}
+[data-theme="light"] .license-dialog {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%) !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24) !important;
+}
+[data-theme="light"] .license-reason-alert {
+  background: #fffbeb !important;
+  border-color: #fcd34d !important;
+  color: #92400e !important;
+}
+[data-theme="light"] .dialog-header .hud-eco-pill-btn,
+[data-theme="light"] .dialog-header .hud-theme-toggle-btn {
+  white-space: nowrap !important;
+  min-width: 64px;
+  flex: 0 0 auto;
+  font-size: 0.64rem !important;
+  justify-content: center;
+}
+[data-theme="light"] .dialog-header .hud-eco-pill-btn.active {
+  background: #dbeafe !important;
+  border-color: #93c5fd !important;
+  color: #0369a1 !important;
+}
+
+/* ---- Performance Logger / RAM modal ---- */
+[data-theme="light"] .logger-modal {
+  background: rgba(15, 23, 42, 0.55) !important;
+}
+[data-theme="light"] .logger-modal-content,
+[data-theme="light"] .logger-console {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24) !important;
+}
+[data-theme="light"] .logger-btn {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .logger-btn:hover {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .logger-btn-accent {
+  background: #fff7ed !important;
+  border-color: #fdba74 !important;
+  color: #9a3412 !important;
+}
+[data-theme="light"] .logger-btn-eco {
+  background: #ecfdf5 !important;
+  border-color: #6ee7b7 !important;
+  color: #047857 !important;
+}
+[data-theme="light"] .logger-chip {
+  background: #e0f2fe !important;
+  border-color: #93c5fd !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .logger-console .stat-card {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  border-top-color: #0284c7 !important;
+}
+[data-theme="light"] .logger-console .stat-label,
+[data-theme="light"] .logger-console .stat-sub {
+  color: #525a6e !important;
+}
+[data-theme="light"] .logger-console .stat-value {
+  color: #0f172a !important;
+}
+[data-theme="light"] .logger-log,
+[data-theme="light"] .logger-chart {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .logger-log-head {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .logger-log-title {
+  color: #0f172a !important;
+}
+[data-theme="light"] .logger-search {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .logger-count-pill {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .logger-row {
+  border-bottom-color: #e2e8f0 !important;
+}
+[data-theme="light"] .logger-row:hover {
+  background: #e0f2fe !important;
+}
+[data-theme="light"] .logger-ts {
+  color: #525a6e !important;
+}
+[data-theme="light"] .logger-info {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .logger-warn {
+  color: #92400e !important;
+}
+[data-theme="light"] .logger-error {
+  color: #b91c1c !important;
+}
+[data-theme="light"] .logger-chart-legend {
+  color: #525a6e !important;
+}
+[data-theme="light"] .logger-modal-close {
+  color: #334155 !important;
+}
+
+/* ---- Locked setlist sidebar ---- */
+[data-theme="light"] .patch-browser-locked {
+  background-color: #f1f5f9 !important;
+}
+[data-theme="light"] .patch-browser-locked h3 {
+  color: #0f172a !important;
+}
+[data-theme="light"] .patch-browser-locked p {
+  color: #525a6e !important;
+}
+[data-theme="light"] .upgrade-btn {
+  background-color: #ea580c !important;
+  color: #ffffff !important;
+}
+
+/* ---- STAGE PERFORM / EDIT consoles: purge every remaining dark surface ---- */
+[data-theme="light"] .combi-macro-strip,
+[data-theme="light"] .perform-layer-row,
+[data-theme="light"] .perform-layer-row.muted,
+[data-theme="light"] .strip-pad-bay,
+[data-theme="light"] .strip-fader-bay,
+[data-theme="light"] .octave-mini-picker,
+[data-theme="light"] .split-point-select,
+[data-theme="light"] .layer-power-btn,
+[data-theme="light"] .drone-quick-toggle-btn {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .perform-layer-row.active {
+  background: #e0f2fe !important;
+  border-color: #93c5fd !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .split-keyboard-console {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%) !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .perform-pad-btn,
+[data-theme="light"] .strip-pad-browse-btn {
+  background: #f3e8ff !important;
+  border-color: #d8b4fe !important;
+  color: #6b21a8 !important;
+}
+[data-theme="light"] .layer-power-btn.split-power-btn,
+[data-theme="light"] .layer-power-btn.active {
+  background: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #b91c1c !important;
+}
+[data-theme="light"] .split-point-select option,
+[data-theme="light"] .split-fx-select option {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/* ---- Timbre / sound picker modal ---- */
+[data-theme="light"] .timbre-modal-backdrop {
+  background: rgba(15, 23, 42, 0.55) !important;
+}
+[data-theme="light"] .timbre-search-dialog {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24) !important;
+}
+[data-theme="light"] .timbre-modal-header,
+[data-theme="light"] .timbre-modal-search-row,
+[data-theme="light"] .timbre-category-bar,
+[data-theme="light"] .timbre-modal-meta-row {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .timbre-modal-title,
+[data-theme="light"] .timbre-card-name,
+[data-theme="light"] .timbre-count-text {
+  color: #0f172a !important;
+}
+[data-theme="light"] .timbre-modal-sub,
+[data-theme="light"] .timbre-card-sub,
+[data-theme="light"] .timbre-card-bank,
+[data-theme="light"] .timbre-card-cat {
+  color: #525a6e !important;
+}
+[data-theme="light"] .timbre-modal-input-wrap,
+[data-theme="light"] .timbre-combo-input,
+[data-theme="light"] .timbre-combo-list {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .timbre-cat-chip {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .timbre-cat-chip.active {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .timbre-card {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .timbre-card.active,
+[data-theme="light"] .timbre-card.selected,
+[data-theme="light"] .timbre-card[aria-selected="true"] {
+  background: #fff7ed !important;
+  border-color: #ea580c !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .timbre-current-badge {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #93c5fd !important;
+}
+[data-theme="light"] .timbre-modal-close,
+[data-theme="light"] .timbre-modal-clear,
+[data-theme="light"] .timbre-pills-arrow {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+/* ---- Latency & MIDI settings popover ---- */
+[data-theme="light"] .latency-popover {
+  background: rgba(255, 255, 255, 0.97) !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 16px 48px rgba(15, 23, 42, 0.2) !important;
+}
+[data-theme="light"] .latency-pop-head {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .latency-pop-close,
+[data-theme="light"] .latency-prof-btn,
+[data-theme="light"] .latency-prof-btn .prof-title,
+[data-theme="light"] .latency-prof-btn .prof-sub,
+[data-theme="light"] .midi-clock-btn,
+[data-theme="light"] .cache-clear-btn {
+  color: #334155 !important;
+}
+[data-theme="light"] .latency-prof-btn,
+[data-theme="light"] .midi-clock-btn,
+[data-theme="light"] .cache-clear-btn {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .latency-prof-btn.active,
+[data-theme="light"] .latency-prof-btn.active .prof-title,
+[data-theme="light"] .latency-prof-btn.active .prof-sub {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+}
+/* All popover copy must use dark ink; accents are re-declared below. */
+[data-theme="light"] .latency-popover {
+  color: #334155 !important;
+}
+[data-theme="light"] .latency-popover span,
+[data-theme="light"] .latency-popover label,
+[data-theme="light"] .latency-popover b {
+  color: #475569 !important;
+}
+[data-theme="light"] .latency-profile-title,
+[data-theme="light"] .latency-pop-key,
+[data-theme="light"] .midi-out-label,
+[data-theme="light"] .settings-label {
+  color: #334155 !important;
+}
+[data-theme="light"] .latency-pop-val {
+  color: #0f172a !important;
+}
+[data-theme="light"] .latency-pop-reco {
+  background: #fffbeb !important;
+  border-color: #fcd34d !important;
+  color: #92400e !important;
+}
+[data-theme="light"] .latency-pop-reco b {
+  color: #92400e !important;
+}
+[data-theme="light"] .midi-clock-bpm,
+[data-theme="light"] .settings-val {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .midi-out-status,
+[data-theme="light"] .cache-usage-row,
+[data-theme="light"] .midi-out-subhint {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+}
+[data-theme="light"] .latency-prof-btn .prof-title,
+[data-theme="light"] .latency-prof-btn .prof-sub {
+  color: #334155 !important;
+}
+[data-theme="light"] .latency-prof-btn.active .prof-title,
+[data-theme="light"] .latency-prof-btn.active .prof-sub {
+  color: #0369a1 !important;
+}
+
+/* ---- Hover states: never flip text to white on a light surface ---- */
+[data-theme="light"] .layer-toggle-btn:hover,
+[data-theme="light"] .stage-mode-btn:hover,
+[data-theme="light"] .key-width-preset-btn:hover,
+[data-theme="light"] .xy-mini-btn:hover,
+[data-theme="light"] .combi-preset-btn:hover,
+[data-theme="light"] .user-preset-del:hover,
+[data-theme="light"] .setlist-del:hover,
+[data-theme="light"] .setlist-move:hover,
+[data-theme="light"] .layer-power-btn:hover,
+[data-theme="light"] .oct-mini-btn:hover,
+[data-theme="light"] .slot-toggle:hover,
+[data-theme="light"] .timbre-modal-close:hover,
+[data-theme="light"] .timbre-pills-arrow:hover,
+[data-theme="light"] .timbre-cat-chip:hover,
+[data-theme="light"] .snapshot-btn:hover,
+[data-theme="light"] .stage-pad-key-btn:hover,
+[data-theme="light"] .stage-strip-subrow .stage-dsp-btn:hover,
+[data-theme="light"] .stage-section-btn:hover,
+[data-theme="light"] .dsp-reset-btn:hover,
+[data-theme="light"] .media-btn:hover,
+[data-theme="light"] .media-tbtn:hover {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .stage-pad-fade-btn:hover,
+[data-theme="light"] .triton-sheet-close:hover {
+  background: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #b91c1c !important;
+}
+
+/* ---- Android tablet: remaining STAGE strip labels ---- */
+[data-theme="light"] .macro-val,
+[data-theme="light"] .snapshots-label,
+[data-theme="light"] .strip-layer-name,
+[data-theme="light"] .strip-pad-label,
+[data-theme="light"] .fader-readout,
+[data-theme="light"] .strip-role-tag {
+  color: #334155 !important;
+}
+[data-theme="light"] .dialog-header {
+  background: #e8edf3 !important;
+  border-bottom-color: #cbd5e1 !important;
+}
+[data-theme="light"] .dialog-title-meta h3,
+[data-theme="light"] .dialog-subtitle,
+[data-theme="light"] .status-title,
+[data-theme="light"] .status-desc,
+[data-theme="light"] .status-desc strong,
+[data-theme="light"] .tier-box-title,
+[data-theme="light"] .tier-feature-list li,
+[data-theme="light"] .form-group label,
+[data-theme="light"] .optional-hint,
+[data-theme="light"] .key-help-hint,
+[data-theme="light"] .card-header-row label,
+[data-theme="light"] .hardware-id-card label {
+  color: #0f172a !important;
+}
+[data-theme="light"] .dialog-close-btn {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .license-card,
+[data-theme="light"] .license-status-card,
+[data-theme="light"] .license-tier-box,
+[data-theme="light"] .tier-col,
+[data-theme="light"] .activation-form,
+[data-theme="light"] .hw-tip {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .fingerprint-box {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .fingerprint-box code {
+  color: #0f172a !important;
+}
+[data-theme="light"] .copy-hw-btn,
+[data-theme="light"] .activate-submit-btn {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #0284c7 !important;
+}
+[data-theme="light"] .activation-msg.success { color: #047857 !important; }
+[data-theme="light"] .activation-msg.error { color: #b91c1c !important; }
+
+[data-theme="light"] .triton-search-sheet-panel,
+[data-theme="light"] .hud-layer-picker-panel {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .triton-search-sheet-input-wrap,
+[data-theme="light"] .triton-sheet-cat,
+[data-theme="light"] .triton-sheet-close,
+[data-theme="light"] .setlist-search-wrap {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .triton-sheet-input,
+[data-theme="light"] .triton-sheet-input::placeholder,
+[data-theme="light"] .setlist-search-input,
+[data-theme="light"] .setlist-search-input::placeholder {
+  color: #0f172a !important;
+}
+[data-theme="light"] .triton-sheet-result,
+[data-theme="light"] .triton-sheet-result-name {
+  color: #0f172a !important;
+}
+[data-theme="light"] .triton-sheet-result-meta,
+[data-theme="light"] .triton-sheet-result-category {
+  color: #525a6e !important;
+}
+[data-theme="light"] .timbre-modal {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .timbre-modal-input-wrap {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .timbre-combo-input {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .timbre-combo-list {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .timbre-opt-name { color: #0f172a !important; }
+[data-theme="light"] .timbre-opt-meta { color: #525a6e !important; }
+[data-theme="light"] .setlist-panel,
+[data-theme="light"] .setlist-drawer {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+/* ---- Remaining low-contrast chrome labels ---- */
+[data-theme="light"] .logo-accent,
+[data-theme="light"] .brand-credit-note,
+[data-theme="light"] .rt-bay-label,
+[data-theme="light"] .workstation-tag {
+  color: #9a3412 !important;
+}
+[data-theme="light"] .ws-tab-btn.shortcuts-help-btn,
+[data-theme="light"] .ws-tab-btn.fullscreen-btn,
+[data-theme="light"] .ws-tab-btn.keys-toggle-btn {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .ws-tab-btn.keys-toggle-btn:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .ws-tab-btn.keys-toggle-btn.active,
+[data-theme="light"] .ws-tab-btn.keys-toggle-btn.active span {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .qwerty-toggle-unit .toggle-pill {
+  background: #e2e8f0 !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .piano-pan-ticks span {
+  color: #7f1d1d !important;
+}
+[data-theme="light"] .triton-prog-cell.active .prog-bank-code {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .triton-prog-cell.active .prog-num {
+  color: #9a3412 !important;
+}
+[data-theme="light"] .triton-prog-cell.active .prog-name-label {
+  color: #0f172a !important;
+}
+[data-theme="light"] .hw-badge,
+[data-theme="light"] .tier-badge.standard-badge,
+[data-theme="light"] .chk-icon,
+[data-theme="light"] .tier-badge.pro-badge,
+[data-theme="light"] .star-icon {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .status-tag {
+  color: #9a3412 !important;
+}
+[data-theme="light"] .rack-preset-tag,
+[data-theme="light"] .fx-patch-chip {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .fx-memory-btn.active,
+[data-theme="light"] .fx-memory-btn.fx-filter-btn {
+  background: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+  color: #047857 !important;
+}
+
+/* ---- Remaining view consoles: flip surfaces + their token scope so every
+   token-driven descendant follows the light palette. OLED / LCD instrument
+   displays stay dark on purpose. ---- */
+[data-theme="light"] .stage-console-rack,
+[data-theme="light"] .groove-station-console,
+[data-theme="light"] .media-console,
+[data-theme="light"] .media-nowplaying,
+[data-theme="light"] .media-playlist,
+[data-theme="light"] .media-transport,
+[data-theme="light"] .split-card.split-card-upper,
+[data-theme="light"] .split-card.split-card-lower {
+  --bg-surface: #f1f3f5 !important;
+  --bg-card: #ffffff !important;
+  --bg-card-hover: #f0f0f0 !important;
+  --border-subtle: rgba(15, 23, 42, 0.12) !important;
+  --border-medium: rgba(15, 23, 42, 0.22) !important;
+  --text-primary: #0f172a !important;
+  --text-secondary: #334155 !important;
+  --text-muted: #525a6e !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%) !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .stage-strip,
+[data-theme="light"] .stage-strip.active,
+[data-theme="light"] .stage-strip.muted,
+[data-theme="light"] .stage-pad-deck,
+[data-theme="light"] .stage-return-strip,
+[data-theme="light"] .stage-fader-deck,
+[data-theme="light"] .stage-song-controller,
+[data-theme="light"] .combi-view-mode-toggle,
+[data-theme="light"] .stage-pad-profile-select,
+[data-theme="light"] .ableton-device-box,
+[data-theme="light"] .device-bar,
+[data-theme="light"] .split-visual-map,
+[data-theme="light"] .timbre-picker-trigger,
+[data-theme="light"] .split-fx-select,
+[data-theme="light"] .rig-actions-capsule,
+[data-theme="light"] .looper-ctrl-btn,
+[data-theme="light"] .demo-song-row,
+[data-theme="light"] .demo-subnav-bar,
+[data-theme="light"] .media-viz-switch {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .stage-strip.active {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+}
+[data-theme="light"] .media-pl-search,
+[data-theme="light"] textarea.license-code-input {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* ---- Labels on the flipped console surfaces ---- */
+[data-theme="light"] .view-mode-btn.active,
+[data-theme="light"] .stage-song-name,
+[data-theme="light"] .split-console-title,
+[data-theme="light"] .split-card-title,
+[data-theme="light"] .timbre-trigger-name,
+[data-theme="light"] .groove-station-title,
+[data-theme="light"] .track-card-title,
+[data-theme="light"] .demo-song-title,
+[data-theme="light"] .media-station-title,
+[data-theme="light"] .media-np-title,
+[data-theme="light"] .dev-name {
+  color: #0f172a !important;
+}
+[data-theme="light"] .stage-pad-badge,
+[data-theme="light"] .stage-pad-val,
+[data-theme="light"] .oct-mini-val,
+[data-theme="light"] .scale-zero,
+[data-theme="light"] .stage-return-title,
+[data-theme="light"] .timbre-trigger-badge.badge-pcm,
+[data-theme="light"] .demo-vol-pct,
+[data-theme="light"] .media-viz-btn.active,
+[data-theme="light"] .media-time,
+[data-theme="light"] .media-vol-text {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .stage-pad-slider-label,
+[data-theme="light"] .split-label,
+[data-theme="light"] .split-card-tag,
+[data-theme="light"] .split-card-hint,
+[data-theme="light"] .split-card-current,
+[data-theme="light"] .groove-vol-text,
+[data-theme="light"] .track-genre-pill,
+[data-theme="light"] .demo-song-subtitle,
+[data-theme="light"] .demo-subtab-btn,
+[data-theme="light"] .media-np-tag,
+[data-theme="light"] .media-chip {
+  color: #525a6e !important;
+}
+[data-theme="light"] .stage-strip-num,
+[data-theme="light"] .groove-bpm-text,
+[data-theme="light"] .track-bpm-pill,
+[data-theme="light"] .split-vol-val,
+[data-theme="light"] .split-card-current b {
+  color: #9a3412 !important;
+}
+[data-theme="light"] .stage-pad-key-btn,
+[data-theme="light"] .split-oct-btn {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .split-oct-val {
+  color: #0f172a !important;
+}
+[data-theme="light"] .stage-pad-fade-btn,
+[data-theme="light"] .media-btn-danger {
+  background: #fee2e2 !important;
+  color: #b91c1c !important;
+  border-color: #fca5a5 !important;
+}
+[data-theme="light"] .stage-section-btn.playing {
+  background: #fbcfe8 !important;
+  color: #9d174d !important;
+}
+[data-theme="light"] .stage-section-btn.up-next,
+[data-theme="light"] .demo-subtab-btn.active,
+[data-theme="light"] .groove-transport-btn,
+[data-theme="light"] .demo-station-play-btn,
+[data-theme="light"] .media-btn-primary,
+[data-theme="light"] .track-card-select-btn,
+[data-theme="light"] .bpm-step-btn {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #93c5fd !important;
+}
+[data-theme="light"] .groove-header-badge,
+[data-theme="light"] .demo-station-practice-btn,
+[data-theme="light"] .dev-power-btn.active {
+  color: #047857 !important;
+}
+[data-theme="light"] .step-num {
+  color: #cbd5e1 !important;
+}
+[data-theme="light"] .demo-import-btn {
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .panel-subhead,
+[data-theme="light"] .sfx-cat-btn {
+  color: #334155 !important;
+}
+[data-theme="light"] .sfx-cancel-btn {
+  color: #b91c1c !important;
+}
+[data-theme="light"] .sfx-cat-btn.active {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #93c5fd !important;
+}
+[data-theme="light"] .sfx-tab-toggle-btn {
+  color: #4338ca !important;
+}
+[data-theme="light"] .media-pl-header {
+  color: #9a3412 !important;
+  border-bottom-color: #e2e8f0 !important;
+}
+[data-theme="light"] .media-pl-count {
+  color: #475569 !important;
+}
+[data-theme="light"] .media-pl-search-icon {
+  color: #64748b !important;
+}
+[data-theme="light"] .media-pl-row {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .media-pl-row:hover {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .media-pl-row.media-pl-row-active {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+}
+[data-theme="light"] .media-pl-idx {
+  color: #64748b !important;
+}
+[data-theme="light"] .media-pl-name {
+  color: #0f172a !important;
+}
+[data-theme="light"] .media-pl-row.media-pl-row-active .media-pl-name {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .media-pl-meta {
+  color: #475569 !important;
+}
+[data-theme="light"] .media-pl-status {
+  color: #15803d !important;
+}
+[data-theme="light"] .media-pl-del {
+  color: #64748b !important;
+}
+[data-theme="light"] .media-pl-del:hover {
+  color: #dc2626 !important;
+  background: #fee2e2 !important;
+}
+[data-theme="light"] .media-pl-badge {
+  background: #f8fafc !important;
+}
+
+/* ---- Small controls that still painted as black rectangles ---- */
+[data-theme="light"] .stage-db-readout,
+[data-theme="light"] .stage-ms-btn,
+[data-theme="light"] .stage-dsp-btn,
+[data-theme="light"] .oct-mini-btn,
+[data-theme="light"] .preset-arrow-btn,
+[data-theme="light"] .stage-section-btn,
+[data-theme="light"] .arp-btn,
+[data-theme="light"] .layer-toggle-btn.is-pad,
+[data-theme="light"] .tempo-tap-btn,
+[data-theme="light"] .media-select,
+[data-theme="light"] .media-chip,
+[data-theme="light"] .media-tbtn,
+[data-theme="light"] .media-pl-tool,
+[data-theme="light"] .rotary-speed-toggle,
+[data-theme="light"] .piano-lid-toggle,
+[data-theme="light"] .dev-power-btn,
+[data-theme="light"] .floating-license-pill {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .stage-ms-btn.mute,
+[data-theme="light"] .stage-ms-btn.solo {
+  background: #fee2e2 !important;
+  color: #b91c1c !important;
+}
+[data-theme="light"] .groove-step-led:not(.on):not(.active):not(.playing) {
+  background: #e2e8f0 !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .stage-fader-slot,
+[data-theme="light"] .stage-meter-track {
+  background: #cbd5e1 !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.15) !important;
+}
+
+/* ---- FX device bodies, license file input, transpose HUD ---- */
+[data-theme="light"] .dev-body {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .knob-label {
+  color: #334155 !important;
+}
+[data-theme="light"] .knob-value {
+  background: #e0f2fe !important;
+  border-color: #93c5fd !important;
+  color: #0369a1 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .key-input-row input[type="file"],
+[data-theme="light"] input[type="file"] {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .transpose-hud-unit {
+  background: rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  box-shadow: none !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .transpose-hud-unit .hud-btn,
+[data-theme="light"] .transpose-readout {
+  background: #f1f4f8 !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* ---- Theory & Pro Crash Course ---- */
+[data-theme="light"] .theory-course-container {
+  color: #0f172a;
+}
+[data-theme="light"] .theory-nav-ribbon {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .theory-module-tab {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .theory-module-tab:hover {
+  background: #f1f5f9 !important;
+  border-color: #93c5fd !important;
+}
+[data-theme="light"] .theory-module-tab.active {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .mod-num,
+[data-theme="light"] .panel-heading,
+[data-theme="light"] .f-num,
+[data-theme="light"] .f-op,
+[data-theme="light"] .key-sequence-tag,
+[data-theme="light"] .theory-action-btn,
+[data-theme="light"] .theory-btn-preview,
+[data-theme="light"] .theory-formula-banner .formula-label,
+[data-theme="light"] .theory-p code {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .mod-title,
+[data-theme="light"] .lesson-title,
+[data-theme="light"] .theory-p strong,
+[data-theme="light"] .theory-formula-banner .formula-math {
+  color: #0f172a !important;
+}
+[data-theme="light"] .lesson-badge {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #93c5fd !important;
+}
+[data-theme="light"] .lesson-subtitle,
+[data-theme="light"] .theory-hint {
+  color: #525a6e !important;
+}
+[data-theme="light"] .theory-lesson-card,
+[data-theme="light"] .theory-panel,
+[data-theme="light"] .theory-chord-card,
+[data-theme="light"] .theory-formula-banner {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .theory-panel {
+  border-left-color: #0284c7 !important;
+}
+[data-theme="light"] .theory-p,
+[data-theme="light"] .theory-checklist {
+  color: #334155 !important;
+}
+[data-theme="light"] .theory-p code {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .theory-divider {
+  background: rgba(15, 23, 42, 0.1) !important;
+}
+[data-theme="light"] .pattern-callout-box {
+  background: #fef9c3 !important;
+  border-left-color: #d97706 !important;
+  color: #78350f !important;
+}
+[data-theme="light"] .callout-tag {
+  color: #92400e !important;
+}
+[data-theme="light"] .finger-pill,
+[data-theme="light"] .f-part {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .theory-action-btn,
+[data-theme="light"] .theory-btn-preview {
+  background: #e0f2fe !important;
+  border-color: #93c5fd !important;
+}
+[data-theme="light"] .theory-exercise-launch-btn {
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important;
+  color: #ffffff !important;
+}
+
+/* ---- Professional BANKS / INSTRUMENTS browse controls (light) ---- */
+[data-theme="light"] .triton-browse-mode-toggle {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+}
+[data-theme="light"] .triton-mode-btn {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #475569 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .triton-mode-btn:hover {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .triton-mode-btn.active {
+  background: #0284c7 !important;
+  border-color: #0284c7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(2, 132, 199, 0.3) !important;
+}
+[data-theme="light"] .triton-bank-card,
+[data-theme="light"] .triton-prog-cell {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .triton-bank-card:hover,
+[data-theme="light"] .triton-prog-cell:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+}
+[data-theme="light"] .triton-bank-card.active,
+[data-theme="light"] .triton-prog-cell.active {
+  background: #fff7ed !important;
+  border-color: #ea580c !important;
+  box-shadow: inset 3px 0 0 #ea580c, 0 2px 8px rgba(234, 88, 12, 0.14) !important;
+}
+[data-theme="light"] .bank-thumb-preview {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .bank-card-title,
+[data-theme="light"] .prog-name-label {
+  color: #0f172a !important;
+}
+[data-theme="light"] .bank-card-desc,
+[data-theme="light"] .prog-bank-code {
+  color: #525a6e !important;
+}
+[data-theme="light"] .prog-num {
+  color: #ea580c !important;
+}
+[data-theme="light"] .triton-prog-cell.active .prog-bank-code,
+[data-theme="light"] .triton-prog-cell.active .prog-num {
+  color: #c2410c !important;
+}
+[data-theme="light"] .triton-search-trigger {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+/* ---- Final contrast fixes: buttons, selects and small labels ---- */
+[data-theme="light"] select {
+  color: #0f172a;
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+}
+[data-theme="light"] .rig-save-btn {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .piano-pan-ticks span {
+  color: #fee2e2 !important;
+}
+[data-theme="light"] .combi-preset-select {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .combi-preset-btn,
+[data-theme="light"] .genre-tag {
+  color: #9a3412 !important;
+}
+[data-theme="light"] .split-label {
+  color: #ffffff !important;
+}
+[data-theme="light"] .timbre-trigger-badge.badge-auto {
+  color: #6b21a8 !important;
+}
+[data-theme="light"] .genre-toggle-btn.desktop-only {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .pad-num,
+[data-theme="light"] .pad-voicing,
+[data-theme="light"] .step-num {
+  color: #334155 !important;
+}
+[data-theme="light"] .demo-station-practice-btn {
+  background: #d1fae5 !important;
+  color: #047857 !important;
+  border-color: #6ee7b7 !important;
+}
+[data-theme="light"] .fx-history[open] .fx-history-list {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16) !important;
+}
+[data-theme="light"] .split-label {
+  color: #334155 !important;
+}
+[data-theme="light"] .split-status-badge .split-label {
+  color: #ffffff !important;
+}
+[data-theme="light"] .looper-bpm-step {
+  background: #e2e8f0 !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .looper-tempo-badge span,
+[data-theme="light"] .bar-count-badge {
+  color: #9a3412 !important;
+}
+[data-theme="light"] .slot-status-pill {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+}
+[data-theme="light"] .slot-btn.clear-btn {
+  background: #f1f5f9 !important;
+  color: #b91c1c !important;
+}
+
+/* ---- Chord pad number pills + chord namer ---- */
+[data-theme="light"] .pad-num {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .chord-namer,
+[data-theme="light"] .chord-namer-head,
+[data-theme="light"] .chord-namer-history {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .chord-namer-label,
+[data-theme="light"] .chord-namer-history-label,
+[data-theme="light"] .chord-namer-history-empty {
+  color: #475569 !important;
+}
+[data-theme="light"] .chord-namer-current.namer-active {
+  color: #0369a1 !important;
+  text-shadow: none !important;
+}
+[data-theme="light"] .chord-namer-chip {
+  color: #9a3412 !important;
+}
+[data-theme="light"] .genre-tag {
+  color: #92400e !important;
+}
+
+/* ---- Split console gray panels ---- */
+[data-theme="light"] .split-master-area,
+[data-theme="light"] .split-card-row {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .split-card-current {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+/* ---- Remaining borderline chrome labels ---- */
+[data-theme="light"] .octave-readout {
+  color: #9a3412 !important;
+}
+[data-theme="light"] .collapse-keys-btn,
+[data-theme="light"] .collapse-text {
+  color: #334155 !important;
+}
+[data-theme="light"] .station-badge {
+  color: #0f172a !important;
+}
+[data-theme="light"] .stage-fader-scale {
+  color: #475569 !important;
+}
+
+/* ---- MAIN Console Sub-Tabs: EASY EDIT, IFX/MFX & ARP ---- */
+[data-theme="light"] .ifx-mfx-workspace,
+[data-theme="light"] .easy-edit-workspace {
+  background: transparent !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .ifx-mfx-header {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .ifx-title {
+  color: #0f172a !important;
+}
+[data-theme="light"] .ifx-chip {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .ifx-col-title {
+  color: #9a3412 !important;
+  border-bottom-color: #cbd5e1 !important;
+}
+[data-theme="light"] .ifx-slot-card,
+[data-theme="light"] .mfx-slot-card,
+[data-theme="light"] .meq-slot-card,
+[data-theme="light"] .easy-slider-card,
+[data-theme="light"] .arp-setup-box {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+}
+[data-theme="light"] .slot-bar {
+  border-bottom-color: #e2e8f0 !important;
+}
+[data-theme="light"] .slot-tag {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #93c5fd !important;
+}
+[data-theme="light"] .slot-tag.mfx-tag {
+  background: #fef3c7 !important;
+  color: #92400e !important;
+  border-color: #f59e0b !important;
+}
+[data-theme="light"] .slot-tag.meq-tag {
+  background: #ede9fe !important;
+  color: #5b21b6 !important;
+  border-color: #a78bfa !important;
+}
+[data-theme="light"] .slot-name {
+  color: #0f172a !important;
+}
+[data-theme="light"] .slot-toggle {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+}
+[data-theme="light"] .slot-toggle.active {
+  background: #d1fae5 !important;
+  border-color: #10b981 !important;
+  color: #047857 !important;
+}
+[data-theme="light"] .slot-param span,
+[data-theme="light"] .meq-band span,
+[data-theme="light"] .easy-slider-card label,
+[data-theme="light"] .arp-setup-box p {
+  color: #334155 !important;
+}
+[data-theme="light"] .easy-slider-card select {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .rotary-speed-btn-triton {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}

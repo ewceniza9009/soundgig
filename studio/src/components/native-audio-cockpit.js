@@ -79,8 +79,139 @@ class NativeAudioCockpit {
     if (this.el) this.el.style.display = "none";
   }
 
+  _isLightTheme() {
+    return (
+      typeof document !== "undefined" &&
+      (document.documentElement.getAttribute("data-theme") || "dark") === "light"
+    );
+  }
+
+  _palette() {
+    if (this._isLightTheme()) {
+      return {
+        isLight: true,
+        bg: "linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%)",
+        border: "rgba(15,23,42,0.18)",
+        shadow: "0 16px 40px rgba(15,23,42,0.18),0 0 0 1px rgba(15,23,42,0.06) inset",
+        text: "#0f172a",
+        title: "#0f172a",
+        muted: "#475569",
+        subtle: "#64748b",
+        divider: "rgba(15,23,42,0.1)",
+        cardBg: "#ffffff",
+        cardBorder: "#cbd5e1",
+        selBg: "#ffffff",
+        selBorder: "#cbd5e1",
+        selText: "#0f172a",
+        selChevron: "%23475569",
+        activeTabBg: "#e0f2fe",
+        activeTabBorder: "#0284c7",
+        activeTabText: "#0369a1",
+        idleTabBg: "#f8fafc",
+        idleTabBorder: "#cbd5e1",
+        idleTabText: "#475569",
+        latColor: "#047857",
+        dspColor: "#0369a1",
+        voicesColor: "#6d28d9",
+        ramColor: "#b45309",
+        rescanBg: "#ffedd5",
+        rescanBorder: "#ea580c",
+        rescanText: "#9a3412",
+        learnRowBg: "#ffffff",
+        learnRowBorder: "#e2e8f0",
+        learnActiveBg: "#fef3c7",
+        learnActiveBorder: "#d97706",
+        learnBtnBg: "#e0f2fe",
+        learnBtnBorder: "#0284c7",
+        learnBtnText: "#0369a1",
+        learnBtnActiveBg: "#fef3c7",
+        learnBtnActiveBorder: "#d97706",
+        learnBtnActiveText: "#92400e",
+        wizardBg: "linear-gradient(180deg,#fef3c7,#fde68a)",
+        wizardBorder: "#d97706",
+        wizardText: "#92400e",
+        clearBg: "#f1f5f9",
+        clearBorder: "#cbd5e1",
+        clearText: "#475569",
+        mappedText: "#047857",
+        autoOnBg: "#d1fae5",
+        autoOnBorder: "#10b981",
+        autoOnText: "#047857",
+        autoOffBg: "#f1f5f9",
+        autoOffBorder: "#cbd5e1",
+        autoOffText: "#475569",
+      };
+    }
+    return {
+      isLight: false,
+      bg: "linear-gradient(180deg,#181c26 0%,#11141c 100%)",
+      border: "rgba(255,118,77,0.45)",
+      shadow: "0 20px 50px rgba(0,0,0,0.65),0 0 0 1px rgba(255,255,255,0.05) inset",
+      text: "#f1f5f9",
+      title: "#fff",
+      muted: "#94a3b8",
+      subtle: "#64748b",
+      divider: "rgba(255,255,255,0.08)",
+      cardBg: "rgba(255,255,255,0.04)",
+      cardBorder: "rgba(255,255,255,0.06)",
+      selBg: "#0d1017",
+      selBorder: "rgba(255,255,255,0.16)",
+      selText: "#f8fafc",
+      selChevron: "%2394a3b8",
+      activeTabBg: "rgba(245,158,11,0.18)",
+      activeTabBorder: "rgba(245,158,11,0.55)",
+      activeTabText: "#fbbf24",
+      idleTabBg: "rgba(255,255,255,0.03)",
+      idleTabBorder: "rgba(255,255,255,0.1)",
+      idleTabText: "#94a3b8",
+      latColor: "#10b981",
+      dspColor: "#38bdf8",
+      voicesColor: "#a78bfa",
+      ramColor: "#f59e0b",
+      rescanBg: "rgba(255,118,77,0.15)",
+      rescanBorder: "rgba(255,118,77,0.4)",
+      rescanText: "#ff764d",
+      learnRowBg: "rgba(255,255,255,0.03)",
+      learnRowBorder: "rgba(255,255,255,0.07)",
+      learnActiveBg: "rgba(245,158,11,0.16)",
+      learnActiveBorder: "rgba(245,158,11,0.6)",
+      learnBtnBg: "rgba(56,189,248,0.12)",
+      learnBtnBorder: "rgba(56,189,248,0.4)",
+      learnBtnText: "#7dd3fc",
+      learnBtnActiveBg: "rgba(245,158,11,0.28)",
+      learnBtnActiveBorder: "rgba(245,158,11,0.7)",
+      learnBtnActiveText: "#fde68a",
+      wizardBg: "linear-gradient(180deg,rgba(245,158,11,0.25),rgba(245,158,11,0.14))",
+      wizardBorder: "rgba(245,158,11,0.55)",
+      wizardText: "#fbbf24",
+      clearBg: "rgba(255,255,255,0.04)",
+      clearBorder: "rgba(255,255,255,0.12)",
+      clearText: "#94a3b8",
+      mappedText: "#34d399",
+      autoOnBg: "rgba(16,185,129,0.18)",
+      autoOnBorder: "rgba(16,185,129,0.5)",
+      autoOnText: "#34d399",
+      autoOffBg: "rgba(255,255,255,0.06)",
+      autoOffBorder: "rgba(255,255,255,0.16)",
+      autoOffText: "#94a3b8",
+    };
+  }
+
+  _applyPopoverTheme() {
+    if (!this.el) return;
+    const p = this._palette();
+    this.el.style.background = p.bg;
+    this.el.style.border = `1px solid ${p.border}`;
+    this.el.style.boxShadow = p.shadow;
+    this.el.style.color = p.text;
+  }
+
   _ensureEl() {
-    if (this.el) return;
+    if (this.el) {
+      this._applyPopoverTheme();
+      return;
+    }
+    const p = this._palette();
     const div = document.createElement("div");
     div.id = "sg-native-cockpit-popover";
     div.style.cssText = [
@@ -90,12 +221,12 @@ class NativeAudioCockpit {
       "max-width:calc(100vw - 20px)",
       "max-height:calc(100vh - 64px)",
       "overflow-y:auto",
-      "background:linear-gradient(180deg,#181c26 0%,#11141c 100%)",
-      "border:1px solid rgba(255,118,77,0.45)",
+      `background:${p.bg}`,
+      `border:1px solid ${p.border}`,
       "border-radius:12px",
-      "box-shadow:0 20px 50px rgba(0,0,0,0.65),0 0 0 1px rgba(255,255,255,0.05) inset",
+      `box-shadow:${p.shadow}`,
       "padding:14px 16px",
-      "color:#f1f5f9",
+      `color:${p.text}`,
       "font-family:Inter,system-ui,sans-serif",
       "display:none",
     ].join(";");
@@ -127,18 +258,19 @@ class NativeAudioCockpit {
   }
 
   _selStyle() {
+    const p = this._palette();
     return [
       "width:100%",
       "height:36px",
       "line-height:34px",
       "padding:0 28px 0 10px",
       "border-radius:7px",
-      "background-color:#0d1017",
-      "background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%2394a3b8' d='M1 1l4 4 4-4'/%3E%3C/svg%3E\")",
+      `background-color:${p.selBg}`,
+      `background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='${p.selChevron}' d='M1 1l4 4 4-4'/%3E%3C/svg%3E")`,
       "background-repeat:no-repeat",
       "background-position:right 10px center",
-      "color:#f8fafc",
-      "border:1px solid rgba(255,255,255,0.16)",
+      `color:${p.selText}`,
+      `border:1px solid ${p.selBorder}`,
       "font-size:12px",
       "font-weight:600",
       "box-sizing:border-box",
@@ -151,23 +283,21 @@ class NativeAudioCockpit {
 
   _render() {
     if (!this.el) return;
+    this._applyPopoverTheme();
+    const p = this._palette();
     const isLearn = this.activeTab === "learn";
     const tabBtnBase =
       "flex:1;height:32px;border-radius:7px;font-size:11px;font-weight:700;letter-spacing:0.5px;cursor:pointer;border:1px solid ";
-    const activeTabStyle =
-      tabBtnBase +
-      "rgba(245,158,11,0.55);background:rgba(245,158,11,0.18);color:#fbbf24";
-    const idleTabStyle =
-      tabBtnBase +
-      "rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);color:#94a3b8";
+    const activeTabStyle = `${tabBtnBase}${p.activeTabBorder};background:${p.activeTabBg};color:${p.activeTabText}`;
+    const idleTabStyle = `${tabBtnBase}${p.idleTabBorder};background:${p.idleTabBg};color:${p.idleTabText}`;
 
     this.el.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.08)">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid ${p.divider}">
         <div style="display:flex;align-items:center;gap:8px">
           <span style="width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981"></span>
-          <strong style="font-size:12px;letter-spacing:0.8px;color:#fff">NATIVE RUST AUDIO &amp; MIDI</strong>
+          <strong style="font-size:12px;letter-spacing:0.8px;color:${p.title}">NATIVE RUST AUDIO &amp; MIDI</strong>
         </div>
-        <button id="sg-cockpit-close" aria-label="Close Audio and MIDI Cockpit" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;line-height:1;padding:4px 6px">X</button>
+        <button id="sg-cockpit-close" aria-label="Close Audio and MIDI Cockpit" style="background:none;border:none;color:${p.muted};font-size:16px;cursor:pointer;line-height:1;padding:4px 6px">X</button>
       </div>
 
       <div style="display:flex;gap:6px;margin-bottom:12px" role="tablist" aria-label="Audio and MIDI Cockpit Tabs">
@@ -218,29 +348,30 @@ class NativeAudioCockpit {
       { v: 512, label: "512 smp (~10.7ms Safe)" },
     ];
     const selStyle = this._selStyle();
+    const p = this._palette();
 
     body.innerHTML = `
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px">
-        <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px 8px">
-          <div style="font-size:9px;color:#94a3b8;letter-spacing:0.5px">LATENCY</div>
-          <div id="sg-cp-lat" style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:#10b981;white-space:nowrap">${t.latencyMs ? t.latencyMs.toFixed(1) + "ms" : "--"}</div>
+        <div style="background:${p.cardBg};border:1px solid ${p.cardBorder};border-radius:8px;padding:7px 8px">
+          <div style="font-size:9px;color:${p.muted};letter-spacing:0.5px">LATENCY</div>
+          <div id="sg-cp-lat" style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:${p.latColor};white-space:nowrap">${t.latencyMs ? t.latencyMs.toFixed(1) + "ms" : "--"}</div>
         </div>
-        <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px 8px">
-          <div style="font-size:9px;color:#94a3b8;letter-spacing:0.5px">DSP TIME</div>
-          <div id="sg-cp-dsp" style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:#38bdf8;white-space:nowrap">${t.renderUs ?? 0}µs</div>
+        <div style="background:${p.cardBg};border:1px solid ${p.cardBorder};border-radius:8px;padding:7px 8px">
+          <div style="font-size:9px;color:${p.muted};letter-spacing:0.5px">DSP TIME</div>
+          <div id="sg-cp-dsp" style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:${p.dspColor};white-space:nowrap">${t.renderUs ?? 0}µs</div>
         </div>
-        <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px 8px">
-          <div style="font-size:9px;color:#94a3b8;letter-spacing:0.5px">VOICES</div>
-          <div id="sg-cp-voices" style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:#a78bfa;white-space:nowrap">${t.activeVoices ?? 0}/64</div>
+        <div style="background:${p.cardBg};border:1px solid ${p.cardBorder};border-radius:8px;padding:7px 8px">
+          <div style="font-size:9px;color:${p.muted};letter-spacing:0.5px">VOICES</div>
+          <div id="sg-cp-voices" style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:${p.voicesColor};white-space:nowrap">${t.activeVoices ?? 0}/64</div>
         </div>
-        <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px 8px">
-          <div style="font-size:9px;color:#94a3b8;letter-spacing:0.5px">.SGIG RAM</div>
-          <div id="sg-cp-ram" style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:#f59e0b;white-space:nowrap">${Math.round(t.ramMb ?? 0)} MB</div>
+        <div style="background:${p.cardBg};border:1px solid ${p.cardBorder};border-radius:8px;padding:7px 8px">
+          <div style="font-size:9px;color:${p.muted};letter-spacing:0.5px">.SGIG RAM</div>
+          <div id="sg-cp-ram" style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:${p.ramColor};white-space:nowrap">${Math.round(t.ramMb ?? 0)} MB</div>
         </div>
       </div>
 
       <div style="margin-bottom:10px">
-        <label style="display:block;font-size:10px;font-weight:700;letter-spacing:0.6px;color:#94a3b8;margin-bottom:5px">AUDIO OUTPUT</label>
+        <label style="display:block;font-size:10px;font-weight:700;letter-spacing:0.6px;color:${p.muted};margin-bottom:5px">AUDIO OUTPUT</label>
         <select id="sg-cp-audio" style="${selStyle}">
           ${d.audioDevices
             .map(
@@ -252,7 +383,7 @@ class NativeAudioCockpit {
       </div>
 
       <div style="margin-bottom:10px">
-        <label style="display:block;font-size:10px;font-weight:700;letter-spacing:0.6px;color:#94a3b8;margin-bottom:5px">AUDIO BUFFER PERIOD</label>
+        <label style="display:block;font-size:10px;font-weight:700;letter-spacing:0.6px;color:${p.muted};margin-bottom:5px">AUDIO BUFFER PERIOD</label>
         <select id="sg-cp-buf" style="${selStyle}">
           ${bufOpts
             .map(
@@ -265,8 +396,8 @@ class NativeAudioCockpit {
 
       <div style="margin-bottom:10px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
-          <label style="font-size:10px;font-weight:700;letter-spacing:0.6px;color:#94a3b8">USB HARDWARE MIDI INPUT</label>
-          <button id="sg-cp-rescan" style="background:rgba(255,118,77,0.15);border:1px solid rgba(255,118,77,0.4);color:#ff764d;border-radius:5px;padding:3px 9px;font-size:10px;font-weight:700;cursor:pointer">RESCAN</button>
+          <label style="font-size:10px;font-weight:700;letter-spacing:0.6px;color:${p.muted}">USB HARDWARE MIDI INPUT</label>
+          <button id="sg-cp-rescan" style="background:${p.rescanBg};border:1px solid ${p.rescanBorder};color:${p.rescanText};border-radius:5px;padding:3px 9px;font-size:10px;font-weight:700;cursor:pointer">RESCAN</button>
         </div>
         <select id="sg-cp-midi" style="${selStyle}">
           ${
@@ -282,7 +413,7 @@ class NativeAudioCockpit {
         </select>
       </div>
 
-      <div style="font-size:10px;color:#64748b;display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid rgba(255,255,255,0.06)">
+      <div style="font-size:10px;color:${p.subtle};display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid ${p.divider}">
         <span id="sg-cp-banks">${t.loadedBanks ?? 0} cached / ${t.totalBanks ?? 342} .sgig banks</span>
         <span>${t.sampleRate ? Math.round(t.sampleRate / 1000) + " kHz" : "48 kHz"} · Zero JS Audio</span>
       </div>
@@ -330,6 +461,7 @@ class NativeAudioCockpit {
     const prevScroll = body.querySelector("#sg-ml-list")?.scrollTop || 0;
     const st = midiLearnManager.getStatusSnapshot();
     const selStyle = this._selStyle();
+    const p = this._palette();
     const guidedTarget = st.guidedActive ? getTargetMeta(st.learningParamId) : null;
     const lastCcText = st.lastSeenCc
       ? `CC #${st.lastSeenCc.cc} = ${st.lastSeenCc.value}`
@@ -338,18 +470,18 @@ class NativeAudioCockpit {
     body.innerHTML = `
       <div style="margin-bottom:10px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;gap:8px">
-          <label style="font-size:10px;font-weight:700;letter-spacing:0.6px;color:#94a3b8">CONTROLLER PROFILE</label>
-          <button id="sg-ml-autodetect" type="button" style="background:${st.autoDetectEnabled ? "rgba(16,185,129,0.18)" : "rgba(255,255,255,0.06)"};border:1px solid ${st.autoDetectEnabled ? "rgba(16,185,129,0.5)" : "rgba(255,255,255,0.16)"};color:${st.autoDetectEnabled ? "#34d399" : "#94a3b8"};border-radius:5px;padding:3px 8px;font-size:10px;font-weight:700;cursor:pointer">
+          <label style="font-size:10px;font-weight:700;letter-spacing:0.6px;color:${p.muted}">CONTROLLER PROFILE</label>
+          <button id="sg-ml-autodetect" type="button" style="background:${st.autoDetectEnabled ? p.autoOnBg : p.autoOffBg};border:1px solid ${st.autoDetectEnabled ? p.autoOnBorder : p.autoOffBorder};color:${st.autoDetectEnabled ? p.autoOnText : p.autoOffText};border-radius:5px;padding:3px 8px;font-size:10px;font-weight:700;cursor:pointer">
             AUTO-DETECT: ${st.autoDetectEnabled ? "ON" : "OFF"}
           </button>
         </div>
         <select id="sg-ml-profile" aria-label="Smart MIDI Controller Profile" style="${selStyle}">
           ${MIDI_CONTROLLER_PROFILES.map(
-            (p) =>
-              `<option value="${this._esc(p.id)}" ${p.id === st.activeProfileId ? "selected" : ""}>${this._esc(p.name)}</option>`,
+            (prof) =>
+              `<option value="${this._esc(prof.id)}" ${prof.id === st.activeProfileId ? "selected" : ""}>${this._esc(prof.name)}</option>`,
           ).join("")}
         </select>
-        <div style="font-size:10px;color:#94a3b8;margin-top:4px;display:flex;justify-content:space-between">
+        <div style="font-size:10px;color:${p.muted};margin-top:4px;display:flex;justify-content:space-between">
           <span>${st.detectedDeviceName ? `Detected: ${this._esc(st.detectedDeviceName)}` : "No USB MIDI device connected"}</span>
           <span>${st.userCustomized ? "Custom" : "Profile"}</span>
         </div>
@@ -358,29 +490,29 @@ class NativeAudioCockpit {
       ${
         st.guidedActive
           ? `
-        <div id="sg-ml-guided-banner" style="background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.6);border-radius:9px;padding:10px 12px;margin-bottom:10px">
-          <div style="font-size:10px;font-weight:700;color:#fbbf24;letter-spacing:0.6px;margin-bottom:3px">
+        <div id="sg-ml-guided-banner" style="background:${p.learnActiveBg};border:1px solid ${p.learnActiveBorder};border-radius:9px;padding:10px 12px;margin-bottom:10px">
+          <div style="font-size:10px;font-weight:700;color:${p.wizardText};letter-spacing:0.6px;margin-bottom:3px">
             SMART AUTO-LEARN · STEP ${st.guidedIndex + 1} / ${st.guidedTotal}
           </div>
-          <div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:8px">
+          <div style="font-size:13px;font-weight:700;color:${p.title};margin-bottom:8px">
             Move a knob or fader for: ${this._esc(guidedTarget?.label || st.learningParamId)}
           </div>
           <div style="display:flex;gap:8px">
-            <button id="sg-ml-guided-skip" type="button" style="flex:1;height:34px;border-radius:7px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#f8fafc;font-size:11px;font-weight:700;cursor:pointer">SKIP</button>
-            <button id="sg-ml-guided-done" type="button" style="flex:1;height:34px;border-radius:7px;border:1px solid rgba(16,185,129,0.55);background:rgba(16,185,129,0.2);color:#34d399;font-size:11px;font-weight:700;cursor:pointer">DONE</button>
+            <button id="sg-ml-guided-skip" type="button" style="flex:1;height:34px;border-radius:7px;border:1px solid ${p.clearBorder};background:${p.clearBg};color:${p.text};font-size:11px;font-weight:700;cursor:pointer">SKIP</button>
+            <button id="sg-ml-guided-done" type="button" style="flex:1;height:34px;border-radius:7px;border:1px solid ${p.autoOnBorder};background:${p.autoOnBg};color:${p.autoOnText};font-size:11px;font-weight:700;cursor:pointer">DONE</button>
           </div>
         </div>
       `
           : `
-        <button id="sg-ml-guided-start" type="button" style="width:100%;height:38px;margin-bottom:10px;border-radius:8px;border:1px solid rgba(245,158,11,0.55);background:linear-gradient(180deg,rgba(245,158,11,0.25),rgba(245,158,11,0.14));color:#fbbf24;font-size:12px;font-weight:700;letter-spacing:0.5px;cursor:pointer">
+        <button id="sg-ml-guided-start" type="button" style="width:100%;height:38px;margin-bottom:10px;border-radius:8px;border:1px solid ${p.wizardBorder};background:${p.wizardBg};color:${p.wizardText};font-size:12px;font-weight:700;letter-spacing:0.5px;cursor:pointer">
           START SMART AUTO-LEARN WIZARD
         </button>
       `
       }
 
-      <div style="display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:7px;padding:6px 10px;margin-bottom:8px;font-size:11px">
-        <span style="color:#94a3b8">LIVE CC: <strong id="sg-ml-live-cc" style="color:#38bdf8;font-family:'JetBrains Mono',monospace">${this._esc(lastCcText)}</strong></span>
-        <button id="sg-ml-reset" type="button" style="background:none;border:1px solid rgba(255,255,255,0.15);color:#cbd5e1;border-radius:5px;padding:2px 8px;font-size:10px;font-weight:700;cursor:pointer">RESET</button>
+      <div style="display:flex;align-items:center;justify-content:space-between;background:${p.cardBg};border:1px solid ${p.cardBorder};border-radius:7px;padding:6px 10px;margin-bottom:8px;font-size:11px">
+        <span style="color:${p.muted}">LIVE CC: <strong id="sg-ml-live-cc" style="color:${p.dspColor};font-family:'JetBrains Mono',monospace">${this._esc(lastCcText)}</strong></span>
+        <button id="sg-ml-reset" type="button" style="background:${p.clearBg};border:1px solid ${p.clearBorder};color:${p.clearText};border-radius:5px;padding:2px 8px;font-size:10px;font-weight:700;cursor:pointer">RESET</button>
       </div>
 
       <div id="sg-ml-list" style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding-right:2px">
@@ -389,18 +521,18 @@ class NativeAudioCockpit {
           const isThisLearning = st.learningParamId === target.id;
           const ccBadge = map ? `CC #${map.cc}` : "Unmapped";
           return `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:7px;background:${isThisLearning ? "rgba(245,158,11,0.16)" : "rgba(255,255,255,0.03)"};border:1px solid ${isThisLearning ? "rgba(245,158,11,0.6)" : "rgba(255,255,255,0.07)"}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:7px;background:${isThisLearning ? p.learnActiveBg : p.learnRowBg};border:1px solid ${isThisLearning ? p.learnActiveBorder : p.learnRowBorder}">
               <div style="min-width:0;flex:1">
-                <div style="font-size:12px;font-weight:600;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${this._esc(target.label)}</div>
-                <div style="font-size:10px;color:${map ? "#34d399" : "#64748b"};font-family:'JetBrains Mono',monospace">${this._esc(ccBadge)}</div>
+                <div style="font-size:12px;font-weight:600;color:${p.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${this._esc(target.label)}</div>
+                <div style="font-size:10px;color:${map ? p.mappedText : p.subtle};font-family:'JetBrains Mono',monospace">${this._esc(ccBadge)}</div>
               </div>
               <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
-                <button class="sg-ml-learn-btn" data-param="${this._esc(target.id)}" type="button" style="height:30px;padding:0 10px;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid ${isThisLearning ? "rgba(245,158,11,0.7)" : "rgba(56,189,248,0.4)"};background:${isThisLearning ? "rgba(245,158,11,0.28)" : "rgba(56,189,248,0.12)"};color:${isThisLearning ? "#fde68a" : "#7dd3fc"}">
+                <button class="sg-ml-learn-btn" data-param="${this._esc(target.id)}" type="button" style="height:30px;padding:0 10px;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid ${isThisLearning ? p.learnBtnActiveBorder : p.learnBtnBorder};background:${isThisLearning ? p.learnBtnActiveBg : p.learnBtnBg};color:${isThisLearning ? p.learnBtnActiveText : p.learnBtnText}">
                   ${isThisLearning ? "MOVE KNOB..." : "LEARN"}
                 </button>
                 ${
                   map
-                    ? `<button class="sg-ml-clear-btn" data-param="${this._esc(target.id)}" type="button" aria-label="Clear ${this._esc(target.label)} mapping" style="height:30px;width:28px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:#94a3b8;font-size:11px;font-weight:700;cursor:pointer">X</button>`
+                    ? `<button class="sg-ml-clear-btn" data-param="${this._esc(target.id)}" type="button" aria-label="Clear ${this._esc(target.label)} mapping" style="height:30px;width:28px;border-radius:6px;border:1px solid ${p.clearBorder};background:${p.clearBg};color:${p.clearText};font-size:11px;font-weight:700;cursor:pointer">X</button>`
                     : ""
                 }
               </div>

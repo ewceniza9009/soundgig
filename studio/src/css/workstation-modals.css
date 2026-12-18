@@ -68,10 +68,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 14px 18px;
   background: rgba(0, 0, 0, 0.35);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
+}
+
+/* Header pills must never wrap their label ("ECO ON", "DARK"/"LIGHT"). */
+.dialog-header .hud-eco-pill-btn,
+.dialog-header .hud-theme-toggle-btn {
+  white-space: nowrap;
+  min-width: 62px;
+  flex: 0 0 auto;
+  justify-content: center;
+  font-size: 0.64rem;
 }
 
 .dialog-title {
