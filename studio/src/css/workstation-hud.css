@@ -609,11 +609,16 @@ body.piano-collapsed .keyboard-controls-bar {
   color: #f3f4f6;
 }
 
-/* Layer Box - Generous Clean Width */
+/* Layer Box - Generous Clean Width, never overflows into DUCK */
+.layer-bay {
+  gap: 6px;
+  min-width: 0;
+}
+
 .hud-layer-box {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   background: #090c13;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: var(--radius-sm);
@@ -621,7 +626,9 @@ body.piano-collapsed .keyboard-controls-bar {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
   height: 26px;
   box-sizing: border-box;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .layer-toggle-btn {
@@ -673,8 +680,9 @@ body.piano-collapsed .keyboard-controls-bar {
   font-weight: 800;
   outline: none;
   cursor: pointer;
+  flex: 1 1 auto;
   max-width: 120px;
-  min-width: 56px;
+  min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
@@ -808,6 +816,8 @@ body.piano-collapsed .keyboard-controls-bar {
 .duck-toggle-btn {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
+  flex-shrink: 0;
   gap: 3px;
   height: 26px;
   background: #090c13;

@@ -3246,3 +3246,46 @@
   color: #ffffff !important;
   box-shadow: none !important;
 }
+
+/* ---- DUCK toggle in Sunlight Light (inactive state matches LAYER / ECO) ---- */
+[data-theme="light"] .duck-toggle-btn {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.05) !important;
+}
+[data-theme="light"] .duck-toggle-btn:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+/* ---- STAGE custom combi sidebar & INIT button + SPLIT help/subtitle in Sunlight Light ---- */
+[data-theme="light"] #combi-custom-browser-mount {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] #init-layers-btn {
+  background: #fee2e2 !important;
+  border: 1px solid #fca5a5 !important;
+  color: #b91c1c !important;
+}
+[data-theme="light"] #init-layers-btn:hover {
+  background: #fecaca !important;
+  color: #991b1b !important;
+}
+[data-theme="light"] .split-console-sub {
+  color: #475569 !important;
+}
+[data-theme="light"] .split-console-sub b {
+  color: #0f172a !important;
+}
+[data-theme="light"] .split-help-line {
+  background: #f8fafc !important;
+  border: 1px dashed #cbd5e1 !important;
+  color: #475569 !important;
+}
+[data-theme="light"] .split-help-line b {
+  color: #0f172a !important;
+}
