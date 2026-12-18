@@ -96,8 +96,8 @@
   .rig-bank-pill { min-width: 36px !important; height: 32px !important; font-size: 0.76rem !important; padding: 0 6px !important; }
   .rig-slot-pill { width: 32px !important; height: 32px !important; min-width: 32px !important; font-size: 0.74rem !important; padding: 0 !important; }
   .rig-save-btn { min-width: 30px !important; height: 32px !important; padding: 0 4px !important; font-size: 0.68rem !important; }
-  .layer-bay { flex: 1 1 220px !important; max-width: 300px !important; }
-  .hud-layer-select { max-width: 140px !important; min-width: 0 !important; font-size: 0.64rem !important; }
+  .layer-bay { flex: 0 0 auto !important; max-width: none !important; }
+  .hud-layer-select { min-width: 72px !important; max-width: 135px !important; font-size: 0.64rem !important; }
   .hud-drawer-version { display: inline-flex !important; }
 }
 
