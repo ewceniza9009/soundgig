@@ -1448,10 +1448,13 @@ body.piano-collapsed .keyboard-controls-bar {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 1px 3px;
-  border-radius: var(--radius-sm, 4px);
+  height: 28px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 14px;
   border: 1px solid rgba(245, 158, 11, 0.35);
   background: rgba(15, 23, 42, 0.55);
+  flex-shrink: 0;
 }
 
 .hud-setlist-mini-nav[hidden] {
@@ -1459,17 +1462,20 @@ body.piano-collapsed .keyboard-controls-bar {
 }
 
 .hud-setlist-step-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   border: none;
-  border-radius: 3px;
+  border-radius: 50%;
   background: transparent;
   color: #e2e8f0;
   cursor: pointer;
   touch-action: manipulation;
+  flex-shrink: 0;
 }
 
 .hud-setlist-step-btn:hover {
@@ -1484,12 +1490,19 @@ body.piano-collapsed .keyboard-controls-bar {
   color: #fbbf24;
   padding: 0 3px;
   white-space: nowrap;
+  line-height: 1;
 }
 
-@media (pointer: coarse) {
-  .hud-setlist-step-btn {
-    min-width: 48px;
-    min-height: 48px;
+@media (hover: none) and (pointer: coarse) {
+  .hud-setlist-step-btn::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    min-width: 36px;
+    min-height: 36px;
+    transform: translate(-50%, -50%);
+    z-index: 1;
   }
 }
 

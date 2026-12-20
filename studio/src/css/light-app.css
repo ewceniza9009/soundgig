@@ -1015,10 +1015,15 @@
   color: #ffffff !important;
   border-color: #0284c7 !important;
 }
-[data-theme="light"] .triton-browse-mode-toggle,
-[data-theme="light"] .touchview-screen {
+[data-theme="light"] .triton-browse-mode-toggle {
   background: #ffffff !important;
   border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .touchview-screen {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
   color: #0f172a !important;
 }
 [data-theme="light"] .triton-bank-card,

@@ -648,11 +648,11 @@
 
 /* TouchView Screen Body (Flex: 1, fits exactly in remaining stage space) */
 .touchview-screen {
-  background: #11141a;
-  border: 1px solid #232936;
-  border-radius: var(--radius-sm);
-  padding: 6px 8px;
-  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.9);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 2px 0;
+  box-shadow: none;
   flex: 1;
   min-height: 180px;
   display: flex;
