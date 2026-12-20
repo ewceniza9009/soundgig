@@ -33,6 +33,7 @@ import { getComponent } from "./component-registry.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { latencyMeter, runLoopbackBench } from "../audio/latency-meter.js";
 import { LoggerUI } from "./logger-ui.js";
+import { CustomModal } from "./custom-modal.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import { getDeviceConfig } from "../audio/device-capabilities.js";
 import { nativeAudioCockpit } from "./native-audio-cockpit.js";
@@ -370,7 +371,7 @@ export class GigHudUI {
       `Active rig: Bank ${activeRig.bank}, slot ${activeRig.slot}: ${activeRig.name}`;
     const currentBankSlots = registrationManager.banks[curBank] || [];
     const curTheme = multiLayerEngine.settings?.theme;
-    const isLight = curTheme ? curTheme === "light" : this.sunlightMode;
+    void curTheme;
     const shortcutsHelpButton = getDeviceConfig().isAndroid
       ? ""
       : '<button class="ws-tab-btn shortcuts-help-btn" id="btn-hud-shortcuts" aria-label="Keyboard Shortcuts" aria-haspopup="dialog" title="Keyboard Shortcuts (?)">?</button>';
@@ -570,12 +571,6 @@ export class GigHudUI {
                   </div>
                 </div>
 
-                <!-- Gig Battery Saver (ECO) Pill -->
-                <button type="button" class="hud-eco-pill-btn ${batterySaver.isEnabled() ? "active" : ""}" id="hud-battery-saver-btn" aria-label="Toggle Gig Battery Saver" aria-pressed="${batterySaver.isEnabled() ? "true" : "false"}" title="Gig Battery Saver (Throttles meters/visualizers, disables GPU blurs & animations, deepens dark OLED surfaces — zero audio/DSP change)">
-                  ${sgIcon("leaf", 12)}
-                  <span id="hud-battery-saver-label">${batterySaver.isEnabled() ? "ECO ON" : "ECO"}</span>
-                </button>
-
                 <!-- MIDI Status Pill -->
                 <div class="midi-status-pill" id="hud-midi-pill" role="button" tabindex="0" aria-label="Hardware MIDI Status and Cockpit" aria-haspopup="dialog" title="Hardware MIDI Status">
                   <span class="midi-indicator" aria-hidden="true"></span>
@@ -589,9 +584,6 @@ export class GigHudUI {
                     <span class="system-status-label" aria-hidden="true">LAT</span>
                     <span id="hud-latency-val">--</span>
                   </div>
-
-                  <!-- Memory opens the existing Performance Logger. -->
-                  <span class="hud-mem-logger" id="hud-mem-logger" role="button" tabindex="0" aria-label="Memory Usage and Performance Logger" title="Memory Logger: decoded sample RAM vs budget (green = healthy, yellow = warning, red = over budget)">MEM --</span>
                 </div>
               </div>
             </div>
@@ -808,7 +800,10 @@ export class GigHudUI {
         this.refresh();
         this.syncSoundDisplay();
       } else {
-        alert("Invalid .mkgig file — could not import setlist.");
+        await CustomModal.alert(
+          "Import Setlist Failed",
+          "Invalid .mkgig file — could not import setlist.",
+        );
       }
       e.target.value = "";
     });
@@ -1209,8 +1204,9 @@ export class GigHudUI {
   updateMemoryLogger() {
     if (rustBridge.enabled) return;
     if (typeof document !== "undefined" && document.hidden) return;
-    const pill = this._refs.memPill || document.getElementById("hud-mem-logger");
-    if (!pill) return;
+    const pillWrap = document.getElementById("hud-mem-logger");
+    const pill = document.getElementById("license-mem-readout") || pillWrap;
+    if (!pill || !pillWrap) return;
     let usedMB = null;
     let budgetMB = null;
     try {
@@ -1228,7 +1224,7 @@ export class GigHudUI {
     if (usedMB === null) {
       setTextIfChanged(pill, this._lastState, "memText", "MEM --");
       if (this._lastState.memState !== "") {
-        if (this._lastState.memState) pill.classList.remove(this._lastState.memState);
+        if (this._lastState.memState) pillWrap.classList.remove(this._lastState.memState);
         this._lastState.memState = "";
       }
       return;
@@ -1238,8 +1234,8 @@ export class GigHudUI {
     const nextText = `MEM ${usedMB}/${budgetMB}MB`;
     setTextIfChanged(pill, this._lastState, "memText", nextText);
     if (this._lastState.memState !== state) {
-      if (this._lastState.memState) pill.classList.remove(this._lastState.memState);
-      pill.classList.add(state);
+      if (this._lastState.memState) pillWrap.classList.remove(this._lastState.memState);
+      pillWrap.classList.add(state);
       this._lastState.memState = state;
     }
   }
@@ -1286,27 +1282,11 @@ export class GigHudUI {
     const willOpen = !isOpen;
     overlay.style.display = willOpen ? "flex" : "none";
     this._loggerUI?.setVisible?.(willOpen);
-    const pill = this._refs.memPill || document.getElementById("hud-mem-logger");
+    const pill = document.getElementById("hud-mem-logger");
     if (pill) pill.classList.toggle("logger-open", willOpen);
   }
 
   bindPillInteractions() {
-    // 0. Memory Logger pill — opens the Performance Logger panel (click or Enter/Space)
-    const memLoggerPill = document.getElementById("hud-mem-logger");
-    if (memLoggerPill) {
-      const openLogger = (e) => {
-        e.stopPropagation();
-        this.toggleLoggerPanel();
-      };
-      memLoggerPill.addEventListener("click", openLogger);
-      memLoggerPill.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openLogger(e);
-        }
-      });
-    }
-
     // 1. Performance Stacks & Signature Sounds Picker (searchable sheet + synced hidden select)
     const soundCockpit = document.getElementById("hud-sound-cockpit");
     const perfSelect = document.getElementById("hud-perf-select");
@@ -1346,31 +1326,6 @@ export class GigHudUI {
       e.stopPropagation();
       this.openLayerPickerSheet();
     });
-
-    // Gig Battery Saver (ECO) Toggle
-    const ecoBtn = document.getElementById("hud-battery-saver-btn");
-    const syncEcoBtn = (enabled) => {
-      if (!ecoBtn) return;
-      ecoBtn.classList.toggle("active", enabled);
-      ecoBtn.setAttribute("aria-pressed", enabled ? "true" : "false");
-      const ecoLabel = ecoBtn.querySelector("#hud-battery-saver-label");
-      if (ecoLabel) ecoLabel.textContent = enabled ? "ECO ON" : "ECO";
-    };
-    syncEcoBtn(batterySaver.isEnabled());
-    ecoBtn?.addEventListener("click", () => {
-      const enabled = batterySaver.toggle();
-      syncEcoBtn(enabled);
-      announceStatus(
-        enabled ? "Gig Battery Saver enabled" : "Gig Battery Saver disabled",
-      );
-      this.syncToolsIndicator();
-    });
-    if (!this._batterySaverUnsub) {
-      this._batterySaverUnsub = batterySaver.subscribe((enabled) => {
-        syncEcoBtn(enabled);
-        this.syncToolsIndicator();
-      });
-    }
 
     // Ambient Pad Sidechain Ducking Toggle
     const duckBtn = document.getElementById("btn-toggle-duck");

@@ -710,7 +710,9 @@ class RustNativeBridge {
       layers = this._buildBaseLayers(mle, 0, 127);
     }
 
+    this._syncSeq = (this._syncSeq || 0) + 1;
     this._invoke("sg_sync_patch", {
+      seq: this._syncSeq,
       payload: {
         name: String(name),
         layers: layers.slice(0, 8),
@@ -895,7 +897,11 @@ class RustNativeBridge {
       formant_mix: Math.max(0.0, Math.min(1.0, formantVal)),
     };
 
-    const resPromise = this._invoke("sg_sync_fx", { fx: fxPayload });
+    this._syncSeq = (this._syncSeq || 0) + 1;
+    const resPromise = this._invoke("sg_sync_fx", {
+      seq: this._syncSeq,
+      fx: fxPayload,
+    });
     resPromise.then((res) => {
       if (res && typeof res === "object" && res.ok === false) {
         console.warn("[SoundGig Native Bridge] sg_sync_fx rejected:", res.error || "unknown");
@@ -1133,7 +1139,9 @@ class RustNativeBridge {
         : `RAM ${used}/${budget}MB`;
       if (last.memText !== memText) {
         last.memText = memText;
-        refs.memPill.textContent = memText;
+        const memTarget =
+          refs.memPill.querySelector?.("#license-mem-readout") || refs.memPill;
+        memTarget.textContent = memText;
       }
       const pct = (used / budget) * 100;
       const state = pct > 95 ? "error" : pct > 75 ? "warn" : "good";

@@ -13,6 +13,8 @@ import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { audioCore } from "../audio/audio-core.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import { registrationManager } from "../components/registration-manager.js";
+import { getComponent } from "../components/component-registry.js";
+import { CustomModal } from "../components/custom-modal.js";
 import { DEFAULT_MIDI_MAPPINGS } from "./default-midi-mappings.js";
 import {
   GUIDED_AUTO_LEARN_ORDER,
@@ -412,6 +414,16 @@ export class MidiLearnManager {
     } catch (e) {}
   }
 
+  _stepSetlist(delta) {
+    const now = Date.now();
+    if (now - (this._lastSetlistStepTs || 0) < 180) return;
+    this._lastSetlistStepTs = now;
+    try {
+      const hud = getComponent("gigHud");
+      hud?.stepSetlistSong?.(delta);
+    } catch (_e) {}
+  }
+
   _isRisingEdge(paramId, midiVal) {
     const wasHigh = !!this._triggerState.get(paramId);
     const isHigh = midiVal >= 64;
@@ -475,6 +487,14 @@ export class MidiLearnManager {
       if (this._isRisingEdge(paramId, midiVal)) {
         this._stepRig(-1);
       }
+    } else if (paramId === "setlist_next") {
+      if (this._isRisingEdge(paramId, midiVal)) {
+        this._stepSetlist(1);
+      }
+    } else if (paramId === "setlist_prev") {
+      if (this._isRisingEdge(paramId, midiVal)) {
+        this._stepSetlist(-1);
+      }
     } else if (paramId === "midi_panic") {
       if (this._isRisingEdge(paramId, midiVal)) {
         multiLayerEngine.panic();
@@ -500,7 +520,7 @@ export class MidiLearnManager {
   initContextMenuListeners() {
     if (typeof document === "undefined") return;
     // Context menu listener for any element with data-midi-param (desktop shortcut)
-    document.addEventListener("contextmenu", (e) => {
+    document.addEventListener("contextmenu", async (e) => {
       const target = e.target.closest?.("[data-midi-param]");
       if (target) {
         e.preventDefault();
@@ -509,7 +529,8 @@ export class MidiLearnManager {
         const msg = currentMapping
           ? `Currently mapped to CC #${currentMapping.cc}. Learn new MIDI CC?`
           : "Learn MIDI Controller CC for this knob?";
-        if (confirm(msg)) {
+        const confirmed = await CustomModal.confirm("MIDI Learn", msg);
+        if (confirmed) {
           this.startLearning(paramId, target);
         }
       }

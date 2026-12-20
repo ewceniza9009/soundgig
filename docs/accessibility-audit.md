@@ -1,6 +1,6 @@
 # SoundGig Studio Accessibility Evidence (A-2)
 
-**Target:** SoundGig Studio `v2.3.4` packaged build (post-B3 merge)
+**Target:** SoundGig Studio `v2.3.4` packaged build (post-B3 merge; current repo baseline is post-`v2.7.1` — re-run manual matrices on the latest release-signed packaged builds before marking rows Pass)
 
 **Source commit:** `103626f0b1697e5a41163dd9865f5fde92b1a51d`
 

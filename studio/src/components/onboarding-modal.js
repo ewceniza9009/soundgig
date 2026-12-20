@@ -48,10 +48,10 @@ export const ONBOARDING_STEPS = Object.freeze([
     badge: "STEP 4 OF 4 · FX RACK & GIG BATTERY",
     title: "Zero-Buffer FX, A/B Compare & ECO Mode",
     summary:
-      "Shape your tone in the FX Rack with per-patch memory, A/B compare, double-click knob reset, and one-tap BYPASS ALL. Toggle ECO in Tools for longer battery gigs.",
+      "Shape your tone in the FX Rack with per-patch memory, A/B compare, double-click knob reset, and one-tap BYPASS ALL. Access ECO, Theme, and RAM Logger inside the License dialog.",
     tips: Object.freeze([
       "Press ? anytime to open Keyboard Shortcuts or replay this Quick-Start Tour.",
-      "Switch Dark Studio / Sunlight Light mode inside the License / Pro dialog.",
+      "Tap the floating License pill to toggle Dark Studio / Sunlight Light, ECO, or RAM Logger.",
     ]),
   }),
 ]);

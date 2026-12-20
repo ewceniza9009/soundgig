@@ -32,14 +32,20 @@
   justify-content: center;
   z-index: 99999;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.22s ease-in-out;
+  transition: opacity 0.22s ease-in-out, visibility 0.22s ease-in-out;
   padding: 16px;
   box-sizing: border-box;
 }
 
+.license-modal-backdrop:not(.open) * {
+  pointer-events: none !important;
+}
+
 .license-modal-backdrop.open {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
 }
 
@@ -68,27 +74,108 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   padding: 14px 18px;
   background: rgba(0, 0, 0, 0.35);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
 }
 
-/* Header pills must never wrap their label ("ECO ON", "DARK"/"LIGHT"). */
+.dialog-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Dedicated 3-column System Controls bar inside License Modal body */
+.license-utility-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.license-utility-btn,
 .dialog-header .hud-eco-pill-btn,
 .dialog-header .hud-theme-toggle-btn {
-  white-space: nowrap;
-  min-width: 62px;
-  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   justify-content: center;
-  font-size: 0.64rem;
+  gap: 2px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.license-utility-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.license-utility-btn.active,
+.license-utility-btn.light-active {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fde68a;
+}
+
+.license-utility-btn.hud-mem-logger {
+  width: auto;
+  height: auto;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: 1.2;
+}
+
+.license-utility-btn .utility-btn-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.license-utility-btn .utility-btn-sub {
+  font-size: 0.62rem;
+  font-weight: 500;
+  color: #94a3b8;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .dialog-title {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.dialog-title-meta {
+  min-width: 0;
+}
+
+.dialog-title-meta h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dialog-title-icon {
@@ -709,6 +796,17 @@
   .dialog-body {
     padding: 12px 14px;
     gap: 10px;
+  }
+  .license-utility-bar {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .license-utility-btn {
+    min-height: 44px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
   }
   .tier-grid {
     grid-template-columns: 1fr;

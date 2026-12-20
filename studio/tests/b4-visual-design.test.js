@@ -69,15 +69,22 @@ describe("B4 Visual Design Tokens, Contrast & Non-Overlap Guards", () => {
     expect(appJs).toContain("if (saved.top < 96)");
   });
 
-  it("V-5 / V-6: keeps the floating license pill and hides redundant Android controls", () => {
+  it("V-5 / V-6: keeps the floating license pill, moves RAM/ECO to License modal, and hides redundant Android controls", () => {
     const hudSrc = fs.readFileSync(
       path.join(STUDIO_SRC, "components/gig-hud.js"),
       "utf8",
     );
-    expect(hudSrc).toContain('id="hud-mem-logger"');
-    expect(hudSrc).toMatch(
-      /class="hud-system-status"[\s\S]*id="hud-latency-pill"[\s\S]*id="hud-mem-logger"/,
+    const licenseSrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/license-modal.js"),
+      "utf8",
     );
+    expect(hudSrc).not.toContain('id="hud-mem-logger"');
+    expect(hudSrc).not.toContain('id="hud-battery-saver-btn"');
+    expect(hudSrc).toContain('id="hud-latency-pill"');
+    expect(licenseSrc).toContain('id="hud-mem-logger"');
+    expect(licenseSrc).toContain('id="license-battery-saver-btn"');
+    expect(workstationCss).toMatch(/\.license-modal-backdrop:not\(\.open\)\s*\*\s*\{\s*pointer-events:\s*none\s*!important;/);
+    expect(workstationCss).toMatch(/\.license-modal-backdrop\s*\{[\s\S]*visibility:\s*hidden;/);
     expect(hudSrc).not.toContain('id="hud-license-btn"');
     expect(studioHtml).toContain('id="floating-license-btn"');
     expect(workstationCss).toMatch(

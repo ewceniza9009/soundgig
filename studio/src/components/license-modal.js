@@ -8,6 +8,8 @@ import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { sgIcon } from "../utils/icons.js";
 import { batterySaver } from "../utils/battery-saver.js";
+import { getComponent } from "./component-registry.js";
+import { CustomModal } from "./custom-modal.js";
 import { APP_VERSION, BUILD_NUMBER, getFullVersionString } from "../version.js";
 
 const esc = (s) =>
@@ -95,44 +97,40 @@ export class LicenseModalUI {
 
     this.container.innerHTML = `
       <div class="license-modal-backdrop ${this.isOpen ? "open" : ""}" id="license-backdrop">
-        <div class="license-dialog">
+        <div class="license-dialog" role="dialog" aria-modal="true" aria-labelledby="license-dialog-title">
           <div class="dialog-header">
             <div class="dialog-title">
-              <div class="dialog-title-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                </svg>
-              </div>
+              <div class="dialog-title-icon" aria-hidden="true">${sgIcon("lock", 17)}</div>
               <div class="dialog-title-meta">
-                <h3>SOUNDGIG PRO LICENSE</h3>
-                <span class="dialog-subtitle">Offline Ed25519 License & Machine Code</span>
+                <h3 id="license-dialog-title">SOUNDGIG PRO LICENSE</h3>
+                <span class="dialog-subtitle">Offline Ed25519 License &amp; System Controls</span>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <button type="button" class="hud-eco-pill-btn ${isEco ? "active" : ""}" id="license-battery-saver-btn" title="Gig Battery Saver (Reduces GPU blur, animations, and meter/telemetry rate for longer live sessions)" aria-label="Toggle Gig Battery Saver" aria-pressed="${isEco ? "true" : "false"}">
-                ${sgIcon("leaf", 12)}
-                <span>${isEco ? "ECO ON" : "ECO"}</span>
-              </button>
-              <button type="button" class="hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}" id="license-theme-toggle-btn" title="Toggle Theme (Dark Studio / Sunlight Light)" aria-label="Toggle Theme (Dark or Light)" aria-pressed="${isLight ? "true" : "false"}">
-                <span class="theme-icon-indicator" id="license-theme-icon">
-                  ${
-                    isLight
-                      ? `<svg class="theme-svg theme-svg-sun" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`
-                      : `<svg class="theme-svg theme-svg-moon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`
-                  }
-                </span>
-                <span class="theme-toggle-label" id="license-theme-label">${isLight ? "LIGHT" : "DARK"}</span>
-              </button>
+            <div class="dialog-header-actions">
               <div class="hud-drawer-version" id="license-modal-version" title="${esc(getFullVersionString())}">
-                <span class="version-dot"></span>
+                <span class="version-dot" aria-hidden="true"></span>
                 <span class="version-text">v${esc(APP_VERSION)}b${esc(BUILD_NUMBER)}</span>
               </div>
-              <button class="dialog-close-btn" id="license-close-btn" aria-label="Close dialog">✕</button>
+              <button type="button" class="dialog-close-btn" id="license-close-btn" aria-label="Close dialog">${sgIcon("close", 14)}</button>
             </div>
           </div>
 
           <div class="dialog-body">
+            <div class="license-utility-bar" role="group" aria-label="System Controls">
+              <button type="button" class="license-utility-btn hud-eco-pill-btn ${isEco ? "active" : ""}" id="license-battery-saver-btn" title="Gig Battery Saver (Reduces GPU blur, animations, and meter/telemetry rate for longer live sessions)" aria-label="Toggle Gig Battery Saver" aria-pressed="${isEco ? "true" : "false"}">
+                <span class="utility-btn-top">${sgIcon("leaf", 13)} <span>${isEco ? "ECO ON" : "ECO"}</span></span>
+                <span class="utility-btn-sub">Battery Saver</span>
+              </button>
+              <button type="button" class="license-utility-btn hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}" id="license-theme-toggle-btn" title="Toggle Theme (Dark Studio / Sunlight Light)" aria-label="Toggle Theme (Dark or Light)" aria-pressed="${isLight ? "true" : "false"}">
+                <span class="utility-btn-top">${sgIcon(isLight ? "sun" : "moon", 13)} <span id="license-theme-label">${isLight ? "LIGHT" : "DARK"}</span></span>
+                <span class="utility-btn-sub">${isLight ? "Sunlight Mode" : "Dark Studio"}</span>
+              </button>
+              <button type="button" class="license-utility-btn hud-mem-logger" id="hud-mem-logger" aria-label="Memory Usage and Performance Logger" title="Memory Logger: decoded sample RAM vs budget — tap to inspect performance">
+                <span class="utility-btn-top">${sgIcon("sliders", 13)} <span id="license-mem-readout">MEM --</span></span>
+                <span class="utility-btn-sub">RAM &amp; Logger</span>
+              </button>
+            </div>
+
             ${
               this.promptReason
                 ? `
@@ -235,6 +233,13 @@ export class LicenseModalUI {
     const deactivateBtn = document.getElementById("deactivate-btn");
     const themeBtn = document.getElementById("license-theme-toggle-btn");
     const ecoBtn = document.getElementById("license-battery-saver-btn");
+    const memBtn = document.getElementById("hud-mem-logger");
+
+    memBtn?.addEventListener("click", () => {
+      const hud = getComponent("gigHud");
+      this.close();
+      hud?.toggleLoggerPanel?.();
+    });
 
     ecoBtn?.addEventListener("click", () => {
       const enabled = batterySaver.toggle();
@@ -341,7 +346,11 @@ export class LicenseModalUI {
     });
 
     deactivateBtn?.addEventListener("click", async () => {
-      if (!confirm("Clear the license stored on this machine?")) return;
+      const confirmed = await CustomModal.confirm(
+        "Clear License",
+        "Clear the license stored on this machine?",
+      );
+      if (!confirmed) return;
       await licenseManager.deactivate();
       this.render();
       this.bindEvents();
@@ -355,6 +364,7 @@ export class LicenseModalUI {
     this.render();
     this.bindEvents();
     this.refreshMachineCode();
+    getComponent("gigHud")?.updateMemoryLogger?.();
   }
 
   close() {

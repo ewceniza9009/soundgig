@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
             "sg_panic",
             "sg_set_master_volume",
             "sg_set_drone",
+            "sg_set_performance",
             "sg_sync_fx",
             "sg_stop_bank_note",
             "sg_stop_one_shots",
@@ -96,6 +97,28 @@ class MainActivity : ComponentActivity() {
 
         internal fun isFxPayloadSizeAllowed(fxStr: String?): Boolean =
             fxStr != null && fxStr.length <= MAX_FX_JSON_LEN
+
+        internal fun parseScaleIndex(scale: String?): Int =
+            when (scale?.lowercase()?.trim()) {
+                "major" -> 1
+                "minor", "naturalminor", "natural_minor" -> 2
+                "dorian" -> 3
+                "mixolydian" -> 4
+                "pentatonic", "pentatonicmajor", "pentatonic_major" -> 5
+                "pentatonicminor", "pentatonic_minor" -> 6
+                "blues" -> 7
+                "harmonicminor", "harmonic_minor" -> 8
+                else -> 0
+            }
+
+        internal fun parseVelCurveIndex(velCurve: String?): Int =
+            when (velCurve?.lowercase()?.trim()) {
+                "soft", "easy" -> 1
+                "hard", "heavy", "punch" -> 2
+                "fixed", "fixed100" -> 3
+                "exponential", "exp" -> 4
+                else -> 0
+            }
 
         internal fun formatSyncFxResult(fxStr: String?, applied: Boolean): String {
             if (!isFxPayloadSizeAllowed(fxStr)) {
@@ -161,6 +184,8 @@ class MainActivity : ComponentActivity() {
 
     // Latest-wins patch coalescing: rapid taps through presets skip stale intermediate loads
     private val pendingPatchJson = AtomicReference<String?>(null)
+    private val lastFxSeq = java.util.concurrent.atomic.AtomicLong(0L)
+    private val lastPatchSeq = java.util.concurrent.atomic.AtomicLong(0L)
     private val patchWorkerScheduled = AtomicBoolean(false)
 
     // Native Android file picker bridge for WebView <input type="file"> (Media Player audio/video & .mkgig)
@@ -573,7 +598,24 @@ class MainActivity : ComponentActivity() {
                     )
                     "null"
                 }
+                "sg_set_performance" -> {
+                    val scaleIdx = parseScaleIndex(args.optString("scale", "chromatic"))
+                    val rawRoot = args.optInt("scaleRoot", 0)
+                    val scaleRoot = ((rawRoot % 12) + 12) % 12
+                    val velCurveIdx = parseVelCurveIndex(args.optString("velCurve", "linear"))
+                    NativeAudio.setPerformance(scaleIdx, scaleRoot, velCurveIdx)
+                    "null"
+                }
                 "sg_sync_fx" -> {
+                    val seq = args.optLong("seq", 0L)
+                    if (seq > 0L) {
+                        val prev = lastFxSeq.get()
+                        if (seq < prev) {
+                            Log.w("SoundGig", "sg_sync_fx dropped stale seq=$seq < $prev")
+                            return """{"ok":false,"error":"stale_fx_seq"}"""
+                        }
+                        lastFxSeq.set(seq)
+                    }
                     val fxObj = args.optJSONObject("fx")
                     val fxStr = fxObj?.toString()
                     val applied = if (isFxPayloadSizeAllowed(fxStr)) {
@@ -623,6 +665,15 @@ class MainActivity : ComponentActivity() {
                         }
                         val entJson = LicenseVault.entitlementJson(applicationContext)
                         if (isPatchAllowedByEntitlement(layerCount, hasSplitBounds, hasCustomInst, entJson)) {
+                            val seq = args.optLong("seq", 0L)
+                            if (seq > 0L) {
+                                val prev = lastPatchSeq.get()
+                                if (seq < prev) {
+                                    Log.w("SoundGig", "sg_sync_patch dropped stale seq=$seq < $prev")
+                                    return "null"
+                                }
+                                lastPatchSeq.set(seq)
+                            }
                             scheduleLatestPatchLoad(payload!!)
                         }
                     }

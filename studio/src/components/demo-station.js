@@ -180,6 +180,7 @@ export class DemoStationUI {
               <span class="demo-drop-hint">or drop any .mid here</span>
             </div>
           </div>
+          <div class="demo-error-banner" id="demo-error-banner" role="alert" hidden></div>
           <div class="demo-song-list" id="demo-song-list"></div>
         </div>
 
@@ -391,9 +392,46 @@ export class DemoStationUI {
     this.startPractice(exerciseSong);
   }
 
+  showErrorBanner(message, { showManageAction = false } = {}) {
+    const banner = this.container?.querySelector("#demo-error-banner");
+    if (!banner) return;
+    banner.hidden = false;
+    banner.innerHTML = `
+      <span class="demo-error-banner-text">${sgIcon("alert", 13)} ${escapeHtml(message)}</span>
+      <div class="demo-error-banner-actions">
+        ${showManageAction ? `<button type="button" class="demo-error-action-btn" id="demo-error-manage-btn">SHOW CUSTOM</button>` : ""}
+        <button type="button" class="demo-error-dismiss-btn" id="demo-error-dismiss-btn" aria-label="Dismiss notice">${sgIcon("close", 12)}</button>
+      </div>
+    `;
+    banner
+      .querySelector("#demo-error-dismiss-btn")
+      ?.addEventListener("click", () => this.clearErrorBanner());
+    banner
+      .querySelector("#demo-error-manage-btn")
+      ?.addEventListener("click", () => {
+        const search = this.container?.querySelector("#demo-search");
+        if (search) {
+          search.value = "Custom";
+          this.searchQuery = "Custom";
+          this.renderList();
+          search.focus();
+        }
+        this.clearErrorBanner();
+      });
+  }
+
+  clearErrorBanner() {
+    const banner = this.container?.querySelector("#demo-error-banner");
+    if (!banner) return;
+    banner.hidden = true;
+    banner.innerHTML = "";
+  }
+
   async handleMidiFile(file) {
     if (!file || !file.name.match(/\.(mid|midi)$/i)) {
-      alert("Please choose or drop a valid .mid or .midi file.");
+      this.showErrorBanner(
+        "Please choose or drop a valid .mid or .midi file.",
+      );
       return;
     }
 
@@ -408,15 +446,18 @@ export class DemoStationUI {
       this.customSongs.unshift(song);
       const persisted = this.saveCustomSongs();
       if (!persisted) {
-        alert(
-          "Song loaded for this session, but local storage is full. Remove older custom MIDI songs to save new ones permanently.",
+        this.showErrorBanner(
+          "Song loaded for this session, but local storage is full. Remove older custom MIDI songs to save permanently.",
+          { showManageAction: true },
         );
+      } else {
+        this.clearErrorBanner();
       }
       this.renderList();
       this.play(song);
     } catch (err) {
       console.error("MIDI conversion error:", err);
-      alert(`Could not convert MIDI file: ${err.message}`);
+      this.showErrorBanner(`Could not convert MIDI file: ${err.message}`);
     }
   }
 

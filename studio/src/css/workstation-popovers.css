@@ -1659,6 +1659,15 @@ select.midi-out-select[multiple] option:disabled {
   font-weight: 900;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
+}
+
+.setlist-note-section.active {
+  background: var(--stage-amber, #f59e0b);
+  border-color: #fde68a;
+  color: #0b0e14;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
 }
 
 .setlist-note-cue {

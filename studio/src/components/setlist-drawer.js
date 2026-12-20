@@ -603,7 +603,36 @@ export class SetlistDrawer {
         this._stageMode = !this._stageMode;
         this._confirmDeleteId = null;
         this._renderContents();
+        this._backdrop?.querySelector("#btn-setlist-stage-mode")?.focus();
       });
+
+    // Stage Mode: tap or press Enter/Space on any chart section to highlight & center it
+    const readerEl = this._backdrop.querySelector("#setlist-notes-reader");
+    if (readerEl) {
+      const sections = Array.from(
+        readerEl.querySelectorAll(".setlist-note-section"),
+      );
+      const activateSection = (sec) => {
+        for (const el of sections) {
+          const isTarget = el === sec;
+          el.classList.toggle("active", isTarget);
+          el.setAttribute("aria-pressed", isTarget ? "true" : "false");
+        }
+        sec.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      };
+      for (const sec of sections) {
+        sec.setAttribute("role", "button");
+        sec.setAttribute("tabindex", "0");
+        sec.setAttribute("aria-pressed", "false");
+        sec.addEventListener("click", () => activateSection(sec));
+        sec.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            activateSection(sec);
+          }
+        });
+      }
+    }
 
     this._backdrop
       .querySelector("#btn-setlist-export")

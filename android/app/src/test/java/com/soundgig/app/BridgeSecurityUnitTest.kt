@@ -82,10 +82,11 @@ class BridgeSecurityUnitTest {
 
     @Test
     fun commandAllowList_acceptsDocumentedCommandsAndRejectsUnknowns() {
-        assertEquals(28, MainActivity.ALLOWED_COMMANDS.size)
+        assertEquals(29, MainActivity.ALLOWED_COMMANDS.size)
         for (cmd in MainActivity.ALLOWED_COMMANDS) {
             assertTrue("Expected command to be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }
+        assertTrue("Performance command must be allowed", MainActivity.isAllowedCommand("sg_set_performance"))
         assertTrue("Cache trim command must be allowed", MainActivity.isAllowedCommand("sg_trim_cache"))
         assertTrue("Media playback state command must be allowed", MainActivity.isAllowedCommand("sg_media_playback_state"))
         for (cmd in listOf("get_machine_code", "get_entitlement", "import_license_code", "clear_license")) {
@@ -250,5 +251,15 @@ class BridgeSecurityUnitTest {
             """{"ok":false,"error":"invalid_or_oversized_fx_payload"}""",
             MainActivity.formatSyncFxResult("x".repeat(MainActivity.MAX_FX_JSON_LEN + 1), applied = true)
         )
+        assertEquals(0, MainActivity.parseScaleIndex("chromatic"))
+        assertEquals(1, MainActivity.parseScaleIndex("major"))
+        assertEquals(2, MainActivity.parseScaleIndex("natural_minor"))
+        assertEquals(7, MainActivity.parseScaleIndex("blues"))
+        assertEquals(8, MainActivity.parseScaleIndex("harmonicMinor"))
+        assertEquals(0, MainActivity.parseVelCurveIndex("linear"))
+        assertEquals(1, MainActivity.parseVelCurveIndex("soft"))
+        assertEquals(2, MainActivity.parseVelCurveIndex("punch"))
+        assertEquals(3, MainActivity.parseVelCurveIndex("fixed100"))
+        assertEquals(4, MainActivity.parseVelCurveIndex("exp"))
     }
 }

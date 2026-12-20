@@ -25,6 +25,8 @@ export const MIDI_LEARN_TARGETS = [
   { id: "fx_cutoff", label: "Filter Cutoff", group: "FX", type: "continuous" },
   { id: "rig_next", label: "Next Stage Rig", group: "Stage", type: "trigger" },
   { id: "rig_prev", label: "Prev Stage Rig", group: "Stage", type: "trigger" },
+  { id: "setlist_next", label: "Next Setlist Song", group: "Stage", type: "trigger" },
+  { id: "setlist_prev", label: "Prev Setlist Song", group: "Stage", type: "trigger" },
   { id: "midi_panic", label: "Panic (All Notes Off)", group: "Stage", type: "trigger" },
 ];
 
