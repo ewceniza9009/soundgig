@@ -1762,14 +1762,18 @@ html.sg-android-native .qwerty-toggle-unit {
   display: none !important;
 }
 
-/* Live chord auto-detector readout chip */
+/* Live chord auto-detector readout chip (fixed width prevents HUD shifting) */
 .hud-chord-live {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
+  width: 72px;
+  min-width: 72px;
+  max-width: 72px;
+  flex: 0 0 72px;
   height: 24px;
-  padding: 0 7px;
+  padding: 0 6px;
+  box-sizing: border-box;
   border-radius: 5px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(10, 14, 22, 0.72);
@@ -1777,9 +1781,11 @@ html.sg-android-native .qwerty-toggle-unit {
   font-family: var(--font-mono, monospace);
   font-size: 0.66rem;
   font-weight: 800;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   user-select: none;
   transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
 }

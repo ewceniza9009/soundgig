@@ -59,6 +59,10 @@ Hard-won invariants from Xiaomi Pad 6 tablet testing (`virtual-keyboard.js`, `xy
 4. **Coarse-pointer touch targets & floating pill docking:**
    - Preserve `::after` expanded hit targets on compact HUD chips/buttons for touchscreens.
    - Keep `.floating-license-pill` docked bottom-right (`top: auto; bottom: 6px; right: 8px;`) and reset stale `saved.top < 96` positions so it never overlaps the top HUD or Stage Tools drawer.
+5. **Layout stability (zero shifting & zero click bleed):**
+   - Any dynamic readout inside a HUD bar or toolbar (e.g., `#hud-chord-live`, BPM, RAM, latency, counters, active labels) **must** lock its width (`width`, `min-width`, `max-width`, `flex: 0 0 <w>`, `white-space: nowrap`, `overflow: hidden`, `text-overflow: ellipsis`, `font-variant-numeric: tabular-nums`) so live updates never shift adjacent buttons.
+   - Closed/hidden modal backdrops **must** set `visibility: hidden` and `.backdrop:not(.open) * { pointer-events: none !important; }` so no child `pointer-events: auto` rule can intercept clicks over the workspace.
+   - Never introduce wrapping/overlapping labels in modal headers; put utility controls in a dedicated grid/flex bar with `min-width: 0` and clean mobile stacking.
 
 ## 4. Required UI Verification Tests
 
