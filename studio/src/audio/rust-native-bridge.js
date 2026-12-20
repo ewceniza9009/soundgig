@@ -83,6 +83,7 @@ const CONTROL_PLANE_ERROR_COMMANDS = new Set([
   "sg_set_audio_device",
   "sg_set_midi_device",
   "sg_recorder_toggle",
+  "sg_share_recording",
 ]);
 
 export const ALLOWED_NATIVE_COMMANDS = new Set([
@@ -112,6 +113,7 @@ export const ALLOWED_NATIVE_COMMANDS = new Set([
   "sg_trim_cache",
   "sg_media_playback_state",
   "sg_recorder_toggle",
+  "sg_share_recording",
   "pick_media",
   "read_media",
   "revoke_media",
@@ -931,6 +933,11 @@ class RustNativeBridge {
   async toggleNativeRecorder() {
     if (!this.enabled) return null;
     return await this._invoke("sg_recorder_toggle");
+  }
+
+  async shareRecording(path) {
+    if (!this.enabled || !path) return null;
+    return await this._invoke("sg_share_recording", { path: String(path) });
   }
 
   /** Ask native Android host to trim cold .sgig banks from RAM (active patch stays pinned). */

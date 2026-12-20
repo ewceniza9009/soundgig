@@ -25,6 +25,7 @@ import {
   setCurveExponent,
   getCurveExponent,
 } from "../midi/velocity-curve.js";
+import { identifyChord } from "../utils/chord-detection.js";
 import { scaleLock, ROOT_NAMES, SCALES } from "../midi/scale-lock.js";
 import { arpeggiator } from "../audio/arpeggiator.js";
 import { XyPadUI } from "./xy-pad-ui.js";
@@ -504,6 +505,7 @@ export class VirtualKeyboardUI {
             <button class="hud-btn chord-btn" id="hud-chord-btn" aria-label="Cycle Smart Chord Voicing" aria-pressed="${qwertyKeyboard.chordMode !== "off" ? "true" : "false"}" title="Cycle Smart Chords: 7th, 9th/11th, Diminished (HotKey: ~ / Backquote)">
               CHORD: ${qwertyKeyboard.chordMode.toUpperCase()}
             </button>
+            <span class="hud-chord-live" id="hud-chord-live" aria-live="polite" title="Live chord auto-detector">--</span>
           </div>
 
           <!-- Dynamic Velocity & Expression HUD -->
@@ -546,14 +548,6 @@ export class VirtualKeyboardUI {
             </div>
           </div>
 
-          <!-- Sustain / Damper Pedal -->
-          <div class="sustain-latch-unit">
-            <button class="hud-btn sustain-btn" id="sustain-latch-btn" aria-label="Toggle Sustain Damper Pedal" aria-pressed="false" title="Acoustic Damper Pedal (Hold SPACEBAR)">
-              <span class="pedal-led"></span>
-              SUSTAIN (SPACE)
-            </button>
-          </div>
-
           <!-- Key Width Resize Trigger for 88 Keys -->
           <div class="key-zoom-unit">
             <button
@@ -577,16 +571,24 @@ export class VirtualKeyboardUI {
             </label>
           </div>
 
-          <!-- Mobile Phone Solo Keys Mode Toggle (for small vertical phone screens) -->
-          <div class="stage-toggle-unit">
-            <button class="hud-btn stage-mode-btn" id="btn-mobile-stage-toggle" aria-label="Toggle Fullscreen Phone Piano Keys" aria-pressed="false" title="Toggle Fullscreen Piano Keys (Phone Mode)">
-              <span class="stage-mode-icon">${sgIcon("phone", 12)}</span>
-              <span class="stage-mode-label">PHONE KEYS</span>
+          <!-- Sustain / Damper Pedal (grouped next to PANIC for quick live access) -->
+          <div class="sustain-latch-unit">
+            <button class="hud-btn sustain-btn" id="sustain-latch-btn" aria-label="Toggle Sustain Damper Pedal" aria-pressed="false" title="Acoustic Damper Pedal (Hold SPACEBAR)">
+              <span class="pedal-led"></span>
+              SUSTAIN (SPACE)
             </button>
           </div>
 
           <div class="panic-unit">
             <button class="hud-btn panic-btn" id="master-panic-btn" aria-label="Panic: Silence All Notes" title="Silence All Notes (ESC)">PANIC</button>
+          </div>
+
+          <!-- Mobile Phone Solo Keys Mode Toggle (next to PANIC on the right) -->
+          <div class="stage-toggle-unit">
+            <button class="hud-btn stage-mode-btn" id="btn-mobile-stage-toggle" aria-label="Toggle Fullscreen Phone Piano Keys" aria-pressed="false" title="Toggle Fullscreen Piano Keys (Phone Mode)">
+              <span class="stage-mode-icon">${sgIcon("phone", 12)}</span>
+              <span class="stage-mode-label">PHONE KEYS</span>
+            </button>
           </div>
 
           <!-- Collapse / Expand Piano Keys Button (Expands Workstation & Effects to Full Screen) -->
@@ -2225,6 +2227,19 @@ export class VirtualKeyboardUI {
     } else {
       el.classList.remove("active");
       el.setAttribute("aria-pressed", "false");
+    }
+
+    // Update live chord auto-detector readout
+    const chordLiveEl = document.getElementById("hud-chord-live");
+    if (chordLiveEl) {
+      const held = [];
+      for (let m = this.startMidi; m <= this.endMidi; m++) {
+        if (this.keyStates[m] > 0) held.push(m);
+      }
+      const detected = identifyChord(held);
+      const label = detected.name || "--";
+      setTextIfChanged(chordLiveEl, this._hudState, "chordLive", label);
+      chordLiveEl.classList.toggle("has-chord", Boolean(detected.name));
     }
   }
 

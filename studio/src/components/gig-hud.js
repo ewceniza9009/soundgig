@@ -571,6 +571,12 @@ export class GigHudUI {
                   </div>
                 </div>
 
+                <!-- One-Tap Stage Lock Mode (protects rigs & setlist from stray palm taps) -->
+                <button type="button" class="hud-stage-lock-btn" id="hud-stage-lock-btn" aria-label="Toggle Stage Lock Mode" aria-pressed="false" title="Stage Lock: freeze destructive/edit buttons during live gigs while keeping keys, sustain, panic, and rig/setlist recall active">
+                  ${sgIcon("lock", 12)}
+                  <span id="hud-stage-lock-label">LOCK</span>
+                </button>
+
                 <!-- MIDI Status Pill -->
                 <div class="midi-status-pill" id="hud-midi-pill" role="button" tabindex="0" aria-label="Hardware MIDI Status and Cockpit" aria-haspopup="dialog" title="Hardware MIDI Status">
                   <span class="midi-indicator" aria-hidden="true"></span>
@@ -620,6 +626,12 @@ export class GigHudUI {
         if (!nowRec && typeof res === "string") {
           const fname = res.split(/[/\\]/).pop() || res;
           announceStatus(`Saved recording: ${fname}`);
+          if (
+            typeof window !== "undefined" &&
+            Boolean(window.__SOUNDGIG_ANDROID__)
+          ) {
+            rustBridge.shareRecording(res);
+          }
         }
         announceStatus(
           nowRec ? "Master WAV recording started" : "Master WAV recording stopped",
@@ -1318,6 +1330,37 @@ export class GigHudUI {
       e.preventDefault();
       e.stopPropagation();
       this.openLayerPickerSheet();
+    });
+
+    // One-Tap Stage Lock Mode
+    const stageLockBtn = document.getElementById("hud-stage-lock-btn");
+    const syncStageLock = (locked) => {
+      if (typeof document !== "undefined") {
+        if (locked) {
+          document.documentElement.setAttribute("data-stage-lock", "true");
+        } else {
+          document.documentElement.removeAttribute("data-stage-lock");
+        }
+      }
+      if (!stageLockBtn) return;
+      stageLockBtn.classList.toggle("active", locked);
+      stageLockBtn.setAttribute("aria-pressed", locked ? "true" : "false");
+      const lbl = stageLockBtn.querySelector("#hud-stage-lock-label");
+      if (lbl) lbl.textContent = locked ? "LOCKED" : "LOCK";
+    };
+    syncStageLock(
+      typeof document !== "undefined" &&
+        document.documentElement.getAttribute("data-stage-lock") === "true",
+    );
+    stageLockBtn?.addEventListener("click", () => {
+      const locked =
+        document.documentElement.getAttribute("data-stage-lock") !== "true";
+      syncStageLock(locked);
+      announceStatus(
+        locked
+          ? "Stage Lock enabled — editing buttons frozen"
+          : "Stage Lock disabled",
+      );
     });
 
     // Ambient Pad Sidechain Ducking Toggle

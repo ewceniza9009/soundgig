@@ -27,7 +27,7 @@ Document hierarchy, highest authority first:
 ## 1. Project identity and current state
 
 - Product: **SoundGig Studio** — portable live keyboard workstation UI over a native Rust audio engine (Windows WASAPI + Android Oboe/AAudio, with browser Web Audio fallback).
-- Active code & release baseline: release target **v2.7.1** (PR #73 UI/UX refinements — Sunlight Light Theory contrast, touch/X-Y refinements, HUD & velocity-curve editor, FX preset browser, setlist JSON export/import, Quick-Start tour — on top of `v2.7.0`, which included PR #65 merged on top of `v2.6.1`; Live Setlist & Song Notes drawer, Portable Rig Backup v2, semitone `TRANSPOSE`, `MAIN` `FAV` flat list, FX `A/B` compare, tablet/phone `@container` Player volume fix, `triton_programs.json` dedup, `DJ01` removal, **True 83 Ballad** rebalance, and **Phantom Of Tine** high-key fix). Post-`v2.7.1` commits on `main` (`ed8b991`, `9b10b1f`) added the setlist stage stepper with compact HUD arrows, modifier chips, bridge error toast, FX tail clear, Android `REC` guard, and `.touchview-screen` border cleanup. Do not push follow-up commits to merged PRs; use new PRs.
+- Active code & release baseline: release target **v2.7.1** (PR #73 UI/UX refinements — Sunlight Light Theory contrast, touch/X-Y refinements, HUD & velocity-curve editor, FX preset browser, setlist JSON export/import, Quick-Start tour — on top of `v2.7.0`, which included PR #65 merged on top of `v2.6.1`; Live Setlist & Song Notes drawer, Portable Rig Backup v2, semitone `TRANSPOSE`, `MAIN` `FAV` flat list, FX `A/B` compare, tablet/phone `@container` Player volume fix, `triton_programs.json` dedup, `DJ01` removal, **True 83 Ballad** rebalance, and **Phantom Of Tine** high-key fix). Post-`v2.7.1` commits on `main` (`ed8b991`, `9b10b1f`, `602da45`, `482801d`) added the setlist stage stepper, modifier chips, bridge error toast, FX tail clear, compact Stage Tools HUD, redesigned License Modal 3-column System Controls bar (`ECO`, `DARK`/`LIGHT`, `RAM & Logger`) with closed-modal click-bleed fix, `CustomModal` replacements, Demo Station inline error banner, Setlist MIDI pedal mapping & Stage Mode section highlighting, `sg_set_performance`, monotonic `seq` patch/FX sync, Android native WAV Recorder (`sg_recorder_toggle`), and remapped **SG Hybrid Piano (`A006`)** → `sf_electric_piano_1` and **Phantom Of Tine (`A025`)** → `sf_electric_piano_2`. Working-tree additions add Live Chord Readout (`#hud-chord-live`), One-Tap Stage Lock (`#hud-stage-lock-btn`), Android WAV Share Sheet (`sg_share_recording` via `FileProvider`), and `SUSTAIN`/`PANIC`/`PHONE KEYS` keyboard bar grouping. Do not push follow-up commits to merged PRs; use new PRs.
 - Runtime metadata: `APP_VERSION = "2.7.1"`, `BUILD_NUMBER = 20`, `BUILD_DATE = "2026-12-18"` (`studio/src/version.js`); Android `versionCode = 20701`.
 - Public release assets: `dist-release\` stages all three installers (`SoundGig-Studio-v2.7.1-win64-setup.exe`, `SoundGig-Studio-v2.7.1-win64-portable.7z`, signed `SoundGig-Studio-v2.7.1-android-arm64.apk`) plus `SHA256SUMS-v2.7.1.txt` and `RELEASE_NOTES-v2.7.1.md`. Earlier releases (`v2.4.x`-`v2.7.0`) followed the same asset set.
 - Licensing & legal boundaries: Root `LICENSE` (source-available, all rights reserved — portfolio review, learning, personal evaluation, welcome contributions; prohibits unauthorized redistribution/rebranding/license bypass) and `NOTICE.md` (explicit code-vs-audio separation, no `.sgig` banks in Git, trademark disclaimer, third-party dependency notice).
@@ -38,7 +38,7 @@ Document hierarchy, highest authority first:
   - **Maintainability & Tablet Ergonomics (PR #25):** characterization tests (`b5-maintainability-char.test.js`), `hud-preset-catalog.js`, `multilayer-helpers.js`, 8 ordered `workstation-*.css` partials with byte-for-byte cascade parity, `docs/ui-module-boundaries.md`, Kaoss X/Y touch bleed-through fix, mini Pitch/Mod-Air removal, Android Velocity Curve hide, and Combi Bank SVG icons.
   - **Engineering Hygiene, MIDI Smart Learn & Patch Quality (PR #31–#40):** Biome lint (`npm run lint`) + `tsc --noEmit` (`npm run typecheck`) in CI, single-source `assets/triton_programs.json`, MIDI Smart Auto-Learn (`midi-learn.js`), `soundgig-packer --single`, and patch/bank quality fixes across `triton_db.rs`, `triton-soundbanks.js`, and `multi-layer-engine.js` (`SYNTH YOU FX` removed from Grooves tab).
 - Open owner issue (**N-1**, evidence-gated): patch-specific "old speaker static / crackle" on Xiaomi Pad 6 speakers (lower keys / 3 held keys; clean on 1–2 keys and clean on a midrange Samsung speaker). Notes live in `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` §§2.7–2.14. An opt-in Android Speaker Relief is proposal-only; no audio change is authorized without explicit approval.
-- Optional future items (inactive unless requested): Android `REC` (`sg_recorder_toggle` in `MainActivity.kt`), manual NVDA/TalkBack matrices (`docs/accessibility-audit.md`, deferred by owner decision; automated `a11y-shortcuts-dedup.test.js` passes 11/11).
+- Optional future items (inactive unless requested): verified public audio-asset attributions in `NOTICE.md`. Manual NVDA/TalkBack verification (`docs/accessibility-audit.md`) was cancelled by owner decision; automated `a11y-shortcuts-dedup.test.js` passes 11/11.
 
 ### Version sources — all six must move together
 
@@ -63,7 +63,7 @@ Version drift is a release-blocking bug. Never bump versions or publish assets w
 |---|---|
 | `crates/soundgig-core` | Platform-independent real-time DSP: `Engine`, `EngineHandle`, voices/VA synth, `dsp` FX, `sgig`, arpeggiator, looper, tonic drone, recorder, performance state. Defines `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`. |
 | `crates/soundgig-host` | Desktop host services: WASAPI audio I/O, `midir` USB MIDI with Running Status + hotplug, LRU `i16` `.sgig` bank cache, strict Triton DB resolution, media decode, per-file media grants, settings/licensing. |
-| `crates/soundgig-ffi` | 38-symbol C-ABI (`libsoundgig_ffi.so`) consumed by Android: strict bounds, UTF-8/JSON caps, float sanitization, SeqCst Dekker quiesce between render and destroy. |
+| `crates/soundgig-ffi` | 40-symbol C-ABI (`libsoundgig_ffi.so`) consumed by Android: strict bounds, UTF-8/JSON caps, float sanitization, SeqCst Dekker quiesce between render and destroy, native WAV recorder start/stop. |
 | `crates/soundgig-tauri` | Windows Tauri v2 shell: IPC allow-list, `EngineState`, `EngineSnapshot` device-switch recovery, media grant registry, bundled `studio/dist`. |
 | `crates/soundgig-packer` | Offline `.sgig` bank authoring/packing CLI using the same strict header/payload invariants as core. |
 | `crates/soundgig-desktop` | Standalone native harness plus shared chord/demo databases. |
@@ -126,7 +126,7 @@ Hard-won consequences:
 2. No changes to limiter or soft-clip behavior.
 3. No allocation, blocking locks, or logging in real-time callbacks (Rust render/MIDI callbacks remain lock-free; Oboe C++ `onAudioReady` uses non-blocking `try_to_lock`). Preserve SPSC rings and deferred-drop reclamation.
 4. Untrusted floats crossing FFI (`soundgig-ffi`) or desktop IPC (`soundgig-tauri`) go through `soundgig_core::{finite_clamp, sanitize_fx}`. Raw `.clamp()` is forbidden because `f32::NAN.clamp(lo, hi)` returns `NaN`.
-5. Preserve C-ABI bounds: `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`, `MAX_FFI_JSON_BYTES = 524_288`, sample rate `4_000..=384_000`; all pointer/length null checks and 38 exported symbols behave as documented in `docs/ffi-invariants.md`.
+5. Preserve C-ABI bounds: `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`, `MAX_FFI_JSON_BYTES = 524_288`, sample rate `4_000..=384_000`; all pointer/length null checks and 40 exported symbols behave as documented in `docs/ffi-invariants.md`.
 6. Never print, commit, or upload signing material. `untracked/.env`, keystores, and passwords stay local.
 7. Never publish binary assets or bump versions without an explicit request.
 8. `untracked/` stays local: read it for direction, never delete it, never make clean-clone builds depend on it.
@@ -294,11 +294,11 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 ### Android bridge contract (`MainActivity.kt`)
 
 - WebView content is trusted only from `https://appassets.androidplatform.net/assets/studio/`; `..`, `\`, and NUL in URLs are rejected.
-- Every bridge call must pass: trusted origin **and** bridge active **and** command in `ALLOWED_COMMANDS` (30 commands) **and** args size cap.
+- Every bridge call must pass: trusted origin **and** bridge active **and** command in `ALLOWED_COMMANDS` (31 commands) **and** args size cap.
 - Payload caps: patch JSON `262_144` chars, bridge args `+1_024`, FX JSON `65_536`, instrument name `128`. `clampFinite()` mirrors the Rust `finite_clamp` rule (non-finite → fallback).
 - Patch loads run on a single-thread `ioExec` with latest-wins coalescing (`pendingPatchJson`); FX sync is a separate direct JNI path with no shared transaction.
 - Entitlement features gate patch capabilities: `Combi4Timbre` for >1 layer, `SplitZones` for split bounds, `CustomBankImport` for custom instruments.
-- **Asymmetry to remember:** the JS allow-list includes `sg_set_performance` and `sg_recorder_toggle`, but Android's `ALLOWED_COMMANDS` does not. Verify before relying on either command on Android.
+- **Parity status:** `sg_set_performance`, `sg_recorder_toggle`, and `sg_share_recording` are now allow-listed on Android (`MainActivity.ALLOWED_COMMANDS`, 31 commands) alongside monotonic `seq` stale-update rejection on `sg_sync_patch` / `sg_sync_fx`.
 
 ### JS↔native command surface (`studio/src/audio/rust-native-bridge.js`)
 

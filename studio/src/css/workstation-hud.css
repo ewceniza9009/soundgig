@@ -1393,6 +1393,65 @@ body.piano-collapsed .keyboard-controls-bar {
   color: #6ee7b7;
 }
 
+/* One-Tap Stage Lock Mode */
+.hud-stage-lock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  box-sizing: border-box;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.hud-stage-lock-btn:hover {
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fde68a;
+}
+
+.hud-stage-lock-btn.active {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: var(--stage-amber, #f59e0b);
+  color: #fde68a;
+}
+
+[data-theme="light"] .hud-stage-lock-btn {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+[data-theme="light"] .hud-stage-lock-btn.active {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: #d97706;
+  color: #92400e;
+}
+
+/* Freeze destructive & editing controls while Stage Lock is enabled */
+html[data-stage-lock="true"] #hud-rig-save-btn,
+html[data-stage-lock="true"] #hud-setlist-import-btn,
+html[data-stage-lock="true"] #hud-setlist-export,
+html[data-stage-lock="true"] #btn-setlist-add,
+html[data-stage-lock="true"] #btn-setlist-empty-add,
+html[data-stage-lock="true"] .setlist-delete-btn,
+html[data-stage-lock="true"] .btn-patch-delete,
+html[data-stage-lock="true"] .fx-mem-delete-btn {
+  opacity: 0.35 !important;
+  pointer-events: none !important;
+  filter: grayscale(1);
+}
+
 /* Active Stage Modifier Chips (Transpose / Unsaved FX) */
 .hud-modifier-chips {
   display: inline-flex;

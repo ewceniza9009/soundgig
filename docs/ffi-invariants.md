@@ -15,7 +15,7 @@ This document is the authoritative C-ABI audit table for `crates/soundgig-ffi/sr
 
 Every floating-point input entering `soundgig-ffi` or `soundgig-tauri` (directly or deserialized from JSON) passes through `soundgig_core::{finite_clamp, sanitize_fx}`. Raw `.clamp()` is never used on untrusted floats because Rust's `f32::NAN.clamp(lo, hi)` returns `NaN`.
 
-## Exported `extern "C"` Symbol Audit Table (38 Symbols)
+## Exported `extern "C"` Symbol Audit Table (40 Symbols)
 
 | # | Symbol | Pointer Invariants | Length / Integer Bounds | Float / JSON Sanitization | Concurrency / RT Safety |
 |---|---|---|---|---|---|
@@ -57,6 +57,8 @@ Every floating-point input entering `soundgig-ffi` or `soundgig-tauri` (directly
 | 36 | `soundgig_looper_state` | Null `ptr` -> `0` (`Empty`) | Returns `u8` (`0..=4`) | N/A | Lock-free atomic load |
 | 37 | `soundgig_android_machine_code` | Null `android_id` / `out_buf` -> `0` | `android_id <= 64` bytes; `out_cap` leaves room for NUL or no write | Opaque native machine code; raw platform id never returned | Control / UI thread |
 | 38 | `soundgig_license_entitlement_json` | Null `vault_json` / `machine_code` / `out_buf` -> `0` | Vault JSON `<= 128 KiB`, Machine Code `<= 64` bytes, output `<= 16 KiB` | Strict schema + signature verification in shared native code; malformed vault degrades to Free | Control / UI thread; no network |
+| 39 | `soundgig_recorder_start` | Null `ptr` / `path` -> `false` | `cstr_bounded(..., 4096)`, empty path -> `false` | Valid UTF-8 path; stops any prior session before starting new `WavRecordingSession` | Control thread; audio callback pushes lock-free to `rtrb` tap |
+| 40 | `soundgig_recorder_stop` | Null `ptr` -> `false` | N/A | Returns `true` if an active session was stopped and flushed | Control thread; header flush & writer join run off-RT |
 
 
 ## Panic & Unwind Policy

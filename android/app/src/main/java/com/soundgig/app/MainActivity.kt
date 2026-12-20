@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
             "sg_set_drone",
             "sg_set_performance",
             "sg_recorder_toggle",
+            "sg_share_recording",
             "sg_sync_fx",
             "sg_stop_bank_note",
             "sg_stop_one_shots",
@@ -432,6 +433,38 @@ class MainActivity : ComponentActivity() {
         NativeAudio.stop()
     }
 
+    private fun shareRecordingFile(rawPath: String): Boolean {
+        if (rawPath.isBlank() || rawPath.contains('\u0000')) return false
+        return runCatching {
+            val file = File(rawPath).canonicalFile
+            if (!file.exists() || !file.isFile || !file.name.endsWith(".wav", ignoreCase = true)) {
+                return false
+            }
+            val musicRoot = (getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC) ?: filesDir).canonicalPath
+            val internalRoot = filesDir.canonicalPath
+            val path = file.canonicalPath
+            val allowed = path.startsWith(musicRoot + File.separator) || path.startsWith(internalRoot + File.separator)
+            if (!allowed) return false
+
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                this,
+                "${applicationContext.packageName}.fileprovider",
+                file
+            )
+            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "audio/wav"
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            runOnUiThread {
+                runCatching {
+                    startActivity(android.content.Intent.createChooser(intent, "Share SoundGig Recording"))
+                }
+            }
+            true
+        }.getOrDefault(false)
+    }
+
     internal fun webViewForTest(): WebView? = webView
 
     internal fun setTrustedOriginForTest(trusted: Boolean) {
@@ -647,6 +680,11 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+                "sg_share_recording" -> {
+                    val rawPath = args.optString("path", "")
+                    val shared = shareRecordingFile(rawPath)
+                    if (shared) """{"ok":true}""" else """{"ok":false,"error":"invalid_recording_path"}"""
                 }
                 "sg_sync_fx" -> {
                     val seq = args.optLong("seq", 0L)

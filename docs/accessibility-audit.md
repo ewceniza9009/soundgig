@@ -8,7 +8,9 @@
 
 **Audit date:** 2026-12-01
 
-**Review scope:** Source and automated-test inspection, plus prepared manual verification matrices. NVDA, TalkBack, Windows packaged-build behavior, and Android phone/tablet behavior have **not** been manually completed yet.
+**Status:** Manual NVDA and TalkBack verification matrices are **cancelled by owner decision** (not planned for implementation). Automated source-contract tests (`studio/tests/a11y-shortcuts-dedup.test.js`) remain active.
+
+**Review scope:** Source and automated-test inspection, plus archived manual verification matrices. NVDA, TalkBack, Windows packaged-build behavior, and Android phone/tablet behavior have **not** been manually run.
 
 **Standards considered:** WCAG 2.1 AA, plus selected WCAG 2.2 AA criteria: Keyboard Operability (2.1.1), No Keyboard Trap (2.1.2), Focus Visible (2.4.7), Focus Not Obscured (2.4.11), Name/Role/Value (4.1.2), Status Messages (4.1.3), contrast (1.4.3), Target Size (2.5.8), Dragging Movements (2.5.7), and 48 dp touch targets.
 
