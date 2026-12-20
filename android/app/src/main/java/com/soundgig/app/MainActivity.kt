@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
             "sg_set_master_volume",
             "sg_set_drone",
             "sg_set_performance",
+            "sg_recorder_toggle",
             "sg_sync_fx",
             "sg_stop_bank_note",
             "sg_stop_one_shots",
@@ -186,6 +187,7 @@ class MainActivity : ComponentActivity() {
     private val pendingPatchJson = AtomicReference<String?>(null)
     private val lastFxSeq = java.util.concurrent.atomic.AtomicLong(0L)
     private val lastPatchSeq = java.util.concurrent.atomic.AtomicLong(0L)
+    private val activeRecordingPath = AtomicReference<String?>(null)
     private val patchWorkerScheduled = AtomicBoolean(false)
 
     // Native Android file picker bridge for WebView <input type="file"> (Media Player audio/video & .mkgig)
@@ -415,6 +417,9 @@ class MainActivity : ComponentActivity() {
         bridgeActive.set(false)
         trustedOriginActive.set(false)
         pendingPatchJson.set(null)
+        if (activeRecordingPath.getAndSet(null) != null) {
+            runCatching { NativeAudio.recorderStop() }
+        }
         midiManager?.stop()
         PerfSampler.stop()
         mediaPlayingActive.set(false)
@@ -605,6 +610,43 @@ class MainActivity : ComponentActivity() {
                     val velCurveIdx = parseVelCurveIndex(args.optString("velCurve", "linear"))
                     NativeAudio.setPerformance(scaleIdx, scaleRoot, velCurveIdx)
                     "null"
+                }
+                "sg_recorder_toggle" -> {
+                    val existing = activeRecordingPath.get()
+                    if (existing != null) {
+                        NativeAudio.recorderStop()
+                        activeRecordingPath.set(null)
+                        JSONObject.quote(existing)
+                    } else {
+                        val entJson = LicenseVault.entitlementJson(applicationContext)
+                        val ent = runCatching { JSONObject(entJson) }.getOrNull()
+                        val features = ent?.optJSONArray("features")
+                        var hasRecorder = false
+                        if (features != null) {
+                            for (i in 0 until features.length()) {
+                                if (features.optString(i) == "WavRecorder") {
+                                    hasRecorder = true
+                                    break
+                                }
+                            }
+                        }
+                        if (!hasRecorder) {
+                            "null"
+                        } else {
+                            val dir = getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC) ?: filesDir
+                            if (!dir.exists()) dir.mkdirs()
+                            val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+                                .format(java.util.Date())
+                            val file = File(dir, "SoundGig_Session_${stamp}.wav")
+                            if (NativeAudio.recorderStart(file.absolutePath)) {
+                                activeRecordingPath.set(file.absolutePath)
+                                JSONObject.quote(file.absolutePath)
+                            } else {
+                                Log.w("SoundGig", "sg_recorder_toggle failed to start recording")
+                                "null"
+                            }
+                        }
+                    }
                 }
                 "sg_sync_fx" -> {
                     val seq = args.optLong("seq", 0L)

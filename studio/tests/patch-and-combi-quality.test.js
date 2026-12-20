@@ -175,16 +175,16 @@ describe("Patch & Combi Quality Regressions", () => {
     expect(resolveBankKey("sax_funk_stab")).toBe("alto_sax");
     expect(resolveBankKey("sax_fall")).toBe("soprano_sax");
     expect(resolveBankKey("sax_scoop")).toBe("alto_sax");
-    expect(resolveTritonProgram(byId("A025"))).toEqual({ type: "pcm", instKey: "sc55_phantom_ep" });
+    expect(resolveTritonProgram(byId("A025"))).toEqual({ type: "pcm", instKey: "sf_electric_piano_2" });
     expect(resolveTritonProgram({ id: "A025", name: "Phantom Of Tine", category: "Electric Piano" })).toEqual({
       type: "pcm",
-      instKey: "sc55_phantom_ep",
+      instKey: "sf_electric_piano_2",
     });
     expect(getInstrumentTrimGain("abletunes_upright_piano")).toBeLessThanOrEqual(0.8);
     expect(getInstrumentTrimGain("abletunes_upright_piano")).toBeCloseTo(0.78, 5);
     expect(getInstrumentTrimGain("abletunes_upright")).toBeLessThanOrEqual(0.8);
     expect(getInstrumentTrimGain("abletunes_upright")).toBeCloseTo(0.78, 5);
-    expect(resolveTritonProgram(byId("A006"))).toEqual({ type: "pcm", instKey: "sc55_vintage_ep" });
+    expect(resolveTritonProgram(byId("A006"))).toEqual({ type: "pcm", instKey: "sf_electric_piano_1" });
     expect(resolveTritonProgram(byId("KX_STUDIO_02"))).toEqual({ type: "pcm", instKey: "rhodes_stage_mp3" });
     expect(resolveTritonProgram(byId("KX_JAZZ_03"))).toEqual({ type: "pcm", instKey: "vibraphone" });
     expect(resolveTritonProgram(byId("KX_SAMBA_01"))).toEqual({ type: "pcm", instKey: "acoustic_guitar_nylon" });
@@ -302,7 +302,7 @@ describe("Patch & Combi Quality Regressions", () => {
     const preserved = [
       ["A015", "electric_piano_2"],
       ["A020", "electric_piano_1"],
-      ["A025", "sc55_phantom_ep"],
+      ["A025", "sf_electric_piano_2"],
       ["A069", "dx7_wurlitzer"],
       ["A085", "roland_juno_strings"],
     ];

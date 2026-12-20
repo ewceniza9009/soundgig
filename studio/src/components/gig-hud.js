@@ -605,17 +605,6 @@ export class GigHudUI {
         return;
       }
       if (rustBridge.enabled) {
-        if (
-          typeof window !== "undefined" &&
-          Boolean(window.__SOUNDGIG_ANDROID__)
-        ) {
-          this.showBridgeErrorToast(
-            "sg_recorder_toggle",
-            "Master WAV recording is not yet available on Android native builds",
-          );
-          announceStatus("Master WAV recording is not yet available on Android");
-          return;
-        }
         const res = await rustBridge.toggleNativeRecorder();
         if (res === null || res === undefined) {
           this.showBridgeErrorToast(
@@ -628,6 +617,10 @@ export class GigHudUI {
         recBtn.classList.toggle("recording", nowRec);
         recBtn.setAttribute("aria-pressed", nowRec ? "true" : "false");
         if (recLabel) recLabel.innerText = nowRec ? "● REC" : "REC";
+        if (!nowRec && typeof res === "string") {
+          const fname = res.split(/[/\\]/).pop() || res;
+          announceStatus(`Saved recording: ${fname}`);
+        }
         announceStatus(
           nowRec ? "Master WAV recording started" : "Master WAV recording stopped",
         );

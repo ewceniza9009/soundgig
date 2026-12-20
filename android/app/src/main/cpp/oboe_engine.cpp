@@ -64,6 +64,8 @@ extern "C" {
     void soundgig_looper_clear(SgEngine* ptr);
     void soundgig_looper_volume(SgEngine* ptr, float volume);
     uint8_t soundgig_looper_state(SgEngine* ptr);
+    bool soundgig_recorder_start(SgEngine* ptr, const char* path);
+    bool soundgig_recorder_stop(SgEngine* ptr);
     size_t soundgig_android_machine_code(const char* android_id, uint8_t* out_buf, size_t out_cap);
     size_t soundgig_license_entitlement_json(
         const char* vault_json, const char* machine_code, int64_t now, uint8_t* out_buf, size_t out_cap
@@ -681,6 +683,25 @@ Java_com_soundgig_app_NativeAudio_looperState(JNIEnv*, jobject) {
     std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
     auto* eng = gOboe.engine();
     return eng ? static_cast<jint>(soundgig_looper_state(eng)) : 0;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_soundgig_app_NativeAudio_recorderStart(JNIEnv* env, jobject, jstring path) {
+    if (!path) return JNI_FALSE;
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    auto* eng = gOboe.engine();
+    if (!eng) return JNI_FALSE;
+    const char* cpath = env->GetStringUTFChars(path, nullptr);
+    bool ok = cpath ? soundgig_recorder_start(eng, cpath) : false;
+    if (cpath) env->ReleaseStringUTFChars(path, cpath);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_soundgig_app_NativeAudio_recorderStop(JNIEnv*, jobject) {
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    auto* eng = gOboe.engine();
+    return (eng && soundgig_recorder_stop(eng)) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jint JNICALL

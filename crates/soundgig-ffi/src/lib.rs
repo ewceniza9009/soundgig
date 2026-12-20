@@ -3,6 +3,7 @@
 #![allow(clippy::missing_safety_doc)]
 
 use serde::Deserialize;
+use soundgig_core::recorder::WavRecordingSession;
 use soundgig_core::{
     finite_clamp, load_sgig_file, sanitize_fx, ArpConfig, ArpDivision, ArpPattern, Engine,
     EngineHandle, FxConfig, LayerConfig, LayerSource, LoadedBank, PatchState, ScaleType,
@@ -49,6 +50,8 @@ pub struct SgEngine {
     tick: Mutex<u64>,
     ram_bytes: AtomicUsize,
     max_ram_bytes: usize,
+    sample_rate: u32,
+    recorder: Mutex<Option<WavRecordingSession>>,
 }
 
 #[derive(Deserialize)]
@@ -276,6 +279,8 @@ pub extern "C" fn soundgig_engine_create(sample_rate: f32) -> *mut SgEngine {
         tick: Mutex::new(1),
         ram_bytes: AtomicUsize::new(0),
         max_ram_bytes: 512 * 1024 * 1024, // 512 MB lossless i16 cache (= 1 GB f32 equivalent, MIUI LMK safe)
+        sample_rate: safe_sr.round() as u32,
+        recorder: Mutex::new(None),
         in_render: AtomicBool::new(false),
         destroying: AtomicBool::new(false),
     });
@@ -296,6 +301,12 @@ fn quiesce_engine_for_destroy(sg: &SgEngine) {
 pub unsafe extern "C" fn soundgig_engine_destroy(ptr: *mut SgEngine) {
     if !ptr.is_null() {
         quiesce_engine_for_destroy(&*ptr);
+        if let Ok(mut guard) = (*ptr).recorder.lock() {
+            if let Some(session) = guard.take() {
+                (*ptr).handle.stop_recorder();
+                session.stop();
+            }
+        }
         drop(Box::from_raw(ptr));
     }
 }
@@ -1164,6 +1175,56 @@ pub unsafe extern "C" fn soundgig_looper_state(ptr: *mut SgEngine) -> u8 {
         0
     } else {
         (*ptr).handle.telemetry.snapshot().looper_state
+    }
+}
+
+/// Starts lossless stereo 16-bit WAV recording to `path` on a background writer thread.
+/// Audio callback stays lock-free and zero-allocation (pushes to the existing `rtrb` tap).
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_recorder_start(ptr: *mut SgEngine, path: *const c_char) -> bool {
+    if ptr.is_null() || path.is_null() {
+        return false;
+    }
+    let Some(path_str) = cstr_bounded(path, 4096) else {
+        return false;
+    };
+    if path_str.is_empty() {
+        return false;
+    }
+    let sg = &*ptr;
+    let Ok(mut guard) = sg.recorder.lock() else {
+        return false;
+    };
+    if let Some(prev) = guard.take() {
+        sg.handle.stop_recorder();
+        prev.stop();
+    }
+    match WavRecordingSession::start(Path::new(path_str), sg.sample_rate) {
+        Ok((session, tx, active)) => {
+            sg.handle.start_recorder(tx, active);
+            *guard = Some(session);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// Stops any active WAV recording session and flushes the WAV header off-thread.
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_recorder_stop(ptr: *mut SgEngine) -> bool {
+    if ptr.is_null() {
+        return false;
+    }
+    let sg = &*ptr;
+    let Ok(mut guard) = sg.recorder.lock() else {
+        return false;
+    };
+    if let Some(session) = guard.take() {
+        sg.handle.stop_recorder();
+        session.stop();
+        true
+    } else {
+        false
     }
 }
 

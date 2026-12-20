@@ -65,6 +65,8 @@ object NativeAudio {
     external fun looperClear()
     external fun looperVolume(volume: Float)
     external fun looperState(): Int
+    external fun recorderStart(path: String): Boolean
+    external fun recorderStop(): Boolean
     external fun androidMachineCode(androidId: String): String
     external fun licenseEntitlementJson(vaultJson: String, machineCode: String, now: Long): String
 
