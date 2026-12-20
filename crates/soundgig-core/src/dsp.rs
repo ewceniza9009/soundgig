@@ -823,6 +823,15 @@ impl StereoChorus {
         (l * dry_g + wet_l * wet_g, r * dry_g + wet_r * wet_g)
     }
 
+    /// Zero delay lines and filter state in place (zero allocation).
+    pub fn clear_buffers(&mut self) {
+        self.buf_l.fill(0.0);
+        self.buf_r.fill(0.0);
+        self.write_pos = 0;
+        self.wet_lp_l = 0.0;
+        self.wet_lp_r = 0.0;
+    }
+
     #[inline(always)]
     fn read_frac(buf: &[f32], write_pos: usize, delay: f32, len: usize) -> f32 {
         let d_int = delay as usize;
@@ -854,6 +863,15 @@ impl PingPongDelay {
             fb_lp_r: 0.0,
             sample_rate,
         }
+    }
+
+    /// Zero delay lines and feedback filter state in place (zero allocation).
+    pub fn clear_buffers(&mut self) {
+        self.buf_l.fill(0.0);
+        self.buf_r.fill(0.0);
+        self.write_pos = 0;
+        self.fb_lp_l = 0.0;
+        self.fb_lp_r = 0.0;
     }
 
     pub fn process(&mut self, l: f32, r: f32, ms: f32, feedback: f32, mix: f32) -> (f32, f32) {
@@ -945,6 +963,12 @@ impl Comb {
         }
         output
     }
+
+    fn clear_buffers(&mut self) {
+        self.buf.fill(0.0);
+        self.pos = 0;
+        self.filter_store = 0.0;
+    }
 }
 
 struct Allpass {
@@ -975,6 +999,35 @@ impl Allpass {
 }
 
 impl StereoReverb {
+    /// Zero reverb combs, allpasses, predelay, and shimmer buffers in place (zero allocation).
+    pub fn clear_buffers(&mut self) {
+        self.pre_hp_l = 0.0;
+        self.pre_hp_r = 0.0;
+        self.pre_lp_l = 0.0;
+        self.pre_lp_r = 0.0;
+        self.predelay_l.fill(0.0);
+        self.predelay_r.fill(0.0);
+        self.predelay_pos = 0;
+        for c in &mut self.combs_l {
+            c.clear_buffers();
+        }
+        for c in &mut self.combs_r {
+            c.clear_buffers();
+        }
+        for a in &mut self.aps_l {
+            a.buf.fill(0.0);
+            a.pos = 0;
+        }
+        for a in &mut self.aps_r {
+            a.buf.fill(0.0);
+            a.pos = 0;
+        }
+        self.shim_buf.fill(0.0);
+        self.shim_write = 0;
+        self.shim_phase = 0.0;
+        self.shim_lp = 0.0;
+        self.shim_fb = 0.0;
+    }
     pub fn new(sample_rate: f32) -> Self {
         let scale = sample_rate / 44100.0;
         let s = |n: usize| ((n as f32 * scale) as usize).max(1);

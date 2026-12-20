@@ -355,6 +355,7 @@ export class VirtualKeyboardUI {
       trBtn.setAttribute("aria-pressed", next !== 0 ? "true" : "false");
     }
     announceStatus(`Transpose ${next > 0 ? `+${next}` : next} semitones`);
+    window.dispatchEvent(new CustomEvent("soundgig-modifiers-changed"));
   }
 
   /**

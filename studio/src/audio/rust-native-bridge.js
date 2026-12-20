@@ -77,6 +77,14 @@ const DRONE_NOTE_MAP = {
   B: 47,
 };
 
+const CONTROL_PLANE_ERROR_COMMANDS = new Set([
+  "sg_sync_patch",
+  "sg_sync_fx",
+  "sg_set_audio_device",
+  "sg_set_midi_device",
+  "sg_recorder_toggle",
+]);
+
 export const ALLOWED_NATIVE_COMMANDS = new Set([
   "sg_show_window",
   "sg_note_on",
@@ -184,6 +192,10 @@ class RustNativeBridge {
     this._fxRackRef = null;
     /** @type {Set<(snapshot: TelemetrySnapshot) => void>} */
     this._telemetryListeners = new Set();
+    /** @type {Set<(evt: { cmd: string, error: string }) => void>} */
+    this._errorListeners = new Set();
+    /** @type {number} */
+    this._lastErrorEmitMs = 0;
     /** @type {{ handleControlChange?: (ch: number, cc: number, val: number) => boolean, handleProgramChange?: (p: number) => boolean, onControllerDetected?: (name: string) => any, isLearningActive?: () => boolean } | null} */
     this._midiControlSink = null;
     this._lastDetectedMidiDevice = "";
@@ -192,6 +204,45 @@ class RustNativeBridge {
   /** @param {any} sink */
   setMidiControlSink(sink) {
     this._midiControlSink = sink || null;
+  }
+
+  /**
+   * Subscribe to non-note native control-plane errors (sync/device/recorder).
+   * Returns an unsubscribe function.
+   * @param {(evt: { cmd: string, error: string }) => void} listener
+   * @returns {() => void}
+   */
+  onError(listener) {
+    if (typeof listener !== "function") return () => {};
+    this._errorListeners.add(listener);
+    return () => {
+      this._errorListeners.delete(listener);
+    };
+  }
+
+  /**
+   * @param {string} cmd
+   * @param {unknown} err
+   */
+  _emitControlError(cmd, err) {
+    if (!this._errorListeners.size) return;
+    if (!CONTROL_PLANE_ERROR_COMMANDS.has(cmd)) return;
+    const now = Date.now();
+    if (now - this._lastErrorEmitMs < 400) return;
+    this._lastErrorEmitMs = now;
+    const error =
+      err instanceof Error
+        ? err.message
+        : typeof err === "string"
+          ? err
+          : String(err || "unknown_error");
+    for (const fn of this._errorListeners) {
+      try {
+        fn({ cmd, error });
+      } catch {
+        // Never allow UI listeners to break bridge dispatch
+      }
+    }
   }
 
   /**
@@ -213,19 +264,32 @@ class RustNativeBridge {
         : null;
     const tauriFn = getTauriInvoke();
     if (tauriFn) {
-      return tauriFn(cmd, args).catch((err) => {
-        console.warn(`[SoundGig Rust IPC] ${cmd} failed:`, err);
-        return noResult();
-      });
+      return tauriFn(cmd, args)
+        .then((res) => {
+          if (res && typeof res === "object" && res.ok === false) {
+            this._emitControlError(cmd, res.error || "command_rejected");
+          }
+          return res;
+        })
+        .catch((err) => {
+          console.warn(`[SoundGig Rust IPC] ${cmd} failed:`, err);
+          this._emitControlError(cmd, err);
+          return noResult();
+        });
     }
     const android = getAndroidBridge();
     if (android) {
       try {
         const raw = android.invoke(cmd, args ? JSON.stringify(args) : "");
         if (!raw || raw === "null") return Promise.resolve(noResult());
-        return Promise.resolve(JSON.parse(raw));
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && parsed.ok === false) {
+          this._emitControlError(cmd, parsed.error || "command_rejected");
+        }
+        return Promise.resolve(parsed);
       } catch (err) {
         console.warn(`[SoundGig Android Bridge] ${cmd} failed:`, err);
+        this._emitControlError(cmd, err);
         return Promise.resolve(noResult());
       }
     }

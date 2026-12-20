@@ -202,6 +202,7 @@ pub enum EngineCommand {
     },
     StopAllOneShots,
     Panic,
+    ClearFxTails,
 }
 
 /// Heap-owning values retired on the audio thread and reclaimed off-thread via `EngineHandle`.
@@ -536,6 +537,10 @@ impl EngineHandle {
 
     pub fn panic(&self) {
         self.send(EngineCommand::Panic);
+    }
+
+    pub fn clear_fx_tails(&self) {
+        self.send(EngineCommand::ClearFxTails);
     }
 }
 
@@ -1200,6 +1205,14 @@ impl Engine {
                         self.defer_drop(DeferredDrop::SamplePcm(pcm));
                     }
                 }
+                self.chorus.clear_buffers();
+                self.delay.clear_buffers();
+                self.reverb.clear_buffers();
+            }
+            EngineCommand::ClearFxTails => {
+                self.chorus.clear_buffers();
+                self.delay.clear_buffers();
+                self.reverb.clear_buffers();
             }
         }
     }
@@ -1429,5 +1442,38 @@ mod tests {
         assert!(engine.reverb_mix_smooth.is_finite());
         assert!(engine.shimmer_mix_smooth.is_finite());
         assert!(output.iter().all(|s| s.is_finite()));
+    }
+
+    #[test]
+    fn clear_fx_tails_and_panic_silence_fx_buffers() {
+        let (mut engine, handle) = Engine::new(48_000.0);
+        handle.set_fx(FxConfig {
+            chorus_mix: 0.6,
+            delay_mix: 0.6,
+            delay_feedback: 0.85,
+            reverb_mix: 0.8,
+            ..FxConfig::default()
+        });
+        handle.note_on(60, 110);
+        let mut buf = [0.0f32; 1024];
+        for _ in 0..8 {
+            engine.render(&mut buf);
+        }
+        handle.panic();
+        engine.render(&mut buf);
+        let max_after_panic = buf.iter().map(|s| s.abs()).fold(0.0f32, f32::max);
+        assert!(
+            max_after_panic < 1e-4,
+            "expected FX tails silenced after panic, got {max_after_panic}"
+        );
+
+        handle.note_on(64, 110);
+        for _ in 0..4 {
+            engine.render(&mut buf);
+        }
+        handle.note_off(64);
+        handle.clear_fx_tails();
+        engine.render(&mut buf);
+        assert!(buf.iter().all(|s| s.is_finite()));
     }
 }

@@ -3449,3 +3449,44 @@
 [data-theme="light"] .split-help-line b {
   color: #0f172a !important;
 }
+
+/* Active modifier chips & compact setlist stepper — Sunlight Light */
+[data-theme="light"] .hud-mod-transpose {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(217, 119, 6, 0.5);
+  color: #92400e;
+}
+
+[data-theme="light"] .hud-mod-fx-dirty {
+  background: rgba(2, 132, 199, 0.12);
+  border-color: rgba(2, 132, 199, 0.45);
+  color: #0369a1;
+}
+
+[data-theme="light"] .hud-setlist-mini-nav {
+  background: #f8fafc;
+  border-color: rgba(217, 119, 6, 0.45);
+}
+
+[data-theme="light"] .hud-setlist-step-btn {
+  color: #1e293b;
+}
+
+[data-theme="light"] .hud-setlist-step-btn:hover {
+  background: rgba(245, 158, 11, 0.2);
+  color: #0f172a;
+}
+
+[data-theme="light"] .hud-setlist-now-chip {
+  color: #92400e;
+}
+
+[data-theme="light"] .hud-bridge-error-toast {
+  background: #fef2f2;
+  border-color: rgba(220, 38, 38, 0.45);
+  color: #991b1b;
+}
+
+[data-theme="light"] .hud-bridge-error-dismiss {
+  color: #b91c1c;
+}

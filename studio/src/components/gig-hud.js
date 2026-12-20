@@ -45,6 +45,7 @@ import { sgIcon, setSvgIconIfChanged } from "../utils/icons.js";
 import { batterySaver } from "../utils/battery-saver.js";
 import { ShortcutsModal } from "./shortcuts-modal.js";
 import { SetlistDrawer } from "./setlist-drawer.js";
+import { setlistStore } from "../storage/setlist-store.js";
 
 import {
   getPerformancePresetGroups as getHudPerformancePresetGroups,
@@ -114,6 +115,8 @@ export class GigHudUI {
           if (bpmEl) bpmEl.textContent = String(song.bpm);
         }
         this.syncSoundDisplay();
+        this.syncSetlistMiniTransport();
+        this.syncModifierChips();
       },
     });
 
@@ -204,6 +207,8 @@ export class GigHudUI {
     if (this._shellRendered && this.container?.firstElementChild) {
       this.syncSoundDisplay();
       this.syncToolsIndicator();
+      this.syncSetlistMiniTransport();
+      this.syncModifierChips();
       this.updateMemoryLogger();
       return;
     }
@@ -410,6 +415,10 @@ export class GigHudUI {
               <span class="hud-active-rig-code">RIG ${escapeHtml(activeRig.bank)}-${escapeHtml(activeRig.slot)}</span>
               <span class="hud-active-rig-name">${escapeHtml(activeRig.name)}</span>
             </button>
+            <div class="hud-modifier-chips" id="hud-modifier-chips" aria-label="Active Stage Modifiers">
+              <span class="hud-mod-chip hud-mod-transpose" id="hud-mod-transpose" role="status" hidden></span>
+              <button type="button" class="hud-mod-chip hud-mod-fx-dirty" id="hud-mod-fx-dirty" aria-label="FX has unsaved edits. Open FX Rack" title="FX has unsaved edits — click to open FX Rack" hidden>FX*</button>
+            </div>
           </div>
 
           <!-- CENTER: Workspace Navigation Engine (Fills the center void) -->
@@ -464,6 +473,11 @@ export class GigHudUI {
             </div>
           </div>
         </header>
+
+        <div class="hud-bridge-error-toast" id="hud-bridge-error-toast" role="status" aria-live="polite" hidden>
+          <span class="hud-bridge-error-text" id="hud-bridge-error-text"></span>
+          <button type="button" class="hud-bridge-error-dismiss" id="hud-bridge-error-dismiss" aria-label="Dismiss error message">&times;</button>
+        </div>
 
         <!-- 2. COLLAPSIBLE SECONDARY STAGE TOOLS SHELF -->
         <div class="hud-tools-drawer ${this.toolsExpanded ? "expanded" : "collapsed"}" id="hud-tools-drawer" role="region" aria-label="Stage Tools Shelf">
@@ -543,11 +557,18 @@ export class GigHudUI {
             <!-- Bay 5: Live Setlist & Status Cluster -->
             <div class="hud-drawer-bay status-bay">
               <div class="hud-status-cluster">
-                <!-- Dedicated Live Setlist & Song Notes Pill -->
-                <button class="hud-setlist-pill-btn" id="hud-setlist-drawer-btn" aria-label="Open Live Setlist and Song Notes" title="Open Live Setlist & Song Notes">
-                  ${sgIcon("music", 12)}
-                  <span>SETLIST</span>
-                </button>
+                <!-- Dedicated Live Setlist & Song Notes Pill + Stage Prev/Next Stepper -->
+                <div class="hud-setlist-stage-group">
+                  <button class="hud-setlist-pill-btn" id="hud-setlist-drawer-btn" aria-label="Open Live Setlist and Song Notes" title="Open Live Setlist & Song Notes">
+                    ${sgIcon("music", 12)}
+                    <span>SETLIST</span>
+                  </button>
+                  <div class="hud-setlist-mini-nav" id="hud-setlist-mini-nav" role="group" aria-label="Setlist Song Stepper" hidden>
+                    <button type="button" class="hud-setlist-step-btn" id="hud-setlist-prev" aria-label="Previous Setlist Song" title="Previous Setlist Song">${sgIcon("chevronLeft", 12)}</button>
+                    <span class="hud-setlist-now-chip" id="hud-setlist-now-chip" aria-live="polite"></span>
+                    <button type="button" class="hud-setlist-step-btn" id="hud-setlist-next" aria-label="Next Setlist Song" title="Next Setlist Song">${sgIcon("chevronRight", 12)}</button>
+                  </div>
+                </div>
 
                 <!-- Gig Battery Saver (ECO) Pill -->
                 <button type="button" class="hud-eco-pill-btn ${batterySaver.isEnabled() ? "active" : ""}" id="hud-battery-saver-btn" aria-label="Toggle Gig Battery Saver" aria-pressed="${batterySaver.isEnabled() ? "true" : "false"}" title="Gig Battery Saver (Throttles meters/visualizers, disables GPU blurs & animations, deepens dark OLED surfaces — zero audio/DSP change)">
@@ -592,7 +613,25 @@ export class GigHudUI {
         return;
       }
       if (rustBridge.enabled) {
+        if (
+          typeof window !== "undefined" &&
+          Boolean(window.__SOUNDGIG_ANDROID__)
+        ) {
+          this.showBridgeErrorToast(
+            "sg_recorder_toggle",
+            "Master WAV recording is not yet available on Android native builds",
+          );
+          announceStatus("Master WAV recording is not yet available on Android");
+          return;
+        }
         const res = await rustBridge.toggleNativeRecorder();
+        if (res === null || res === undefined) {
+          this.showBridgeErrorToast(
+            "sg_recorder_toggle",
+            "Recorder command returned no response",
+          );
+          return;
+        }
         const nowRec = !recBtn.classList.contains("recording") && !!res;
         recBtn.classList.toggle("recording", nowRec);
         recBtn.setAttribute("aria-pressed", nowRec ? "true" : "false");
@@ -694,6 +733,48 @@ export class GigHudUI {
       ?.addEventListener("click", () => {
         this.setlistDrawer?.toggle();
       });
+
+    // Stage Setlist Prev/Next stepper
+    document
+      .getElementById("hud-setlist-prev")
+      ?.addEventListener("click", () => {
+        this.stepSetlistSong(-1);
+      });
+    document
+      .getElementById("hud-setlist-next")
+      ?.addEventListener("click", () => {
+        this.stepSetlistSong(1);
+      });
+
+    // FX unsaved-edits modifier chip opens FX Rack tab
+    document
+      .getElementById("hud-mod-fx-dirty")
+      ?.addEventListener("click", () => {
+        const fxTab = document.querySelector('.ws-tab-btn[data-view="fx"]');
+        if (fxTab instanceof HTMLElement) fxTab.click();
+      });
+
+    // Keep modifier chips & mini setlist nav synced without polling
+    if (!this._modifiersListenerBound) {
+      this._modifiersListenerBound = true;
+      window.addEventListener("soundgig-modifiers-changed", () => {
+        this.syncModifierChips();
+      });
+    }
+    // Surface native control-plane errors (sync/device/recorder) without blocking audio
+    if (!this._bridgeErrorUnsub && typeof rustBridge.onError === "function") {
+      this._bridgeErrorUnsub = rustBridge.onError(({ cmd, error }) => {
+        this.showBridgeErrorToast(cmd, error);
+      });
+    }
+    document
+      .getElementById("hud-bridge-error-dismiss")
+      ?.addEventListener("click", () => {
+        const toast = document.getElementById("hud-bridge-error-toast");
+        if (toast) toast.hidden = true;
+      });
+    this.syncSetlistMiniTransport();
+    this.syncModifierChips();
 
     // P3.7: Export/Import setlist (.mkgig) — Pro-gated, validated via importSetlist
     document
@@ -1627,6 +1708,102 @@ export class GigHudUI {
     if (clockBtn) {
       clockBtn.classList.toggle("active", midiOutManager.clockRunning);
     }
+    this.syncSetlistMiniTransport();
+    this.syncModifierChips();
+  }
+
+  /**
+   * Step backward (-1) or forward (+1) through the active setlist from the HUD.
+   * @param {-1 | 1} delta
+   */
+  stepSetlistSong(delta) {
+    const songs = setlistStore.songs?.length
+      ? setlistStore.songs
+      : (setlistStore.songs = setlistStore.load());
+    if (!songs.length || !this.setlistDrawer) return;
+    const cur =
+      Number.isInteger(setlistStore.activeIndex) &&
+      setlistStore.activeIndex >= 0 &&
+      setlistStore.activeIndex < songs.length
+        ? setlistStore.activeIndex
+        : 0;
+    const nextIdx = (cur + delta + songs.length) % songs.length;
+    this.setlistDrawer.recallIndex(nextIdx);
+    const song = songs[nextIdx];
+    if (song) {
+      announceStatus(`Song ${nextIdx + 1} of ${songs.length}: ${song.title}`);
+    }
+    this.syncSetlistMiniTransport();
+    this.syncModifierChips();
+  }
+
+  syncSetlistMiniTransport() {
+    const nav = document.getElementById("hud-setlist-mini-nav");
+    const chip = document.getElementById("hud-setlist-now-chip");
+    if (!nav || !chip) return;
+    const songs = Array.isArray(setlistStore.songs) ? setlistStore.songs : [];
+    if (songs.length === 0) {
+      nav.hidden = true;
+      return;
+    }
+    const idx =
+      Number.isInteger(setlistStore.activeIndex) &&
+      setlistStore.activeIndex >= 0 &&
+      setlistStore.activeIndex < songs.length
+        ? setlistStore.activeIndex
+        : 0;
+    const song = songs[idx];
+    const label = `${idx + 1}/${songs.length}`;
+    chip.textContent = label;
+    chip.title = song?.title ? `${label}: ${song.title}` : label;
+    nav.hidden = false;
+  }
+
+  syncModifierChips() {
+    const trChip = document.getElementById("hud-mod-transpose");
+    if (trChip) {
+      const tr = Number(getComponent("virtualKeyboard")?.transposeSemitones || 0);
+      if (tr !== 0) {
+        const text = tr > 0 ? `TR +${tr}` : `TR ${tr}`;
+        trChip.textContent = text;
+        trChip.setAttribute("aria-label", `Transpose ${tr > 0 ? `+${tr}` : tr} semitones active`);
+        trChip.title = `Live semitone transpose active (${text})`;
+        trChip.hidden = false;
+      } else {
+        trChip.hidden = true;
+      }
+    }
+    const fxChip = document.getElementById("hud-mod-fx-dirty");
+    if (fxChip) {
+      const isDirty = Boolean(getComponent("fxRackUI")?.fxPatchMemory?.dirty);
+      fxChip.hidden = !isDirty;
+    }
+  }
+
+  /**
+   * Show a non-blocking dismissible banner when a native control-plane command fails.
+   * @param {string} cmd
+   * @param {string} error
+   */
+  showBridgeErrorToast(cmd, error) {
+    const toast = document.getElementById("hud-bridge-error-toast");
+    const text = document.getElementById("hud-bridge-error-text");
+    if (!toast || !text) return;
+    const labels = {
+      sg_sync_patch: "Patch sync failed",
+      sg_sync_fx: "FX sync failed",
+      sg_set_audio_device: "Audio device switch failed",
+      sg_set_midi_device: "MIDI device switch failed",
+      sg_recorder_toggle: "Recorder action failed",
+    };
+    const prefix = labels[cmd] || "Audio command failed";
+    text.textContent = error ? `${prefix}: ${String(error).slice(0, 120)}` : prefix;
+    toast.hidden = false;
+    if (this._bridgeErrorTimer) clearTimeout(this._bridgeErrorTimer);
+    this._bridgeErrorTimer = setTimeout(() => {
+      toast.hidden = true;
+      this._bridgeErrorTimer = null;
+    }, 6000);
   }
 
   _paintLatencyPill(l) {

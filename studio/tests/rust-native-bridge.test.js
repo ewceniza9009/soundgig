@@ -119,4 +119,23 @@ describe("RustNativeBridge", () => {
     );
     warnSpy.mockRestore();
   });
+
+  it("emits control-plane errors to onError subscribers without breaking note paths", async () => {
+    const errors = [];
+    mockAndroid.invoke.mockImplementation((cmd) => {
+      if (cmd === "sg_sync_fx") {
+        return JSON.stringify({ ok: false, error: "fx_bus_rejected" });
+      }
+      return "null";
+    });
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    const unsub = rustBridge.onError((evt) => errors.push(evt));
+
+    await rustBridge.syncFxNow({ reverb: { enabled: true, mix: 0.3, decay: 2.0 } });
+    expect(errors).toEqual([{ cmd: "sg_sync_fx", error: "fx_bus_rejected" }]);
+
+    unsub();
+    await rustBridge.syncFxNow({ reverb: { enabled: true, mix: 0.2, decay: 2.0 } });
+    expect(errors).toHaveLength(1);
+  });
 });
