@@ -216,23 +216,56 @@ class MidiKeyEliteApp {
       const pill = document.getElementById("floating-license-btn");
       if (pill) {
         const STORAGE_KEY = "soundgig_license_pill_pos";
+        let hasCustomPos = false;
+        const placeLeftOfMasterVol = () => {
+          const volUnit = document.querySelector(".hud-volume-unit");
+          if (!volUnit) {
+            pill.style.top = "6px";
+            pill.style.bottom = "auto";
+            pill.style.right = "10px";
+            return;
+          }
+          const volRect = volUnit.getBoundingClientRect();
+          const pillRect = pill.getBoundingClientRect();
+          if (volRect.width <= 0 || volRect.left <= 0) return;
+          const safeRight = Math.max(
+            8,
+            Math.round(window.innerWidth - volRect.left + 8),
+          );
+          const safeTop = Math.max(
+            4,
+            Math.round(volRect.top + (volRect.height - (pillRect.height || 22)) / 2),
+          );
+          pill.style.bottom = "auto";
+          pill.style.top = safeTop + "px";
+          pill.style.right = safeRight + "px";
+        };
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
           if (saved && typeof saved.top === "number" && typeof saved.right === "number") {
             // Reset stale saved positions that sat at the bottom over the virtual keyboard
             if (saved.top > 120) {
-              pill.style.top = "6px";
-              pill.style.bottom = "auto";
-              pill.style.right = "10px";
+              placeLeftOfMasterVol();
             } else {
-              const safeTop = Math.max(96, Math.min(window.innerHeight - 36, saved.top));
+              hasCustomPos = true;
+              const safeTop = Math.max(4, Math.min(window.innerHeight - 36, saved.top));
               const safeRight = Math.max(8, Math.min(window.innerWidth - 100, saved.right));
               pill.style.bottom = "auto";
               pill.style.top = safeTop + "px";
               pill.style.right = safeRight + "px";
             }
+          } else {
+            placeLeftOfMasterVol();
           }
-        } catch (e) {}
+        } catch (e) {
+          placeLeftOfMasterVol();
+        }
+        if (!hasCustomPos) {
+          requestAnimationFrame(placeLeftOfMasterVol);
+          window.addEventListener("resize", () => {
+            if (!hasCustomPos) placeLeftOfMasterVol();
+          });
+        }
 
         let dragStartX = 0, dragStartY = 0, startTop = 0, startRight = 0;
         let didDrag = false;
@@ -270,6 +303,7 @@ class MidiKeyEliteApp {
           document.removeEventListener("pointermove", onPointerMove);
           document.removeEventListener("pointerup", onPointerUp);
           if (didDrag) {
+            hasCustomPos = true;
             try {
               localStorage.setItem(STORAGE_KEY, JSON.stringify({
                 top: parseInt(pill.style.top, 10),

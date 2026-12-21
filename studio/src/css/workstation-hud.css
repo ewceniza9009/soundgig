@@ -365,7 +365,7 @@ body.piano-collapsed .keyboard-controls-bar {
   color: var(--accent-amber);
 }
 
-/* Floating Non-Invasive License Pill Widget (Draggable — defaults to top-right, behind modals/sheets) */
+/* Floating Non-Invasive License Pill Widget (Draggable — defaults to left of master volume, behind modals/sheets) */
 .floating-license-pill {
   position: fixed !important;
   top: 6px;

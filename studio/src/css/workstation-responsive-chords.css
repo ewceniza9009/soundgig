@@ -94,10 +94,10 @@
     padding: 2px 5px !important;
     flex-shrink: 0 !important;
   }
-  .rig-label { font-size: 0.58rem !important; }
-  .rig-bank-pill { min-width: 36px !important; height: 32px !important; font-size: 0.76rem !important; padding: 0 6px !important; }
-  .rig-slot-pill { width: 32px !important; height: 32px !important; min-width: 32px !important; font-size: 0.74rem !important; padding: 0 !important; }
-  .rig-save-btn { min-width: 30px !important; height: 32px !important; padding: 0 4px !important; font-size: 0.68rem !important; }
+  .rig-label { font-size: 0.56rem !important; }
+  .rig-bank-pill { min-width: 24px !important; height: 24px !important; font-size: 0.64rem !important; padding: 0 4px !important; }
+  .rig-slot-pill { width: 22px !important; height: 24px !important; min-width: 22px !important; font-size: 0.62rem !important; padding: 0 !important; }
+  .rig-save-btn { min-width: 24px !important; height: 24px !important; padding: 0 4px !important; font-size: 0.62rem !important; }
   .layer-bay { flex: 0 0 auto !important; max-width: none !important; }
   .hud-layer-select { min-width: 72px !important; max-width: 135px !important; font-size: 0.64rem !important; }
   .hud-drawer-version { display: inline-flex !important; }
@@ -130,8 +130,8 @@
 
   .ws-tab-btn { padding: 2px 5px !important; font-size: 0.54rem !important; }
   .hud-vol-slider { width: 55px !important; }
-  .rig-bank-pill { min-width: 32px !important; height: 30px !important; font-size: 0.72rem !important; }
-  .rig-slot-pill { width: 28px !important; height: 30px !important; min-width: 28px !important; font-size: 0.70rem !important; }
+  .rig-bank-pill { min-width: 22px !important; height: 22px !important; font-size: 0.62rem !important; padding: 0 3px !important; }
+  .rig-slot-pill { width: 20px !important; height: 22px !important; min-width: 20px !important; font-size: 0.60rem !important; padding: 0 !important; }
 }
 
 /* 3. Small Mobile Phones (max-width: 650px) */
