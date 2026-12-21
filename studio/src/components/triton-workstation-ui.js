@@ -680,195 +680,241 @@ export class TritonWorkstationUI {
     const isDelay = fx?.delay?.enabled;
     const isReverb = fx?.reverb?.enabled;
 
+    const fmtParam = (param, val) => this.formatFxParamValue(param, val);
+    const paramRow = (label, param, min, max, step, val) => `
+                <div class="slot-param">
+                  <span class="slot-param-label">${label}</span>
+                  <input type="range" class="fx-slider" data-fx-param="${param}" min="${min}" max="${max}" step="${step}" value="${val}"/>
+                  <span class="slot-param-val" data-fx-val="${param}">${fmtParam(param, val)}</span>
+                </div>`;
+
+    const cThresh = fx?.compressor?.threshold ?? -24;
+    const cRatio = fx?.compressor?.ratio ?? 4;
+    const cMakeup = fx?.compressor?.makeup ?? 3;
+    const cMix = fx?.compressor?.mix ?? 0.85;
+    const apRate = fx?.autopan?.rate ?? 2.1;
+    const apDepth = fx?.autopan?.depth ?? 0.85;
+    const apMix = fx?.autopan?.mix ?? 0.85;
+    const chMix = fx?.chorus?.mix ?? 0.55;
+    const chRate = fx?.chorus?.rate ?? 1.1;
+    const tDrive = fx?.tube?.drive ?? 0.18;
+    const tTone = fx?.tube?.tone ?? 12000;
+    const phRate = fx?.phaser?.rate ?? 0.65;
+    const phMix = fx?.phaser?.mix ?? 0.6;
+    const rotMix = fx?.rotary?.mix ?? 0.65;
+    const flRate = fx?.flanger?.rate ?? 0.45;
+    const flMix = fx?.flanger?.mix ?? 0.45;
+    const flFb = fx?.flanger?.feedback ?? 0.22;
+    const trRate = fx?.tremolo?.rate ?? 4.5;
+    const trDepth = fx?.tremolo?.depth ?? 0.55;
+    const trMix = fx?.tremolo?.mix ?? 0.6;
+    const crBits = fx?.bitcrusher?.bits ?? 8;
+    const crDown = fx?.bitcrusher?.downsampleFreq ?? 8000;
+    const crMix = fx?.bitcrusher?.mix ?? 0.65;
+    const wiWidth = fx?.stereoWidener?.width ?? 1.4;
+    const wiHaas = fx?.stereoWidener?.haasDelayMs ?? 18;
+    const wiMix = fx?.stereoWidener?.mix ?? 0.7;
+    const dlMix = fx?.delay?.mix ?? 0.25;
+    const dlFb = fx?.delay?.feedback ?? 0.3;
+    const dlDiv = fx?.delay?.division ?? 0.375;
+    const rvMix = fx?.reverb?.mix ?? 0.25;
+    const rvDecay = fx?.reverb?.decay ?? 2.2;
+    const rvSize = fx?.reverb?.roomSize ?? 0.45;
+    const eqLow = fx?.masterEq?.lowGain ?? 1.5;
+    const eqMid = fx?.masterEq?.midGain ?? 0.0;
+    const eqHigh = fx?.masterEq?.highGain ?? 2.0;
+
     return `
       <div class="ifx-mfx-workspace">
         <div class="ifx-mfx-header">
-          <span class="ifx-title">MULTI-EFFECTS ROUTING MATRIX (IFX 1-10 + MFX 1-2 + MEQ)</span>
-          <span class="ifx-chip">102 EFFECT ALGORITHMS</span>
+          <span class="ifx-title">MULTI-EFFECTS ROUTING MATRIX</span>
+          <span class="ifx-chip">IFX 1–10 · MFX 1–2 · MEQ</span>
         </div>
 
         <div class="ifx-mfx-grid">
           <!-- Insert Effects (IFX) -->
           <div class="ifx-column">
             <h4 class="ifx-col-title">INSERT EFFECTS (IFX)</h4>
-            
-            <!-- IFX 0: Studio Dynamics Compressor -->
-            <div class="ifx-slot-card">
+
+            <div class="ifx-slot-card ${isCompressor ? "is-on" : ""}">
               <div class="slot-bar">
                 <span class="slot-tag">IFX 0</span>
                 <span class="slot-name">001: Studio Dynamics Compressor</span>
-                <button class="slot-toggle ${isCompressor ? "active" : ""}" data-fx="compressor">${isCompressor ? "ON" : "OFF"}</button>
+                <button type="button" class="slot-toggle ${isCompressor ? "active" : ""}" data-fx="compressor">${isCompressor ? "ON" : "OFF"}</button>
               </div>
               <div class="slot-knobs">
-                <div class="slot-param"><span>THRESH</span><input type="range" class="fx-slider" data-fx-param="comp-thresh" min="-60" max="0" step="1" value="${fx?.compressor?.threshold || -24}"/></div>
-                <div class="slot-param"><span>RATIO</span><input type="range" class="fx-slider" data-fx-param="comp-ratio" min="1" max="20" step="0.5" value="${fx?.compressor?.ratio || 4}"/></div>
-                <div class="slot-param"><span>MAKEUP</span><input type="range" class="fx-slider" data-fx-param="comp-makeup" min="0" max="18" step="0.5" value="${fx?.compressor?.makeup || 3}"/></div>
-                <div class="slot-param"><span>MIX</span><input type="range" class="fx-slider" data-fx-param="comp-mix" min="0" max="1" step="0.05" value="${fx?.compressor?.mix || 0.85}"/></div>
+                ${paramRow("THRESH", "comp-thresh", -60, 0, 1, cThresh)}
+                ${paramRow("RATIO", "comp-ratio", 1, 20, 0.5, cRatio)}
+                ${paramRow("MAKEUP", "comp-makeup", 0, 18, 0.5, cMakeup)}
+                ${paramRow("MIX", "comp-mix", 0, 1, 0.05, cMix)}
               </div>
             </div>
 
-            <!-- IFX 1: Rhodes Stereo Auto-Pan & Optical Tremolo -->
-            <div class="ifx-slot-card">
+            <div class="ifx-slot-card ${isAutopan ? "is-on" : ""}">
               <div class="slot-bar">
                 <span class="slot-tag">IFX 1</span>
                 <span class="slot-name">034: Stereo Auto-Pan / Tremolo</span>
-                <button class="slot-toggle ${isAutopan ? "active" : ""}" data-fx="autopan">${isAutopan ? "ON" : "OFF"}</button>
+                <button type="button" class="slot-toggle ${isAutopan ? "active" : ""}" data-fx="autopan">${isAutopan ? "ON" : "OFF"}</button>
               </div>
               <div class="slot-knobs">
-                <div class="slot-param"><span>RATE</span><input type="range" class="fx-slider" data-fx-param="autopan-rate" min="0.2" max="8.0" step="0.1" value="${fx?.autopan?.rate || 2.1}"/></div>
-                <div class="slot-param"><span>DEPTH</span><input type="range" class="fx-slider" data-fx-param="autopan-depth" min="0" max="1" step="0.05" value="${fx?.autopan?.depth || 0.85}"/></div>
-                <div class="slot-param"><span>MIX</span><input type="range" class="fx-slider" data-fx-param="autopan-mix" min="0" max="1" step="0.05" value="${fx?.autopan?.mix || 0.85}"/></div>
+                ${paramRow("RATE", "autopan-rate", 0.2, 8.0, 0.1, apRate)}
+                ${paramRow("DEPTH", "autopan-depth", 0, 1, 0.05, apDepth)}
+                ${paramRow("MIX", "autopan-mix", 0, 1, 0.05, apMix)}
               </div>
             </div>
 
-            <!-- IFX 2: Dimension D Stereo Chorus -->
-            <div class="ifx-slot-card">
+            <div class="ifx-slot-card ${isChorus ? "is-on" : ""}">
               <div class="slot-bar">
                 <span class="slot-tag">IFX 2</span>
                 <span class="slot-name">018: Stereo Ensemble Chorus</span>
-                <button class="slot-toggle ${isChorus ? "active" : ""}" data-fx="chorus">${isChorus ? "ON" : "OFF"}</button>
+                <button type="button" class="slot-toggle ${isChorus ? "active" : ""}" data-fx="chorus">${isChorus ? "ON" : "OFF"}</button>
               </div>
               <div class="slot-knobs">
-                <div class="slot-param"><span>MIX</span><input type="range" class="fx-slider" data-fx-param="chorus-mix" min="0" max="1" step="0.05" value="${fx?.chorus?.mix || 0.55}"/></div>
-                <div class="slot-param"><span>RATE</span><input type="range" class="fx-slider" data-fx-param="chorus-rate" min="0.2" max="6.0" step="0.1" value="${fx?.chorus?.rate || 1.1}"/></div>
+                ${paramRow("MIX", "chorus-mix", 0, 1, 0.05, chMix)}
+                ${paramRow("RATE", "chorus-rate", 0.2, 6.0, 0.1, chRate)}
               </div>
             </div>
 
-            <!-- IFX 3: Valve Force Tube Drive -->
-            <div class="ifx-slot-card">
+            <div class="ifx-slot-card ${isTube ? "is-on" : ""}">
               <div class="slot-bar">
                 <span class="slot-tag">IFX 3</span>
                 <span class="slot-name">006: Valve Force Tube Drive</span>
-                <button class="slot-toggle ${isTube ? "active" : ""}" data-fx="tube">${isTube ? "ON" : "OFF"}</button>
+                <button type="button" class="slot-toggle ${isTube ? "active" : ""}" data-fx="tube">${isTube ? "ON" : "OFF"}</button>
               </div>
               <div class="slot-knobs">
-                <div class="slot-param"><span>DRIVE</span><input type="range" class="fx-slider" data-fx-param="tube-drive" min="0" max="1" step="0.02" value="${fx?.tube?.drive || 0.18}"/></div>
-                <div class="slot-param"><span>TONE</span><input type="range" class="fx-slider" data-fx-param="tube-tone" min="2000" max="16000" step="500" value="${fx?.tube?.tone || 12000}"/></div>
+                ${paramRow("DRIVE", "tube-drive", 0, 1, 0.02, tDrive)}
+                ${paramRow("TONE", "tube-tone", 2000, 16000, 500, tTone)}
               </div>
             </div>
 
-            <!-- IFX 4: 4-Stage Analog Phaser -->
-            <div class="ifx-slot-card">
+            <div class="ifx-slot-card ${isPhaser ? "is-on" : ""}">
               <div class="slot-bar">
                 <span class="slot-tag">IFX 4</span>
                 <span class="slot-name">024: Vintage Analog Phaser</span>
-                <button class="slot-toggle ${isPhaser ? "active" : ""}" data-fx="phaser">${isPhaser ? "ON" : "OFF"}</button>
+                <button type="button" class="slot-toggle ${isPhaser ? "active" : ""}" data-fx="phaser">${isPhaser ? "ON" : "OFF"}</button>
               </div>
               <div class="slot-knobs">
-                <div class="slot-param"><span>RATE</span><input type="range" class="fx-slider" data-fx-param="phaser-rate" min="0.1" max="5.0" step="0.1" value="${fx?.phaser?.rate || 0.65}"/></div>
-                <div class="slot-param"><span>MIX</span><input type="range" class="fx-slider" data-fx-param="phaser-mix" min="0" max="1" step="0.05" value="0.6"/></div>
+                ${paramRow("RATE", "phaser-rate", 0.1, 5.0, 0.1, phRate)}
+                ${paramRow("MIX", "phaser-mix", 0, 1, 0.05, phMix)}
               </div>
             </div>
 
-            <!-- IFX 5: Leslie Rotary Speaker -->
-            <div class="ifx-slot-card">
+            <div class="ifx-slot-card ${isRotary ? "is-on" : ""}">
               <div class="slot-bar">
                 <span class="slot-tag">IFX 5</span>
                 <span class="slot-name">042: Leslie 122 Rotary Cabinet</span>
-                <button class="slot-toggle ${isRotary ? "active" : ""}" data-fx="rotary">${isRotary ? "ON" : "OFF"}</button>
+                <button type="button" class="slot-toggle ${isRotary ? "active" : ""}" data-fx="rotary">${isRotary ? "ON" : "OFF"}</button>
               </div>
               <div class="slot-knobs">
-                <button class="rotary-speed-btn-triton" id="triton-rotary-speed">${fx?.rotary?.speedMode === "fast" ? "FAST (TREMOLO)" : "SLOW (CHORALE)"}</button>
-                <div class="slot-param"><span>DRIVE/MIX</span><input type="range" class="fx-slider" data-fx-param="rotary-mix" min="0" max="1" step="0.05" value="0.65"/></div>
+                <button type="button" class="rotary-speed-btn-triton" id="triton-rotary-speed">${fx?.rotary?.speedMode === "fast" ? "FAST (TREMOLO)" : "SLOW (CHORALE)"}</button>
+                ${paramRow("MIX", "rotary-mix", 0, 1, 0.05, rotMix)}
               </div>
             </div>
 
-            <!-- IFX 6: Stereo Tape Flanger -->
-            <div class="ifx-slot-card">
+            <div class="ifx-slot-card ${isFlanger ? "is-on" : ""}">
               <div class="slot-bar">
                 <span class="slot-tag">IFX 6</span>
                 <span class="slot-name">022: Stereo Tape Flanger</span>
-                <button class="slot-toggle ${isFlanger ? "active" : ""}" data-fx="flanger">${isFlanger ? "ON" : "OFF"}</button>
+                <button type="button" class="slot-toggle ${isFlanger ? "active" : ""}" data-fx="flanger">${isFlanger ? "ON" : "OFF"}</button>
               </div>
               <div class="slot-knobs">
-                <div class="slot-param"><span>RATE</span><input type="range" class="fx-slider" data-fx-param="flanger-rate" min="0.1" max="5.0" step="0.1" value="${fx?.flanger?.rate || 0.45}"/></div>
-                <div class="slot-param"><span>MIX</span><input type="range" class="fx-slider" data-fx-param="flanger-mix" min="0" max="1" step="0.05" value="${fx?.flanger?.mix || 0.45}"/></div>
-                <div class="slot-param"><span>FEEDBACK</span><input type="range" class="fx-slider" data-fx-param="flanger-feedback" min="0" max="0.5" step="0.05" value="${fx?.flanger?.feedback || 0.22}"/></div>
+                ${paramRow("RATE", "flanger-rate", 0.1, 5.0, 0.1, flRate)}
+                ${paramRow("MIX", "flanger-mix", 0, 1, 0.05, flMix)}
+                ${paramRow("FEEDBACK", "flanger-feedback", 0, 0.5, 0.05, flFb)}
               </div>
             </div>
 
-            <!-- IFX 7: Vintage Optical Tremolo -->
-            <div class="ifx-slot-card">
+            <div class="ifx-slot-card ${isTremolo ? "is-on" : ""}">
               <div class="slot-bar">
                 <span class="slot-tag">IFX 7</span>
                 <span class="slot-name">021: Vintage Optical Tremolo</span>
-                <button class="slot-toggle ${isTremolo ? "active" : ""}" data-fx="tremolo">${isTremolo ? "ON" : "OFF"}</button>
+                <button type="button" class="slot-toggle ${isTremolo ? "active" : ""}" data-fx="tremolo">${isTremolo ? "ON" : "OFF"}</button>
               </div>
               <div class="slot-knobs">
-                <div class="slot-param"><span>RATE</span><input type="range" class="fx-slider" data-fx-param="tremolo-rate" min="0.2" max="12.0" step="0.1" value="${fx?.tremolo?.rate || 4.5}"/></div>
-                <div class="slot-param"><span>DEPTH</span><input type="range" class="fx-slider" data-fx-param="tremolo-depth" min="0" max="1" step="0.05" value="${fx?.tremolo?.depth || 0.55}"/></div>
-                <div class="slot-param"><span>MIX</span><input type="range" class="fx-slider" data-fx-param="tremolo-mix" min="0" max="1" step="0.05" value="${fx?.tremolo?.mix || 0.6}"/></div>
+                ${paramRow("RATE", "tremolo-rate", 0.2, 12.0, 0.1, trRate)}
+                ${paramRow("DEPTH", "tremolo-depth", 0, 1, 0.05, trDepth)}
+                ${paramRow("MIX", "tremolo-mix", 0, 1, 0.05, trMix)}
               </div>
             </div>
 
-            <!-- IFX 8: Retro Bitcrusher & Sample Decimator -->
-            <div class="ifx-slot-card">
+            <div class="ifx-slot-card ${isBitcrusher ? "is-on" : ""}">
               <div class="slot-bar">
                 <span class="slot-tag">IFX 8</span>
                 <span class="slot-name">014: Retro Bitcrusher / Decimator</span>
-                <button class="slot-toggle ${isBitcrusher ? "active" : ""}" data-fx="bitcrusher">${isBitcrusher ? "ON" : "OFF"}</button>
+                <button type="button" class="slot-toggle ${isBitcrusher ? "active" : ""}" data-fx="bitcrusher">${isBitcrusher ? "ON" : "OFF"}</button>
               </div>
               <div class="slot-knobs">
-                <div class="slot-param"><span>BITS</span><input type="range" class="fx-slider" data-fx-param="crush-bits" min="2" max="16" step="1" value="${fx?.bitcrusher?.bits || 8}"/></div>
-                <div class="slot-param"><span>DOWNSAMPLE</span><input type="range" class="fx-slider" data-fx-param="crush-downsample" min="1000" max="20000" step="500" value="${fx?.bitcrusher?.downsampleFreq || 8000}"/></div>
-                <div class="slot-param"><span>MIX</span><input type="range" class="fx-slider" data-fx-param="crush-mix" min="0" max="1" step="0.05" value="${fx?.bitcrusher?.mix || 0.65}"/></div>
+                ${paramRow("BITS", "crush-bits", 2, 16, 1, crBits)}
+                ${paramRow("RATE", "crush-downsample", 1000, 20000, 500, crDown)}
+                ${paramRow("MIX", "crush-mix", 0, 1, 0.05, crMix)}
               </div>
             </div>
 
-            <!-- IFX 9: Haas Stereo Spatial Widener -->
-            <div class="ifx-slot-card">
+            <div class="ifx-slot-card ${isWidener ? "is-on" : ""}">
               <div class="slot-bar">
                 <span class="slot-tag">IFX 9</span>
                 <span class="slot-name">038: Haas Stereo Spatial Widener</span>
-                <button class="slot-toggle ${isWidener ? "active" : ""}" data-fx="stereo-widener">${isWidener ? "ON" : "OFF"}</button>
+                <button type="button" class="slot-toggle ${isWidener ? "active" : ""}" data-fx="stereo-widener">${isWidener ? "ON" : "OFF"}</button>
               </div>
               <div class="slot-knobs">
-                <div class="slot-param"><span>WIDTH</span><input type="range" class="fx-slider" data-fx-param="widener-width" min="0" max="2.5" step="0.1" value="${fx?.stereoWidener?.width || 1.4}"/></div>
-                <div class="slot-param"><span>HAAS DELAY</span><input type="range" class="fx-slider" data-fx-param="widener-haas" min="1" max="35" step="1" value="${fx?.stereoWidener?.haasDelayMs || 18}"/></div>
-                <div class="slot-param"><span>MIX</span><input type="range" class="fx-slider" data-fx-param="widener-mix" min="0" max="1" step="0.05" value="${fx?.stereoWidener?.mix || 0.70}"/></div>
+                ${paramRow("WIDTH", "widener-width", 0, 2.5, 0.1, wiWidth)}
+                ${paramRow("HAAS", "widener-haas", 1, 35, 1, wiHaas)}
+                ${paramRow("MIX", "widener-mix", 0, 1, 0.05, wiMix)}
               </div>
             </div>
           </div>
 
           <!-- Master Effects (MFX) & MEQ -->
           <div class="mfx-column">
-            <h4 class="ifx-col-title">MASTER EFFECTS (MFX) & MASTER EQ</h4>
-            
-            <!-- MFX 1: Ping-Pong Tape Delay -->
-            <div class="mfx-slot-card">
+            <h4 class="ifx-col-title">MASTER EFFECTS (MFX) &amp; EQ</h4>
+
+            <div class="mfx-slot-card ${isDelay ? "is-on" : ""}">
               <div class="slot-bar">
                 <span class="slot-tag mfx-tag">MFX 1</span>
                 <span class="slot-name">051: Ping-Pong Tape Delay</span>
-                <button class="slot-toggle ${isDelay ? "active" : ""}" data-fx="delay">${isDelay ? "ON" : "OFF"}</button>
+                <button type="button" class="slot-toggle ${isDelay ? "active" : ""}" data-fx="delay">${isDelay ? "ON" : "OFF"}</button>
               </div>
               <div class="slot-knobs">
-                <div class="slot-param"><span>RETURN LEVEL</span><input type="range" class="fx-slider" data-fx-param="delay-mix" min="0" max="1" step="0.05" value="${fx?.delay?.mix || 0.25}"/></div>
-                <div class="slot-param"><span>FEEDBACK</span><input type="range" class="fx-slider" data-fx-param="delay-feedback" min="0" max="0.7" step="0.05" value="${fx?.delay?.feedback || 0.3}"/></div>
-                <div class="slot-param"><span>DIVISION</span><input type="range" class="fx-slider" data-fx-param="delay-division" min="0.125" max="1.0" step="0.125" value="${fx?.delay?.division || 0.375}"/></div>
+                ${paramRow("RETURN", "delay-mix", 0, 1, 0.05, dlMix)}
+                ${paramRow("FEEDBACK", "delay-feedback", 0, 0.7, 0.05, dlFb)}
+                ${paramRow("DIVISION", "delay-division", 0.125, 1.0, 0.125, dlDiv)}
               </div>
             </div>
 
-            <!-- MFX 2: Studio Hall Reverb -->
-            <div class="mfx-slot-card">
+            <div class="mfx-slot-card ${isReverb ? "is-on" : ""}">
               <div class="slot-bar">
                 <span class="slot-tag mfx-tag">MFX 2</span>
                 <span class="slot-name">089: Concert Hall / Plate Reverb</span>
-                <button class="slot-toggle ${isReverb ? "active" : ""}" data-fx="reverb">${isReverb ? "ON" : "OFF"}</button>
+                <button type="button" class="slot-toggle ${isReverb ? "active" : ""}" data-fx="reverb">${isReverb ? "ON" : "OFF"}</button>
               </div>
               <div class="slot-knobs">
-                <div class="slot-param"><span>RETURN LEVEL</span><input type="range" class="fx-slider" data-fx-param="reverb-mix" min="0" max="1" step="0.05" value="${fx?.reverb?.mix || 0.25}"/></div>
-                <div class="slot-param"><span>DECAY</span><input type="range" class="fx-slider" data-fx-param="reverb-decay" min="0.5" max="5.0" step="0.1" value="${fx?.reverb?.decay || 2.2}"/></div>
-                <div class="slot-param"><span>ROOM SIZE</span><input type="range" class="fx-slider" data-fx-param="reverb-size" min="0.05" max="1.0" step="0.05" value="0.45"/></div>
+                ${paramRow("RETURN", "reverb-mix", 0, 1, 0.05, rvMix)}
+                ${paramRow("DECAY", "reverb-decay", 0.5, 5.0, 0.1, rvDecay)}
+                ${paramRow("SIZE", "reverb-size", 0.05, 1.0, 0.05, rvSize)}
               </div>
             </div>
 
-            <!-- Master EQ -->
             <div class="meq-slot-card">
-              <span class="slot-tag meq-tag">MASTER 3-BAND EQ</span>
+              <div class="slot-bar">
+                <span class="slot-tag meq-tag">MEQ</span>
+                <span class="slot-name">Master 3-Band Equalizer</span>
+              </div>
               <div class="meq-controls">
-                <div class="meq-band"><span>LOW (80Hz)</span><input type="range" class="fx-slider" data-fx-param="eq-low" min="-12" max="12" step="0.5" value="1.5"/></div>
-                <div class="meq-band"><span>MID (1.4kHz)</span><input type="range" class="fx-slider" data-fx-param="eq-mid" min="-12" max="12" step="0.5" value="0.0"/></div>
-                <div class="meq-band"><span>HIGH (10kHz)</span><input type="range" class="fx-slider" data-fx-param="eq-high" min="-12" max="12" step="0.5" value="2.0"/></div>
+                <div class="meq-band">
+                  <span class="meq-band-label">LOW · 80Hz</span>
+                  <input type="range" class="fx-slider" data-fx-param="eq-low" min="-12" max="12" step="0.5" value="${eqLow}"/>
+                  <span class="slot-param-val" data-fx-val="eq-low">${fmtParam("eq-low", eqLow)}</span>
+                </div>
+                <div class="meq-band">
+                  <span class="meq-band-label">MID · 1.4kHz</span>
+                  <input type="range" class="fx-slider" data-fx-param="eq-mid" min="-12" max="12" step="0.5" value="${eqMid}"/>
+                  <span class="slot-param-val" data-fx-val="eq-mid">${fmtParam("eq-mid", eqMid)}</span>
+                </div>
+                <div class="meq-band">
+                  <span class="meq-band-label">HIGH · 10kHz</span>
+                  <input type="range" class="fx-slider" data-fx-param="eq-high" min="-12" max="12" step="0.5" value="${eqHigh}"/>
+                  <span class="slot-param-val" data-fx-val="eq-high">${fmtParam("eq-high", eqHigh)}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -877,41 +923,150 @@ export class TritonWorkstationUI {
     `;
   }
 
+  formatFxParamValue(param, rawVal) {
+    const v = Number(rawVal);
+    if (!Number.isFinite(v)) return "--";
+    switch (param) {
+      case "comp-thresh":
+        return `${Math.round(v)}dB`;
+      case "comp-ratio":
+        return `${v.toFixed(1)}:1`;
+      case "comp-makeup":
+      case "eq-low":
+      case "eq-mid":
+      case "eq-high":
+        return `${v > 0 ? "+" : ""}${v.toFixed(1)}dB`;
+      case "autopan-rate":
+      case "chorus-rate":
+      case "phaser-rate":
+      case "flanger-rate":
+      case "tremolo-rate":
+        return `${v.toFixed(1)}Hz`;
+      case "tube-tone":
+      case "crush-downsample":
+        return v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`;
+      case "crush-bits":
+        return `${Math.round(v)}bit`;
+      case "widener-width":
+        return `${v.toFixed(1)}x`;
+      case "widener-haas":
+        return `${Math.round(v)}ms`;
+      case "reverb-decay":
+        return `${v.toFixed(1)}s`;
+      case "delay-division":
+        return `${v.toFixed(3)}`;
+      default:
+        return `${Math.round(v * 100)}%`;
+    }
+  }
+
   renderEasyEditView() {
+    const cutoff = this.activeProg?.cutoff ?? 6000;
+    const reso = this.activeProg?.Q ?? 1.2;
+    const attack = this.activeProg?.attack ?? 0.002;
+    const release = this.activeProg?.release ?? 0.35;
+    const fmtFreq = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`);
+    const fmtTime = (v) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(2)} s`);
+
     return `
       <div class="easy-edit-workspace">
-        <h4 class="ifx-col-title">EASY EDIT PARAMETERS: ${escapeHtml(String(this.activeProg.name || "").toUpperCase())}</h4>
-        <div class="easy-sliders-grid">
-          <div class="easy-slider-card">
-            <label>FILTER CUTOFF</label>
-            <input type="range" min="500" max="12000" value="${this.activeProg.cutoff || 6000}" id="easy-cutoff-slider"/>
-          </div>
-          <div class="easy-slider-card">
-            <label>FILTER RESONANCE</label>
-            <input type="range" min="0.5" max="8" step="0.1" value="${this.activeProg.Q || 1.2}" id="easy-reso-slider"/>
-          </div>
-          <div class="easy-slider-card">
-            <label>EG ATTACK TIME</label>
-            <input type="range" min="0.001" max="1.5" step="0.01" value="${this.activeProg.attack || 0.002}" id="easy-attack-slider"/>
-          </div>
-          <div class="easy-slider-card">
-            <label>EG RELEASE TIME</label>
-            <input type="range" min="0.05" max="3.0" step="0.05" value="${this.activeProg.release || 0.35}" id="easy-release-slider"/>
-          </div>
+        <div class="ifx-mfx-header">
+          <span class="ifx-title">EASY EDIT · ${escapeHtml(String(this.activeProg?.name || "PROGRAM").toUpperCase())}</span>
+          <span class="ifx-chip">LIVE MACRO TONE</span>
+        </div>
+
+        <div class="easy-groups-grid">
+          <section class="easy-group-card">
+            <div class="easy-group-head">
+              <span class="slot-tag">FILTER</span>
+              <span class="easy-group-title">Low-Pass Tone Shaper</span>
+            </div>
+            <div class="easy-sliders-stack">
+              <div class="easy-slider-card">
+                <div class="easy-slider-head">
+                  <label for="easy-cutoff-slider">CUTOFF</label>
+                  <span class="easy-slider-val" id="easy-cutoff-val">${fmtFreq(cutoff)}</span>
+                  <button type="button" class="easy-reset-btn" data-easy-reset="cutoff" title="Reset Cutoff to 6.0 kHz">RST</button>
+                </div>
+                <input type="range" class="fx-slider easy-range" min="500" max="12000" step="50" value="${cutoff}" id="easy-cutoff-slider"/>
+              </div>
+              <div class="easy-slider-card">
+                <div class="easy-slider-head">
+                  <label for="easy-reso-slider">RESONANCE</label>
+                  <span class="easy-slider-val" id="easy-reso-val">Q ${Number(reso).toFixed(1)}</span>
+                  <button type="button" class="easy-reset-btn" data-easy-reset="reso" title="Reset Resonance to Q 1.2">RST</button>
+                </div>
+                <input type="range" class="fx-slider easy-range" min="0.5" max="8" step="0.1" value="${reso}" id="easy-reso-slider"/>
+              </div>
+            </div>
+          </section>
+
+          <section class="easy-group-card">
+            <div class="easy-group-head">
+              <span class="slot-tag mfx-tag">AMP EG</span>
+              <span class="easy-group-title">Envelope Response</span>
+            </div>
+            <div class="easy-sliders-stack">
+              <div class="easy-slider-card">
+                <div class="easy-slider-head">
+                  <label for="easy-attack-slider">ATTACK</label>
+                  <span class="easy-slider-val" id="easy-attack-val">${fmtTime(attack)}</span>
+                  <button type="button" class="easy-reset-btn" data-easy-reset="attack" title="Reset Attack to 2 ms">RST</button>
+                </div>
+                <input type="range" class="fx-slider easy-range" min="0.001" max="1.5" step="0.01" value="${attack}" id="easy-attack-slider"/>
+              </div>
+              <div class="easy-slider-card">
+                <div class="easy-slider-head">
+                  <label for="easy-release-slider">RELEASE</label>
+                  <span class="easy-slider-val" id="easy-release-val">${fmtTime(release)}</span>
+                  <button type="button" class="easy-reset-btn" data-easy-reset="release" title="Reset Release to 350 ms">RST</button>
+                </div>
+                <input type="range" class="fx-slider easy-range" min="0.05" max="3.0" step="0.05" value="${release}" id="easy-release-slider"/>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     `;
   }
 
   renderArpView() {
+    const curPat = this.activeProg?.arpPattern || multiLayerEngine.arpPattern || "UP";
+    const curRes = this.activeProg?.arpResolution || multiLayerEngine.arpResolution || "1/16 (Default)";
     return `
       <div class="easy-edit-workspace">
-        <h4 class="ifx-col-title">DUAL POLYPHONIC ARPEGGIATOR SETUP</h4>
+        <div class="ifx-mfx-header">
+          <span class="ifx-title">DUAL POLYPHONIC ARPEGGIATOR</span>
+          <span class="ifx-chip">TEMPO SYNC</span>
+        </div>
+
         <div class="arp-setup-box">
-          <p>Tempo-synchronized pattern generator mapped directly to your currently held chord notes.</p>
+          <p class="arp-lead">Pattern generator mapped directly to your currently held chord notes and active tempo clock.</p>
           <div class="easy-sliders-grid">
-            <div class="easy-slider-card"><label>ARP PATTERN</label><select id="arp-pat-sel"><option>UP</option><option>DOWN</option><option>UP/DOWN</option><option>RANDOM</option></select></div>
-            <div class="easy-slider-card"><label>RESOLUTION</label><select id="arp-res-sel"><option>1/16 (Default)</option><option>1/8</option><option>1/4</option><option>1/32</option></select></div>
+            <div class="easy-slider-card">
+              <div class="easy-slider-head">
+                <label for="arp-pat-sel">ARP PATTERN</label>
+                <span class="easy-slider-val" id="arp-pat-val">${escapeHtml(curPat)}</span>
+              </div>
+              <select id="arp-pat-sel" class="workstation-select">
+                <option ${curPat === "UP" ? "selected" : ""}>UP</option>
+                <option ${curPat === "DOWN" ? "selected" : ""}>DOWN</option>
+                <option ${curPat === "UP/DOWN" ? "selected" : ""}>UP/DOWN</option>
+                <option ${curPat === "RANDOM" ? "selected" : ""}>RANDOM</option>
+              </select>
+            </div>
+            <div class="easy-slider-card">
+              <div class="easy-slider-head">
+                <label for="arp-res-sel">RESOLUTION</label>
+                <span class="easy-slider-val" id="arp-res-val">${escapeHtml(curRes.split(" ")[0])}</span>
+              </div>
+              <select id="arp-res-sel" class="workstation-select">
+                <option ${curRes.startsWith("1/16") ? "selected" : ""}>1/16 (Default)</option>
+                <option ${curRes === "1/8" ? "selected" : ""}>1/8</option>
+                <option ${curRes === "1/4" ? "selected" : ""}>1/4</option>
+                <option ${curRes === "1/32" ? "selected" : ""}>1/32</option>
+              </select>
+            </div>
           </div>
         </div>
       </div>
@@ -2277,6 +2432,8 @@ export class TritonWorkstationUI {
         }
 
         this.syncFxPowerButtons();
+        const card = btn.closest(".ifx-slot-card, .mfx-slot-card");
+        if (card) card.classList.toggle("is-on", !bypassed);
       };
       
       btn.addEventListener("click", toggleFn);
@@ -2288,6 +2445,8 @@ export class TritonWorkstationUI {
         const param = slider.getAttribute("data-fx-param");
         const val = parseFloat(e.target.value);
         this.dispatchFxParam(param, val);
+        const valEl = slider.parentElement?.querySelector(`[data-fx-val="${param}"]`);
+        if (valEl) valEl.textContent = this.formatFxParamValue(param, val);
       });
     });
 
@@ -2348,36 +2507,67 @@ export class TritonWorkstationUI {
   }
 
   bindEasyEditControls() {
-    const cutoff = document.getElementById("easy-cutoff-slider");
-    cutoff?.addEventListener("input", e => {
-      const val = parseFloat(e.target.value);
+    const fmtFreq = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`);
+    const fmtTime = (v) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(2)} s`);
+
+    const applyCutoff = (val) => {
       if (this.activeProg) this.activeProg.cutoff = val;
       if (multiLayerEngine.activeTritonVaProg) multiLayerEngine.activeTritonVaProg.cutoff = val;
       if (synthEngine.activePatch) synthEngine.activePatch.filterCutoff = val;
-    });
-
-    const reso = document.getElementById("easy-reso-slider");
-    reso?.addEventListener("input", e => {
-      const val = parseFloat(e.target.value);
+      const el = document.getElementById("easy-cutoff-val");
+      if (el) el.textContent = fmtFreq(val);
+    };
+    const applyReso = (val) => {
       if (this.activeProg) this.activeProg.Q = val;
       if (multiLayerEngine.activeTritonVaProg) multiLayerEngine.activeTritonVaProg.Q = val;
       if (synthEngine.activePatch) synthEngine.activePatch.filterQ = val;
-    });
-
-    const attack = document.getElementById("easy-attack-slider");
-    attack?.addEventListener("input", e => {
-      const val = parseFloat(e.target.value);
+      const el = document.getElementById("easy-reso-val");
+      if (el) el.textContent = `Q ${val.toFixed(1)}`;
+    };
+    const applyAttack = (val) => {
       if (this.activeProg) this.activeProg.attack = val;
       if (multiLayerEngine.activeTritonVaProg) multiLayerEngine.activeTritonVaProg.attack = val;
       if (synthEngine.activePatch) synthEngine.activePatch.attack = val;
-    });
-
-    const release = document.getElementById("easy-release-slider");
-    release?.addEventListener("input", e => {
-      const val = parseFloat(e.target.value);
+      const el = document.getElementById("easy-attack-val");
+      if (el) el.textContent = fmtTime(val);
+    };
+    const applyRelease = (val) => {
       if (this.activeProg) this.activeProg.release = val;
       if (multiLayerEngine.activeTritonVaProg) multiLayerEngine.activeTritonVaProg.release = val;
       if (synthEngine.activePatch) synthEngine.activePatch.release = val;
+      const el = document.getElementById("easy-release-val");
+      if (el) el.textContent = fmtTime(val);
+    };
+
+    const cutoff = document.getElementById("easy-cutoff-slider");
+    cutoff?.addEventListener("input", e => applyCutoff(parseFloat(e.target.value)));
+
+    const reso = document.getElementById("easy-reso-slider");
+    reso?.addEventListener("input", e => applyReso(parseFloat(e.target.value)));
+
+    const attack = document.getElementById("easy-attack-slider");
+    attack?.addEventListener("input", e => applyAttack(parseFloat(e.target.value)));
+
+    const release = document.getElementById("easy-release-slider");
+    release?.addEventListener("input", e => applyRelease(parseFloat(e.target.value)));
+
+    this.container.querySelectorAll("[data-easy-reset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-easy-reset");
+        if (key === "cutoff" && cutoff) {
+          cutoff.value = "6000";
+          applyCutoff(6000);
+        } else if (key === "reso" && reso) {
+          reso.value = "1.2";
+          applyReso(1.2);
+        } else if (key === "attack" && attack) {
+          attack.value = "0.002";
+          applyAttack(0.002);
+        } else if (key === "release" && release) {
+          release.value = "0.35";
+          applyRelease(0.35);
+        }
+      });
     });
   }
 
@@ -2387,6 +2577,8 @@ export class TritonWorkstationUI {
       const val = e.target.value;
       if (this.activeProg) this.activeProg.arpPattern = val;
       multiLayerEngine.arpPattern = val;
+      const el = document.getElementById("arp-pat-val");
+      if (el) el.textContent = val;
     });
 
     const resSel = document.getElementById("arp-res-sel");
@@ -2394,34 +2586,59 @@ export class TritonWorkstationUI {
       const val = e.target.value;
       if (this.activeProg) this.activeProg.arpResolution = val;
       multiLayerEngine.arpResolution = val;
+      const el = document.getElementById("arp-res-val");
+      if (el) el.textContent = val.split(" ")[0];
     });
   }
 
   bindRealtimeKnobs() {
     const knobs = this.container.querySelectorAll(".triton-silver-knob");
+    const defaultVals = {
+      cutoff: 0.5,
+      resonance: 0.12,
+      "eg-int": 0.05,
+      "fx-depth": 0.5,
+    };
+
+    const readInitialNorm = (param) => {
+      if (param === "cutoff" && synthEngine.activePatch?.filterCutoff != null) {
+        return Math.max(0, Math.min(1, (synthEngine.activePatch.filterCutoff - 800) / 12000));
+      }
+      if (param === "resonance" && synthEngine.activePatch?.filterQ != null) {
+        return Math.max(0, Math.min(1, (synthEngine.activePatch.filterQ - 0.5) / 6));
+      }
+      if (param === "eg-int" && synthEngine.activePatch?.attack != null) {
+        return Math.max(0, Math.min(1, (synthEngine.activePatch.attack - 0.001) / 0.4));
+      }
+      if (param === "fx-depth" && audioCore.fxRack?.chorus?.mix != null) {
+        return Math.max(0, Math.min(1, Number(audioCore.fxRack.chorus.mix)));
+      }
+      return defaultVals[param] ?? 0.5;
+    };
+
     knobs.forEach(knob => {
-      const param = knob.getAttribute("data-knob");
+      const param = knob.getAttribute("data-knob") || "";
       const notch = knob.querySelector(".knob-notch");
+      let val = readInitialNorm(param);
       let isDragging = false;
       let startY = 0;
-      let val = 0.5;
+      let startVal = val;
+      let activePointerId = null;
 
-      const onMouseDown = e => {
-        isDragging = true;
-        startY = e.clientY || (e.touches && e.touches[0].clientY);
-        window.addEventListener("mousemove", onMouseMove);
-        window.addEventListener("mouseup", onMouseUp);
-        window.addEventListener("touchmove", onMouseMove);
-        window.addEventListener("touchend", onMouseUp);
-      };
+      knob.setAttribute("role", "slider");
+      knob.setAttribute("tabindex", "0");
+      knob.setAttribute("aria-valuemin", "0");
+      knob.setAttribute("aria-valuemax", "100");
+      knob.setAttribute("aria-label", knob.parentElement?.querySelector(".rt-label")?.textContent?.trim() || param);
 
-      const onMouseMove = e => {
-        if (!isDragging) return;
-        const currentY = e.clientY || (e.touches && e.touches[0].clientY);
-        const delta = startY - currentY;
-        val = Math.max(0, Math.min(1.0, val + delta * 0.005));
+      const applyVal = (nextVal, emit = true) => {
+        val = Math.max(0, Math.min(1, nextVal));
         const deg = -140 + val * 280;
         if (notch) notch.style.transform = `rotate(${deg}deg)`;
+        knob.setAttribute("aria-valuenow", String(Math.round(val * 100)));
+        knob.setAttribute("data-val", val.toFixed(3));
+        knob.title = `${param.toUpperCase()}: ${Math.round(val * 100)}% (drag up/down, double-tap to reset)`;
+        if (!emit) return;
 
         // Modulate synth / FX live
         if (param === "cutoff" && synthEngine.activePatch) {
@@ -2431,22 +2648,76 @@ export class TritonWorkstationUI {
         } else if (param === "eg-int" && synthEngine.activePatch) {
           synthEngine.activePatch.attack = 0.001 + val * 0.4;
         } else if (param === "fx-depth" && audioCore.fxRack) {
-          audioCore.fxRack.chorus.setMix(val);
-          audioCore.fxRack.autopan.setMix(val);
-          audioCore.fxRack.reverb.setMix(val * 0.7);
+          audioCore.fxRack.chorus?.setMix(val);
+          audioCore.fxRack.autopan?.setMix(val);
+          audioCore.fxRack.reverb?.setMix(val * 0.7);
         }
       };
 
-      const onMouseUp = () => {
+      applyVal(val, false);
+
+      const endDrag = () => {
+        if (!isDragging) return;
         isDragging = false;
-        window.removeEventListener("mousemove", onMouseMove);
-        window.removeEventListener("mouseup", onMouseUp);
-        window.removeEventListener("touchmove", onMouseMove);
-        window.removeEventListener("touchend", onMouseUp);
+        knob.classList.remove("is-dragging");
+        if (activePointerId !== null) {
+          try { knob.releasePointerCapture(activePointerId); } catch (_) {}
+          activePointerId = null;
+        }
+        document.body.classList.remove("sg-knob-dragging");
       };
 
-      knob.addEventListener("mousedown", onMouseDown);
-      knob.addEventListener("touchstart", onMouseDown, { passive: true });
+      knob.addEventListener("pointerdown", e => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        e.preventDefault();
+        e.stopPropagation();
+        isDragging = true;
+        activePointerId = e.pointerId;
+        startY = e.clientY;
+        startVal = val;
+        knob.classList.add("is-dragging");
+        document.body.classList.add("sg-knob-dragging");
+        try { knob.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      knob.addEventListener("pointermove", e => {
+        if (!isDragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+        e.preventDefault();
+        const travelPx = e.shiftKey ? 400 : 140;
+        const deltaY = startY - e.clientY;
+        applyVal(startVal + deltaY / travelPx, true);
+      });
+
+      knob.addEventListener("pointerup", endDrag);
+      knob.addEventListener("pointercancel", endDrag);
+
+      knob.addEventListener("dblclick", e => {
+        e.preventDefault();
+        applyVal(defaultVals[param] ?? 0.5, true);
+      });
+
+      knob.addEventListener("wheel", e => {
+        e.preventDefault();
+        const step = e.shiftKey ? 0.01 : 0.04;
+        applyVal(val + (e.deltaY < 0 ? step : -step), true);
+      }, { passive: false });
+
+      knob.addEventListener("keydown", e => {
+        const step = e.shiftKey ? 0.01 : 0.05;
+        if (e.key === "ArrowUp" || e.key === "ArrowRight") {
+          e.preventDefault();
+          applyVal(val + step, true);
+        } else if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          applyVal(val - step, true);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          applyVal(0, true);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          applyVal(1, true);
+        }
+      });
     });
   }
 

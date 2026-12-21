@@ -1507,16 +1507,16 @@ body.piano-collapsed .keyboard-controls-bar {
   display: inline-block;
   width: 1px;
   height: 12px;
-  margin: 0 9px;
+  margin: 0 6px;
   background: rgba(255, 255, 255, 0.18);
   flex-shrink: 0;
 }
 
 .hud-unified-cockpit-pill #hud-latency-val {
   display: inline-block;
-  width: 44px;
-  min-width: 44px;
-  max-width: 44px;
+  width: 42px;
+  min-width: 42px;
+  max-width: 42px;
   text-align: right;
   white-space: nowrap;
   overflow: hidden;

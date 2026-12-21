@@ -554,8 +554,10 @@ export class GigHudUI {
                   ARP
                 </button>
                 <button class="tempo-tap-btn" id="btn-tap-tempo" aria-label="Tap Tempo" title="Tap Tempo">TAP</button>
-                <span class="bpm-counter" id="bpm-val">${this.bpm}</span>
-                <span class="bpm-label">BPM</span>
+                <button type="button" class="bpm-edit-trigger" id="btn-bpm-edit" aria-haspopup="dialog" aria-expanded="false" aria-label="Edit Tempo BPM" title="Tap to adjust BPM">
+                  <span class="bpm-counter" id="bpm-val">${this.bpm}</span>
+                  <span class="bpm-label">BPM</span>
+                </button>
               </div>
             </div>
 
@@ -584,8 +586,6 @@ export class GigHudUI {
                   </span>
                   <span class="unified-pill-sep" aria-hidden="true"></span>
                   <span class="latency-hud-pill" id="hud-latency-pill">
-                    <span class="latency-dot" aria-hidden="true"></span>
-                    <span class="system-status-label" aria-hidden="true">LAT</span>
                     <span id="hud-latency-val">--</span>
                   </span>
                 </div>
@@ -1407,27 +1407,134 @@ export class GigHudUI {
       this.syncToolsIndicator();
     };
 
-    // Tap Tempo Interaction
+    // Tap Tempo Interaction (resets stale tap history after 2s gap, clamped 40-240 BPM)
     const tapBtn = document.getElementById("btn-tap-tempo");
     const bpmVal = document.getElementById("bpm-val");
+    const applyBpm = (rawBpm) => {
+      const clamped = Math.max(40, Math.min(240, Math.round(Number(rawBpm) || 120)));
+      this.bpm = clamped;
+      if (bpmVal) bpmVal.innerText = String(clamped);
+      arpeggiator.setBpm(clamped);
+      if (midiOutManager.clockRunning) midiOutManager.setBpm(clamped);
+      const popVal = document.getElementById("hud-bpm-pop-val");
+      const popSlider = document.getElementById("hud-bpm-slider");
+      if (popVal) popVal.textContent = String(clamped);
+      if (popSlider && popSlider instanceof HTMLInputElement) {
+        popSlider.value = String(clamped);
+      }
+      document.querySelectorAll(".bpm-preset-chip[data-bpm]").forEach((chip) => {
+        chip.classList.toggle("active", Number(chip.getAttribute("data-bpm")) === clamped);
+      });
+    };
+
     tapBtn?.addEventListener("click", () => {
       const now = performance.now();
+      const last = this.lastTapTimes[this.lastTapTimes.length - 1];
+      if (typeof last === "number" && now - last > 2000) {
+        this.lastTapTimes = [];
+      }
       this.lastTapTimes.push(now);
       if (this.lastTapTimes.length > 4) this.lastTapTimes.shift();
 
       if (this.lastTapTimes.length >= 2) {
         const intervals = [];
         for (let i = 1; i < this.lastTapTimes.length; i++) {
-          intervals.push(this.lastTapTimes[i] - this.lastTapTimes[i - 1]);
+          const dt = this.lastTapTimes[i] - this.lastTapTimes[i - 1];
+          if (dt >= 250 && dt <= 1500) intervals.push(dt);
         }
-        const avg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-        if (avg > 150 && avg < 2000) {
-          this.bpm = Math.round(60000 / avg);
-          if (bpmVal) bpmVal.innerText = this.bpm;
-          arpeggiator.setBpm(this.bpm);
-          if (midiOutManager.clockRunning) midiOutManager.setBpm(this.bpm);
+        if (intervals.length > 0) {
+          const avg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+          applyBpm(60000 / avg);
         }
       }
+    });
+
+    // BPM Dropdown Slider Popover
+    const bpmEditBtn = document.getElementById("btn-bpm-edit");
+    const closeBpmPopover = () => {
+      const existing = document.getElementById("hud-bpm-popover");
+      if (existing) existing.remove();
+      bpmEditBtn?.setAttribute("aria-expanded", "false");
+    };
+
+    bpmEditBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const existing = document.getElementById("hud-bpm-popover");
+      if (existing) {
+        closeBpmPopover();
+        return;
+      }
+      const rect = bpmEditBtn.getBoundingClientRect();
+      const pop = document.createElement("div");
+      pop.id = "hud-bpm-popover";
+      pop.className = "hud-bpm-popover";
+      pop.setAttribute("role", "dialog");
+      pop.setAttribute("aria-label", "Tempo BPM Editor");
+
+      const presets = [68, 76, 88, 100, 120, 132, 140];
+      pop.innerHTML = `
+        <div class="bpm-pop-header">
+          <span class="bpm-pop-title">TEMPO</span>
+          <button type="button" class="bpm-pop-close" id="hud-bpm-close" aria-label="Close Tempo Editor">&times;</button>
+        </div>
+        <div class="bpm-pop-readout-row">
+          <button type="button" class="bpm-step-btn" id="hud-bpm-dec" aria-label="Decrease BPM">−</button>
+          <div class="bpm-pop-num-wrap">
+            <span class="bpm-pop-num" id="hud-bpm-pop-val">${this.bpm}</span>
+            <span class="bpm-pop-unit">BPM</span>
+          </div>
+          <button type="button" class="bpm-step-btn" id="hud-bpm-inc" aria-label="Increase BPM">+</button>
+        </div>
+        <input type="range" class="bpm-pop-slider" id="hud-bpm-slider" min="40" max="240" step="1" value="${this.bpm}" aria-label="Tempo BPM Slider" />
+        <div class="bpm-pop-scale"><span>40</span><span>120</span><span>240</span></div>
+        <div class="bpm-pop-presets">
+          ${presets
+            .map(
+              (p) =>
+                `<button type="button" class="bpm-preset-chip ${this.bpm === p ? "active" : ""}" data-bpm="${p}">${p}</button>`,
+            )
+            .join("")}
+        </div>
+      `;
+
+      document.body.appendChild(pop);
+      const popWidth = 236;
+      const left = Math.max(8, Math.min(window.innerWidth - popWidth - 8, rect.left + rect.width / 2 - popWidth / 2));
+      const top = Math.min(window.innerHeight - 190, rect.bottom + 8);
+      pop.style.left = `${left}px`;
+      pop.style.top = `${top}px`;
+      bpmEditBtn.setAttribute("aria-expanded", "true");
+
+      pop.querySelector("#hud-bpm-close")?.addEventListener("click", closeBpmPopover);
+      pop.querySelector("#hud-bpm-dec")?.addEventListener("click", () => applyBpm(this.bpm - 1));
+      pop.querySelector("#hud-bpm-inc")?.addEventListener("click", () => applyBpm(this.bpm + 1));
+      pop.querySelector("#hud-bpm-slider")?.addEventListener("input", (ev) => {
+        applyBpm(ev.target.value);
+      });
+      pop.querySelectorAll(".bpm-preset-chip[data-bpm]").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          applyBpm(Number(chip.getAttribute("data-bpm")));
+        });
+      });
+
+      const onOutside = (ev) => {
+        if (!pop.contains(ev.target) && !bpmEditBtn.contains(ev.target)) {
+          closeBpmPopover();
+          document.removeEventListener("pointerdown", onOutside, true);
+          document.removeEventListener("keydown", onEsc, true);
+        }
+      };
+      const onEsc = (ev) => {
+        if (ev.key === "Escape") {
+          closeBpmPopover();
+          document.removeEventListener("pointerdown", onOutside, true);
+          document.removeEventListener("keydown", onEsc, true);
+        }
+      };
+      setTimeout(() => {
+        document.addEventListener("pointerdown", onOutside, true);
+        document.addEventListener("keydown", onEsc, true);
+      }, 0);
     });
 
     // 4. GIG Mode Toggle

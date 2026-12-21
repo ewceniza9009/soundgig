@@ -195,6 +195,7 @@ struct DroneSnapshot {
     root_note: u8,
     volume: f32,
     brightness_hz: f32,
+    profile: u8,
 }
 
 impl Default for DroneSnapshot {
@@ -204,6 +205,7 @@ impl Default for DroneSnapshot {
             root_note: 48,
             volume: 0.45,
             brightness_hz: 950.0,
+            profile: 0,
         }
     }
 }
@@ -356,6 +358,7 @@ impl EngineSnapshot {
         sanitize_fx(&mut fx);
         fx.master_gain = clamp_master_gain(self.master_gain);
         handle.set_fx(fx);
+        handle.set_drone_profile(self.drone.profile.min(11));
         handle.set_drone(
             self.drone.enabled,
             self.drone.root_note.min(127),
@@ -980,18 +983,22 @@ fn sg_set_drone(
     root_note: u8,
     volume: f32,
     brightness_hz: f32,
+    profile: Option<u8>,
     eng: State<'_, EngineState>,
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<(), String> {
     let mut b = backend.lock().map_err(|e| e.to_string())?;
     let vol = finite_clamp(volume, 0.0, 1.0, 0.45);
     let bright = finite_clamp(brightness_hz, 200.0, 10000.0, 950.0);
+    let prof = profile.unwrap_or(b.drone_state.profile).min(11);
     b.drone_state = DroneSnapshot {
         enabled,
         root_note,
         volume: vol,
         brightness_hz: bright,
+        profile: prof,
     };
+    eng.handle().set_drone_profile(prof);
     eng.handle().set_drone(enabled, root_note, vol, bright);
     Ok(())
 }
@@ -1814,6 +1821,7 @@ mod security_tests {
                 root_note: 48,
                 volume: 0.4,
                 brightness_hz: 1200.0,
+                profile: 0,
             },
             performance: PerformanceSnapshot {
                 scale: ScaleType::Dorian,

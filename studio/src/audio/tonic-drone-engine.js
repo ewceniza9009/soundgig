@@ -574,6 +574,12 @@ export class TonicDroneEngine {
       localStorage.setItem("soundgig_drone_profile", profileId);
     } catch (e) {}
 
+    if (rustBridge.enabled) {
+      rustBridge.syncDrone(this);
+      this.notifyChange();
+      return;
+    }
+
     // If a drone is active, smoothly crossfade into the new sound profile on that key!
     if (this.activeKey && crossfade) {
       this.playDrone(this.activeKey, { crossfadeSec: 1.4, forceRetrigger: true });

@@ -13,6 +13,22 @@
 import { MASTER_GAIN_MAX, masterGainFromPercent } from "./master-volume.js";
 import { batterySaver } from "../utils/battery-saver.js";
 
+/** @type {Record<string, number>} */
+const DRONE_PROFILE_MAP = {
+  sympad: 0,
+  limen: 1,
+  vela: 2,
+  arco: 3,
+  sympad_limen: 4,
+  cello_vela: 5,
+  calliope_arco: 6,
+  warm: 7,
+  shimmer: 8,
+  sub: 9,
+  air: 10,
+  cathedral: 11,
+};
+
 /**
  * @typedef {{
  *   invoke(cmd: string, argsJson?: string): string | null | undefined,
@@ -452,12 +468,14 @@ class RustNativeBridge {
     if (!this.enabled || !droneEngine) return;
     const active = !!droneEngine.activeKey;
     const rootNote = DRONE_NOTE_MAP[droneEngine.activeKey] ?? 36;
+    const profile = DRONE_PROFILE_MAP[droneEngine.currentProfile] ?? 0;
     const volume = Math.max(0, Math.min(1, Number(droneEngine.volume ?? 0.45)));
     const tone = Math.max(0, Math.min(1, Number(droneEngine.tone ?? 0.45)));
     const brightnessHz = 200 * Math.pow(9500 / 200, tone);
     this._invoke("sg_set_drone", {
       enabled: active,
       rootNote,
+      profile,
       volume,
       brightnessHz,
     });

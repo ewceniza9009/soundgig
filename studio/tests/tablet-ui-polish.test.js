@@ -39,7 +39,7 @@ describe("Tablet UI Polish (Demo Station, FX Rack, Media Player)", () => {
     expect(fxCss).toMatch(
       /\.fx-history\[open\]\s+\.fx-history-list\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?z-index:\s*40;/,
     );
-    expect(fxCss).toMatch(/html\.sg-android-native\s+\.knob-face\s*\{[\s\S]*?width:\s*34px;/);
+    expect(fxCss).toMatch(/html\.sg-android-native\s+\.knob-face\s*\{[\s\S]*?width:\s*40px;/);
 
     expect(fxUi).toContain('id="fx-filter-all"');
     expect(fxUi).toContain('id="fx-filter-active"');

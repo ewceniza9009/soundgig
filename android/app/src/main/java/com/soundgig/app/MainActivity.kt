@@ -668,6 +668,9 @@ class MainActivity : ComponentActivity() {
                     "null"
                 }
                 "sg_set_drone" -> {
+                    if (args.has("profile")) {
+                        NativeAudio.setDroneProfile(args.optInt("profile", 0).coerceIn(0, 11))
+                    }
                     NativeAudio.setDrone(
                         args.optBoolean("enabled", false),
                         clampNote(args.optInt("rootNote", 36)),

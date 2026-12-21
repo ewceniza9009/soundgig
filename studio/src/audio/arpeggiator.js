@@ -12,6 +12,7 @@
 import { audioCore } from "./audio-core.js";
 import { multiLayerEngine } from "./multi-layer-engine.js";
 import { noteScheduler } from "./lookahead-scheduler.js";
+import { rustBridge } from "./rust-native-bridge.js";
 
 export const ARP_PATTERNS = {
   UP: "up",
@@ -191,7 +192,7 @@ export class Arpeggiator {
     if (this.currentSequence.length === 0) return;
 
     const now = audioCore.now();
-    this.nextNoteTime = Math.max(now + 0.01, this.nextNoteTime || now);
+    this.nextNoteTime = now + 0.01;
     if (!this._refill) {
       this._refill = () => this.scheduleAhead();
     }
@@ -206,11 +207,14 @@ export class Arpeggiator {
       this._refill = null;
     }
     noteScheduler.discard("arp");
+    if (clearHeld && rustBridge.enabled && typeof rustBridge.clearScheduled === "function") {
+      rustBridge.clearScheduled();
+    }
     this._visualTimers.forEach(t => clearTimeout(t));
     this._visualTimers = [];
     this.nextNoteTime = 0;
 
-    // Silence any lingering arpeggiator notes
+    // Silence any lingering arpeggiator notes and clear their visual pressed state
     for (const [midi] of this.activeArpNotes.entries()) {
       multiLayerEngine.noteOff(midi);
       if (this.onNoteTriggerCallback) {
@@ -237,11 +241,15 @@ export class Arpeggiator {
     }
 
     const now = audioCore.now();
+    // Prevent catch-up note bursts if the main thread stalled or BPM changed
+    if (this.nextNoteTime < now - 0.05) {
+      this.nextNoteTime = now + 0.01;
+    }
     const horizon = now + noteScheduler.scheduleAheadSec;
     const secondsPerBeat = 60.0 / this.bpm;
     let safety = 0;
 
-    while (this.nextNoteTime < horizon && safety < 32) {
+    while (this.nextNoteTime < horizon && safety < 8) {
       let stepDuration = secondsPerBeat * (ARP_RATES[this.rate] || 0.5);
 
       // Apply Gospel Swing rhythm on alternate eighth/sixteenth beats
@@ -271,14 +279,23 @@ export class Arpeggiator {
         noteScheduler.noteOff(midi, when + noteDuration, "arp");
         this.activeArpNotes.set(midi, when + noteDuration);
 
-        // Visual callback aligned to the moment the note audibly lands
+        // Visual note-on and paired note-off aligned to the step duration
         const delayMs = Math.max(0, (when - now) * 1000);
-        const visTimer = setTimeout(() => {
+        const offDelayMs = Math.max(delayMs + 20, (when + noteDuration - now) * 1000);
+        const visOnTimer = setTimeout(() => {
           if (this.enabled && this.onNoteTriggerCallback) {
             try { this.onNoteTriggerCallback(midi, true, vel); } catch (e) {}
           }
         }, delayMs);
-        this._visualTimers.push(visTimer);
+        const visOffTimer = setTimeout(() => {
+          if (this.activeArpNotes.get(midi) === when + noteDuration) {
+            this.activeArpNotes.delete(midi);
+          }
+          if (this.onNoteTriggerCallback) {
+            try { this.onNoteTriggerCallback(midi, false, 0); } catch (e) {}
+          }
+        }, offDelayMs);
+        this._visualTimers.push(visOnTimer, visOffTimer);
       }
 
       this.nextNoteTime += stepDuration;

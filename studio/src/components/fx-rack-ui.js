@@ -1211,6 +1211,12 @@ export class FxRackUI {
       };
 
       const initVal = readCurrentVal();
+      knob.setAttribute("role", "slider");
+      knob.setAttribute("tabindex", "0");
+      knob.setAttribute("aria-valuemin", String(min));
+      knob.setAttribute("aria-valuemax", String(max));
+      knob.setAttribute("aria-valuenow", String(initVal));
+      knob.setAttribute("aria-label", `${deviceName} ${labelText}`);
       updateKnobUi(initVal);
       knob.title = `${deviceName} · ${labelText}: ${formatKnobValue(initVal, unit)} (${minStr}–${maxStr} · dbl-click reset)`;
 
@@ -1222,6 +1228,7 @@ export class FxRackUI {
       let startVal = initVal;
 
       const onPointerStart = e => {
+        if (!e.touches && e.button !== 0) return;
         isTouch = e.type === "touchstart";
         const pt = isTouch ? e.touches?.[0] : e;
         if (!pt) return;
@@ -1233,6 +1240,10 @@ export class FxRackUI {
         isDragging = true;
         // Mouse drags immediately; touch waits for clear vertical intent so horizontal scrolling never twists knobs
         dragLocked = !isTouch;
+        if (dragLocked) {
+          knob.classList.add("is-dragging");
+          document.body.classList.add("sg-knob-dragging");
+        }
         if (isTouch) {
           window.addEventListener("touchmove", onPointerMove, { passive: false });
           window.addEventListener("touchend", onPointerEnd);
@@ -1251,20 +1262,23 @@ export class FxRackUI {
         const dy = startY - pt.clientY; // Up is positive
 
         if (!dragLocked) {
-          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-          if (Math.abs(dx) >= Math.abs(dy)) {
+          if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+          if (Math.abs(dx) > Math.abs(dy) * 1.15) {
             // User is scrolling the rack horizontally — abort knob drag cleanly
             onPointerEnd();
             return;
           }
           dragLocked = true;
+          knob.classList.add("is-dragging");
+          document.body.classList.add("sg-knob-dragging");
         }
 
-        if (e.cancelable && e.type === "touchmove") e.preventDefault();
-        const sensitivity = 0.005;
+        if (e.cancelable) e.preventDefault();
+        const travelPx = e.shiftKey ? 460 : 180;
         const range = max - min;
-        const nextVal = Math.max(min, Math.min(max, startVal + dy * range * sensitivity));
+        const nextVal = Math.max(min, Math.min(max, startVal + (dy / travelPx) * range));
         updateKnobUi(nextVal);
+        knob.setAttribute("aria-valuenow", String(nextVal));
         updateHint(nextVal);
         this.dispatchParam(param, nextVal);
       };
@@ -1272,6 +1286,8 @@ export class FxRackUI {
       const onPointerEnd = () => {
         isDragging = false;
         dragLocked = false;
+        knob.classList.remove("is-dragging");
+        document.body.classList.remove("sg-knob-dragging");
         window.removeEventListener("mousemove", onPointerMove);
         window.removeEventListener("mouseup", onPointerEnd);
         window.removeEventListener("touchmove", onPointerMove);
@@ -1279,13 +1295,41 @@ export class FxRackUI {
         window.removeEventListener("touchcancel", onPointerEnd);
       };
 
+      const setAndEmit = (nextVal) => {
+        const clamped = Math.max(min, Math.min(max, nextVal));
+        updateKnobUi(clamped);
+        knob.setAttribute("aria-valuenow", String(clamped));
+        updateHint(clamped);
+        this.dispatchParam(param, clamped);
+      };
+
       knob.addEventListener("mouseenter", () => updateHint(readCurrentVal()));
       knob.addEventListener("dblclick", (e) => {
         e.preventDefault();
-        const resetVal = Number.isFinite(defaultVal) ? defaultVal : min;
-        updateKnobUi(resetVal);
-        updateHint(resetVal);
-        this.dispatchParam(param, resetVal);
+        setAndEmit(Number.isFinite(defaultVal) ? defaultVal : min);
+      });
+      knob.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const range = max - min;
+        const step = range * (e.shiftKey ? 0.01 : 0.04);
+        setAndEmit(readCurrentVal() + (e.deltaY < 0 ? step : -step));
+      }, { passive: false });
+      knob.addEventListener("keydown", (e) => {
+        const range = max - min;
+        const step = range * (e.shiftKey ? 0.01 : 0.05);
+        if (e.key === "ArrowUp" || e.key === "ArrowRight") {
+          e.preventDefault();
+          setAndEmit(readCurrentVal() + step);
+        } else if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          setAndEmit(readCurrentVal() - step);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          setAndEmit(min);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          setAndEmit(max);
+        }
       });
       knob.addEventListener("mousedown", onPointerStart);
       knob.addEventListener("touchstart", onPointerStart, { passive: true });

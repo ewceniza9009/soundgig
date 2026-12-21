@@ -166,6 +166,9 @@ pub enum EngineCommand {
         volume: f32,
         brightness_hz: f32,
     },
+    SetDroneProfile {
+        profile: u8,
+    },
     SetPerformance {
         scale: ScaleType,
         scale_root: u8,
@@ -452,6 +455,10 @@ impl EngineHandle {
             volume,
             brightness_hz,
         });
+    }
+
+    pub fn set_drone_profile(&self, profile: u8) {
+        self.send(EngineCommand::SetDroneProfile { profile });
     }
 
     pub fn set_performance(&self, scale: ScaleType, scale_root: u8, vel_curve: VelocityCurve) {
@@ -1042,6 +1049,9 @@ impl Engine {
             } => {
                 self.drone
                     .configure(enabled, root_note, volume, brightness_hz);
+            }
+            EngineCommand::SetDroneProfile { profile } => {
+                self.drone.set_profile(profile);
             }
             EngineCommand::SetPerformance {
                 scale,

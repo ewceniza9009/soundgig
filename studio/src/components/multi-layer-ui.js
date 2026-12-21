@@ -1504,24 +1504,31 @@ export class MultiLayerUI {
 
         bay.addEventListener("pointerdown", (e) => {
           e.preventDefault();
-          bay.setPointerCapture(e.pointerId);
+          const pid = e.pointerId;
+          try {
+            bay.setPointerCapture(pid);
+          } catch (err) {}
           cap?.classList.add("dragging");
           const rect = bay.getBoundingClientRect();
           const onMove = (moveEvt) => {
+            if (moveEvt.pointerId !== pid) return;
             const relY = rect.bottom - moveEvt.clientY;
             const ratio = Math.max(0, Math.min(1, relY / (rect.height || 1)));
             setVal(ratio * 1.5, true);
           };
           const onUp = (upEvt) => {
+            if (upEvt.pointerId !== pid) return;
             try {
-              bay.releasePointerCapture(upEvt.pointerId);
+              bay.releasePointerCapture(pid);
             } catch (err) {}
             cap?.classList.remove("dragging");
             bay.removeEventListener("pointermove", onMove);
             bay.removeEventListener("pointerup", onUp);
+            bay.removeEventListener("pointercancel", onUp);
           };
           bay.addEventListener("pointermove", onMove);
           bay.addEventListener("pointerup", onUp);
+          bay.addEventListener("pointercancel", onUp);
           onMove(e);
         });
 
@@ -1636,24 +1643,31 @@ export class MultiLayerUI {
 
         bay.addEventListener("pointerdown", (e) => {
           e.preventDefault();
-          bay.setPointerCapture(e.pointerId);
+          const pid = e.pointerId;
+          try {
+            bay.setPointerCapture(pid);
+          } catch (err) {}
           cap?.classList.add("dragging");
           const rect = bay.getBoundingClientRect();
           const onMove = (moveEvt) => {
+            if (moveEvt.pointerId !== pid) return;
             const relY = rect.bottom - moveEvt.clientY;
             const ratio = Math.max(0, Math.min(1, relY / (rect.height || 1)));
             setVal(ratio, true);
           };
           const onUp = (upEvt) => {
+            if (upEvt.pointerId !== pid) return;
             try {
-              bay.releasePointerCapture(upEvt.pointerId);
+              bay.releasePointerCapture(pid);
             } catch (err) {}
             cap?.classList.remove("dragging");
             bay.removeEventListener("pointermove", onMove);
             bay.removeEventListener("pointerup", onUp);
+            bay.removeEventListener("pointercancel", onUp);
           };
           bay.addEventListener("pointermove", onMove);
           bay.addEventListener("pointerup", onUp);
+          bay.addEventListener("pointercancel", onUp);
           onMove(e);
         });
 

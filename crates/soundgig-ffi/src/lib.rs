@@ -522,6 +522,13 @@ pub unsafe extern "C" fn soundgig_set_drone(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn soundgig_set_drone_profile(ptr: *mut SgEngine, profile: u8) {
+    if !ptr.is_null() {
+        (*ptr).handle.set_drone_profile(profile.min(11));
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn soundgig_set_performance(
     ptr: *mut SgEngine,
     scale_idx: u8,

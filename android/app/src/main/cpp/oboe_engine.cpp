@@ -40,6 +40,7 @@ extern "C" {
     );
     bool soundgig_set_fx_json(SgEngine* ptr, const char* fx_json);
     void soundgig_set_drone(SgEngine* ptr, bool enabled, uint8_t root_note, float volume, float brightness_hz);
+    void soundgig_set_drone_profile(SgEngine* ptr, uint8_t profile);
     void soundgig_set_performance(SgEngine* ptr, uint8_t scale_idx, uint8_t scale_root, uint8_t vel_curve_idx);
     void soundgig_set_arp(
         SgEngine* ptr, bool enabled, bool latch, uint8_t pattern_idx,
@@ -502,6 +503,16 @@ Java_com_soundgig_app_NativeAudio_setDrone(
     std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
     if (auto* eng = gOboe.engine()) {
         soundgig_set_drone(eng, enabled == JNI_TRUE, static_cast<uint8_t>(root), vol, brightness);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_setDroneProfile(
+    JNIEnv*, jobject, jint profile
+) {
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_set_drone_profile(eng, static_cast<uint8_t>(profile < 0 ? 0 : (profile > 11 ? 11 : profile)));
     }
 }
 

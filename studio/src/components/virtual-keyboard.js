@@ -957,11 +957,7 @@ export class VirtualKeyboardUI {
     });
 
     this._onWindow(window, "mouseup", () => {
-      if (performance.now() - lastTouchTime < 800) {
-        isMouseDown = false;
-        return;
-      }
-      if (isMouseDown && this.activeMouseChord) {
+      if (this.activeMouseChord) {
         this.activeMouseChord.forEach((n) => {
           this._dispatchNoteOff(n, "mouse");
         });
@@ -1000,7 +996,10 @@ export class VirtualKeyboardUI {
     // to prevent keys sticking when multi-finger gestures (e.g. 3-finger chords/screenshot) occur.
 
     const triggerPointerDown = (id, clientX, clientY, timeStamp) => {
-      if (this.activeTouches.has(id)) return;
+      if (this.activeTouches.has(id)) {
+        // Release stale ghost entry if Android WebView reused a touch identifier
+        triggerPointerRelease(id);
+      }
       if (this._isPointInsideControlBay(clientX, clientY)) return;
       lastTouchTime = performance.now();
       const __latT0 = latencyMeter.inputArrived(
@@ -1154,6 +1153,18 @@ export class VirtualKeyboardUI {
         }
         if (e.cancelable) e.preventDefault();
         e.stopPropagation();
+        // Reconcile ghost touches dropped by Android/OS before handling new fingers
+        if (e.touches && this.activeTouches.size > 0) {
+          const liveIds = new Set();
+          for (let j = 0; j < e.touches.length; j++) {
+            liveIds.add(e.touches[j].identifier);
+          }
+          for (const [touchId] of this.activeTouches.entries()) {
+            if (typeof touchId === "number" && !liveIds.has(touchId)) {
+              triggerPointerRelease(touchId);
+            }
+          }
+        }
         // Refresh cached key rects lazily once per new gesture (never during touchmove!)
         if (this.activeTouches.size === 0) markGeomDirty();
         for (let i = 0; i < e.changedTouches.length; i++) {
@@ -1169,6 +1180,19 @@ export class VirtualKeyboardUI {
       e._sgMoveHandled = true;
       if (this.activeTouches.size === 0) return;
       if (e.cancelable) e.preventDefault();
+
+      // Reconcile numeric touch IDs no longer reported as active
+      if (e.touches) {
+        const liveIds = new Set();
+        for (let j = 0; j < e.touches.length; j++) {
+          liveIds.add(e.touches[j].identifier);
+        }
+        for (const [touchId] of this.activeTouches.entries()) {
+          if (typeof touchId === "number" && !liveIds.has(touchId)) {
+            triggerPointerRelease(touchId);
+          }
+        }
+      }
 
       for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i];
@@ -1209,7 +1233,7 @@ export class VirtualKeyboardUI {
             currentIds.add(e.touches[j].identifier);
           }
           for (const [touchId] of this.activeTouches.entries()) {
-            if (!currentIds.has(touchId)) {
+            if (typeof touchId === "number" && !currentIds.has(touchId)) {
               triggerPointerRelease(touchId);
             }
           }

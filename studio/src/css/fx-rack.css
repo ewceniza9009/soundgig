@@ -609,32 +609,44 @@
   flex-direction: column;
   align-items: center;
   gap: 3.5px;
-  padding: 3px 4px;
+  padding: 4px 5px;
   cursor: ns-resize;
   user-select: none;
+  touch-action: pan-x;
   min-width: 0;
+  border-radius: 6px;
+}
+
+.rotary-knob:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #38bdf8);
+  outline-offset: 2px;
 }
 
 .knob-face {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #475569 0%, #1e2533 55%, #0f121a 100%);
-  border: 1px solid #3b485d;
+  border: 1.5px solid #3b485d;
   position: relative;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.3), inset 0 -1.5px 2px rgba(0, 0, 0, 0.8);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
   flex-shrink: 0;
 }
 
-.rotary-knob:hover .knob-face {
+.rotary-knob:hover .knob-face,
+.rotary-knob.is-dragging .knob-face {
   border-color: var(--accent-amber);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.9), 0 0 6px var(--accent-amber-glow);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 10px var(--accent-amber-glow);
+}
+
+.rotary-knob.is-dragging .knob-face {
+  transform: scale(1.08);
 }
 
 .knob-pointer {
   width: 2px;
-  height: 9px;
+  height: 10px;
   background: var(--accent-amber);
   border-radius: 1px;
   position: absolute;
@@ -675,34 +687,44 @@
 
 @media (pointer: coarse) {
   .knob-face {
-    width: 34px;
-    height: 34px;
+    width: 40px;
+    height: 40px;
   }
 
   .knob-pointer {
-    height: 11px;
+    width: 2.5px;
+    height: 13px;
     top: 3px;
+    left: calc(50% - 1.25px);
   }
 
   .rotary-knob {
     gap: 4px;
-    padding: 4px 5px;
+    padding: 5px 6px;
   }
 }
 
 html.sg-android-native .knob-face {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
 }
 
 html.sg-android-native .knob-pointer {
-  height: 11px;
+  width: 2.5px;
+  height: 13px;
   top: 3px;
+  left: calc(50% - 1.25px);
 }
 
 html.sg-android-native .rotary-knob {
   gap: 4px;
-  padding: 4px 5px;
+  padding: 5px 6px;
+}
+
+body.sg-knob-dragging,
+body.sg-knob-dragging * {
+  user-select: none !important;
+  cursor: ns-resize !important;
 }
 
 .rotary-speed-toggle,
