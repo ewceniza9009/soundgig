@@ -37,6 +37,10 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: transparent;
+  border: none;
 }
 #app-root.view-triton #multi-layer-mount,
 #app-root.view-triton #split-console-mount,

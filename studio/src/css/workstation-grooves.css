@@ -126,9 +126,15 @@
   font-size: 0.76rem;
   font-weight: 800;
   color: #f59e0b;
-  min-width: 52px;
+  width: 56px;
+  min-width: 56px;
+  max-width: 56px;
+  flex: 0 0 56px;
+  white-space: nowrap;
+  overflow: hidden;
   text-align: center;
   font-family: monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .groove-vol-capsule {
@@ -156,7 +162,14 @@
   font-size: 0.68rem;
   font-weight: 700;
   color: #94a3b8;
-  min-width: 26px;
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  flex: 0 0 34px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 16-Step Sequencer LED Bar */
@@ -520,15 +533,25 @@
   font-weight: 800;
   letter-spacing: 0.3px;
   padding: 3px 8px;
+  width: 66px;
+  min-width: 66px;
+  max-width: 66px;
+  flex: 0 0 66px;
+  justify-content: center;
+  box-sizing: border-box;
   border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
-  flex-shrink: 0;
+  overflow: hidden;
   transition: all 0.15s ease;
   user-select: none;
   display: inline-flex;
   align-items: center;
   gap: 3px;
+}
+
+.sfx-tab-toggle-btn[hidden] {
+  display: none !important;
 }
 
 .sfx-tab-toggle-btn:hover {

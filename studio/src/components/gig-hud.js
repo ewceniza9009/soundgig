@@ -486,7 +486,6 @@ export class GigHudUI {
             <!-- Bay 1: Live Stage Rig Quick Bar -->
             <div class="hud-drawer-bay rig-bay">
               <div class="hud-rig-widget" role="group" aria-label="Live Stage Rig Snapshots" title="Live Stage Rig Snapshot (Press F1-F8 to switch, Shift+F1-F8 or STORE to save)">
-                <span class="rig-label">RIG:</span>
                 <div class="rig-bank-pills" role="group" aria-label="Rig Banks">
                   <button class="rig-bank-pill ${curBank === "A" ? "active" : ""}" data-bank="A" aria-label="Rig Bank A" aria-pressed="${curBank === "A" ? "true" : "false"}" title="Bank A: Pop / Ballad Stage Set (F9)">A</button>
                   <button class="rig-bank-pill ${curBank === "B" ? "active" : ""}" data-bank="B" aria-label="Rig Bank B" aria-pressed="${curBank === "B" ? "true" : "false"}" title="Bank B: Studio & Groove Set (F10)">B</button>
@@ -514,6 +513,11 @@ export class GigHudUI {
                   <button class="rig-save-btn" id="hud-setlist-export" aria-label="Export Rigs and Setlist" title="Export Rigs & Setlist (.mkgig)">${sgIcon("download", 12)}</button>
                   <button class="rig-save-btn" id="hud-setlist-import-btn" aria-label="Import Rigs and Setlist" title="Import Rigs & Setlist (.mkgig)">${sgIcon("upload", 12)}</button>
                 </div>
+                <!-- Stage Lock placed directly beside the Rig save/export/import actions it locks -->
+                <button type="button" class="hud-stage-lock-btn" id="hud-stage-lock-btn" aria-label="Toggle Stage Lock Mode" aria-pressed="false" title="Stage Lock: freeze Rig save/export/import & Setlist delete/add buttons during live gigs">
+                  ${sgIcon("lock", 12)}
+                  <span id="hud-stage-lock-label">LOCK</span>
+                </button>
                 <input type="file" id="hud-setlist-import" accept=".mkgig,application/json,.json" hidden />
               </div>
             </div>
@@ -558,38 +562,32 @@ export class GigHudUI {
             <!-- Bay 5: Live Setlist & Status Cluster -->
             <div class="hud-drawer-bay status-bay">
               <div class="hud-status-cluster">
-                <!-- Dedicated Live Setlist & Song Notes Pill + Stage Prev/Next Stepper -->
+                <!-- Unified Live Setlist & Song Stepper Capsule -->
                 <div class="hud-setlist-stage-group">
                   <button class="hud-setlist-pill-btn" id="hud-setlist-drawer-btn" aria-label="Open Live Setlist and Song Notes" title="Open Live Setlist & Song Notes">
                     ${sgIcon("music", 12)}
                     <span>SETLIST</span>
                   </button>
                   <div class="hud-setlist-mini-nav" id="hud-setlist-mini-nav" role="group" aria-label="Setlist Song Stepper" hidden>
+                    <span class="hud-setlist-sep" aria-hidden="true"></span>
                     <button type="button" class="hud-setlist-step-btn" id="hud-setlist-prev" aria-label="Previous Setlist Song" title="Previous Setlist Song">${sgIcon("chevronLeft", 12)}</button>
                     <span class="hud-setlist-now-chip" id="hud-setlist-now-chip" aria-live="polite"></span>
                     <button type="button" class="hud-setlist-step-btn" id="hud-setlist-next" aria-label="Next Setlist Song" title="Next Setlist Song">${sgIcon("chevronRight", 12)}</button>
                   </div>
                 </div>
 
-                <!-- One-Tap Stage Lock Mode (protects rigs & setlist from stray palm taps) -->
-                <button type="button" class="hud-stage-lock-btn" id="hud-stage-lock-btn" aria-label="Toggle Stage Lock Mode" aria-pressed="false" title="Stage Lock: freeze destructive/edit buttons during live gigs while keeping keys, sustain, panic, and rig/setlist recall active">
-                  ${sgIcon("lock", 12)}
-                  <span id="hud-stage-lock-label">LOCK</span>
-                </button>
-
-                <!-- MIDI Status Pill -->
-                <div class="midi-status-pill" id="hud-midi-pill" role="button" tabindex="0" aria-label="Hardware MIDI Status and Cockpit" aria-haspopup="dialog" title="Hardware MIDI Status">
-                  <span class="midi-indicator" aria-hidden="true"></span>
-                  <span>MIDI</span>
-                </div>
-
-                <div class="hud-system-status" role="group" aria-label="System Status">
-                  <!-- Latency opens the existing analysis popover. -->
-                  <div class="latency-hud-pill interactive" id="hud-latency-pill" role="button" tabindex="0" aria-label="Audio Output Latency and Buffer Control" aria-haspopup="dialog" title="Audio output latency (browser-reported) — tap for analysis">
+                <!-- Unified Audio / MIDI Cockpit Pill (single click target, preserves live telemetry IDs) -->
+                <div class="hud-system-status hud-unified-cockpit-pill" id="hud-audio-midi-pill" role="button" tabindex="0" aria-label="Audio Output Latency and Hardware MIDI Cockpit" aria-haspopup="dialog" title="Tap to open Audio Output & Hardware MIDI settings">
+                  <span class="midi-status-pill" id="hud-midi-pill">
+                    <span class="midi-indicator" aria-hidden="true"></span>
+                    <span>MIDI</span>
+                  </span>
+                  <span class="unified-pill-sep" aria-hidden="true"></span>
+                  <span class="latency-hud-pill" id="hud-latency-pill">
                     <span class="latency-dot" aria-hidden="true"></span>
                     <span class="system-status-label" aria-hidden="true">LAT</span>
                     <span id="hud-latency-val">--</span>
-                  </div>
+                  </span>
                 </div>
               </div>
             </div>
@@ -1477,10 +1475,12 @@ export class GigHudUI {
       }
     };
 
-    const openLatencyPopover = (e) => {
+    const unifiedPill =
+      document.getElementById("hud-audio-midi-pill") || latencyPill;
+    const openCockpit = (e) => {
       e.stopPropagation();
       if (rustBridge.enabled) {
-        nativeAudioCockpit.toggle(latencyPill);
+        nativeAudioCockpit.toggle(unifiedPill);
         return;
       }
       const l = audioCore.measureLatency();
@@ -1488,37 +1488,13 @@ export class GigHudUI {
       paintLatency(l);
     };
 
-    latencyPill?.addEventListener("click", openLatencyPopover);
-    latencyPill?.addEventListener("keydown", (e) => {
+    unifiedPill?.addEventListener("click", openCockpit);
+    unifiedPill?.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        openLatencyPopover(e);
+        openCockpit(e);
       }
     });
-
-    const midiPill = document.getElementById("hud-midi-pill");
-    if (midiPill) {
-      const openMidiCockpit = (e) => {
-        e.stopPropagation();
-        if (rustBridge.enabled) {
-          nativeAudioCockpit.toggle(midiPill);
-        } else {
-          const l = audioCore.measureLatency();
-          this._renderLatencyPopover(l, this._latencySmoothed);
-          paintLatency(l);
-        }
-      };
-      if (rustBridge.enabled) {
-        midiPill.style.cursor = "pointer";
-      }
-      midiPill.addEventListener("click", openMidiCockpit);
-      midiPill.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openMidiCockpit(e);
-        }
-      });
-    }
 
     // Keep the latency pill active state in sync whenever the profile changes
     // from any surface (picker here, settings, future devices), and reflect
@@ -2697,7 +2673,7 @@ export class GigHudUI {
       resultsEl.innerHTML = filtered
         .map(
           (item) => `
-          <button type="button" class="hud-layer-tile ${item.id === currentId ? "active" : ""}" data-layer-id="${escapeAttr(item.id)}" role="option" aria-selected="${item.id === currentId ? "true" : "false"}">
+          <button type="button" class="hud-layer-tile ${item.id === currentId ? "active" : ""}" data-layer-id="${escapeAttr(item.id)}" role="option" aria-selected="${item.id === currentId ? "true" : "false"}" title="${escapeAttr(item.name)}">
             <span class="hud-layer-tile-name">${escapeHtml(item.name)}</span>
             <span class="hud-layer-tile-cat">${escapeHtml(item.tabLabel)}</span>
           </button>
@@ -2920,7 +2896,7 @@ export class GigHudUI {
       resultsEl.innerHTML = filtered
         .map(
           (item) => `
-          <button type="button" class="hud-layer-tile ${item.id === currentId ? "active" : ""}" data-sound-id="${escapeAttr(item.id)}" role="option" aria-selected="${item.id === currentId ? "true" : "false"}">
+          <button type="button" class="hud-layer-tile ${item.id === currentId ? "active" : ""}" data-sound-id="${escapeAttr(item.id)}" role="option" aria-selected="${item.id === currentId ? "true" : "false"}" title="${escapeAttr(item.name)}">
             <span class="hud-layer-tile-name">${escapeHtml(item.name)}</span>
             <span class="hud-layer-tile-cat">${escapeHtml(item.tabLabel)}</span>
           </button>

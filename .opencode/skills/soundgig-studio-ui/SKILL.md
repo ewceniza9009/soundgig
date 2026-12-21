@@ -58,7 +58,7 @@ Hard-won invariants from Xiaomi Pad 6 tablet testing (`virtual-keyboard.js`, `xy
    - `shortcuts-modal.css` must stay linked in `studio/index.html` so `.sr-only` / `#sg-a11y-live-region` announcements stay visually hidden.
 4. **Coarse-pointer touch targets & floating pill docking:**
    - Preserve `::after` expanded hit targets on compact HUD chips/buttons for touchscreens.
-   - Keep `.floating-license-pill` docked bottom-right (`top: auto; bottom: 6px; right: 8px;`) and reset stale `saved.top < 96` positions so it never overlaps the top HUD or Stage Tools drawer.
+   - Keep `.floating-license-pill` docked top-right (`top: 6px; bottom: auto; right: 10px;`) and reset stale `saved.top > 120` positions so it never blocks the virtual keyboard.
 5. **Layout stability (zero shifting & zero click bleed):**
    - Any dynamic readout inside a HUD bar or toolbar (e.g., `#hud-chord-live`, BPM, RAM, latency, counters, active labels) **must** lock its width (`width`, `min-width`, `max-width`, `flex: 0 0 <w>`, `white-space: nowrap`, `overflow: hidden`, `text-overflow: ellipsis`, `font-variant-numeric: tabular-nums`) so live updates never shift adjacent buttons.
    - Closed/hidden modal backdrops **must** set `visibility: hidden` and `.backdrop:not(.open) * { pointer-events: none !important; }` so no child `pointer-events: auto` rule can intercept clicks over the workspace.

@@ -64,9 +64,9 @@ describe("B4 Visual Design Tokens, Contrast & Non-Overlap Guards", () => {
 
   it("V-4 / V-5: docks floating license pill away from the top HUD and Stage Tools drawer", () => {
     expect(workstationCss).toMatch(
-      /\.floating-license-pill\s*\{[\s\S]*?top:\s*auto;[\s\S]*?bottom:\s*6px;/,
+      /\.floating-license-pill\s*\{[\s\S]*?top:\s*6px;[\s\S]*?bottom:\s*auto;/,
     );
-    expect(appJs).toContain("if (saved.top < 96)");
+    expect(appJs).toContain("if (saved.top > 120)");
   });
 
   it("V-5 / V-6: keeps the floating license pill, moves RAM/ECO to License modal, and hides redundant Android controls", () => {

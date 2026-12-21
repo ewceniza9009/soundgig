@@ -397,10 +397,7 @@ describe("A-1: VirtualKeyboardUI & GigHudUI static ARIA and keyboard coverage gu
     expect(hudSrc).toContain('aria-pressed=');
     // Interactive latency & MIDI pills must be keyboard-reachable buttons
     expect(hudSrc).toMatch(
-      /id="hud-latency-pill"[^>]*role="button"[^>]*tabindex="0"/,
-    );
-    expect(hudSrc).toMatch(
-      /id="hud-midi-pill"[^>]*role="button"[^>]*tabindex="0"/,
+      /id="hud-audio-midi-pill"[^>]*role="button"[^>]*tabindex="0"/,
     );
     expect(hudSrc).toContain('if (e.key === "Enter" || e.key === " ")');
     expect(hudSrc).toContain('if (e.key === "Escape")');

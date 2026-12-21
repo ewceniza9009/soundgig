@@ -8,6 +8,7 @@ import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { sgIcon } from "../utils/icons.js";
 import { batterySaver } from "../utils/battery-saver.js";
+import { ACCENT_PRESETS, getAccent, setAccent } from "../utils/accent-theme.js";
 import { getComponent } from "./component-registry.js";
 import { CustomModal } from "./custom-modal.js";
 import { APP_VERSION, BUILD_NUMBER, getFullVersionString } from "../version.js";
@@ -131,6 +132,16 @@ export class LicenseModalUI {
               </button>
             </div>
 
+            <div class="license-accent-row" role="group" aria-label="Accent Color">
+              <span class="license-accent-label">ACCENT COLOR</span>
+              <div class="license-accent-swatches">
+                ${ACCENT_PRESETS.map((p) => {
+                  const isActive = getAccent() === p.id;
+                  return `<button type="button" class="license-accent-dot ${isActive ? "active" : ""}" data-accent-id="${esc(p.id)}" aria-label="${esc(p.label)} accent color" aria-pressed="${isActive ? "true" : "false"}" title="${esc(p.label)}" style="--swatch:${esc(p.swatch)}"></button>`;
+                }).join("")}
+              </div>
+            </div>
+
             ${
               this.promptReason
                 ? `
@@ -239,6 +250,17 @@ export class LicenseModalUI {
       const hud = getComponent("gigHud");
       this.close();
       hud?.toggleLoggerPanel?.();
+    });
+
+    this.container?.querySelectorAll(".license-accent-dot").forEach((dot) => {
+      dot.addEventListener("click", () => {
+        const id = dot.getAttribute("data-accent-id") || "amber";
+        setAccent(id);
+        const label = ACCENT_PRESETS.find((p) => p.id === id)?.label || id;
+        announceStatus(`Accent color set to ${label}`);
+        this.render();
+        this.bindEvents();
+      });
     });
 
     ecoBtn?.addEventListener("click", () => {

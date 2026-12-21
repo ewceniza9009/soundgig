@@ -558,13 +558,16 @@ export class TritonWorkstationUI {
                   const isFirst = idx === 0;
                   const isLast = idx === programs.length - 1;
                   const justMovedClass = movedId && movedId === p.id ? "fav-just-moved" : "";
+                  const cellIcon = this._getPatchIconInfo(p);
+                  const displayName = this._stripLeadingEmoji(p.name);
                   return `
-          <button type="button" class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""} ${justMovedClass}" data-prog-id="${escapeAttr(p.id)}" data-fav-index="${idx}" tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(p.name)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
+          <button type="button" class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""} ${justMovedClass}" data-prog-id="${escapeAttr(p.id)}" data-fav-index="${idx}" tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(displayName)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
             ${isArrangingFav ? `<span class="fav-drag-grip" aria-hidden="true">${sgIcon("grip", 11)}</span>` : ""}
             ${isFavMode ? `<span class="fav-order-badge" aria-hidden="true">#${idx + 1}</span>` : ""}
             <span class="prog-bank-code">${cellBadge}</span>
             <span class="prog-num">${escapeHtml(p.num)}</span>
-            <span class="prog-name-label">${escapeHtml(p.name)}</span>
+            <span class="prog-cat-icon" data-cat="${escapeAttr(cellIcon.tone)}" aria-hidden="true">${sgIcon(cellIcon.icon, 12)}</span>
+            <span class="prog-name-label">${escapeHtml(displayName)}</span>
             ${
               isArrangingFav
                 ? `<span class="fav-nudge-group" data-fav-id="${escapeAttr(p.id)}">
@@ -1095,17 +1098,75 @@ export class TritonWorkstationUI {
     numEl.className = "prog-num";
     numEl.textContent = p.num ?? "";
 
+    const iconInfo = this._getPatchIconInfo(p);
+    const displayName = this._stripLeadingEmoji(p.name);
+    const iconEl = document.createElement("span");
+    iconEl.className = "prog-cat-icon";
+    iconEl.setAttribute("data-cat", iconInfo.tone);
+    iconEl.setAttribute("aria-hidden", "true");
+    iconEl.innerHTML = sgIcon(iconInfo.icon, 12);
+
     const nameEl = document.createElement("span");
     nameEl.className = "prog-name-label";
-    nameEl.textContent = p.name ?? "";
+    nameEl.textContent = displayName;
 
     const starEl = document.createElement("span");
     starEl.className = "prog-star";
     starEl.innerHTML = sgIcon("spark", 10);
 
-    cell.append(codeEl, numEl, nameEl, starEl);
-    cell._parts = { codeEl, numEl, nameEl, codeKey };
+    cell.append(codeEl, numEl, iconEl, nameEl, starEl);
+    cell._parts = { codeEl, numEl, iconEl, nameEl, codeKey, iconKey: `${iconInfo.tone}:${iconInfo.icon}` };
     return cell;
+  }
+
+  _stripLeadingEmoji(name) {
+    const raw = String(name ?? "");
+    const stripped = raw.replace(
+      /^(?:\p{Extended_Pictographic})(?:\uFE0F|\u200D\p{Extended_Pictographic})*\s*/u,
+      "",
+    );
+    return stripped || raw;
+  }
+
+  _getPatchIconInfo(prog) {
+    const cat = String(prog?.category || "").toLowerCase();
+    const name = String(prog?.name || "").toLowerCase();
+    const text = `${cat} ${name}`;
+    if (cat.includes("drum") || cat.includes("perc") || text.includes("kit") || text.includes("steelpan") || text.includes("conga") || text.includes("timbale")) {
+      return { icon: "drum", tone: "drum" };
+    }
+    if (cat.includes("sfx") || cat.includes("fx") || text.includes("impact") || text.includes("riser") || text.includes("hit") || text.includes("downlifter")) {
+      return { icon: "zap", tone: "fx" };
+    }
+    if (cat.includes("bell") || cat.includes("mallet") || text.includes("bell") || text.includes("chime") || text.includes("vibe") || text.includes("marimba") || text.includes("kalimba") || text.includes("celesta")) {
+      return { icon: "bell", tone: "bell" };
+    }
+    if (cat.includes("vocal") || cat.includes("choir") || text.includes("vox") || text.includes("talkbox") || text.includes("choir") || text.includes("throat")) {
+      return { icon: "mic", tone: "vocal" };
+    }
+    if (cat.includes("woodwind") || cat.includes("brass") || text.includes("sax") || text.includes("flute") || text.includes("clarinet") || text.includes("trumpet") || text.includes("trombone") || text.includes("brass") || text.includes("horn") || text.includes("harmonica")) {
+      return { icon: "wind", tone: "wind" };
+    }
+    if (cat.includes("piano") || cat.includes("electric piano") || cat.includes("organ") || cat.includes("keyboard") || text.includes("piano") || text.includes("rhodes") || text.includes("roads") || text.includes("tine") || text.includes("organ") || text.includes("clav") || text.includes("wurli") || text.includes("keys")) {
+      return { icon: "piano", tone: "keys" };
+    }
+    if (cat.includes("pad") || cat.includes("string") || cat.includes("orchestral") || text.includes("pad") || text.includes("string") || text.includes("violin") || text.includes("cello") || text.includes("ambient") || text.includes("sweep")) {
+      return { icon: "layers", tone: "pad" };
+    }
+    if (cat.includes("lead") || cat.includes("synth") || cat.includes("bass") || text.includes("lead") || text.includes("synth") || text.includes("saw") || text.includes("trance") || text.includes("techno") || text.includes("bass")) {
+      return { icon: "synth", tone: "synth" };
+    }
+    if (cat.includes("guitar") || text.includes("guitar") || text.includes("koto") || text.includes("harp") || text.includes("pluck")) {
+      return { icon: "music", tone: "guitar" };
+    }
+    if (cat.includes("combi")) {
+      return { icon: this._getCombiIconName(prog), tone: "combi" };
+    }
+    return { icon: "music", tone: "default" };
+  }
+
+  _getPatchIconName(prog) {
+    return this._getPatchIconInfo(prog).icon;
   }
 
   _getCombiIconName(prog) {
@@ -1164,6 +1225,7 @@ export class TritonWorkstationUI {
         existing._parts = {
           codeEl: existing.querySelector(".prog-bank-code"),
           numEl: existing.querySelector(".prog-num"),
+          iconEl: existing.querySelector(".prog-cat-icon"),
           nameEl: existing.querySelector(".prog-name-label"),
         };
         this._gridCellCache.set(id, existing);
@@ -1183,8 +1245,9 @@ export class TritonWorkstationUI {
         this._gridCellCache.set(p.id, cell);
       } else {
         const isActive = this.isGridCellActive(p);
+        const displayName = this._stripLeadingEmoji(p.name);
         cell.classList.toggle("active", isActive);
-        cell.setAttribute("aria-label", `Program ${p.num}: ${p.name}`);
+        cell.setAttribute("aria-label", `Program ${p.num}: ${displayName}`);
         cell.setAttribute("aria-pressed", isActive ? "true" : "false");
         if (cell._parts?.codeEl && cell._parts.codeKey !== codeKey) {
           cell._parts.codeKey = codeKey;
@@ -1198,9 +1261,16 @@ export class TritonWorkstationUI {
         if (cell._parts?.numEl && cell._parts.numEl.textContent !== numText) {
           cell._parts.numEl.textContent = numText;
         }
-        const nameText = String(p.name ?? "");
+        const nameText = this._stripLeadingEmoji(p.name);
         if (cell._parts?.nameEl && cell._parts.nameEl.textContent !== nameText) {
           cell._parts.nameEl.textContent = nameText;
+        }
+        const iconInfo = this._getPatchIconInfo(p);
+        const iconKey = `${iconInfo.tone}:${iconInfo.icon}`;
+        if (cell._parts?.iconEl && cell._parts.iconKey !== iconKey) {
+          cell._parts.iconKey = iconKey;
+          cell._parts.iconEl.setAttribute("data-cat", iconInfo.tone);
+          cell._parts.iconEl.innerHTML = sgIcon(iconInfo.icon, 12);
         }
       }
       cell.setAttribute("tabindex", p.id === focusId ? "0" : "-1");

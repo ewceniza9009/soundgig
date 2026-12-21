@@ -13,12 +13,13 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-lg);
   padding: 6px 10px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
   gap: 5px;
   color: var(--text-primary);
   overflow: hidden;
+  background-clip: padding-box;
 }
 
 /* Top Header Bar */
@@ -1712,15 +1713,89 @@
 
 .split-cards-row {
   flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
   align-items: stretch;
 }
 
+@media (max-width: 780px) {
+  .split-cards-row {
+    grid-template-columns: 1fr;
+  }
+}
+
 .split-card-lower {
-  border-top: 2px solid var(--stage-amber, #fbbf24) !important;
+  border-top: 3px solid var(--stage-amber, #f59e0b) !important;
 }
 
 .split-card-upper {
-  border-top: 2px solid var(--accent-cyan, #00e5ff) !important;
+  border-top: 3px solid var(--accent-cyan, #00d2ff) !important;
+}
+
+.split-oct-val {
+  display: inline-block;
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.split-vol-val {
+  display: inline-block;
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Professional color-coded vector category icon on patch rows */
+.prog-cat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  min-width: 14px;
+  max-width: 14px;
+  flex: 0 0 14px;
+  color: var(--prog-cat-color, currentColor);
+  opacity: 0.82;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+
+.prog-cat-icon[data-cat="keys"]    { --prog-cat-color: #fbbf24; } /* Piano / EP / Organ */
+.prog-cat-icon[data-cat="wind"]    { --prog-cat-color: #2dd4bf; } /* Brass / Woodwind / Sax */
+.prog-cat-icon[data-cat="pad"]     { --prog-cat-color: #60a5fa; } /* Pads / Strings */
+.prog-cat-icon[data-cat="synth"]   { --prog-cat-color: #a78bfa; } /* Lead / Synth / Bass */
+.prog-cat-icon[data-cat="vocal"]   { --prog-cat-color: #f472b6; } /* Vocal / Choir */
+.prog-cat-icon[data-cat="bell"]    { --prog-cat-color: #22d3ee; } /* Bells / Mallets */
+.prog-cat-icon[data-cat="drum"]    { --prog-cat-color: #fb923c; } /* Drums / Perc */
+.prog-cat-icon[data-cat="guitar"]  { --prog-cat-color: #4ade80; } /* Guitar / Pluck */
+.prog-cat-icon[data-cat="fx"]      { --prog-cat-color: #f87171; } /* SFX / FX */
+.prog-cat-icon[data-cat="combi"]   { --prog-cat-color: var(--accent-amber, #f59e0b); }
+.prog-cat-icon[data-cat="default"] { --prog-cat-color: #94a3b8; }
+
+[data-theme="light"] .prog-cat-icon[data-cat="keys"]    { --prog-cat-color: #d97706; }
+[data-theme="light"] .prog-cat-icon[data-cat="wind"]    { --prog-cat-color: #0d9488; }
+[data-theme="light"] .prog-cat-icon[data-cat="pad"]     { --prog-cat-color: #2563eb; }
+[data-theme="light"] .prog-cat-icon[data-cat="synth"]   { --prog-cat-color: #7c3aed; }
+[data-theme="light"] .prog-cat-icon[data-cat="vocal"]   { --prog-cat-color: #db2777; }
+[data-theme="light"] .prog-cat-icon[data-cat="bell"]    { --prog-cat-color: #0891b2; }
+[data-theme="light"] .prog-cat-icon[data-cat="drum"]    { --prog-cat-color: #ea580c; }
+[data-theme="light"] .prog-cat-icon[data-cat="guitar"]  { --prog-cat-color: #16a34a; }
+[data-theme="light"] .prog-cat-icon[data-cat="fx"]      { --prog-cat-color: #dc2626; }
+[data-theme="light"] .prog-cat-icon[data-cat="default"] { --prog-cat-color: #64748b; }
+
+.prog-cat-icon svg {
+  display: block;
+  stroke-width: 1.85;
+}
+
+.triton-prog-cell:hover .prog-cat-icon,
+.triton-prog-cell.active .prog-cat-icon {
+  opacity: 1;
 }
 
 /* Triton Program Number Tabular Alignment & Hardware Hierarchy (B4) */
@@ -1737,8 +1812,8 @@
 }
 
 .split-console-view.on {
-  border-color: rgba(255, 118, 77, 0.4);
-  box-shadow: 0 0 24px rgba(255, 118, 77, 0.15), var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  border-color: var(--border-medium);
+  box-shadow: var(--shadow-md), var(--bevel-chamfer-top);
 }
 
 .split-console-header {

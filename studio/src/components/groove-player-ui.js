@@ -209,6 +209,8 @@ export class GroovePlayerUI {
       window.addEventListener("soundgig:panic", () => {
         this.stopAll();
       });
+      this._onResizeSfxTabs = () => this._syncSfxTabToggleVisibility();
+      window.addEventListener("resize", this._onResizeSfxTabs);
     }
   }
 
@@ -407,7 +409,7 @@ export class GroovePlayerUI {
                 `,
                 ).join("")}
               </div>
-              <button class="sfx-tab-toggle-btn ${this.sfxTabsExpanded ? "active" : ""}" id="btn-sfx-tab-toggle" title="Toggle full category list">
+              <button class="sfx-tab-toggle-btn ${this.sfxTabsExpanded ? "active" : ""}" id="btn-sfx-tab-toggle" aria-expanded="${this.sfxTabsExpanded ? "true" : "false"}" title="Toggle full category list">
                 ${this.sfxTabsExpanded ? "▴ LESS" : "▾ MORE"}
               </button>
             </div>
@@ -454,6 +456,25 @@ export class GroovePlayerUI {
 
     this.bindEvents();
     this.updatePlayState();
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => this._syncSfxTabToggleVisibility());
+    } else {
+      this._syncSfxTabToggleVisibility();
+    }
+  }
+
+  _syncSfxTabToggleVisibility() {
+    const tabsCont = this.container?.querySelector("#sfx-cat-tabs-cont");
+    const toggleBtn = this.container?.querySelector("#btn-sfx-tab-toggle");
+    if (!tabsCont || !toggleBtn) return;
+    if (this.sfxTabsExpanded) {
+      toggleBtn.hidden = false;
+      return;
+    }
+    // Wait until the Grooves tab is visible & laid out before hiding
+    if (tabsCont.clientWidth === 0) return;
+    const hasOverflow = tabsCont.scrollWidth > tabsCont.clientWidth + 2;
+    toggleBtn.hidden = !hasOverflow;
   }
 
   renderSfxPads() {
@@ -1110,6 +1131,8 @@ export class GroovePlayerUI {
         }
         toggleBtn.innerHTML = this.sfxTabsExpanded ? "▴ LESS" : "▾ MORE";
         toggleBtn.classList.toggle("active", this.sfxTabsExpanded);
+        toggleBtn.setAttribute("aria-expanded", String(this.sfxTabsExpanded));
+        this._syncSfxTabToggleVisibility();
         return;
       }
 

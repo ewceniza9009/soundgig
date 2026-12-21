@@ -156,6 +156,278 @@
   --selected-text: #0f172a;
 }
 
+/* Selectable Accent Color Themes (Amber is default; overrides both Dark & Sunlight Light) */
+:root,
+html {
+  --accent-main: var(--accent-amber);
+  --accent-main-bright: var(--accent-amber-bright);
+  --accent-main-glow: var(--accent-amber-glow);
+}
+
+html[data-accent="blue"],
+html[data-accent="blue"] body {
+  --accent-amber: #38bdf8;
+  --accent-amber-bright: #7dd3fc;
+  --accent-amber-glow: rgba(56, 189, 248, 0.42);
+  --accent-main: #38bdf8;
+  --accent-main-bright: #7dd3fc;
+  --accent-main-glow: rgba(56, 189, 248, 0.42);
+  --border-active: #38bdf8;
+  --focus-ring-color: #38bdf8;
+  --stage-amber: #38bdf8;
+  --stage-amber-bg: rgba(56, 189, 248, 0.14);
+  --stage-amber-border: rgba(56, 189, 248, 0.55);
+}
+html[data-theme="light"][data-accent="blue"],
+html[data-theme="light"][data-accent="blue"] body {
+  --accent-amber: #0284c7;
+  --accent-amber-bright: #0369a1;
+  --accent-amber-glow: rgba(2, 132, 199, 0.25);
+  --accent-main: #0284c7;
+  --accent-main-bright: #0369a1;
+  --accent-main-glow: rgba(2, 132, 199, 0.25);
+  --border-active: #0284c7;
+  --focus-ring-color: #0369a1;
+  --stage-amber: #0369a1;
+  --stage-amber-bg: rgba(2, 132, 199, 0.12);
+  --stage-amber-border: rgba(3, 105, 161, 0.55);
+}
+
+html[data-accent="emerald"],
+html[data-accent="emerald"] body {
+  --accent-amber: #34d399;
+  --accent-amber-bright: #6ee7b7;
+  --accent-amber-glow: rgba(52, 211, 153, 0.42);
+  --accent-main: #34d399;
+  --accent-main-bright: #6ee7b7;
+  --accent-main-glow: rgba(52, 211, 153, 0.42);
+  --border-active: #34d399;
+  --focus-ring-color: #34d399;
+  --stage-amber: #34d399;
+  --stage-amber-bg: rgba(52, 211, 153, 0.14);
+  --stage-amber-border: rgba(52, 211, 153, 0.55);
+}
+html[data-theme="light"][data-accent="emerald"],
+html[data-theme="light"][data-accent="emerald"] body {
+  --accent-amber: #059669;
+  --accent-amber-bright: #047857;
+  --accent-amber-glow: rgba(5, 150, 105, 0.25);
+  --accent-main: #059669;
+  --accent-main-bright: #047857;
+  --accent-main-glow: rgba(5, 150, 105, 0.25);
+  --border-active: #059669;
+  --focus-ring-color: #047857;
+  --stage-amber: #047857;
+  --stage-amber-bg: rgba(5, 150, 105, 0.12);
+  --stage-amber-border: rgba(4, 120, 87, 0.55);
+}
+
+html[data-accent="violet"],
+html[data-accent="violet"] body {
+  --accent-amber: #a78bfa;
+  --accent-amber-bright: #c4b5fd;
+  --accent-amber-glow: rgba(167, 139, 250, 0.42);
+  --accent-main: #a78bfa;
+  --accent-main-bright: #c4b5fd;
+  --accent-main-glow: rgba(167, 139, 250, 0.42);
+  --border-active: #a78bfa;
+  --focus-ring-color: #a78bfa;
+  --stage-amber: #a78bfa;
+  --stage-amber-bg: rgba(167, 139, 250, 0.14);
+  --stage-amber-border: rgba(167, 139, 250, 0.55);
+}
+html[data-theme="light"][data-accent="violet"],
+html[data-theme="light"][data-accent="violet"] body {
+  --accent-amber: #7c3aed;
+  --accent-amber-bright: #6d28d9;
+  --accent-amber-glow: rgba(124, 58, 237, 0.25);
+  --accent-main: #7c3aed;
+  --accent-main-bright: #6d28d9;
+  --accent-main-glow: rgba(124, 58, 237, 0.25);
+  --border-active: #7c3aed;
+  --focus-ring-color: #6d28d9;
+  --stage-amber: #6d28d9;
+  --stage-amber-bg: rgba(124, 58, 237, 0.12);
+  --stage-amber-border: rgba(109, 40, 217, 0.55);
+}
+
+html[data-accent="rose"],
+html[data-accent="rose"] body {
+  --accent-amber: #fb7185;
+  --accent-amber-bright: #fda4af;
+  --accent-amber-glow: rgba(251, 113, 133, 0.42);
+  --accent-main: #fb7185;
+  --accent-main-bright: #fda4af;
+  --accent-main-glow: rgba(251, 113, 133, 0.42);
+  --border-active: #fb7185;
+  --focus-ring-color: #fb7185;
+  --stage-amber: #fb7185;
+  --stage-amber-bg: rgba(251, 113, 133, 0.14);
+  --stage-amber-border: rgba(251, 113, 133, 0.55);
+}
+html[data-theme="light"][data-accent="rose"],
+html[data-theme="light"][data-accent="rose"] body {
+  --accent-amber: #e11d48;
+  --accent-amber-bright: #be123c;
+  --accent-amber-glow: rgba(225, 29, 72, 0.25);
+  --accent-main: #e11d48;
+  --accent-main-bright: #be123c;
+  --accent-main-glow: rgba(225, 29, 72, 0.25);
+  --border-active: #e11d48;
+  --focus-ring-color: #be123c;
+  --stage-amber: #be123c;
+  --stage-amber-bg: rgba(225, 29, 72, 0.12);
+  --stage-amber-border: rgba(190, 18, 60, 0.55);
+}
+
+/* Force immediate visible accent theming across major active HUD, tab, rig & patch surfaces */
+html[data-accent] .logo-accent,
+html[data-accent] .korg-accent,
+html[data-accent] .triton-accent,
+html[data-accent] .brand-accent {
+  color: var(--accent-amber) !important;
+}
+
+html[data-accent] .rig-bank-pill.active,
+html[data-accent] .ws-tab-btn.active:not(.keys-toggle-btn),
+html[data-accent] .triton-subtab.active,
+html[data-accent] .triton-mode-btn.active {
+  background: var(--accent-amber) !important;
+  border-color: var(--accent-amber) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px var(--accent-amber-glow) !important;
+}
+
+html[data-accent] .ws-tab-btn.active:not(.keys-toggle-btn) svg,
+html[data-accent] .ws-tab-btn.active:not(.keys-toggle-btn) .ws-tab-icon,
+html[data-accent] .triton-subtab.active svg,
+html[data-accent] .triton-mode-btn.active svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+/* Ensure crisp white text & icons on solid accent/badge fills */
+.station-badge,
+.station-badge svg,
+.combi-pill,
+.combi-pill svg,
+.bank-btn.active,
+.bank-btn.active svg,
+[data-theme="light"] .station-badge,
+[data-theme="light"] .station-badge svg,
+[data-theme="light"] .combi-pill,
+[data-theme="light"] .combi-pill svg,
+[data-theme="light"] .bank-btn.active,
+[data-theme="light"] .bank-btn.active svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+/* Keep Chord Pads genre "More" toggle cleanly inline on the right (never clipped below) */
+.bank-selector-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap !important;
+}
+.bank-selector-scroll .bank-selector {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.genre-toggle-btn {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
+}
+
+/* Ensure crisp white text & icons on solid accent/badge fills */
+.station-badge,
+.bank-btn.active,
+.bank-btn.active svg,
+[data-theme="light"] .station-badge,
+[data-theme="light"] .bank-btn.active,
+[data-theme="light"] .bank-btn.active svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+/* Keep Chord Pads genre "More" toggle cleanly inline on the right (never clipped below) */
+.bank-selector-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap !important;
+}
+.bank-selector-scroll .bank-selector {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.genre-toggle-btn {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
+}
+
+html[data-accent] .prog-cell.active,
+html[data-accent] .triton-prog-cell.active,
+html[data-accent] .triton-bank-card.active,
+html[data-accent] .hud-active-rig-chip {
+  border-color: var(--accent-amber) !important;
+  box-shadow: inset 3px 0 0 var(--accent-amber), 0 2px 8px var(--accent-amber-glow) !important;
+}
+
+html[data-accent] .prog-num,
+html[data-accent] .prog-cell .prog-num,
+html[data-accent] .triton-prog-cell .prog-num,
+html[data-accent] .prog-cell.active .prog-num,
+html[data-accent] .triton-prog-cell.active .prog-num,
+html[data-accent] .hud-setlist-stage-group .hud-setlist-pill-btn,
+html[data-accent] .hud-chord-live.has-chord {
+  color: var(--stage-amber) !important;
+}
+
+/* Piano mini-map pan rail adheres to active accent color */
+html[data-accent] .piano-pan-rail {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent-amber) 72%, #0f172a) 0%,
+    color-mix(in srgb, var(--accent-amber) 52%, #0f172a) 60%,
+    color-mix(in srgb, var(--accent-amber) 32%, #070b14) 100%
+  ) !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+html[data-accent] .piano-pan-ticks {
+  color: rgba(255, 255, 255, 0.72) !important;
+}
+
+html[data-accent] .piano-pan-thumb {
+  background: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 0 8px var(--accent-amber-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+}
+
+html[data-accent] .piano-pan-grip {
+  background: #ffffff !important;
+}
+
+html[data-accent] .piano-pan-rail.is-full-fit .piano-pan-thumb {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
+  box-shadow: none !important;
+}
+
+html[data-accent] .hud-setlist-stage-group,
+html[data-accent] .hud-chord-live.has-chord {
+  background: var(--stage-amber-bg) !important;
+  border-color: var(--stage-amber-border) !important;
+}
+
+html[data-accent] .hud-stage-lock-btn.active,
+html[data-accent] .split-card-lower {
+  border-color: var(--accent-amber) !important;
+}
+
 /* Sunlight Light: the app canvas and form controls must not inherit the dark
    studio gradients. This is what keeps every search field (Patch Search Sheet,
    layer/sound pickers, setlist, modals) light and readable when focused. */

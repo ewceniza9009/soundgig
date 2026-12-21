@@ -16,6 +16,7 @@ import { multiLayerEngine } from "./audio/multi-layer-engine.js";
 import { registerComponent } from "./components/component-registry.js";
 import { initMobileDevice } from "./mobile/device.js";
 import { batterySaver } from "./utils/battery-saver.js";
+import { applyStoredAccent } from "./utils/accent-theme.js";
 import { initMemoryMonitor, emergencyFlushAll, onMemoryPressure } from "./audio/memory-manager.js";
 import { rustBridge } from "./audio/rust-native-bridge.js";
 import { onboardingModal, shouldShowOnboarding } from "./components/onboarding-modal.js";
@@ -218,11 +219,11 @@ class MidiKeyEliteApp {
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
           if (saved && typeof saved.top === "number" && typeof saved.right === "number") {
-            // Reset stale saved positions that collided with the top HUD or Stage Tools drawer
-            if (saved.top < 96) {
-              pill.style.top = "";
-              pill.style.bottom = "6px";
-              pill.style.right = "8px";
+            // Reset stale saved positions that sat at the bottom over the virtual keyboard
+            if (saved.top > 120) {
+              pill.style.top = "6px";
+              pill.style.bottom = "auto";
+              pill.style.right = "10px";
             } else {
               const safeTop = Math.max(96, Math.min(window.innerHeight - 36, saved.top));
               const safeRight = Math.max(8, Math.min(window.innerWidth - 100, saved.right));
@@ -612,6 +613,7 @@ class MidiKeyEliteApp {
 // Immediate execution supporting both loaded and loading states
 function bootstrap() {
   const app = new MidiKeyEliteApp();
+  applyStoredAccent();
   app.start();
 }
 

@@ -365,13 +365,13 @@ body.piano-collapsed .keyboard-controls-bar {
   color: var(--accent-amber);
 }
 
-/* Floating Non-Invasive License Pill Widget (Draggable — defaults to bottom-right so it never overlaps top HUD or Stage Tools) */
+/* Floating Non-Invasive License Pill Widget (Draggable — defaults to top-right, behind modals/sheets) */
 .floating-license-pill {
   position: fixed !important;
-  top: auto;
-  bottom: 6px;
-  right: 8px;
-  z-index: 99999 !important;
+  top: 6px;
+  bottom: auto;
+  right: 10px;
+  z-index: 2000 !important;
   display: inline-flex !important;
   align-items: center !important;
   gap: 5px !important;
@@ -434,8 +434,8 @@ body.piano-collapsed .keyboard-controls-bar {
 
 @media (max-width: 960px), (max-height: 560px) {
   .floating-license-pill {
-    top: auto !important;
-    bottom: 6px !important;
+    top: 6px !important;
+    bottom: auto !important;
     right: 8px !important;
     font-size: 0.48rem !important;
     padding: 2px 7px !important;
@@ -773,7 +773,10 @@ body.piano-collapsed .keyboard-controls-bar {
   align-items: flex-start;
   justify-content: center;
   gap: 2px;
-  min-height: 44px;
+  min-width: 0;
+  height: 46px;
+  min-height: 46px;
+  max-height: 46px;
   padding: 7px 10px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -782,6 +785,7 @@ body.piano-collapsed .keyboard-controls-bar {
   text-align: left;
   font: inherit;
   cursor: pointer;
+  overflow: hidden;
   touch-action: manipulation;
   transition: border-color 0.14s ease, background 0.14s ease;
 }
@@ -798,18 +802,30 @@ body.piano-collapsed .keyboard-controls-bar {
 }
 
 .hud-layer-tile-name {
+  display: block;
+  width: 100%;
+  min-width: 0;
   font-size: 0.74rem;
   font-weight: 700;
   color: #f8fafc;
-  line-height: 1.2;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hud-layer-tile-cat {
+  display: block;
+  width: 100%;
+  min-width: 0;
   font-size: 0.58rem;
   font-weight: 700;
   color: #94a3b8;
   text-transform: uppercase;
   letter-spacing: 0.35px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Standalone Ambient Pad Sidechain Ducking Toggle */
@@ -896,11 +912,11 @@ body.piano-collapsed .keyboard-controls-bar {
   background: transparent;
   color: #94a3b8;
   border: none;
-  font-size: 0.76rem;
+  font-size: 0.7rem;
   font-weight: 900;
-  min-width: 34px;
-  height: 30px;
-  padding: 0 6px;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 5px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -937,11 +953,11 @@ body.piano-collapsed .keyboard-controls-bar {
   background: transparent;
   color: #cbd5e1;
   border: none;
-  font-size: 0.74rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  width: 30px;
-  height: 30px;
-  min-width: 30px;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1288,6 +1304,16 @@ body.piano-collapsed .keyboard-controls-bar {
   box-shadow: 0 0 6px var(--accent-green);
 }
 
+.midi-status-pill .midi-indicator {
+  background: #64748b;
+  box-shadow: none;
+}
+
+.midi-status-pill.connected .midi-indicator {
+  background: var(--accent-green);
+  box-shadow: 0 0 6px var(--accent-green);
+}
+
 /* Hardware Theme & Stage Contrast Capsule Switch */
 .hud-theme-toggle-btn {
   display: inline-flex;
@@ -1426,6 +1452,91 @@ body.piano-collapsed .keyboard-controls-bar {
   color: #fde68a;
 }
 
+/* Unified Audio/MIDI Cockpit Pill — single seamless hardware capsule */
+.hud-unified-cockpit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hud-unified-cockpit-pill:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: linear-gradient(180deg, rgba(38, 52, 74, 0.92) 0%, rgba(20, 30, 48, 0.96) 100%);
+}
+
+.hud-unified-cockpit-pill:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #38bdf8);
+  outline-offset: 2px;
+}
+
+.hud-unified-cockpit-pill .midi-status-pill,
+.hud-unified-cockpit-pill .latency-hud-pill,
+.hud-unified-cockpit-pill .midi-status-pill:hover,
+.hud-unified-cockpit-pill .latency-hud-pill:hover,
+.hud-unified-cockpit-pill .latency-hud-pill.latency-warm,
+.hud-unified-cockpit-pill .latency-hud-pill.latency-hot {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1;
+}
+
+.hud-unified-cockpit-pill .unified-pill-sep {
+  display: inline-block;
+  width: 1px;
+  height: 12px;
+  margin: 0 9px;
+  background: rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+}
+
+.hud-unified-cockpit-pill #hud-latency-val {
+  display: inline-block;
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="light"] .hud-unified-cockpit-pill {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+[data-theme="light"] .hud-unified-cockpit-pill:hover {
+  border-color: #0284c7 !important;
+  background: #f8fafc !important;
+}
+
+[data-theme="light"] .hud-unified-cockpit-pill .unified-pill-sep {
+  background: #cbd5e1;
+}
+
 [data-theme="light"] .hud-stage-lock-btn {
   background: #ffffff;
   border-color: #cbd5e1;
@@ -1497,22 +1608,56 @@ html[data-stage-lock="true"] .fx-mem-delete-btn {
 }
 
 /* Compact Setlist Stage Stepper */
+/* Unified Setlist + Song Stepper Capsule */
 .hud-setlist-stage-group {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 0;
+  height: 26px;
+  padding: 0 3px 0 2px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.16) 0%, rgba(120, 53, 15, 0.24) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.hud-setlist-stage-group .hud-setlist-pill-btn {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 999px !important;
+  height: 22px;
+  padding: 0 8px;
+  margin: 0;
+}
+
+.hud-setlist-stage-group .hud-setlist-pill-btn:hover {
+  background: rgba(245, 158, 11, 0.22) !important;
 }
 
 .hud-setlist-mini-nav {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  height: 28px;
-  padding: 0 3px;
+  height: 24px;
+  padding: 0;
   box-sizing: border-box;
-  border-radius: 14px;
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  background: rgba(15, 23, 42, 0.55);
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  flex-shrink: 0;
+}
+
+.hud-setlist-sep {
+  display: inline-block;
+  width: 1px;
+  height: 12px;
+  margin: 0 4px 0 2px;
+  background: rgba(245, 158, 11, 0.35);
   flex-shrink: 0;
 }
 
