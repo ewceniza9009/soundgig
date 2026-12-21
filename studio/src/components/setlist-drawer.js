@@ -16,6 +16,7 @@ import { CustomModal } from "./custom-modal.js";
 import { downloadBlob } from "../utils/download-blob.js";
 import { sgIcon } from "../utils/icons.js";
 import { escapeAttr, escapeHtml } from "../utils/escape-html.js";
+import { licenseManager } from "../security/license-manager.js";
 
 const FONT_SIZE_KEY = "soundgig_setlist_font_px";
 const SECTION_CHIPS = ["[Intro]", "[Verse]", "[Chorus]", "[Bridge]", "[Outro]", "Cue: "];
@@ -31,7 +32,7 @@ export class SetlistDrawer {
     this.getContext = opts.getContext || null;
     this.isOpen = false;
     this._backdrop = null;
-    this._stageMode = false; // false = EDIT (full controls + editor), true = STAGE (big clean reader)
+    this._stageMode = true; // Default to STAGE (big clean reader) every open
     this._searchQuery = "";
     this._confirmDeleteId = null;
     this._confirmDeleteTimer = null;
@@ -87,7 +88,12 @@ export class SetlistDrawer {
 
   open() {
     if (this.isOpen) return;
+    if (!licenseManager.hasProAccess("Live Setlist & Song Notes")) {
+      licenseManager.requirePro("Live Setlist & Song Notes");
+      return;
+    }
     this.isOpen = true;
+    this._stageMode = true;
     this._confirmDeleteId = null;
     setlistStore.songs = setlistStore.load();
     this._mount();
@@ -139,6 +145,10 @@ export class SetlistDrawer {
    * @param {number} index
    */
   recallIndex(index) {
+    if (!licenseManager.hasProAccess("Live Setlist & Song Notes")) {
+      licenseManager.requirePro("Live Setlist & Song Notes");
+      return;
+    }
     if (index < 0 || index >= setlistStore.songs.length) return;
     setlistStore.activeIndex = index;
     const song = setlistStore.songs[index];

@@ -887,6 +887,12 @@
   border-color: #e2e8f0;
 }
 
+[data-theme="light"] .setlist-song-select {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
 [data-theme="light"] .setlist-song-row.active {
   background: rgba(245, 158, 11, 0.14);
   border-color: #d97706;
@@ -2665,7 +2671,14 @@
   border-color: #10b981 !important;
   color: #047857 !important;
 }
+[data-theme="light"] .slot-knobs,
+[data-theme="light"] .meq-controls {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+}
+[data-theme="light"] .slot-param,
 [data-theme="light"] .slot-param span,
+[data-theme="light"] .meq-band,
 [data-theme="light"] .meq-band span,
 [data-theme="light"] .easy-slider-card label,
 [data-theme="light"] .arp-setup-box p {

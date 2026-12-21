@@ -117,6 +117,11 @@
   white-space: nowrap;
 }
 
+.license-utility-btn.hud-eco-pill-btn::after {
+  display: none !important;
+  content: none !important;
+}
+
 .license-utility-btn:hover {
   background: rgba(255, 255, 255, 0.09);
   border-color: rgba(255, 255, 255, 0.24);

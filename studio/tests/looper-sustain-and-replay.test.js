@@ -218,4 +218,59 @@ describe("Session Clip Looper — sustain capture, infinite looping & replay", (
     expect(looper.tracks[3].state).toBe("empty");
     expect(looper.tracks[3].countIn).toBeNull();
   });
+
+  it("supports WAIT first-note auto-start mode, mode cycling, and armed cancel", () => {
+    const waitLooper = new ClipLooper("test-wait-looper", {
+      bpm: 120,
+      snapToBeats: false,
+      startLeadSec: 0.05,
+    });
+    expect(waitLooper.countInMode).toBe("wait");
+    expect(waitLooper._countInLabel()).toBe("WAIT");
+
+    // Cycle WAIT -> OFF -> 1B -> WAIT
+    waitLooper._cycleCountInMode();
+    expect(waitLooper.countInMode).toBe("off");
+    expect(waitLooper.countInBars).toBe(0);
+    waitLooper._cycleCountInMode();
+    expect(waitLooper.countInMode).toBe("1b");
+    expect(waitLooper.countInBars).toBe(1);
+    waitLooper._cycleCountInMode();
+    expect(waitLooper.countInMode).toBe("wait");
+    expect(waitLooper.countInBars).toBe(0);
+
+    // Arm track 0: waits silently with no recording started
+    waitLooper.toggleRecord(0);
+    expect(waitLooper.armedTrackId).toBe(0);
+    expect(waitLooper.recordingTrackId).toBeNull();
+    expect(waitLooper.tracks[0].state).toBe("armed");
+
+    // Stray sustain or note-off before first note-on does NOT trigger recording
+    fakeNowSec = 102.0;
+    waitLooper._captureEvent({ type: "sustain", down: true, time: 0 });
+    waitLooper._captureEvent({ type: "off", note: 60, time: 0 });
+    expect(waitLooper.armedTrackId).toBe(0);
+    expect(waitLooper.tracks[0].state).toBe("armed");
+
+    // First note-on triggers recording immediately and captures at t=0
+    fakeNowSec = 103.5;
+    waitLooper._captureEvent({ type: "on", note: 60, vel: 100, time: 0 });
+    expect(waitLooper.armedTrackId).toBeNull();
+    expect(waitLooper.recordingTrackId).toBe(0);
+    expect(waitLooper.tracks[0].state).toBe("recording");
+    expect(waitLooper.recordStartTime).toBe(103.5);
+    const firstOn = waitLooper.tracks[0].events.find((e) => e.type === "on");
+    expect(firstOn).toBeTruthy();
+    expect(firstOn.time).toBe(0);
+
+    // Cleanly cancel when armed
+    waitLooper.stopRecording(0);
+    waitLooper.toggleRecord(1);
+    expect(waitLooper.armedTrackId).toBe(1);
+    waitLooper.toggleRecord(1);
+    expect(waitLooper.armedTrackId).toBeNull();
+    expect(waitLooper.tracks[1].state).toBe("empty");
+
+    waitLooper.stopAllPlayback();
+  });
 });

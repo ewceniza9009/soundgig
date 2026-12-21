@@ -726,6 +726,10 @@ export class GigHudUI {
     document
       .getElementById("hud-setlist-drawer-btn")
       ?.addEventListener("click", () => {
+        if (!licenseManager.hasProAccess("Live Setlist & Song Notes")) {
+          licenseManager.requirePro("Live Setlist & Song Notes");
+          return;
+        }
         this.setlistDrawer?.toggle();
       });
 
@@ -1684,6 +1688,10 @@ export class GigHudUI {
    * @param {-1 | 1} delta
    */
   stepSetlistSong(delta) {
+    if (!licenseManager.hasProAccess("Live Setlist & Song Notes")) {
+      licenseManager.requirePro("Live Setlist & Song Notes");
+      return;
+    }
     const songs = setlistStore.songs?.length
       ? setlistStore.songs
       : (setlistStore.songs = setlistStore.load());

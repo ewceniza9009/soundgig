@@ -26,6 +26,7 @@ const FEATURE_ALIASES = Object.freeze({
   "Exporting Stage Rigs & Setlist": "RigPersistence",
   "Importing Stage Rigs & Setlist": "RigPersistence",
   "Setlist & Custom Patches": "RigPersistence",
+  "Live Setlist & Song Notes": "RigPersistence",
   "4-Timbre Layered Combi Presets": "Combi4Timbre",
   "Split Keyboard Zones": "SplitZones",
   "Backing Track Player": "MediaPlayer",

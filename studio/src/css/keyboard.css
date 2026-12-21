@@ -768,16 +768,38 @@
 
 /* Custom Slider-Controlled Key Widths (teklas) */
 #piano-roll-container.has-custom-key-width .white-key {
+  box-sizing: border-box !important;
   min-width: var(--key-white-width, 32px) !important;
   width: var(--key-white-width, 32px) !important;
   max-width: var(--key-white-width, 32px) !important;
   flex: 0 0 var(--key-white-width, 32px) !important;
+  flex-shrink: 0 !important;
 }
 
 #piano-roll-container.has-custom-key-width .black-key {
+  box-sizing: border-box !important;
+  min-width: var(--key-black-width, 20px) !important;
   width: var(--key-black-width, 20px) !important;
+  max-width: var(--key-black-width, 20px) !important;
+  flex: 0 0 var(--key-black-width, 20px) !important;
+  flex-shrink: 0 !important;
   margin-left: var(--key-black-margin, -10px) !important;
   margin-right: var(--key-black-margin, -10px) !important;
+}
+
+#piano-roll-container.is-narrow-keys .white-key .key-note-name {
+  font-size: 0.44rem;
+  letter-spacing: -0.2px;
+}
+
+#piano-roll-container.is-narrow-keys .white-key:not(.note-c) .key-note-name {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+#piano-roll-container.is-narrow-keys .white-key.note-c .key-note-name {
+  font-size: 0.46rem !important;
+  opacity: 1 !important;
 }
 
 /* Popup Key Width Trigger & Dialog */
@@ -1763,6 +1785,12 @@ html.sg-android-native .qwerty-toggle-unit {
 }
 
 /* Live chord auto-detector readout chip (fixed width prevents HUD shifting) */
+.chord-hud-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .hud-chord-live {
   display: inline-flex;
   align-items: center;

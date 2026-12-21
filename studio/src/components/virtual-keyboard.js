@@ -505,7 +505,7 @@ export class VirtualKeyboardUI {
             <button class="hud-btn chord-btn" id="hud-chord-btn" aria-label="Cycle Smart Chord Voicing" aria-pressed="${qwertyKeyboard.chordMode !== "off" ? "true" : "false"}" title="Cycle Smart Chords: 7th, 9th/11th, Diminished (HotKey: ~ / Backquote)">
               CHORD: ${qwertyKeyboard.chordMode.toUpperCase()}
             </button>
-            <span class="hud-chord-live" id="hud-chord-live" aria-live="polite" title="Live chord auto-detector">--</span>
+            <span class="hud-chord-live" id="hud-chord-live" aria-live="polite" title="Live chord auto-detector">NO CHORD</span>
           </div>
 
           <!-- Dynamic Velocity & Expression HUD -->
@@ -1867,8 +1867,12 @@ export class VirtualKeyboardUI {
       minW,
       Math.min(KEY_WIDTH_MAX, Math.round(Number(px) || 32)),
     );
-    const blackW = Math.max(11, Math.round(clamped * 0.62));
-    const blackMargin = -Math.round(blackW / 2);
+    // Keep blackW even so negative half-margins stay exact integers with zero cumulative drift across 88 keys.
+    // Slightly slimmer black-key ratio at narrow widths keeps white keys cleanly separated and readable.
+    const ratio = clamped <= 28 ? 0.52 : 0.58;
+    const rawBlackW = Math.max(8, Math.round(clamped * ratio));
+    const blackW = rawBlackW % 2 === 0 ? rawBlackW : Math.max(8, rawBlackW - 1);
+    const blackMargin = -(blackW / 2);
 
     this.keyWhiteWidth = clamped;
 
@@ -1885,6 +1889,7 @@ export class VirtualKeyboardUI {
 
     if (roll) {
       roll.classList.add("has-custom-key-width");
+      roll.classList.toggle("is-narrow-keys", clamped <= 30);
       roll.style.setProperty("--key-white-width", `${clamped}px`);
       roll.style.setProperty("--key-black-width", `${blackW}px`);
       roll.style.setProperty("--key-black-margin", `${blackMargin}px`);
@@ -2237,7 +2242,7 @@ export class VirtualKeyboardUI {
         if (this.keyStates[m] > 0) held.push(m);
       }
       const detected = identifyChord(held);
-      const label = detected.name || "--";
+      const label = detected.name || "NO CHORD";
       setTextIfChanged(chordLiveEl, this._hudState, "chordLive", label);
       chordLiveEl.classList.toggle("has-chord", Boolean(detected.name));
     }

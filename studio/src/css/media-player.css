@@ -742,8 +742,12 @@ html.sg-android-native .media-dropzone {
   pointer-events: none;
 }
 
+.media-svg-icon {
+  display: block;
+}
+
 .media-svg-play {
-  transform: translateX(1.5px); /* Optical center alignment */
+  transform: none;
 }
 
 .media-svg-pause {

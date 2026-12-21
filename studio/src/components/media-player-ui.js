@@ -5,7 +5,7 @@ import { batterySaver } from "../utils/battery-saver.js";
 import { CustomModal } from "./custom-modal.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 
-const SVG_PLAY = `<svg class="media-svg-icon media-svg-play" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 001.5.86l11-6.86a1 1 0 000-1.72l-11-6.86a1 1 0 00-1.5-.86z"/></svg>`;
+const SVG_PLAY = `<svg class="media-svg-icon media-svg-play" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7.5 5.6a1 1 0 011.52-.85l10.1 6.4a1 1 0 010 1.7l-10.1 6.4a1 1 0 01-1.52-.85V5.6z"/></svg>`;
 const SVG_PAUSE = `<svg class="media-svg-icon media-svg-pause" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 5a1 1 0 011 1v12a1 1 0 11-2 0V6a1 1 0 011-1zm10 0a1 1 0 011 1v12a1 1 0 11-2 0V6a1 1 0 011-1z"/></svg>`;
 const SVG_STOP = `<svg class="media-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`;
 const SVG_PREV = `<svg class="media-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 6a1 1 0 012 0v12a1 1 0 11-2 0V6zm4.5 6.75l7.5 5.25a1 1 0 001.5-.82V6.82a1 1 0 00-1.5-.82L10.5 11.25a1 1 0 000 1.5z"/></svg>`;

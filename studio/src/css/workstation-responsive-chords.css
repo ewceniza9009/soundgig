@@ -1385,10 +1385,21 @@
   transition: all 0.15s ease;
 }
 
+#looper-countin-btn {
+  width: 96px;
+  min-width: 96px;
+  max-width: 96px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
 .loop-slot-card.state-recording {
   border-color: rgba(239, 68, 68, 0.55);
 }
 
+.loop-slot-card.state-armed,
 .loop-slot-card.state-counting {
   border-color: rgba(245, 158, 11, 0.6);
 }
@@ -1438,6 +1449,12 @@
   background: var(--accent-red);
   color: #fff;
   animation: pulse-dot 0.8s infinite;
+}
+
+.loop-slot-card.state-armed .slot-status-pill {
+  background: rgba(245, 158, 11, 0.25);
+  color: #fbbf24;
+  animation: pulse-dot 1.1s infinite;
 }
 
 .loop-slot-card.state-counting .slot-status-pill {

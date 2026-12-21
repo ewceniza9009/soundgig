@@ -32,7 +32,11 @@ export class ClipLooper {
     this.container = document.getElementById(containerId);
     this.bpm = Math.max(40, Math.min(240, Number(options.bpm ?? 120) || 120));
     this.beatsPerBar = options.beatsPerBar ?? 4;
-    this.countInBars = options.countInBars ?? 1;
+    // Count-in mode: "wait" (first-note auto-start, zero click), "off" (instant), "1b" (1-bar click)
+    this.countInMode =
+      options.countInMode ??
+      (options.countInBars === 1 ? "1b" : options.countInBars === 0 ? "off" : "wait");
+    this.countInBars = this.countInMode === "1b" ? 1 : 0;
     this.snapToBeats = options.snapToBeats ?? true;
     this.seamGuardSec = options.seamGuardSec ?? 0.03;
     this.startLeadSec = options.startLeadSec ?? 0.05;
@@ -44,6 +48,7 @@ export class ClipLooper {
 
     this.MAX_EVENTS_PER_TRACK = 2000;
 
+    this.armedTrackId = null;
     this.recordingTrackId = null;
     this.recordStartTime = 0;
     this.countInNodes = [];
@@ -134,7 +139,7 @@ export class ClipLooper {
         <div class="looper-controls-row" role="group" aria-label="Session looper master controls">
           <button type="button" class="looper-ctrl-btn looper-ctrl-play" id="looper-play-all" title="Start all recorded tracks in phase sync">▶ PLAY ALL</button>
           <button type="button" class="looper-ctrl-btn looper-ctrl-stop" id="looper-stop-all" title="Stop all recording and playback">■ STOP ALL</button>
-          <button type="button" class="looper-ctrl-btn ${this.countInBars > 0 ? "active" : ""}" id="looper-countin-btn" title="Toggle 1-bar count-in metronome">COUNT: ${this.countInBars > 0 ? "1B" : "OFF"}</button>
+          <button type="button" class="looper-ctrl-btn ${this.countInMode !== "off" ? "active" : ""}" id="looper-countin-btn" title="Cycle start mode: WAIT (start on first note, no click), OFF (instant record), 1B (1-bar metronome count-in)">COUNT: ${this._countInLabel()}</button>
           <button type="button" class="looper-ctrl-btn ${this.snapToBeats ? "active" : ""}" id="looper-snap-btn" title="Toggle beat-snapped loop length">SNAP: ${this.snapToBeats ? "BEAT" : "FREE"}</button>
         </div>
         <div class="chord-namer">
@@ -328,9 +333,9 @@ export class ClipLooper {
 
     const countBtn = this.container.querySelector("#looper-countin-btn");
     countBtn?.addEventListener("click", () => {
-      this.countInBars = this.countInBars > 0 ? 0 : 1;
-      countBtn.textContent = `COUNT: ${this.countInBars > 0 ? "1B" : "OFF"}`;
-      countBtn.classList.toggle("active", this.countInBars > 0);
+      this._cycleCountInMode();
+      countBtn.textContent = `COUNT: ${this._countInLabel()}`;
+      countBtn.classList.toggle("active", this.countInMode !== "off");
     });
 
     const snapBtn = this.container.querySelector("#looper-snap-btn");
@@ -351,7 +356,7 @@ export class ClipLooper {
         else if (action === "mute") this.toggleMute(trackId);
         else if (action === "clear") {
           const st = track.state;
-          if (st === "recording" || st === "counting")
+          if (st === "recording" || st === "counting" || st === "armed")
             this.stopRecording(trackId);
           else this.clearTrack(trackId);
         }
@@ -373,6 +378,8 @@ export class ClipLooper {
     if (meta) {
       if (track.state === "empty") {
         meta.textContent = "READY";
+      } else if (track.state === "armed") {
+        meta.textContent = "PLAY TO START";
       } else if (track.state === "counting") {
         meta.textContent = "COUNT-IN...";
       } else if (track.state === "recording") {
@@ -388,9 +395,11 @@ export class ClipLooper {
       recBtn.innerText =
         track.state === "recording"
           ? "■ STOP"
-          : track.state === "counting"
-            ? "… WAIT"
-            : "● REC";
+          : track.state === "armed"
+            ? "■ CANCEL"
+            : track.state === "counting"
+              ? "… WAIT"
+              : "● REC";
     }
     const playBtn = card.querySelector(".play-btn");
     if (playBtn) {
@@ -529,8 +538,39 @@ export class ClipLooper {
   // Engine hooks — capture live input
   // ──────────────────────────────────────────────────────────────────────
 
+  _countInLabel() {
+    if (this.countInMode === "wait") return "WAIT";
+    if (this.countInMode === "1b") return "1B";
+    return "OFF";
+  }
+
+  _cycleCountInMode() {
+    const order = ["wait", "off", "1b"];
+    const next = order[(order.indexOf(this.countInMode) + 1) % order.length];
+    this.countInMode = next;
+    this.countInBars = next === "1b" ? 1 : 0;
+  }
+
+  _cancelArmed(trackId) {
+    const track = this.tracks[trackId];
+    if (this.armedTrackId === trackId) {
+      this.armedTrackId = null;
+    }
+    if (!track || track.state !== "armed") return;
+    track.state = track.events.some((e) => e.type === "on") ? "stopped" : "empty";
+    this.updateTrackUi(trackId);
+  }
+
   _captureEvent(ev) {
-    if (this.recordingTrackId === null || multiLayerEngine._schedAuthor) return;
+    if (multiLayerEngine._schedAuthor) return;
+    // First-note auto-start: silently arm on REC, begin loop clock at the exact first note-on.
+    if (this.armedTrackId !== null) {
+      if (ev.type !== "on") return;
+      const armedId = this.armedTrackId;
+      this.armedTrackId = null;
+      this._beginRecordingAt(armedId, audioCore.now());
+    }
+    if (this.recordingTrackId === null) return;
     const track = this.tracks[this.recordingTrackId];
     if (!track || track.state !== "recording") return;
     const rawOffset = audioCore.now() - this.recordStartTime;
@@ -596,11 +636,18 @@ export class ClipLooper {
     const track = this.tracks[trackId];
     if (!track) return;
 
-    if (this.recordingTrackId === trackId || track.state === "counting") {
+    if (
+      this.recordingTrackId === trackId ||
+      this.armedTrackId === trackId ||
+      track.state === "counting"
+    ) {
       this.stopRecording(trackId);
       return;
     }
 
+    if (this.armedTrackId !== null) {
+      this._cancelArmed(this.armedTrackId);
+    }
     if (this.recordingTrackId !== null)
       this.finishRecording(this.recordingTrackId);
     this.tracks.forEach((t, i) => {
@@ -628,7 +675,11 @@ export class ClipLooper {
     track.label = "";
     track.preset = null;
 
-    if (this.countInBars > 0) {
+    if (this.countInMode === "wait") {
+      this.armedTrackId = trackId;
+      track.state = "armed";
+      this.updateTrackUi(trackId);
+    } else if (this.countInMode === "1b" || this.countInBars > 0) {
       this._startCountIn(trackId);
     } else {
       this._beginRecordingAt(trackId, audioCore.now());
@@ -772,6 +823,10 @@ export class ClipLooper {
     const track = this.tracks[trackId];
     if (!track) return;
 
+    if (this.armedTrackId === trackId || track.state === "armed") {
+      this._cancelArmed(trackId);
+      return;
+    }
     if (track.countIn) {
       clearTimeout(track.countIn.timerId);
       track.countIn = null;
@@ -1355,6 +1410,9 @@ export class ClipLooper {
   clearTrack(trackId) {
     const track = this.tracks[trackId];
     if (!track) return;
+    if (this.armedTrackId === trackId) {
+      this.armedTrackId = null;
+    }
     if (this.recordingTrackId === trackId) {
       this.recordingTrackId = null;
       this.recordStartTime = 0;
@@ -1387,6 +1445,9 @@ export class ClipLooper {
       clearTimeout(this._sealTimer);
       this._sealTimer = null;
     }
+    if (this.armedTrackId !== null) {
+      this._cancelArmed(this.armedTrackId);
+    }
     if (this.recordingTrackId !== null) {
       this.stopRecording(this.recordingTrackId);
     }
@@ -1395,7 +1456,12 @@ export class ClipLooper {
         clearTimeout(track.countIn.timerId);
         track.countIn = null;
       }
-      if (track.state === "playing" || track.state === "counting" || track.state === "recording") {
+      if (
+        track.state === "playing" ||
+        track.state === "counting" ||
+        track.state === "armed" ||
+        track.state === "recording"
+      ) {
         this.stopPlayback(idx);
         track.state = track.events.some((e) => e.type === "on") ? "stopped" : "empty";
         this.updateTrackUi(idx);
