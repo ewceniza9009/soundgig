@@ -433,6 +433,46 @@ class MainActivity : ComponentActivity() {
         NativeAudio.stop()
     }
 
+    private fun saveRecordingToMediaStore(rawPath: String): String? {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return null
+        if (rawPath.isBlank() || rawPath.contains('\u0000')) return null
+        return runCatching {
+            val file = File(rawPath).canonicalFile
+            if (!file.exists() || !file.isFile || !file.name.endsWith(".wav", ignoreCase = true)) {
+                return null
+            }
+            val resolver = applicationContext.contentResolver
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Audio.Media.DISPLAY_NAME, file.name)
+                put(android.provider.MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
+                put(
+                    android.provider.MediaStore.Audio.Media.RELATIVE_PATH,
+                    "${android.os.Environment.DIRECTORY_MUSIC}/SoundGig Studio"
+                )
+                put(android.provider.MediaStore.Audio.Media.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(
+                android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                values
+            ) ?: return null
+            try {
+                resolver.openOutputStream(uri)?.use { out ->
+                    file.inputStream().use { input ->
+                        input.copyTo(out)
+                    }
+                } ?: throw IllegalStateException("openOutputStream returned null")
+                values.clear()
+                values.put(android.provider.MediaStore.Audio.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                "Music/SoundGig Studio/${file.name}"
+            } catch (e: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                Log.w("SoundGig", "MediaStore save failed: ${e.message}")
+                null
+            }
+        }.getOrNull()
+    }
+
     private fun shareRecordingFile(rawPath: String): Boolean {
         if (rawPath.isBlank() || rawPath.contains('\u0000')) return false
         return runCatching {
@@ -649,6 +689,20 @@ class MainActivity : ComponentActivity() {
                     if (existing != null) {
                         NativeAudio.recorderStop()
                         activeRecordingPath.set(null)
+                        if (!ioExec.isShutdown) {
+                            ioExec.execute {
+                                val publicPath = saveRecordingToMediaStore(existing)
+                                if (publicPath != null) {
+                                    runOnUiThread {
+                                        android.widget.Toast.makeText(
+                                            applicationContext,
+                                            "Saved to $publicPath",
+                                            android.widget.Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            }
+                        }
                         JSONObject.quote(existing)
                     } else {
                         val entJson = LicenseVault.entitlementJson(applicationContext)

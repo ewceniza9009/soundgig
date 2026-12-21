@@ -116,8 +116,8 @@
           "release": 0.35,
           "ifx": "Parametric EQ",
           "mfx": "Concert Hall",
-          "resolvedInst": "sf_electric_piano_1",
-          "instId": "sf_electric_piano_1"
+          "resolvedInst": "sc55_vintage_ep",
+          "instId": "sc55_vintage_ep"
         },
         {
           "id": "A007",
@@ -405,7 +405,7 @@
           "num": "025",
           "name": "Phantom Of Tine",
           "category": "Electric Piano",
-          "instId": "sf_electric_piano_2",
+          "instId": "sc55_phantom_ep",
           "osc1": "sine",
           "osc2": "sine",
           "r1": 1,
@@ -418,7 +418,7 @@
           "release": 0.4,
           "ifx": "Stereo Chorus",
           "mfx": "Hall Reverb",
-          "resolvedInst": "sf_electric_piano_2"
+          "resolvedInst": "sc55_phantom_ep"
         },
         {
           "id": "A026",
