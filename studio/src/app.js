@@ -193,12 +193,19 @@ class MidiKeyEliteApp {
 
     // 2. License Modal & Floating Status Pill
     const syncFloatingLicense = () => {
+      const access = licenseManager.getAccessStatus();
       const btn = document.getElementById("floating-license-btn");
       const label = document.getElementById("floating-license-label");
-      if (!btn || !label) return;
-      const access = licenseManager.getAccessStatus();
-      label.textContent = access.badgeText;
-      btn.className = `floating-license-pill ${access.badgeClass}`;
+      if (btn && label) {
+        label.textContent = access.badgeText;
+        btn.className = `floating-license-pill ${access.badgeClass}`;
+      }
+      const toolsBtn = document.getElementById("hud-tools-license-btn");
+      const toolsLabel = document.getElementById("hud-tools-license-label");
+      if (toolsBtn && toolsLabel) {
+        toolsLabel.textContent = access.badgeText;
+        toolsBtn.className = `hud-tools-license-pill ${access.badgeClass}`;
+      }
     };
 
     try {

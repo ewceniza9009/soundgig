@@ -246,7 +246,7 @@ export class ShortcutsModal {
     const tourBtn = document.createElement("button");
     tourBtn.type = "button";
     tourBtn.id = "sg-shortcuts-tour-btn";
-    tourBtn.className = "sg-shortcuts-close";
+    tourBtn.className = "sg-shortcuts-tour-btn";
     tourBtn.textContent = "Quick Tour";
     tourBtn.addEventListener("click", () => {
       this.close();

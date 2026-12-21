@@ -2070,6 +2070,24 @@
   color: #334155 !important;
   box-shadow: none !important;
 }
+[data-theme="light"] .hud-tools-license-pill {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .hud-tools-license-pill.pro {
+  color: #047857 !important;
+  border-color: rgba(4, 120, 87, 0.45) !important;
+}
+[data-theme="light"] .hud-tools-license-pill.trial {
+  color: #0369a1 !important;
+  border-color: rgba(3, 105, 161, 0.45) !important;
+}
+[data-theme="light"] .hud-tools-license-pill.expired,
+[data-theme="light"] .hud-tools-license-pill.demo {
+  color: #b91c1c !important;
+  border-color: rgba(185, 28, 28, 0.45) !important;
+}
 [data-theme="light"] .stage-ms-btn.mute,
 [data-theme="light"] .stage-ms-btn.solo {
   background: #fee2e2 !important;
@@ -3476,6 +3494,16 @@
   background: #ffffff !important;
   border: 1px solid #cbd5e1 !important;
   color: #334155 !important;
+}
+[data-theme="light"] .sg-shortcuts-tour-btn {
+  background: #fff7ed !important;
+  border: 1px solid #fdba74 !important;
+  color: #9a3412 !important;
+}
+[data-theme="light"] .sg-shortcuts-tour-btn:hover {
+  background: #ffedd5 !important;
+  border-color: #c2410c !important;
+  color: #7c2d12 !important;
 }
 
 /* 4 · Live Setlist Drawer pills, empty state & buttons */

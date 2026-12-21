@@ -44,6 +44,39 @@ describe("Phone-landscape (6.67\" / 20:9) responsive layout invariants", () => {
     expect(block).toContain("height: 28px !important;");
     expect(block).toContain(".floating-license-pill");
     expect(block).toContain("display: none !important;");
+    expect(block).toContain(".hud-tools-license-pill");
+    expect(block).toContain("display: inline-flex !important;");
+
+    const hudCss = readCss("workstation-hud.css");
+    expect(hudCss).toMatch(
+      /html\.sg-android-native\s+\.floating-license-pill\s*\{[\s\S]*?display:\s*none\s*!important;/,
+    );
+    expect(hudCss).toMatch(
+      /html\.sg-android-native\s+\.hud-tools-license-pill\s*\{[\s\S]*?display:\s*inline-flex\s*!important;/,
+    );
+
+    const hudJs = fs.readFileSync(
+      path.resolve(__dirname, "../src/components/gig-hud.js"),
+      "utf8",
+    );
+    const midiPillIdx = hudJs.indexOf('id="hud-audio-midi-pill"');
+    const licensePillIdx = hudJs.indexOf('id="hud-tools-license-btn"');
+    expect(midiPillIdx).toBeGreaterThan(-1);
+    expect(licensePillIdx).toBeGreaterThan(midiPillIdx);
+    expect(hudJs).toContain("this.onOpenLicenseModal?.()");
+
+    const lightCss = readCss("light-app.css");
+    expect(lightCss).toContain('[data-theme="light"] .hud-tools-license-pill');
+
+    expect(hudCss).toContain("html.sg-android-native .gig-hud-bar");
+    expect(hudCss).toContain("html.sg-android-native .layer-bay");
+    expect(hudCss).toContain(
+      "html.sg-android-native .hud-setlist-stage-group .hud-setlist-pill-btn",
+    );
+    expect(hudCss).toContain("html.sg-android-native .hud-tools-license-pill");
+    expect(hudCss).toMatch(
+      /html\.sg-android-native\s+\.hud-unified-cockpit-pill\s+#hud-latency-val\s*\{[\s\S]*?width:\s*36px;/,
+    );
   });
 
   it("resolves keyboard height conflict and keeps MAIN patch grid readable with keys open", () => {

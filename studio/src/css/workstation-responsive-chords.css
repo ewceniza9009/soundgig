@@ -269,6 +269,10 @@
     display: none !important;
   }
 
+  .hud-tools-license-pill {
+    display: inline-flex !important;
+  }
+
   /* CHORDS | LOOPER phone-landscape pane switcher */
   .chords-mobile-pane-toggle {
     display: flex !important;

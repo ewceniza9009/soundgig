@@ -432,6 +432,61 @@ body.piano-collapsed .keyboard-controls-bar {
   box-shadow: 0 0 10px rgba(239, 68, 68, 0.3) !important;
 }
 
+/* Permanent License / System Controls pill in Stage Tools HUD (right of MIDI | Latency on all Android devices & phone landscape) */
+.hud-tools-license-pill {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 42, 0.9);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.hud-tools-license-pill .pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+  flex-shrink: 0;
+}
+.hud-tools-license-pill.pro {
+  color: #10b981;
+  border-color: rgba(16, 185, 129, 0.5);
+}
+.hud-tools-license-pill.trial {
+  color: #00d2ff;
+  border-color: rgba(0, 210, 255, 0.5);
+}
+.hud-tools-license-pill.expired,
+.hud-tools-license-pill.demo {
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.5);
+}
+.hud-tools-license-pill:hover {
+  background: rgba(30, 41, 59, 0.96);
+}
+.hud-tools-license-pill:focus-visible {
+  outline: 2px solid var(--accent-amber, #ff764d);
+  outline-offset: 2px;
+}
+html.sg-android-native .floating-license-pill {
+  display: none !important;
+}
+html.sg-android-native .hud-tools-license-pill {
+  display: inline-flex !important;
+}
+
 @media (max-width: 960px), (max-height: 560px) {
   .floating-license-pill {
     top: 6px !important;
@@ -1630,8 +1685,12 @@ html[data-stage-lock="true"] .fx-mem-delete-btn {
   box-shadow: none !important;
   border-radius: 999px !important;
   height: 22px;
-  padding: 0 8px;
+  min-height: 22px;
+  padding: 0 6px;
   margin: 0;
+  gap: 3px;
+  font-size: 0.56rem;
+  letter-spacing: 0.04em;
 }
 
 .hud-setlist-stage-group .hud-setlist-pill-btn:hover {
@@ -1688,11 +1747,11 @@ html[data-stage-lock="true"] .fx-mem-delete-btn {
 }
 
 .hud-setlist-now-chip {
-  font-size: 0.62rem;
+  font-size: 0.58rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: #fbbf24;
-  padding: 0 3px;
+  padding: 0 2px;
   white-space: nowrap;
   line-height: 1;
 }
@@ -1746,5 +1805,277 @@ html[data-stage-lock="true"] .fx-mem-delete-btn {
 
 .hud-bridge-error-dismiss:hover {
   color: #fff;
+}
+
+/* ==========================================================================
+   ANDROID NATIVE COMPACT-BUT-PRESSABLE TOP HUD & STAGE TOOLS HUD
+   Utilizes full horizontal HUD space cleanly across tablets & phones so all
+   bays (through MIDI | Latency + permanent License pill) fit without clipping
+   while preserving generous vertical touch zones and visual hierarchy.
+   ========================================================================== */
+html.sg-android-native .gig-hud-wrapper {
+  gap: 2px;
+}
+
+html.sg-android-native .gig-hud-bar {
+  height: 34px;
+  min-height: 34px;
+  max-height: 34px;
+  padding: 2px 5px;
+  gap: 5px;
+}
+
+html.sg-android-native .hud-left-group,
+html.sg-android-native .hud-right-group {
+  gap: 5px;
+}
+
+html.sg-android-native .hud-left-group {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+html.sg-android-native .hud-center-group {
+  padding: 0 3px;
+}
+
+html.sg-android-native .brand-logo {
+  font-size: 0.76rem;
+}
+
+html.sg-android-native .hud-sound-cockpit {
+  height: 26px;
+  padding: 0 7px;
+  width: clamp(148px, 18vw, 240px);
+  min-width: 140px;
+  max-width: 240px;
+}
+
+html.sg-android-native .ws-tabs-buttons {
+  gap: 2px;
+}
+
+html.sg-android-native .ws-tabs-buttons .ws-tab-btn {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 7px;
+  font-size: 0.58rem;
+  gap: 3px;
+}
+
+html.sg-android-native .hud-volume-unit {
+  height: 26px;
+  padding: 2px 6px;
+  gap: 4px;
+}
+
+html.sg-android-native .hud-vol-slider {
+  width: 60px;
+}
+
+html.sg-android-native .hud-vol-readout {
+  font-size: 0.58rem;
+  min-width: 24px;
+}
+
+html.sg-android-native .hud-tools-toggle,
+html.sg-android-native .keys-toggle-btn {
+  height: 26px;
+  padding: 0 7px;
+  font-size: 0.58rem;
+}
+
+html.sg-android-native .hud-tools-drawer.expanded {
+  max-height: 40px !important;
+  padding: 2px 5px !important;
+}
+
+html.sg-android-native .tools-drawer-inner {
+  gap: 4px;
+  justify-content: space-between;
+}
+
+html.sg-android-native .hud-drawer-bay {
+  height: 30px;
+  padding: 2px 4px;
+  gap: 3px;
+}
+
+html.sg-android-native .rig-bank-pill {
+  min-width: 22px;
+  height: 24px;
+  padding: 0 3px;
+  font-size: 0.60rem;
+}
+
+html.sg-android-native .rig-slot-pill {
+  width: 22px;
+  min-width: 22px;
+  height: 24px;
+  font-size: 0.60rem;
+}
+
+html.sg-android-native .rig-save-btn {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 3px;
+}
+
+html.sg-android-native .hud-stage-lock-btn {
+  height: 24px;
+  padding: 0 6px;
+  gap: 3px;
+  font-size: 0.54rem;
+}
+
+/* Flex-elastic Layer bay absorbs extra horizontal width on wider tablets and compacts cleanly on narrower screens */
+html.sg-android-native .layer-bay {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: space-between;
+}
+
+html.sg-android-native .hud-layer-box {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 1px 3px;
+  gap: 3px;
+}
+
+html.sg-android-native .layer-toggle-btn {
+  height: 19px;
+  padding: 0 4px;
+  font-size: 0.52rem;
+}
+
+html.sg-android-native .hud-layer-select {
+  flex: 1 1 auto;
+  min-width: 64px;
+  max-width: 180px;
+  font-size: 0.56rem;
+  padding: 0 3px;
+}
+
+html.sg-android-native .duck-toggle-btn {
+  height: 24px;
+  padding: 0 5px;
+  font-size: 0.52rem;
+}
+
+html.sg-android-native .hud-rec-btn {
+  height: 24px;
+  padding: 0 5px;
+  gap: 3px;
+  font-size: 0.52rem;
+}
+
+html.sg-android-native .tempo-control-box {
+  height: 24px;
+  padding: 1px 3px;
+  gap: 2px;
+}
+
+html.sg-android-native .arp-btn,
+html.sg-android-native .tempo-tap-btn {
+  height: 19px;
+  padding: 0 4px;
+  font-size: 0.50rem;
+}
+
+html.sg-android-native .bpm-counter {
+  font-size: 0.60rem;
+}
+
+html.sg-android-native .bpm-label {
+  font-size: 0.44rem;
+}
+
+html.sg-android-native .hud-setlist-stage-group {
+  height: 24px;
+  padding: 0 2px;
+}
+
+html.sg-android-native .hud-setlist-stage-group .hud-setlist-pill-btn {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 5px;
+  gap: 3px;
+  font-size: 0.52rem;
+  letter-spacing: 0.03em;
+}
+
+html.sg-android-native .hud-setlist-step-btn {
+  width: 20px;
+  height: 20px;
+}
+
+html.sg-android-native .hud-setlist-now-chip {
+  font-size: 0.54rem;
+  padding: 0 2px;
+}
+
+html.sg-android-native .hud-setlist-sep {
+  margin: 0 2px;
+}
+
+html.sg-android-native .hud-unified-cockpit-pill {
+  height: 24px;
+  padding: 0 7px;
+}
+
+html.sg-android-native .hud-unified-cockpit-pill .midi-status-pill,
+html.sg-android-native .hud-unified-cockpit-pill .latency-hud-pill {
+  font-size: 0.55rem;
+  gap: 3px;
+}
+
+html.sg-android-native .hud-unified-cockpit-pill .unified-pill-sep {
+  margin: 0 4px;
+}
+
+html.sg-android-native .hud-unified-cockpit-pill #hud-latency-val {
+  width: 36px;
+  min-width: 36px;
+  max-width: 36px;
+}
+
+html.sg-android-native .hud-tools-license-pill {
+  height: 24px;
+  padding: 0 7px;
+  gap: 4px;
+  font-size: 0.54rem;
+  letter-spacing: 0.3px;
+  touch-action: manipulation;
+}
+
+/* Expand vertical tap zones inside compact Android HUD without bleeding horizontally into adjacent buttons */
+html.sg-android-native .rig-bank-pill,
+html.sg-android-native .rig-slot-pill,
+html.sg-android-native .rig-save-btn,
+html.sg-android-native .hud-stage-lock-btn,
+html.sg-android-native .duck-toggle-btn,
+html.sg-android-native .hud-rec-btn,
+html.sg-android-native .hud-unified-cockpit-pill,
+html.sg-android-native .hud-tools-license-pill {
+  position: relative;
+}
+
+html.sg-android-native .rig-bank-pill::after,
+html.sg-android-native .rig-slot-pill::after,
+html.sg-android-native .rig-save-btn::after,
+html.sg-android-native .hud-stage-lock-btn::after,
+html.sg-android-native .duck-toggle-btn::after,
+html.sg-android-native .hud-rec-btn::after,
+html.sg-android-native .hud-unified-cockpit-pill::after,
+html.sg-android-native .hud-tools-license-pill::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  min-height: 36px;
+  transform: translateY(-50%);
+  z-index: 1;
 }
 

@@ -339,6 +339,39 @@ describe("A-3: ShortcutsModal & README documentation parity", () => {
     expect(src).toContain('import "../css/shortcuts-modal.css"');
   });
 
+  it("styles Quick Tour footer button with dedicated .sg-shortcuts-tour-btn class instead of .sg-shortcuts-close", () => {
+    const { documentMock } = createMockDom();
+    globalThis.document = documentMock;
+
+    const modal = new ShortcutsModal();
+    modal.open();
+
+    const tourBtn = documentMock.getElementById("sg-shortcuts-tour-btn");
+    expect(tourBtn).toBeTruthy();
+    expect(tourBtn.textContent).toBe("Quick Tour");
+    expect(tourBtn.classList.contains("sg-shortcuts-tour-btn")).toBe(true);
+    expect(tourBtn.classList.contains("sg-shortcuts-close")).toBe(false);
+
+    modal.close();
+
+    const modalCss = fs.readFileSync(
+      path.join(STUDIO_ROOT, "src/css/shortcuts-modal.css"),
+      "utf8",
+    );
+    const tourRuleMatch = modalCss.match(/\.sg-shortcuts-tour-btn\s*\{([\s\S]*?)\}/);
+    expect(tourRuleMatch).toBeTruthy();
+    expect(tourRuleMatch[1]).toContain("white-space: nowrap");
+    expect(tourRuleMatch[1]).toContain("width: auto");
+    expect(tourRuleMatch[1]).not.toContain("48px");
+    expect(modalCss).toContain('[data-theme="light"] .sg-shortcuts-tour-btn');
+
+    const lightCss = fs.readFileSync(
+      path.join(STUDIO_ROOT, "src/css/light-app.css"),
+      "utf8",
+    );
+    expect(lightCss).toContain('[data-theme="light"] .sg-shortcuts-tour-btn');
+  });
+
   it("matches every shortcut group and key binding in SHORTCUT_GROUPS against README.md", () => {
     const readme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
     expect(readme).toContain("## ⌨️ Keyboard Shortcuts");

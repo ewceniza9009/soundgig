@@ -210,6 +210,7 @@ export class GigHudUI {
       this.syncToolsIndicator();
       this.syncSetlistMiniTransport();
       this.syncModifierChips();
+      this.syncToolsLicensePill();
       this.updateMemoryLogger();
       return;
     }
@@ -341,9 +342,19 @@ export class GigHudUI {
     return { bank, slot, name };
   }
 
+  syncToolsLicensePill() {
+    const btn = document.getElementById("hud-tools-license-btn");
+    const label = document.getElementById("hud-tools-license-label");
+    if (!btn || !label) return;
+    const access = licenseManager.getAccessStatus();
+    label.textContent = access.badgeText;
+    btn.className = `hud-tools-license-pill ${access.badgeClass}`;
+  }
+
   render() {
     if (!this.container) return;
 
+    const access = licenseManager.getAccessStatus();
     const presetGroups = this.getPerformancePresetGroups();
     const activeSoundId = this.getActiveSoundId();
     const activeSoundName = this.getActiveSoundName();
@@ -589,6 +600,12 @@ export class GigHudUI {
                     <span id="hud-latency-val">--</span>
                   </span>
                 </div>
+
+                <!-- Permanent License / System Controls pill (shown on all Android devices & phone landscape when floating pill is hidden) -->
+                <button type="button" class="hud-tools-license-pill ${escapeAttr(access.badgeClass || "")}" id="hud-tools-license-btn" aria-label="License Status, ECO Mode, Theme and RAM Logger" title="License Status, ECO Mode, Theme & RAM Logger">
+                  <span class="pill-dot" aria-hidden="true"></span>
+                  <span id="hud-tools-license-label">${escapeHtml(access.badgeText || "FREE")}</span>
+                </button>
               </div>
             </div>
           </div>
@@ -1668,6 +1685,12 @@ export class GigHudUI {
     const shortcutsBtn = document.getElementById("btn-hud-shortcuts");
     shortcutsBtn?.addEventListener("click", () => {
       this.shortcutsModal.open(shortcutsBtn);
+    });
+
+    const toolsLicenseBtn = document.getElementById("hud-tools-license-btn");
+    toolsLicenseBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.onOpenLicenseModal?.();
     });
 
     // 7. Theme Toggle moved to LicenseModalUI for a compact, touch-friendly top HUD.

@@ -65,6 +65,42 @@ internal class MidiControlFeedback(private val capacity: Int = 128) {
     }
 }
 
+internal fun formatMidiDeviceName(
+    rawName: String?,
+    manufacturer: String? = null,
+    product: String? = null,
+): String {
+    fun normalize(str: String?): String? =
+        str?.trim()?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotEmpty() }
+
+    val raw = normalize(rawName)
+    val mfr = normalize(manufacturer)
+    val prod = normalize(product)
+
+    val candidate = if (mfr != null && prod != null) {
+        if (mfr.equals(prod, ignoreCase = true) && (raw == null || raw.equals("$mfr $prod", ignoreCase = true))) {
+            prod
+        } else if (prod.startsWith("$mfr ", ignoreCase = true) && (raw == null || raw.equals("$mfr $prod", ignoreCase = true))) {
+            prod
+        } else {
+            raw ?: "$mfr $prod"
+        }
+    } else {
+        raw ?: prod ?: mfr ?: "USB MIDI"
+    }
+
+    val tokens = candidate.split(" ")
+    if (tokens.size >= 2 && tokens.size % 2 == 0) {
+        val half = tokens.size / 2
+        val firstHalf = tokens.subList(0, half).joinToString(" ")
+        val secondHalf = tokens.subList(half, tokens.size).joinToString(" ")
+        if (firstHalf.equals(secondHalf, ignoreCase = true)) {
+            return firstHalf
+        }
+    }
+    return candidate
+}
+
 class MidiInputManager(
     context: Context,
     private val onActivity: () -> Unit,
@@ -100,7 +136,12 @@ class MidiInputManager(
 
     private fun openDevice(info: MidiDeviceInfo) {
         if (info.outputPortCount <= 0) return
-        val name = info.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "USB MIDI"
+        val props = info.properties
+        val name = formatMidiDeviceName(
+            rawName = props.getString(MidiDeviceInfo.PROPERTY_NAME),
+            manufacturer = props.getString(MidiDeviceInfo.PROPERTY_MANUFACTURER),
+            product = props.getString(MidiDeviceInfo.PROPERTY_PRODUCT),
+        )
         midiManager?.openDevice(info, { device ->
             if (device == null) return@openDevice
             val port = device.openOutputPort(0) ?: return@openDevice

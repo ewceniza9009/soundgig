@@ -60,4 +60,16 @@ class MidiControlFeedbackUnitTest {
         assertEquals(-1, fb.takeSustainEvent())
         assertEquals(-1, fb.takeProgramChange())
     }
+
+    @Test
+    fun formatMidiDeviceNameDeduplicatesRepeatedManufacturerAndProduct() {
+        assertEquals("USB MIDI", formatMidiDeviceName("USB MIDI USB MIDI", "USB MIDI", "USB MIDI"))
+        assertEquals("USB MIDI", formatMidiDeviceName("USB MIDI USB MIDI", null, null))
+        assertEquals("USB2.0-MIDI", formatMidiDeviceName("USB2.0-MIDI USB2.0-MIDI", "USB2.0-MIDI", "USB2.0-MIDI"))
+        assertEquals("KORG microKEY", formatMidiDeviceName("KORG KORG microKEY", "KORG", "KORG microKEY"))
+        assertEquals("Yamaha PSR-SX900", formatMidiDeviceName("Yamaha PSR-SX900", "Yamaha", "PSR-SX900"))
+        assertEquals("USB MIDI", formatMidiDeviceName(null, null, null))
+        assertEquals("USB MIDI", formatMidiDeviceName("   ", "", ""))
+        assertEquals("Roland FP-30X", formatMidiDeviceName(null, "Roland", "FP-30X"))
+    }
 }
