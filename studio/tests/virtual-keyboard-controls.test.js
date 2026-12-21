@@ -335,11 +335,11 @@ describe("Virtual Keyboard Controls — Felt Pan Rail, Key-Width Popover & Deskt
     expect(popover.classList.contains("is-open")).toBe(true);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
 
-    // Apply custom slider width (50px -> black 31px / margin -16px)
+    // Apply custom slider width (50px -> even black 28px / margin -14px)
     ctx.applyKeyWidth(50, { preserveCenter: true, save: true });
     expect(roll.style.getPropertyValue("--key-white-width")).toBe("50px");
-    expect(roll.style.getPropertyValue("--key-black-width")).toBe("31px");
-    expect(roll.style.getPropertyValue("--key-black-margin")).toBe("-16px");
+    expect(roll.style.getPropertyValue("--key-black-width")).toBe("28px");
+    expect(roll.style.getPropertyValue("--key-black-margin")).toBe("-14px");
     expect(badge.textContent).toBe("50px");
     expect(readout.textContent).toBe("50px");
     expect(slider.value).toBe("50");

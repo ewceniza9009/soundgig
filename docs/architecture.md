@@ -31,7 +31,7 @@ MIDI, and output by platform.
 |    - `MediaGrantRegistry` (per-file canonical path grants, 256 MiB cap)              |
 |                                                                                      |
 |  Android (`crates/soundgig-ffi` + `android/app/src/main/cpp/oboe_engine.cpp`):       |
-|    - 40-symbol C-ABI (`libsoundgig_ffi.so`), `MAX_SUPPORTED_FRAMES = 16_384`         |
+|    - 41-symbol C-ABI (`libsoundgig_ffi.so`), `MAX_SUPPORTED_FRAMES = 16_384`         |
 |    - `SoundGigOboe` (`AAudio` Exclusive, `Usage::Game`, `3x` burst on <=128 frames)  |
 |    - `MidiInputManager` -> direct JNI note dispatch to the native engine             |
 |    - Lazy on-demand `.sgig` extraction + latest-wins patch coalescing                |
@@ -82,7 +82,7 @@ output path.
 
 - **`crates/soundgig-core`**: Platform-independent real-time DSP engine (`Engine`, `EngineHandle`, `Voice`, `dsp`, `sgig`, `arpeggiator`, `looper`, `tonic_drone`, `performance`, `recorder`). Defines shared boundary constants `MAX_SUPPORTED_FRAMES = 16_384` and `MAX_LAYERS = 8`.
 - **`crates/soundgig-host`**: Desktop host services (`audio_io` WASAPI, `midi_io` `midir` Running Status + hotplug, `bank_cache` LRU `i16` `.sgig` cache & strict import validation, `media_decode` with mid-file sample-rate/channel change rejection, `triton_db` strict bank resolution with zero arbitrary fallback, `settings`).
-- **`crates/soundgig-ffi`**: C-ABI dynamic library (`libsoundgig_ffi.so`, 40 exported `extern "C"` symbols) consumed by `android/app/src/main/cpp/oboe_engine.cpp`. Enforces `finite_clamp` / `sanitize_fx` on all untrusted inputs and SeqCst Dekker quiesce between render and destroy.
+- **`crates/soundgig-ffi`**: C-ABI dynamic library (`libsoundgig_ffi.so`, 41 exported `extern "C"` symbols) consumed by `android/app/src/main/cpp/oboe_engine.cpp`. Enforces `finite_clamp` / `sanitize_fx` on all untrusted inputs and SeqCst Dekker quiesce between render and destroy.
 - **`crates/soundgig-tauri`**: Windows desktop shell hosting the Vite `studio/dist` bundle, Tauri v2 IPC commands, `EngineSnapshot` device-switch recovery, and per-file `MediaGrantRegistry`.
 - **`crates/soundgig-packer`**: Offline `.sgig` bank authoring/packing CLI using the same strict `.sgig` header/payload invariants as `soundgig-core`.
 - **`crates/soundgig-desktop`**: Standalone native desktop harness and shared chord/demo databases.
@@ -92,7 +92,7 @@ output path.
 ## 4. Allocation-Audit & Boundary Evidence
 
 - **Real-Time Allocation Audit**: Test-only allocator assertions report **0 allocs / 0 deallocs / 0 reallocs** for the listed render and MIDI workloads. These tests are not measurements of physical WASAPI/Oboe callback execution or every production path; see [rt-audit.md](./rt-audit.md) for scope.
-- **C-ABI & FFI Invariants**: All 40 exported `extern "C"` symbols, pointer/length bounds, and float sanitization rules — see [ffi-invariants.md](./ffi-invariants.md).
+- **C-ABI & FFI Invariants**: All 41 exported `extern "C"` symbols, pointer/length bounds, and float sanitization rules — see [ffi-invariants.md](./ffi-invariants.md).
 - **Architectural Decision Records**:
   - [ADR-001: Native Audio Ownership & Deterministic Reattach](./adr/001-native-audio-ownership.md)
   - [ADR-002: WebView Bridge Security](./adr/002-webview-bridge-security.md)

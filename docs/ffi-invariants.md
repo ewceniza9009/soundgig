@@ -15,7 +15,7 @@ This document is the authoritative C-ABI audit table for `crates/soundgig-ffi/sr
 
 Every floating-point input entering `soundgig-ffi` or `soundgig-tauri` (directly or deserialized from JSON) passes through `soundgig_core::{finite_clamp, sanitize_fx}`. Raw `.clamp()` is never used on untrusted floats because Rust's `f32::NAN.clamp(lo, hi)` returns `NaN`.
 
-## Exported `extern "C"` Symbol Audit Table (40 Symbols)
+## Exported `extern "C"` Symbol Audit Table (41 Symbols)
 
 | # | Symbol | Pointer Invariants | Length / Integer Bounds | Float / JSON Sanitization | Concurrency / RT Safety |
 |---|---|---|---|---|---|
@@ -59,6 +59,7 @@ Every floating-point input entering `soundgig-ffi` or `soundgig-tauri` (directly
 | 38 | `soundgig_license_entitlement_json` | Null `vault_json` / `machine_code` / `out_buf` -> `0` | Vault JSON `<= 128 KiB`, Machine Code `<= 64` bytes, output `<= 16 KiB` | Strict schema + signature verification in shared native code; malformed vault degrades to Free | Control / UI thread; no network |
 | 39 | `soundgig_recorder_start` | Null `ptr` / `path` -> `false` | `cstr_bounded(..., 4096)`, empty path -> `false` | Valid UTF-8 path; stops any prior session before starting new `WavRecordingSession` | Control thread; audio callback pushes lock-free to `rtrb` tap |
 | 40 | `soundgig_recorder_stop` | Null `ptr` -> `false` | N/A | Returns `true` if an active session was stopped and flushed | Control thread; header flush & writer join run off-RT |
+| 41 | `soundgig_set_drone_profile` | `ptr == null` = no-op | `profile.min(11)` (12 Tonic Drone profiles) | N/A | Lock-free SPSC ring via `EngineHandle` |
 
 
 ## Panic & Unwind Policy

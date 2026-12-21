@@ -5,15 +5,15 @@ use std::f32::consts::TAU;
 
 #[derive(Clone, Copy, Debug)]
 struct DroneProfileSpec {
-    intervals: [f32; 4],   // semitones relative to C2 + root_note
-    weights: [f32; 4],     // per-oscillator mix
-    saw_mix: [f32; 4],     // 0.0 = pure sine, 1.0 = sawtooth, negative = triangle
-    cutoff_scale: f32,     // multiplier on user brightness_hz
-    resonance: f32,        // SVF Q
-    lfo_hz: f32,           // slow filter movement rate
-    lfo_depth: f32,        // filter modulation depth (fraction)
-    bandpass: bool,        // true for vocal/air formant pads
-    detune_cents: f32,     // stereo pair richness
+    intervals: [f32; 4], // semitones relative to C2 + root_note
+    weights: [f32; 4],   // per-oscillator mix
+    saw_mix: [f32; 4],   // 0.0 = pure sine, 1.0 = sawtooth, negative = triangle
+    cutoff_scale: f32,   // multiplier on user brightness_hz
+    resonance: f32,      // SVF Q
+    lfo_hz: f32,         // slow filter movement rate
+    lfo_depth: f32,      // filter modulation depth (fraction)
+    bandpass: bool,      // true for vocal/air formant pads
+    detune_cents: f32,   // stereo pair richness
 }
 
 const PROFILE_SPECS: [DroneProfileSpec; 12] = [

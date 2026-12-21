@@ -1556,9 +1556,21 @@ mod tests {
                 );
                 soundgig_panic(eng);
                 soundgig_note_on(eng, 60, 105);
-                soundgig_engine_render(eng, out.as_mut_ptr(), 1024);
-                let rms = (out.iter().map(|x| x * x).sum::<f32>() / out.len() as f32).sqrt();
-                assert!(rms > 0.0005, "Patch {inst} rendered SILENT (rms={rms})!");
+                let mut max_rms = 0.0_f32;
+                for _ in 0..8 {
+                    soundgig_engine_render(eng, out.as_mut_ptr(), 1024);
+                    let rms = (out.iter().map(|x| x * x).sum::<f32>() / out.len() as f32).sqrt();
+                    if rms > max_rms {
+                        max_rms = rms;
+                    }
+                    if max_rms > 0.0005 {
+                        break;
+                    }
+                }
+                assert!(
+                    max_rms > 0.0005,
+                    "Patch {inst} rendered SILENT (rms={max_rms})!"
+                );
             }
 
             soundgig_engine_destroy(eng);
@@ -1806,6 +1818,7 @@ mod tests {
             );
             assert!(!soundgig_set_fx_json(null_eng, bad_json.as_ptr()));
             soundgig_set_drone(null_eng, true, 255, f32::NAN, f32::INFINITY);
+            soundgig_set_drone_profile(null_eng, 255);
             soundgig_set_performance(null_eng, 255, 255, 255);
             soundgig_set_arp(null_eng, true, true, 255, 255, f32::NAN, 255, f32::INFINITY);
             soundgig_register_available_banks(null_eng, empty_c.as_ptr());

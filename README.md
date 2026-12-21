@@ -3,11 +3,11 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.1)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.1)
+[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.8.0)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.8.0)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.7.1](https://img.shields.io/badge/Version-v2.7.1-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.1)
+[![Version: v2.8.0](https://img.shields.io/badge/Version-v2.8.0-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.8.0)
 
 ---
 
@@ -35,19 +35,19 @@ The details below are there when you want them — you do not need to read the w
 - 🎹 **364 Lossless 16-Bit `.sgig` Sample Banks** — Multi-velocity Concert Grand, Abletunes FM DX7 & Studio Upright, Wurlitzer 216, Korg M1/X5D/Triton, Yamaha EOS, Roland SC-55/D-50/Juno, 16 Drum Kits (RX7, TR-909, MTH), Genuine Saxophones, Choirs, Brass, Strings, EDM leads, and Studio SFX.
 - 🔌 **Native USB/OTG MIDI Routing** — Hardware controllers use `midir` on Windows and `MidiInputManager -> JNI` on Android. The repository does not claim zero input latency; native telemetry also updates the on-screen keyboard.
 - 🎚️ **Tactile Stage Mixing & 4-Timbre Combis** — Real-time faders for Concert Grand, Warm Ambient Pad, Shimmer Strings, and Sub Bass with 8 Scene Snapshots per combi and per-layer FX bypass routing.
-- 🧘 **Native Continuous Tonic Drone Pad** — Dedicated ambient drone engine persisting smoothly across patch changes with live key & brightness tone control.
+- 🧘 **Native Continuous Tonic Drone Pad** — Dedicated ambient drone engine with **12 distinct native Rust DSP profiles** (`SymPad`, `Limen`, `Vela`, `Arco`, `Cathedral`, and more) persisting smoothly across patch changes with live key & brightness tone control.
 - 🖥️ **Instant Dark Maximized Startup** — Launches cleanly into full-screen maximized desktop mode (Windows) or immersive edge-to-edge landscape mode (Android) with zero white-flash startup flicker.
 - ☀️ **Dark Studio & Sunlight Light Modes** — Crisp visibility from dark concert stages to outdoor daytime gigs.
 
 ---
 
-## 🚀 Official Production Downloads (`v2.7.1`)
+## 🚀 Official Production Downloads (`v2.8.0`)
 
 | Package / Distribution                    | Target Platform                                |    Architecture     | Notes                                                                                                  |                                     Download                                      |
 | :---------------------------------------- | :--------------------------------------------- | :-----------------: | :----------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------: |
-| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.7.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.1) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.7.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.1) |
-| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.7.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.7.1) |
+| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.8.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.8.0) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.8.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.8.0) |
+| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.8.0 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.8.0) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 364 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -75,7 +75,34 @@ SoundGig Studio brings the browser-style workstation workflow to a compact, perf
 Expand a version to see what changed.
 
 <details open>
-<summary>🆕 v2.7.1 — current release</summary>
+<summary>🆕 v2.8.0 — current release</summary>
+
+Major feature, Android-first touch ergonomics, Sunlight Light Mode, and native DSP release on top of `v2.7.1` (Build 21, `2026-12-21`, Android `versionCode = 20800`). The shared `3.4` master-gain contract, limiter/soft-clip stages, and real-time zero-allocation audio/MIDI callbacks remain untouched.
+
+### 📱 Android-First Stage Console, HUD & Touch Ergonomics
+
+- **Compact Top HUD:** Streamlined latency pill (removed dot & `LAT` label with fixed `tabular-nums` width so neighbors never shift), **Live Chord Readout** (`#hud-chord-live`), **One-Tap Stage Lock** (`#hud-stage-lock-btn`), compact Setlist song stepper, active modifier chips, bridge error toast, and compact tablet/mobile rig pills with docked license pill left of Master Volume.
+- **Redesigned Stage Tab:** Compacted secondary chrome on Android tablets and phones so vertical channel faders (`42×28px` caps, taller bays) stay comfortable to drag even with the virtual keyboard visible, plus upgraded send/pad sliders and `pointercancel` multi-touch cleanup.
+- **Upgraded `EASY EDIT` | `IFX/MFX` | `ARP` Sub-Tabs:** Styled sliders with live `tabular-nums` readouts, active `ON` card highlights, `RST` reset buttons in `EASY EDIT`, and clean `ARP` control deck styling.
+- **Fixed Knobs (Both Systems):** Fixed the Triton real-time silver knob exponential-drift and touch-scrolling bugs (pointer capture, `touch-action: none`, double-tap reset, wheel & keyboard slider support) and enlarged Android/coarse-pointer FX Rack rotary knobs to `40px` with calibrated travel.
+- **BPM Editor Popover & Stuck-Note Fixes:** Tap-tempo resets stale gaps after `2s` and clamps to `40–240 BPM`; clicking the BPM pill opens a dropdown slider popover with `−`/`+` steppers and quick presets (`68`–`140`). Fixed ARP orphaned `rustBridge` scheduled `noteOn` timers, paired visual note-off timers, capped lookahead bursts, and added virtual-keyboard ghost-touch reconciliation.
+
+### ☀️ Sunlight Light Mode & Visual Polish
+
+- **Complete Sunlight Light Coverage:** Fixed the left **SETLIST + TONIC PAD** sidebar (`custom-patch-browser.css`) and remaining Stage strip/fader/slider surfaces in Light mode.
+- **License Modal & Workspace Polish:** Redesigned 3-column System Controls bar (`ECO`, `DARK`/`LIGHT`, `RAM & Logger`) with closed-modal click-bleed fix, custom accent presets, colored patch icons, `CustomModal` replacements, and cleaner `VKeyboard` / `MEQ` / `Play` / `ECO` UI.
+
+### 🎵 Native Audio, Recording & Live Performance
+
+- **12 Distinct Native Rust Tonic Pad Profiles:** Wired `soundgig_set_drone_profile` (41-symbol C-ABI) through `soundgig-core`, FFI, Tauri, and Android JNI so `SymPad`, `Limen`, `Vela`, `Arco`, `SymPad + Limen`, `Cello + Vela`, `Calliope + Arco`, `Warm`, `Shimmer`, `Sub`, `Air`, and `Cathedral` each render a genuinely distinct lock-free DSP voice.
+- **Android Native Master WAV Recorder:** Wired `sg_recorder_toggle` with MediaStore auto-save and Android Share Sheet (`sg_share_recording` via `FileProvider`).
+- **Live Rig & State Sync:** Added Setlist MIDI pedal mapping & Stage Mode section highlighting, Looper `WAIT` auto-start, FX tail clear, `sg_set_performance`, monotonic `seq` patch/FX sync, and Setlist Pro gate / Stage default.
+- **Sample Quality Fixes:** Restored unique `sc55_vintage_ep` (**SG Hybrid Piano `A006`**) and `sc55_phantom_ep` (**Phantom Of Tine `A025`**) banks with trimmed leading silence and de-clicked splices.
+
+</details>
+
+<details>
+<summary>v2.7.1</summary>
 
 UI/UX refinement release on top of `v2.7.0` (Build 20, `2026-12-18`, Android `versionCode = 20701`). The shared `3.4` master-gain contract, limiter/soft-clip stages, and real-time zero-allocation audio/MIDI callbacks remain untouched.
 
