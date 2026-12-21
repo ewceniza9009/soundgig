@@ -839,19 +839,20 @@ export class PianoTutorCanvas {
       ctx.stroke();
 
       // Pitch name label
-      if (noteHeight >= 20 && blockWidth >= 16 && !isAccompaniment) {
+      if (noteHeight >= 22 && blockWidth >= 18 && !isAccompaniment) {
         ctx.shadowBlur = 0;
         ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 10px monospace";
+        ctx.font = "700 10px monospace";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         const noteName = this._midiToName(ev.note);
-        ctx.fillText(noteName, blockX + blockWidth / 2, noteY - 10);
+        ctx.fillText(noteName, blockX + blockWidth / 2, Math.max(topY + 10, noteY - 10));
       }
       ctx.restore();
     }
 
     // 4. Simultaneous Chord Connector Ribbons across lanes
+    let waitingChordName = "";
     visibleChordGroups.forEach((group) => {
       if (group.notes.length > 1) {
         ctx.save();
@@ -862,35 +863,54 @@ export class PianoTutorCanvas {
 
         // Glowing horizontal chord connector beam
         const isTgt = group.isTarget;
-        ctx.fillStyle = isTgt ? "rgba(245, 158, 11, 0.22)" : "rgba(56, 189, 248, 0.18)";
-        ctx.strokeStyle = isTgt ? "#f59e0b" : "rgba(56, 189, 248, 0.6)";
-        ctx.lineWidth = isTgt ? 2 : 1.5;
-        ctx.shadowColor = isTgt ? "#fbbf24" : "#38bdf8";
-        ctx.shadowBlur = isTgt ? 12 : 6;
+        if (isTgt && group.chordName && !waitingChordName) {
+          waitingChordName = group.chordName;
+        }
+        const isActiveHitWait =
+          this.isWaitingForKey &&
+          this.pendingWaitNotes.size > 1 &&
+          isTgt &&
+          Math.abs(avgY - hitY) < 30;
 
-        ctx.beginPath();
-        this._roundRect(ctx, minX, avgY - 5, ribbonWidth, 10, 5);
-        ctx.fill();
-        ctx.stroke();
+        if (avgY >= 8 && avgY <= hitY + 4) {
+          ctx.fillStyle = isTgt ? "rgba(245, 158, 11, 0.22)" : "rgba(56, 189, 248, 0.16)";
+          ctx.strokeStyle = isTgt ? "#f59e0b" : "rgba(56, 189, 248, 0.55)";
+          ctx.lineWidth = isTgt ? 2 : 1.5;
+          ctx.shadowColor = isTgt ? "#fbbf24" : "#38bdf8";
+          ctx.shadowBlur = isTgt ? 10 : 5;
 
-        // Sleek badge on chord ribbon: "PRESS TOGETHER • C Major"
-        const midX = minX + ribbonWidth / 2;
-        const chordBadgeText = isTgt
-          ? `PRESS TOGETHER • ${group.chordName || "CHORD"}`
-          : `CHORD • ${group.chordName || "SIMULTANEOUS"}`;
+          ctx.beginPath();
+          this._roundRect(ctx, minX, avgY - 4, ribbonWidth, 8, 4);
+          ctx.fill();
+          ctx.stroke();
+        }
 
-        ctx.font = "bold 9px monospace";
-        const txtW = ctx.measureText(chordBadgeText).width;
-        ctx.fillStyle = "rgba(11, 14, 20, 0.88)";
-        ctx.shadowBlur = 0;
-        this._roundRect(ctx, midX - txtW / 2 - 6, avgY - 8, txtW + 12, 16, 4);
-        ctx.fill();
-        ctx.stroke();
+        // Only draw upcoming chord badge cleanly away from canvas edges and hit-line prompt
+        if (!isActiveHitWait && avgY >= 18 && avgY <= hitY - 28) {
+          const midX = minX + ribbonWidth / 2;
+          const chordBadgeText = isTgt
+            ? `PRESS TOGETHER · ${group.chordName || "CHORD"}`
+            : `CHORD · ${group.chordName || "SIMULTANEOUS"}`;
 
-        ctx.fillStyle = isTgt ? "#fbbf24" : "#e0f2fe";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(chordBadgeText, midX, avgY);
+          ctx.font = "700 10px Inter, system-ui, sans-serif";
+          const txtW = ctx.measureText(chordBadgeText).width;
+          const pillW = txtW + 16;
+          const pillH = 18;
+          const pillX = Math.max(8, Math.min(w - pillW - 8, midX - pillW / 2));
+
+          ctx.fillStyle = "rgba(11, 14, 20, 0.92)";
+          ctx.strokeStyle = isTgt ? "#f59e0b" : "rgba(56, 189, 248, 0.6)";
+          ctx.lineWidth = isTgt ? 1.5 : 1;
+          ctx.shadowBlur = 0;
+          this._roundRect(ctx, pillX, avgY - pillH / 2, pillW, pillH, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isTgt ? "#fef3c7" : "#e0f2fe";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(chordBadgeText, pillX + pillW / 2, avgY);
+        }
         ctx.restore();
       }
     });
@@ -907,7 +927,7 @@ export class PianoTutorCanvas {
     ctx.shadowBlur = this.isWaitingForKey ? 16 : 8;
     ctx.fillRect(0, hitY - 2, w, 4);
 
-    // If waiting for a multi-note chord, render pulsing "PRESS ALL KEYS TOGETHER" bracket
+    // If waiting for a multi-note chord, render glowing bracket on hit-line + one crisp non-overlapping pill above it
     if (this.isWaitingForKey && this.pendingWaitNotes.size > 1) {
       const pendingArray = Array.from(this.pendingWaitNotes);
       const geoms = pendingArray.map(n => this._getKeyGeometry(n)).filter(Boolean);
@@ -916,21 +936,37 @@ export class PianoTutorCanvas {
         const maxKeyX = Math.max(...geoms.map(g => g.x + g.width));
         const bracketW = maxKeyX - minKeyX;
 
-        ctx.fillStyle = "rgba(245, 158, 11, 0.25)";
+        ctx.fillStyle = "rgba(245, 158, 11, 0.24)";
         ctx.strokeStyle = "#fbbf24";
         ctx.lineWidth = 2;
         ctx.shadowColor = "#f59e0b";
-        ctx.shadowBlur = 14;
-        this._roundRect(ctx, minKeyX, hitY - 8, bracketW, 16, 6);
+        ctx.shadowBlur = 12;
+        this._roundRect(ctx, minKeyX, hitY - 4, bracketW, 8, 4);
         ctx.fill();
         ctx.stroke();
 
-        ctx.font = "bold 9px monospace";
-        ctx.fillStyle = "#ffffff";
+        const waitText = waitingChordName
+          ? `PRESS TOGETHER · ${waitingChordName}`
+          : "PRESS ALL KEYS TOGETHER";
+        ctx.font = "700 10px Inter, system-ui, sans-serif";
+        const txtW = ctx.measureText(waitText).width;
+        const pillW = txtW + 18;
+        const pillH = 20;
+        const pillX = Math.max(8, Math.min(w - pillW - 8, minKeyX + bracketW / 2 - pillW / 2));
+        const badgeY = Math.max(20, hitY - 16);
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "rgba(11, 14, 20, 0.94)";
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.5;
+        this._roundRect(ctx, pillX, badgeY - pillH / 2, pillW, pillH, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fef3c7";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.shadowBlur = 0;
-        ctx.fillText("PRESS ALL KEYS TOGETHER", minKeyX + bracketW / 2, hitY);
+        ctx.fillText(waitText, pillX + pillW / 2, badgeY);
       }
     }
     ctx.restore();

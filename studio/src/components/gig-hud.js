@@ -47,6 +47,7 @@ import { batterySaver } from "../utils/battery-saver.js";
 import { ShortcutsModal } from "./shortcuts-modal.js";
 import { SetlistDrawer } from "./setlist-drawer.js";
 import { setlistStore } from "../storage/setlist-store.js";
+import { patchStorage } from "../storage/patch-storage-manager.js";
 
 import {
   getPerformancePresetGroups as getHudPerformancePresetGroups,
@@ -106,15 +107,23 @@ export class GigHudUI {
         title: this._lastState.liveText || "Live Song",
         bank: registrationManager.currentBank || "A",
         slot: registrationManager.currentSlot || 1,
+        patchId: this.getActiveSoundId?.() || "",
+        patchName: this.getActiveSoundName?.() || "",
         bpm: Number.isFinite(this.bpm) ? this.bpm : null,
         transpose: getComponent("virtualKeyboard")?.transposeSemitones || 0,
       }),
+      getPatchGroups: () => this.getPerformancePresetGroups?.() || [],
+      onApplyPatch: (patchId) => {
+        if (patchId) this.applySelectedSound(patchId, { fromSetlist: true });
+      },
       onRecall: (song) => {
         if (song?.bpm) {
           this.bpm = song.bpm;
           const bpmEl = document.getElementById("bpm-val");
           if (bpmEl) bpmEl.textContent = String(song.bpm);
+          arpeggiator.setBpm?.(song.bpm);
         }
+        this.syncRegistrationUi?.();
         this.syncSoundDisplay();
         this.syncSetlistMiniTransport();
         this.syncModifierChips();
@@ -252,7 +261,8 @@ export class GigHudUI {
       return `dual:${id0}+${id1}`;
     }
     if (multiLayerEngine.isCombiMode && multiLayerEngine.activeCombi) {
-      return `combi:${multiLayerEngine.activeCombi.id}`;
+      const cid = multiLayerEngine.activeCombi.id;
+      return COMBI_PRESETS[cid] ? `combi:${cid}` : `custom:${cid}`;
     }
     const id =
       multiLayerEngine.activeSingleInst ||
@@ -910,8 +920,103 @@ export class GigHudUI {
     };
   }
 
-  applySelectedSound(selectedId) {
+  _applySavedCustomPatch(customId) {
+    if (!customId) return false;
+    const browser = getComponent("multiLayerConsole")?.customPatchBrowser;
+    const applyFound = (found) => {
+      if (!found || !found.data) return false;
+      if (browser && typeof browser.handleLoadPatch === "function") {
+        browser.handleLoadPatch(found);
+        return true;
+      }
+      if (found.data.layers) {
+        multiLayerEngine.layers = JSON.parse(JSON.stringify(found.data.layers));
+        while (multiLayerEngine.layers.length < 4) {
+          const idx = multiLayerEngine.layers.length;
+          multiLayerEngine.layers.push({
+            id: idx,
+            name: idx === 3 ? "Sub / Bass Layer" : `Layer ${idx + 1}`,
+            inst: "synth_bass_1",
+            fx: "clean",
+            gain: 0.7,
+            pan: 0,
+            oct: idx === 3 ? -1 : 0,
+            minVel: 1,
+            maxVel: 127,
+            enabled: false,
+          });
+        }
+        multiLayerEngine.isCombiMode = true;
+        multiLayerEngine.isDualLayerActive = false;
+        multiLayerEngine.isSplitMode = false;
+        multiLayerEngine.isTritonVaMode = false;
+        multiLayerEngine.activeTritonVaProg = null;
+        multiLayerEngine.isSynthMode = false;
+        multiLayerEngine.activeCombi = {
+          id: found.id || customId,
+          name: found.name || "Custom Mix",
+        };
+        multiLayerEngine._resolveLayerVaProgs?.(multiLayerEngine.layers);
+        multiLayerEngine.syncLayerFx?.();
+        multiLayerEngine.syncPinnedInstruments?.();
+        multiLayerEngine.notifyLayerChange?.();
+        multiLayerEngine.notifySplitChange?.();
+      }
+      if (found.data.macros && multiLayerEngine.setMacros) {
+        multiLayerEngine.setMacros(found.data.macros);
+      }
+      if (multiLayerEngine.setSnapshots) {
+        const snaps = found.data.snapshots || [null, null, null, null, null, null, null, null];
+        multiLayerEngine.setSnapshots(snaps, found.data.activeSnapshotIndex ?? null);
+      }
+      this.syncSoundDisplay();
+      getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+      return true;
+    };
+
+    const cached = browser?.patches?.find?.((p) => p.id === customId);
+    if (cached) return applyFound(cached);
+
+    patchStorage
+      .getAllPatches()
+      .then((all) => {
+        const match = Array.isArray(all) ? all.find((p) => p.id === customId) : null;
+        if (match) applyFound(match);
+      })
+      .catch(() => {});
+    return true;
+  }
+
+  applySelectedSound(selectedId, opts = {}) {
     if (!selectedId) return;
+
+    const COMBI_ID_ALIASES = {
+      acid_jazz_groove: "acid_jazz_afterhours",
+      blue_note_trio: "bebop_quartet",
+    };
+
+    if (selectedId.startsWith("custom:")) {
+      const customId = selectedId.slice(7);
+      this._applySavedCustomPatch(customId);
+      this.syncSoundDisplay();
+      getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+      return;
+    }
+
+    if (selectedId.startsWith("dual:")) {
+      const parts = selectedId.slice(5).split("+");
+      const id0 = parts[0] || "acoustic_grand_piano";
+      const id1 = parts[1] || "string_ensemble_1";
+      try { localStorage.removeItem("soundgig_active_patch_id"); } catch (e) {}
+      const triton = getComponent("tritonConsole");
+      if (triton) triton.activeProg = null;
+      multiLayerEngine.setSingleInstrument(id0);
+      multiLayerEngine.setDualLayerInstrument(id1);
+      multiLayerEngine.setDualLayerEnabled(true);
+      this.syncSoundDisplay();
+      triton?.syncLcdFromRigSelection?.();
+      return;
+    }
 
     if (selectedId.startsWith("combi:")) {
       if (!licenseManager.hasProAccess("4-Timbre Layered Combi Presets")) {
@@ -919,10 +1024,15 @@ export class GigHudUI {
         this.syncSoundDisplay();
         return;
       }
-      const combiId = selectedId.slice(6);
-      multiLayerEngine.setCombiPreset(combiId);
-      this.syncSoundDisplay();
-      getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+      const rawCombiId = selectedId.slice(6);
+      const combiId = COMBI_ID_ALIASES[rawCombiId] || rawCombiId;
+      if (COMBI_PRESETS[combiId]) {
+        multiLayerEngine.setCombiPreset(combiId);
+        this.syncSoundDisplay();
+        getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+      } else {
+        this._applySavedCustomPatch(rawCombiId);
+      }
       return;
     }
 
@@ -976,6 +1086,9 @@ export class GigHudUI {
     }
 
     if (selectedId.startsWith("va:")) {
+      if (opts.fromSetlist && multiLayerEngine.isDualLayerActive) {
+        multiLayerEngine.setDualLayerEnabled(false);
+      }
       const progId = selectedId.slice(3);
       const prog = getTritonProgramById(progId);
       if (prog) {
@@ -987,6 +1100,9 @@ export class GigHudUI {
     }
 
     if (selectedId.startsWith("inst:")) {
+      if (opts.fromSetlist && multiLayerEngine.isDualLayerActive) {
+        multiLayerEngine.setDualLayerEnabled(false);
+      }
       const instId = selectedId.slice(5);
       try { localStorage.removeItem("soundgig_active_patch_id"); } catch (e) {}
       const triton = getComponent("tritonConsole");
@@ -1007,19 +1123,23 @@ export class GigHudUI {
     }
 
     // Direct fallback (raw combi id, no "combi:" prefix)
-    if (COMBI_PRESETS[selectedId]) {
+    const resolvedDirectCombi = COMBI_ID_ALIASES[selectedId] || selectedId;
+    if (COMBI_PRESETS[resolvedDirectCombi]) {
       if (!licenseManager.hasProAccess("4-Timbre Layered Combi Presets")) {
         licenseManager.requirePro("4-Timbre Layered Combi Presets");
         this.syncSoundDisplay();
         return;
       }
-      multiLayerEngine.setCombiPreset(selectedId);
+      multiLayerEngine.setCombiPreset(resolvedDirectCombi);
       this.syncSoundDisplay();
       getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
       return;
     }
     const tritonProg = getTritonProgramById(selectedId);
     if (tritonProg) {
+      if (opts.fromSetlist && multiLayerEngine.isDualLayerActive) {
+        multiLayerEngine.setDualLayerEnabled(false);
+      }
       const resolved = resolveTritonProgram(tritonProg);
       if (resolved && resolved.type === "pcm") {
         multiLayerEngine.setSingleInstrument(resolved.instKey);
@@ -1029,6 +1149,9 @@ export class GigHudUI {
       getComponent("tritonConsole")?.selectProgramById?.(selectedId);
       this.syncSoundDisplay();
       return;
+    }
+    if (opts.fromSetlist && multiLayerEngine.isDualLayerActive) {
+      multiLayerEngine.setDualLayerEnabled(false);
     }
     try { localStorage.removeItem("soundgig_active_patch_id"); } catch (e) {}
     const triton = getComponent("tritonConsole");

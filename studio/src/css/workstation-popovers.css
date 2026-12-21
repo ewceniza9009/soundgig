@@ -1568,6 +1568,36 @@ select.midi-out-select[multiple] option:disabled {
   color: #94a3b8;
 }
 
+.setlist-meta-row-patch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.setlist-patch-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.setlist-select-patch {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.setlist-meta-pill.is-patch {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .setlist-notes-toolbar {
   display: flex;
   align-items: center;

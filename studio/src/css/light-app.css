@@ -501,6 +501,18 @@
   color: #9a3412 !important;
 }
 
+[data-theme="light"] .split-card-side {
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+[data-theme="light"] input[type="range"].split-vol::-webkit-slider-runnable-track {
+  background: #cbd5e1 !important;
+}
+
+[data-theme="light"] input[type="range"].split-vol::-moz-range-track {
+  background: #cbd5e1 !important;
+}
+
 [data-theme="light"] .split-card-current {
   background: #f8fafc !important;
   color: #475569 !important;
@@ -3519,6 +3531,11 @@
   border-color: #7dd3fc !important;
   color: #0369a1 !important;
 }
+[data-theme="light"] .setlist-meta-pill.is-patch {
+  background: #ecfdf5 !important;
+  border-color: #6ee7b7 !important;
+  color: #047857 !important;
+}
 [data-theme="light"] .setlist-empty-heading {
   color: #0f172a !important;
 }
@@ -3851,7 +3868,14 @@
   color: #0f172a !important;
 }
 [data-theme="light"] .drone-vol-control input[type="range"] {
+  background: transparent !important;
+}
+[data-theme="light"] .drone-vol-control input[type="range"]::-webkit-slider-runnable-track,
+[data-theme="light"] .drone-vol-control input[type="range"]::-moz-range-track {
   background: #cbd5e1 !important;
+  height: 4px !important;
+  border-radius: 999px !important;
+  border: none !important;
 }
 [data-theme="light"] .stage-strip-sound-btn {
   background: #f8fafc !important;
@@ -4051,4 +4075,599 @@
 
 [data-theme="light"] .hud-setlist-sep {
   background: rgba(217, 119, 6, 0.4) !important;
+}
+
+/* ==========================================================================
+   CONSOLIDATED SUNLIGHT LIGHT MODE — STAGE | PERFORM | EDIT SUB-TABS
+   Eliminates every leftover black/dark button (including Solo "S"), black
+   dropdown/option, black slider track, backwards red ON button, and
+   always-red inactive M/S buttons without altering layout geometry.
+   ========================================================================== */
+
+/* 1 · Header bar, sub-tab toggle, preset search/select, Clear Layers, left rail */
+[data-theme="light"] .combi-header-bar {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+[data-theme="light"] .combi-view-mode-toggle {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .view-mode-btn {
+  background: transparent !important;
+  color: #334155 !important;
+  border-color: transparent !important;
+}
+[data-theme="light"] .view-mode-btn:hover {
+  color: #0f172a !important;
+}
+[data-theme="light"] .view-mode-btn.active {
+  background: #ffffff !important;
+  color: #0369a1 !important;
+  border-color: #0284c7 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+}
+[data-theme="light"] .combi-search-input,
+[data-theme="light"] .combi-preset-select,
+[data-theme="light"] .combi-preset-select option {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] #init-layers-btn {
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+  border-color: #fca5a5 !important;
+}
+[data-theme="light"] #init-layers-btn:hover {
+  background: #fee2e2 !important;
+  border-color: #ef4444 !important;
+}
+[data-theme="light"] #combi-custom-browser-mount {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .combi-search-chip {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .combi-search-chip.active {
+  background: #fff7ed !important;
+  border-color: #ea580c !important;
+  color: #9a3412 !important;
+  box-shadow: none !important;
+}
+
+/* 2 · Macro Strip & 8 Scene Snapshots (PERFORM & EDIT) */
+[data-theme="light"] .combi-macro-strip {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .macro-cell {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+}
+[data-theme="light"] .macro-label,
+[data-theme="light"] .snapshots-label {
+  color: #475569 !important;
+}
+[data-theme="light"] .macro-val {
+  color: #0369a1 !important;
+}
+[data-theme="light"] input[type="range"].macro-slider,
+[data-theme="light"] .macro-slider {
+  background: transparent !important;
+}
+[data-theme="light"] input[type="range"].macro-slider::-webkit-slider-runnable-track,
+[data-theme="light"] input[type="range"].macro-slider::-moz-range-track {
+  background: #cbd5e1 !important;
+  height: 4px !important;
+  border-radius: 999px !important;
+  border: none !important;
+}
+[data-theme="light"] .drone-quick-toggle-btn {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .drone-quick-toggle-btn.active {
+  background: #dcfce7 !important;
+  border-color: #16a34a !important;
+  color: #15803d !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .snapshot-btn {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .snapshot-btn.has-data {
+  background: #eff6ff !important;
+  border-color: #93c5fd !important;
+  color: #1d4ed8 !important;
+}
+[data-theme="light"] .snapshot-btn.active {
+  background: #0284c7 !important;
+  border-color: #0284c7 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+/* 3 · Unified ON/MUTE & S (Solo) Buttons across PERFORM, EDIT, and STAGE */
+[data-theme="light"] .layer-power-btn {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #64748b !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .layer-power-btn.active {
+  background: #dcfce7 !important;
+  border-color: #16a34a !important;
+  color: #15803d !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .layer-solo-btn {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .layer-solo-btn:hover {
+  background: #e2e8f0 !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
+}
+[data-theme="light"] .layer-solo-btn.active {
+  background: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .stage-ms-btn,
+[data-theme="light"] .stage-ms-btn.mute,
+[data-theme="light"] .stage-ms-btn.solo {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .stage-ms-btn.mute.active {
+  background: #fee2e2 !important;
+  border-color: #ef4444 !important;
+  color: #b91c1c !important;
+}
+[data-theme="light"] .stage-ms-btn.solo.active {
+  background: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
+}
+
+/* 4 · PERFORM Sub-Tab Controls */
+[data-theme="light"] .perform-layer-rack {
+  background: transparent !important;
+}
+[data-theme="light"] .perform-layer-row {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .perform-layer-row.active {
+  background: #f0f9ff !important;
+  border-color: #7dd3fc !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .perform-layer-row.muted {
+  background: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+}
+[data-theme="light"] .perform-layer-badge {
+  background: #e2e8f0 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .timbre-picker-trigger {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .timbre-picker-trigger:hover {
+  background: #f8fafc !important;
+  border-color: #0284c7 !important;
+}
+[data-theme="light"] .timbre-trigger-name {
+  color: #0f172a !important;
+}
+[data-theme="light"] .timbre-trigger-icon {
+  color: #475569 !important;
+}
+[data-theme="light"] .timbre-trigger-badge.badge-pcm {
+  background: #e0f2fe !important;
+  border-color: #7dd3fc !important;
+  color: #0369a1 !important;
+}
+[data-theme="light"] .timbre-trigger-badge.badge-va {
+  background: #f3e8ff !important;
+  border-color: #d8b4fe !important;
+  color: #7e22ce !important;
+}
+[data-theme="light"] .perform-pad-btn {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+}
+[data-theme="light"] .perform-pad-btn.active {
+  background: #f3e8ff !important;
+  border-color: #a855f7 !important;
+  color: #7e22ce !important;
+}
+[data-theme="light"] .perform-pad-select,
+[data-theme="light"] .perform-pad-select option,
+[data-theme="light"] .perform-fx-bay select,
+[data-theme="light"] .perform-fx-bay select option,
+[data-theme="light"] .strip-pad-quick-select,
+[data-theme="light"] .strip-pad-quick-select option,
+[data-theme="light"] .layer-fx-select,
+[data-theme="light"] .layer-fx-select option,
+[data-theme="light"] .strip-fx-picker select,
+[data-theme="light"] .strip-inst-picker select {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .perform-fader-bay .horizontal-fader,
+[data-theme="light"] .vertical-fader {
+  background: transparent !important;
+}
+[data-theme="light"] .perform-fader-bay .horizontal-fader::-webkit-slider-runnable-track,
+[data-theme="light"] .perform-fader-bay .horizontal-fader::-moz-range-track {
+  background: #cbd5e1 !important;
+}
+[data-theme="light"] .perform-fader-bay .fader-label,
+[data-theme="light"] .perform-fader-bay .fader-readout {
+  color: #334155 !important;
+}
+
+/* 5 · EDIT Sub-Tab Channel Strips */
+[data-theme="light"] .layer-channel-strip {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+[data-theme="light"] .layer-channel-strip.active {
+  background: #ffffff !important;
+  border-color: #7dd3fc !important;
+}
+[data-theme="light"] .layer-channel-strip.muted {
+  background: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+}
+[data-theme="light"] .strip-num {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .strip-layer-name {
+  color: #0f172a !important;
+}
+[data-theme="light"] .strip-picker-label {
+  color: #475569 !important;
+}
+[data-theme="light"] .strip-pad-bay,
+[data-theme="light"] .strip-fader-bay {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .strip-pad-label {
+  color: #475569 !important;
+}
+[data-theme="light"] .strip-pad-label.active-pad {
+  color: #7e22ce !important;
+}
+[data-theme="light"] .strip-pad-browse-btn {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .strip-fader-bay .fader-label {
+  color: #475569 !important;
+}
+[data-theme="light"] .strip-fader-bay .fader-readout {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .strip-meter-track {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .strip-role-tag {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+}
+[data-theme="light"] .strip-role-tag.pad-tag-active {
+  background: #f3e8ff !important;
+  border-color: #d8b4fe !important;
+  color: #7e22ce !important;
+}
+[data-theme="light"] .octave-mini-picker {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .oct-mini-btn {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .oct-mini-val {
+  color: #0369a1 !important;
+}
+
+/* 6 · Remaining STAGE Sub-Tab Surfaces */
+[data-theme="light"] .stage-strip {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .stage-strip.active {
+  background: #ffffff !important;
+  border-color: #7dd3fc !important;
+}
+[data-theme="light"] .stage-strip.muted {
+  background: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+}
+[data-theme="light"] .stage-meter-track {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+[data-theme="light"] .stage-fader-scale {
+  color: #475569 !important;
+}
+[data-theme="light"] .stage-fader-scale .scale-zero {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .stage-pad-deck,
+[data-theme="light"] .stage-return-strip,
+[data-theme="light"] .stage-master-returns,
+[data-theme="light"] .stage-song-controller {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .stage-pad-profile-select,
+[data-theme="light"] .stage-pad-profile-select option {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .stage-pad-range::-webkit-slider-runnable-track,
+[data-theme="light"] .stage-pad-range::-moz-range-track {
+  background: #cbd5e1 !important;
+}
+[data-theme="light"] .stage-pad-key-btn {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .stage-pad-key-btn.active {
+  background: #0284c7 !important;
+  border-color: #0284c7 !important;
+  color: #ffffff !important;
+}
+[data-theme="light"] .stage-pad-fade-btn {
+  background: #fef2f2 !important;
+  border-color: #fca5a5 !important;
+  color: #b91c1c !important;
+}
+
+/* ==========================================================================
+   AUTHORITATIVE UNIFIED RANGE SLIDERS — SUNLIGHT LIGHT MODE
+   Single source of truth for every visible <input type="range"> across the
+   entire Studio so no slider ever renders a black track or gray box.
+   ========================================================================== */
+[data-theme="light"] input[type="range"]:not(.sr-only):not(.media-seek) {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+[data-theme="light"] input[type="range"]:not(.sr-only):not(.media-seek)::-webkit-slider-runnable-track {
+  height: 4px !important;
+  border-radius: 999px !important;
+  background: #cbd5e1 !important;
+  border: 1px solid #94a3b8 !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.12) !important;
+}
+
+[data-theme="light"] input[type="range"]:not(.sr-only):not(.media-seek)::-moz-range-track {
+  height: 4px !important;
+  border-radius: 999px !important;
+  background: #cbd5e1 !important;
+  border: 1px solid #94a3b8 !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.12) !important;
+}
+
+[data-theme="light"] input[type="range"]:not(.sr-only):not(.media-seek)::-webkit-slider-thumb {
+  width: 14px !important;
+  height: 14px !important;
+  margin-top: -6px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #e2e8f0 60%, #cbd5e1 100%) !important;
+  border: 1.5px solid #0284c7 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.28) !important;
+  cursor: pointer !important;
+}
+
+[data-theme="light"] input[type="range"]:not(.sr-only):not(.media-seek)::-moz-range-thumb {
+  width: 14px !important;
+  height: 14px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #e2e8f0 60%, #cbd5e1 100%) !important;
+  border: 1.5px solid #0284c7 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.28) !important;
+  cursor: pointer !important;
+}
+
+[data-theme="light"] input[type="range"]:not(.sr-only):not(.media-seek):hover::-webkit-slider-thumb,
+[data-theme="light"] input[type="range"]:not(.sr-only):not(.media-seek):active::-webkit-slider-thumb {
+  border-color: #0369a1 !important;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18), 0 1px 4px rgba(15, 23, 42, 0.32) !important;
+}
+
+[data-theme="light"] input[type="range"]:not(.sr-only):not(.media-seek):hover::-moz-range-thumb,
+[data-theme="light"] input[type="range"]:not(.sr-only):not(.media-seek):active::-moz-range-thumb {
+  border-color: #0369a1 !important;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18), 0 1px 4px rgba(15, 23, 42, 0.32) !important;
+}
+
+/* Media Deck Seek Bar — preserve live progress gradient in Light Mode */
+[data-theme="light"] input[type="range"].media-seek {
+  height: 6px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(
+    90deg,
+    #0284c7 0%,
+    #0ea5e9 var(--seek-pct, 0%),
+    #cbd5e1 var(--seek-pct, 0%)
+  ) !important;
+  border: 1px solid #94a3b8 !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.12) !important;
+}
+
+[data-theme="light"] input[type="range"].media-seek::-webkit-slider-runnable-track,
+[data-theme="light"] input[type="range"].media-seek::-moz-range-track {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] input[type="range"].media-seek::-webkit-slider-thumb {
+  width: 16px !important;
+  height: 16px !important;
+  margin-top: -6px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #e2e8f0 60%, #cbd5e1 100%) !important;
+  border: 1.5px solid #0284c7 !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3) !important;
+  cursor: pointer !important;
+}
+
+[data-theme="light"] input[type="range"].media-seek::-moz-range-thumb {
+  width: 16px !important;
+  height: 16px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #e2e8f0 60%, #cbd5e1 100%) !important;
+  border: 1.5px solid #0284c7 !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3) !important;
+  cursor: pointer !important;
+}
+
+/* ==========================================================================
+   AUTHORITATIVE LIGHT MODE PILL CONTRAST & HEADER HOLDOUTS (WCAG AAA >= 7.5:1)
+   Eliminates every black-on-colored-pill and white-on-pale-pill clash.
+   ========================================================================== */
+[data-theme="light"] .groove-station-header {
+  border-bottom-color: rgba(15, 23, 42, 0.1) !important;
+}
+[data-theme="light"] .fx-history-btn {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+[data-theme="light"] .fx-history-btn:hover {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .setlist-meta-editor {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .combi-main-title,
+[data-theme="light"] .split-console-title,
+[data-theme="light"] .rack-title,
+[data-theme="light"] .looper-title,
+[data-theme="light"] .groove-station-title,
+[data-theme="light"] .media-station-title,
+[data-theme="light"] .tutor-song-title {
+  color: #0f172a !important;
+}
+
+/* Violet / Indigo header pills: WORKSTATION COMBI, SPLIT CONSOLE */
+[data-theme="light"] .combi-pill {
+  background: #ede9fe !important;
+  border: 1px solid #c4b5fd !important;
+  color: #5b21b6 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .combi-pill svg {
+  color: #5b21b6 !important;
+  stroke: #5b21b6 !important;
+}
+
+/* Sky / Blue header pills: CHORD HARMONY PADS, DEMO STATION, FX tags */
+[data-theme="light"] .station-badge,
+[data-theme="light"] .chord-station-card .station-badge,
+[data-theme="light"] .demo-station-header .station-badge,
+[data-theme="light"] .rack-tag,
+[data-theme="light"] .rack-preset-tag,
+[data-theme="light"] .fx-patch-chip,
+[data-theme="light"] .fx-history-active-badge {
+  background: #e0f2fe !important;
+  border: 1px solid #7dd3fc !important;
+  color: #075985 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .station-badge svg,
+[data-theme="light"] .chord-station-card .station-badge svg,
+[data-theme="light"] .demo-station-header .station-badge svg {
+  color: #075985 !important;
+  stroke: #075985 !important;
+}
+
+/* Emerald header pills: LIVE PERFORMANCE ENGINE, TUTOR */
+[data-theme="light"] .groove-header-badge,
+[data-theme="light"] .tutor-badge {
+  background: #dcfce7 !important;
+  border: 1px solid #86efac !important;
+  color: #166534 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .tutor-badge svg {
+  color: #166534 !important;
+  stroke: #166534 !important;
+}
+
+/* Warm Amber header pills: LIVE STAGE PLAYER, genre tags */
+[data-theme="light"] .media-header-badge,
+[data-theme="light"] .genre-tag,
+[data-theme="light"] .demo-station-header .genre-tag {
+  background: #fef3c7 !important;
+  border: 1px solid #fcd34d !important;
+  color: #92400e !important;
+  box-shadow: none !important;
+}
+
+/* Solid saturated active pills: ALWAYS crisp pure white text & icon */
+[data-theme="light"] .rig-bank-pill.active,
+[data-theme="light"] .rig-slot-pill.active,
+[data-theme="light"] .split-status-badge.on,
+[data-theme="light"] .stage-pad-key-btn.active,
+[data-theme="light"] .bank-btn.active,
+[data-theme="light"] .snapshot-btn.active,
+[data-theme="light"] .triton-mode-btn.active {
+  background: #0369a1 !important;
+  border-color: #0369a1 !important;
+  color: #ffffff !important;
+}
+[data-theme="light"] .bank-btn.active svg,
+[data-theme="light"] .triton-mode-btn.active svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
 }

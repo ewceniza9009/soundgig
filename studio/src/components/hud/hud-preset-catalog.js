@@ -54,13 +54,13 @@ export function getPerformancePresetGroups() {
           combiId: "bossa_nova_sunset",
         },
         {
-          id: "combi:acid_jazz_groove",
+          id: "combi:acid_jazz_afterhours",
           name: "Acid Jazz Groove (Rhodes + B3 Rotary + Slap Bass)",
           type: "combi",
           combiId: "acid_jazz_afterhours",
         },
         {
-          id: "combi:blue_note_trio",
+          id: "combi:bebop_quartet",
           name: "Blue Note Trio (Upright + Nylon + Upright Bass)",
           type: "combi",
           combiId: "bebop_quartet",

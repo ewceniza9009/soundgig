@@ -580,22 +580,38 @@
   justify-content: space-between;
 }
 
-.station-badge {
-  font-size: 0.72rem;
+.chord-station-card .station-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 10px;
   font-weight: 800;
-  color: var(--text-secondary);
-  letter-spacing: 1px;
+  line-height: 1;
+  color: #ffffff;
+  background: #0284c7;
+  border-radius: 5px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .genre-tag {
-  font-size: 0.62rem;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 10px;
   font-weight: 800;
+  line-height: 1;
   color: var(--accent-amber);
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.25);
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-  letter-spacing: 0.5px;
+  border-radius: 5px;
+  letter-spacing: 0.06em;
+  box-sizing: border-box;
 }
 
 .bank-selector-scroll {
@@ -745,7 +761,7 @@
 
 .chord-namer-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   flex-wrap: wrap;
   min-height: 20px;
@@ -1243,10 +1259,12 @@
 }
 
 .looper-title {
-  font-size: 0.72rem;
+  font-size: 13px;
   font-weight: 800;
-  color: var(--text-secondary);
-  letter-spacing: 1px;
+  line-height: 1;
+  color: var(--text-primary);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
 }
 
 .looper-station .demo-vol-control,

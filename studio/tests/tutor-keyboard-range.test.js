@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   KEYBOARD_SIZE_PRESETS,
   detectKeyboardSizeFromMidiName,
@@ -7,6 +10,9 @@ import {
   normalizeKeyRange,
 } from "../src/utils/keyboard-range.js";
 import { PianoTutorCanvas } from "../src/components/piano-tutor-canvas.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const STUDIO_SRC = path.resolve(__dirname, "../src");
 
 describe("Tutor Keyboard Range & Auto-Detection", () => {
   it("detects standard 25/37/49/61/76/88 key counts from USB MIDI names without false positives", () => {
@@ -93,5 +99,24 @@ describe("Tutor Keyboard Range & Auto-Detection", () => {
 
     expect(tutor.events.map((e) => e.note)).toEqual([60]);
     expect(tutor.accompanimentEvents.map((e) => e.note)).toEqual([24, 98]);
+  });
+
+  it("keeps Tutor header/controls single-row with uniform typography and non-overlapping chord badges", () => {
+    const css = fs.readFileSync(path.join(STUDIO_SRC, "css/workstation-demo-theory.css"), "utf8");
+    const canvasJs = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/piano-tutor-canvas.js"),
+      "utf8",
+    );
+
+    expect(css).toMatch(/\.tutor-header-bar\s*\{[^}]*flex-wrap:\s*nowrap/);
+    expect(css).toMatch(/\.tutor-badge\s*\{[^}]*white-space:\s*nowrap/);
+    expect(css).toMatch(/\.tutor-controls-bar\s*\{[^}]*flex-wrap:\s*nowrap/);
+    expect(css).toMatch(/\.tutor-target-prompt\s*\{[^}]*width:\s*clamp\(210px,\s*30vw,\s*330px\)/);
+    expect(css).toMatch(/\.tutor-prompt-label\s*\{[^}]*font-size:\s*10px/);
+    expect(css).toMatch(/\.tutor-pill-btn\s*\{[^}]*font-size:\s*11px/);
+    expect(css).toMatch(/\.tutor-song-title\s*\{[^}]*font-size:\s*13px/);
+
+    expect(canvasJs).toContain("!isActiveHitWait");
+    expect(canvasJs).toContain("Math.max(8, Math.min(w - pillW - 8,");
   });
 });

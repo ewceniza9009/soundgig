@@ -25,11 +25,13 @@ export { formatSetlistNotesHtml };
 
 export class SetlistDrawer {
   /**
-   * @param {{ onRecall?: (song: import("../storage/setlist-store.js").SetlistSong) => void, getContext?: () => { title: string, bank: string, slot: number, bpm: number | null, transpose: number } }} [opts]
+   * @param {{ onRecall?: (song: import("../storage/setlist-store.js").SetlistSong) => void, getContext?: () => { title: string, bank: string, slot: number, patchId?: string, patchName?: string, bpm: number | null, transpose: number }, getPatchGroups?: () => Array<{ label: string, items: Array<{ id: string, name: string }> }>, onApplyPatch?: (patchId: string) => void }} [opts]
    */
   constructor(opts = {}) {
     this.onRecall = opts.onRecall || null;
     this.getContext = opts.getContext || null;
+    this.getPatchGroups = opts.getPatchGroups || null;
+    this.onApplyPatch = opts.onApplyPatch || null;
     this.isOpen = false;
     this._backdrop = null;
     this._stageMode = true; // Default to STAGE (big clean reader) every open
@@ -134,6 +136,8 @@ export class SetlistDrawer {
         title: `Song ${setlistStore.songs.length + 1}`,
         bank: registrationManager.currentBank || "A",
         slot: registrationManager.currentSlot || 1,
+        patchId: getComponent("gigHud")?.getActiveSoundId?.() || "",
+        patchName: getComponent("gigHud")?.getActiveSoundName?.() || "",
         bpm: null,
         transpose: getComponent("virtualKeyboard")?.transposeSemitones || 0,
       }
@@ -141,7 +145,7 @@ export class SetlistDrawer {
   }
 
   /**
-   * Recall a setlist song (Registration slot + Transpose + optional callback).
+   * Recall a setlist song (Direct patch or Registration Bank+Slot + Transpose + optional callback).
    * @param {number} index
    */
   recallIndex(index) {
@@ -154,11 +158,26 @@ export class SetlistDrawer {
     const song = setlistStore.songs[index];
     if (!song) return;
 
-    try {
-      registrationManager.currentBank = song.bank;
-      registrationManager.recallSlot?.(song.slot);
-    } catch {
-      // Slot may be empty — still apply transpose & notes cleanly
+    if (song.patchId) {
+      try {
+        const applyPatch =
+          this.onApplyPatch ||
+          ((id) => getComponent("gigHud")?.applySelectedSound?.(id));
+        applyPatch(song.patchId);
+      } catch {
+        // Fall back to linked rig if direct patch fails
+        try {
+          registrationManager.recallSlot?.(song.bank, song.slot);
+        } catch {
+          // Ignore
+        }
+      }
+    } else {
+      try {
+        registrationManager.recallSlot?.(song.bank, song.slot);
+      } catch {
+        // Slot may be empty — still apply transpose & notes cleanly
+      }
     }
 
     try {
@@ -195,7 +214,15 @@ export class SetlistDrawer {
       const nameEl = activeRow.querySelector(".setlist-song-name");
       if (nameEl) nameEl.textContent = song.title;
       const rigEl = activeRow.querySelector(".setlist-song-badge");
-      if (rigEl) rigEl.textContent = `${song.bank}${song.slot}`;
+      if (rigEl) {
+        if (song.patchId) {
+          rigEl.textContent = "PATCH";
+          rigEl.title = song.patchName || song.patchId;
+        } else {
+          rigEl.textContent = `${song.bank}${song.slot}`;
+          rigEl.title = `Rig ${song.bank}${song.slot}`;
+        }
+      }
       const keyEl = activeRow.querySelector(".setlist-song-key");
       if (keyEl) {
         keyEl.textContent = song.key || "";
@@ -211,9 +238,12 @@ export class SetlistDrawer {
 
   _renderNowMetaHtml(song) {
     const trStr = song.transpose > 0 ? `+${song.transpose}` : String(song.transpose);
+    const soundPill = song.patchId
+      ? `<span class="setlist-meta-pill is-patch" title="${escapeAttr(song.patchName || song.patchId)}">${escapeHtml(song.patchName || song.patchId)}</span>`
+      : `<span class="setlist-meta-pill is-rig">RIG ${escapeHtml(song.bank)}${song.slot}</span>`;
     return `
       ${song.key ? `<span class="setlist-meta-pill is-key">KEY ${escapeHtml(song.key)}</span>` : ""}
-      <span class="setlist-meta-pill is-rig">RIG ${escapeHtml(song.bank)}${song.slot}</span>
+      ${soundPill}
       ${song.bpm ? `<span class="setlist-meta-pill">${song.bpm} BPM</span>` : ""}
       <span class="setlist-meta-pill">TR ${escapeHtml(trStr)}</span>
     `;
@@ -355,7 +385,7 @@ export class SetlistDrawer {
                               <span class="setlist-song-num">${String(i + 1).padStart(2, "0")}</span>
                               <span class="setlist-song-name">${escapeHtml(s.title)}</span>
                               <span class="setlist-song-key" style="${s.key ? "" : "display:none"}">${escapeHtml(s.key || "")}</span>
-                              <span class="setlist-song-badge">${escapeHtml(s.bank)}${s.slot}</span>
+                              <span class="setlist-song-badge" title="${escapeAttr(s.patchId ? s.patchName || s.patchId : `Rig ${s.bank}${s.slot}`)}">${s.patchId ? "PATCH" : `${escapeHtml(s.bank)}${s.slot}`}</span>
                             </button>
                             ${
                               !this._stageMode
@@ -395,6 +425,15 @@ export class SetlistDrawer {
                             </label>
                             <button type="button" class="setlist-btn setlist-btn-subtle" id="btn-setlist-sync-rig" title="Update this song's Rig Bank/Slot and Transpose to your current live sound">
                               ${sgIcon("refresh", 11)} <span>USE LIVE RIG</span>
+                            </button>
+                          </div>
+                          <div class="setlist-meta-row setlist-meta-row-patch">
+                            <label class="setlist-inline-field setlist-patch-field">
+                              <span>PATCH</span>
+                              <select id="setlist-edit-patch" class="setlist-select setlist-select-patch" aria-label="Assigned sound patch"></select>
+                            </label>
+                            <button type="button" class="setlist-btn setlist-btn-subtle" id="btn-setlist-use-live-patch" title="Assign your currently loaded sound directly to this song">
+                              ${sgIcon("music", 11)} <span>USE LIVE PATCH</span>
                             </button>
                           </div>
                         </div>
@@ -446,6 +485,21 @@ export class SetlistDrawer {
     this._bindEvents();
   }
 
+  _populateSlotOptions(bank, selectedSlot) {
+    const slotSel = this._backdrop?.querySelector("#setlist-edit-slot");
+    if (!slotSel) return;
+    slotSel.innerHTML = "";
+    const bankSlots = registrationManager.banks?.[bank] || [];
+    for (let s = 1; s <= 8; s++) {
+      const opt = document.createElement("option");
+      opt.value = String(s);
+      const slotName = bankSlots[s - 1]?.name;
+      opt.textContent = slotName ? `${s} · ${slotName}` : String(s);
+      if (selectedSlot === s) opt.selected = true;
+      slotSel.appendChild(opt);
+    }
+  }
+
   _populateEditorSelects(active) {
     if (!this._backdrop || !active || this._stageMode) return;
     const bankSel = this._backdrop.querySelector("#setlist-edit-bank");
@@ -458,16 +512,7 @@ export class SetlistDrawer {
         bankSel.appendChild(opt);
       }
     }
-    const slotSel = this._backdrop.querySelector("#setlist-edit-slot");
-    if (slotSel) {
-      for (let s = 1; s <= 8; s++) {
-        const opt = document.createElement("option");
-        opt.value = String(s);
-        opt.textContent = String(s);
-        if (active.slot === s) opt.selected = true;
-        slotSel.appendChild(opt);
-      }
-    }
+    this._populateSlotOptions(active.bank, active.slot);
     const trSel = this._backdrop.querySelector("#setlist-edit-transpose");
     if (trSel) {
       for (let t = -6; t <= 6; t++) {
@@ -476,6 +521,69 @@ export class SetlistDrawer {
         opt.textContent = t > 0 ? `+${t}` : String(t);
         if ((active.transpose || 0) === t) opt.selected = true;
         trSel.appendChild(opt);
+      }
+    }
+    const patchSel = this._backdrop.querySelector("#setlist-edit-patch");
+    if (patchSel) {
+      const rigOpt = document.createElement("option");
+      rigOpt.value = "";
+      rigOpt.textContent = `Use Linked Rig (${active.bank}${active.slot})`;
+      if (!active.patchId) rigOpt.selected = true;
+      patchSel.appendChild(rigOpt);
+
+      const groups =
+        this.getPatchGroups?.() ||
+        getComponent("gigHud")?.getPerformancePresetGroups?.() ||
+        [];
+      let foundActive = !active.patchId;
+      const savedPatches =
+        getComponent("multiLayerConsole")?.customPatchBrowser?.patches || [];
+      if (Array.isArray(savedPatches) && savedPatches.length > 0) {
+        const customGroup = document.createElement("optgroup");
+        customGroup.label = "SAVED CUSTOM MIXES";
+        for (const p of savedPatches) {
+          if (!p || !p.id) continue;
+          const val = `custom:${p.id}`;
+          const opt = document.createElement("option");
+          opt.value = val;
+          opt.textContent = p.name || p.id;
+          if (active.patchId && val === active.patchId) {
+            opt.selected = true;
+            foundActive = true;
+          }
+          customGroup.appendChild(opt);
+        }
+        if (customGroup.children.length > 0) {
+          patchSel.appendChild(customGroup);
+        }
+      }
+      for (const group of groups) {
+        if (!group || !Array.isArray(group.items) || group.items.length === 0) {
+          continue;
+        }
+        const optgroup = document.createElement("optgroup");
+        optgroup.label = group.label || "SOUNDS";
+        for (const item of group.items) {
+          if (!item || !item.id) continue;
+          const opt = document.createElement("option");
+          opt.value = item.id;
+          opt.textContent = item.name || item.id;
+          if (active.patchId && item.id === active.patchId) {
+            opt.selected = true;
+            foundActive = true;
+          }
+          optgroup.appendChild(opt);
+        }
+        if (optgroup.children.length > 0) {
+          patchSel.appendChild(optgroup);
+        }
+      }
+      if (active.patchId && !foundActive) {
+        const customOpt = document.createElement("option");
+        customOpt.value = active.patchId;
+        customOpt.textContent = active.patchName || active.patchId;
+        customOpt.selected = true;
+        patchSel.insertBefore(customOpt, rigOpt.nextSibling);
       }
     }
   }
@@ -812,8 +920,27 @@ export class SetlistDrawer {
     bankSel?.addEventListener("change", () => {
       const active = setlistStore.getActiveSong();
       if (active) {
-        const updated = setlistStore.updateSong(active.id, { bank: bankSel.value });
+        const updated = setlistStore.updateSong(active.id, {
+          bank: bankSel.value,
+          patchId: "",
+          patchName: "",
+        });
         if (updated) {
+          this._populateSlotOptions(updated.bank, updated.slot);
+          const patchSel = this._backdrop?.querySelector("#setlist-edit-patch");
+          if (patchSel) {
+            const rigOpt = patchSel.querySelector('option[value=""]');
+            if (rigOpt) {
+              rigOpt.textContent = `Use Linked Rig (${updated.bank}${updated.slot})`;
+            }
+            patchSel.value = "";
+          }
+          try {
+            registrationManager.recallSlot?.(updated.bank, updated.slot);
+          } catch {
+            // Slot may be empty
+          }
+          this.onRecall?.(updated);
           this._syncActiveDisplays(updated);
           this._flashSavedIndicator();
         }
@@ -824,13 +951,80 @@ export class SetlistDrawer {
     slotSel?.addEventListener("change", () => {
       const active = setlistStore.getActiveSong();
       if (active) {
-        const updated = setlistStore.updateSong(active.id, { slot: Number(slotSel.value) });
+        const updated = setlistStore.updateSong(active.id, {
+          slot: Number(slotSel.value),
+          patchId: "",
+          patchName: "",
+        });
         if (updated) {
+          const patchSel = this._backdrop?.querySelector("#setlist-edit-patch");
+          if (patchSel) {
+            const rigOpt = patchSel.querySelector('option[value=""]');
+            if (rigOpt) {
+              rigOpt.textContent = `Use Linked Rig (${updated.bank}${updated.slot})`;
+            }
+            patchSel.value = "";
+          }
+          try {
+            registrationManager.recallSlot?.(updated.bank, updated.slot);
+          } catch {
+            // Slot may be empty
+          }
+          this.onRecall?.(updated);
           this._syncActiveDisplays(updated);
           this._flashSavedIndicator();
         }
       }
     });
+
+    const patchSel = this._backdrop.querySelector("#setlist-edit-patch");
+    patchSel?.addEventListener("change", () => {
+      const active = setlistStore.getActiveSong();
+      if (active) {
+        const val = patchSel.value || "";
+        const selectedOpt = patchSel.selectedOptions?.[0];
+        const patchName = val ? selectedOpt?.textContent?.trim() || val : "";
+        const updated = setlistStore.updateSong(active.id, {
+          patchId: val,
+          patchName,
+        });
+        if (updated) {
+          if (updated.patchId) {
+            try {
+              const applyPatch =
+                this.onApplyPatch ||
+                ((id) => getComponent("gigHud")?.applySelectedSound?.(id, { fromSetlist: true }));
+              applyPatch(updated.patchId);
+            } catch {
+              // Ignore
+            }
+          } else {
+            try {
+              registrationManager.recallSlot?.(updated.bank, updated.slot);
+            } catch {
+              // Slot may be empty
+            }
+          }
+          this.onRecall?.(updated);
+          this._syncActiveDisplays(updated);
+          this._flashSavedIndicator();
+        }
+      }
+    });
+
+    this._backdrop
+      .querySelector("#btn-setlist-use-live-patch")
+      ?.addEventListener("click", () => {
+        const active = setlistStore.getActiveSong();
+        if (!active) return;
+        const ctx = this._captureCurrentRigContext();
+        setlistStore.updateSong(active.id, {
+          patchId: ctx.patchId || "",
+          patchName: ctx.patchName || "",
+        });
+        this._renderContents();
+        this._flashSavedIndicator();
+      });
 
     const trSel = this._backdrop.querySelector("#setlist-edit-transpose");
     trSel?.addEventListener("change", () => {
@@ -859,6 +1053,8 @@ export class SetlistDrawer {
         setlistStore.updateSong(active.id, {
           bank: ctx.bank,
           slot: ctx.slot,
+          patchId: "",
+          patchName: "",
           transpose: ctx.transpose,
           ...(ctx.bpm ? { bpm: ctx.bpm } : {}),
         });

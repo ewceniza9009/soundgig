@@ -12,7 +12,7 @@ import { rustBridge } from "../audio/rust-native-bridge.js";
 import { audioCore } from "../audio/audio-core.js";
 import { noteScheduler } from "../audio/lookahead-scheduler.js";
 import { arpeggiator } from "../audio/arpeggiator.js";
-import { escapeHtml } from "../utils/escape-html.js";
+import { escapeAttr, escapeHtml } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
 import {
   KEYBOARD_SIZE_LIST,
@@ -590,15 +590,15 @@ export class DemoStationUI {
     deck.innerHTML = `
       <div class="tutor-header-bar">
         <button class="tutor-back-btn" id="tutor-exit-btn" title="Back">
-          ${this.activeSubTab === "theory" ? "◀ BACK TO THEORY" : "◀ BACK TO SONGS"}
+          ${sgIcon("chevronLeft", 12)}<span>${this.activeSubTab === "theory" ? "BACK TO THEORY" : "BACK TO SONGS"}</span>
         </button>
         <div class="tutor-song-badge-group">
-          <span class="tutor-badge">${sgIcon("graduation", 12)} INTERACTIVE TUTOR</span>
-          <span class="tutor-song-title">${escapeHtml(song.title)}</span>
-          <span class="tutor-song-sub">${escapeHtml(song.subtitle || "")}</span>
+          <span class="tutor-badge">${sgIcon("graduation", 12)}<span>TUTOR</span></span>
+          <span class="tutor-song-title" title="${escapeAttr(song.title)}">${escapeHtml(song.title)}</span>
+          <span class="tutor-song-sub" title="${escapeAttr(song.subtitle || "")}">${escapeHtml(song.subtitle || "")}</span>
         </div>
         <div class="tutor-target-prompt" id="tutor-target-prompt">
-          <span class="tutor-prompt-label">TARGET NOTE:</span>
+          <span class="tutor-prompt-label">TARGET</span>
           <span class="tutor-prompt-keys" id="tutor-target-keys-text">Watch notes falling...</span>
         </div>
       </div>
@@ -606,18 +606,18 @@ export class DemoStationUI {
       <div class="tutor-controls-bar">
         <!-- Mode Selector -->
         <div class="tutor-control-group">
-          <span class="tutor-grp-label">MODE:</span>
+          <span class="tutor-grp-label">MODE</span>
           <button class="tutor-pill-btn active" id="tutor-mode-wait" title="Pauses at the hit-line until you press the right key">
-            ⏸ WAIT FOR KEY
+            WAIT FOR KEY
           </button>
           <button class="tutor-pill-btn" id="tutor-mode-flow" title="Plays continuously — hit keys in rhythm">
-            ▶ PLAY ALONG
+            PLAY ALONG
           </button>
         </div>
 
         <!-- Speed Selector -->
         <div class="tutor-control-group">
-          <span class="tutor-grp-label">SPEED:</span>
+          <span class="tutor-grp-label">SPEED</span>
           <button class="tutor-pill-btn" data-speed="0.5">0.5x</button>
           <button class="tutor-pill-btn" data-speed="0.75">0.75x</button>
           <button class="tutor-pill-btn active" data-speed="1.0">1.0x</button>
@@ -625,7 +625,7 @@ export class DemoStationUI {
 
         <!-- Hand Splitting -->
         <div class="tutor-control-group">
-          <span class="tutor-grp-label">HAND:</span>
+          <span class="tutor-grp-label">HAND</span>
           <button class="tutor-pill-btn active" data-hand="both" title="Practice both hands">BOTH</button>
           <button class="tutor-pill-btn" data-hand="right" title="Practice right hand melody (>= C4)">RIGHT</button>
           <button class="tutor-pill-btn" data-hand="left" title="Practice left hand bass (< C4)">LEFT</button>
@@ -633,7 +633,7 @@ export class DemoStationUI {
 
         <!-- Physical MIDI Keyboard Range -->
         <div class="tutor-control-group">
-          <span class="tutor-grp-label">KEYS:</span>
+          <span class="tutor-grp-label">KEYS</span>
           <select class="tutor-range-select" id="tutor-key-range-select" title="Match your physical MIDI keyboard size"></select>
           <button class="tutor-pill-btn ${this.tutorKeyRange.outOfRangeMode === "fold" ? "active" : ""}" id="tutor-oor-mode-btn" title="FOLD: shift out-of-range notes by octave into your keyboard | AUTO: auto-play out-of-range notes">
             ${this.tutorKeyRange.outOfRangeMode === "auto" ? "AUTO-PLAY OOR" : "FOLD"}
@@ -647,11 +647,11 @@ export class DemoStationUI {
         <div class="tutor-stats-hud">
           <div class="tutor-stat-item">
             <span class="tutor-stat-val text-green" id="tutor-stat-accuracy">100%</span>
-            <span class="tutor-stat-lbl">ACCURACY</span>
+            <span class="tutor-stat-lbl">ACC</span>
           </div>
           <div class="tutor-stat-item">
             <span class="tutor-stat-val text-orange" id="tutor-stat-streak">0</span>
-            <span class="tutor-stat-lbl">STREAK ${sgIcon("flame", 11)}</span>
+            <span class="tutor-stat-lbl">STREAK ${sgIcon("flame", 10)}</span>
           </div>
           <div class="tutor-stat-item">
             <span class="tutor-stat-val text-cyan" id="tutor-stat-score">0</span>
@@ -661,8 +661,8 @@ export class DemoStationUI {
 
         <!-- Transport -->
         <div class="tutor-transport-group">
-          <button class="tutor-transport-btn" id="tutor-pause-btn" title="Pause / Resume">⏸ PAUSE</button>
-          <button class="tutor-transport-btn" id="tutor-restart-btn" title="Restart from beginning">${sgIcon("refresh", 12)} RESTART</button>
+          <button class="tutor-transport-btn" id="tutor-pause-btn" title="Pause / Resume">PAUSE</button>
+          <button class="tutor-transport-btn" id="tutor-restart-btn" title="Restart from beginning">${sgIcon("refresh", 12)}<span>RESTART</span></button>
         </div>
       </div>
 
@@ -793,11 +793,11 @@ export class DemoStationUI {
       if (!this.tutorCanvas) return;
       if (this.tutorCanvas.isPaused) {
         this.tutorCanvas.resume();
-        pauseBtn.innerText = "⏸ PAUSE";
+        pauseBtn.innerText = "PAUSE";
         pauseBtn.classList.remove("paused");
       } else {
         this.tutorCanvas.pause();
-        pauseBtn.innerText = "▶ RESUME";
+        pauseBtn.innerText = "RESUME";
         pauseBtn.classList.add("paused");
       }
     });
@@ -807,7 +807,7 @@ export class DemoStationUI {
       if (this.tutorCanvas) {
         this.tutorCanvas.restart();
         if (pauseBtn) {
-          pauseBtn.innerText = "⏸ PAUSE";
+          pauseBtn.innerText = "PAUSE";
           pauseBtn.classList.remove("paused");
         }
       }
@@ -901,28 +901,30 @@ export class DemoStationUI {
 
       if (totalNotes > 1) {
         const remainingStr = notes.map(formatNote).join(" + ");
-        const chordBadge = chordName ? `[${chordName}] ` : "";
         el.textContent = "";
         const label = document.createElement("span");
-        label.style.fontWeight = "700";
+        label.style.fontWeight = "800";
         const bold = document.createElement("b");
         bold.textContent = remainingStr;
         if (satisfied.length > 0) {
           label.style.color = "#00e5ff";
-          label.textContent = `${chordBadge}SIMULTANEOUS CHORD:`;
+          label.textContent = chordName ? `[${chordName}]` : "HOLD";
           el.append(
             label,
-            document.createTextNode(" Strike remaining: "),
+            document.createTextNode(" "),
             bold,
-            document.createTextNode(` (${satisfied.length}/${totalNotes} held)`),
+            document.createTextNode(` (${satisfied.length}/${totalNotes})`),
           );
         } else {
           label.style.color = "#ffb300";
-          label.textContent = `${chordBadge}PRESS TOGETHER:`;
+          label.textContent = chordName ? `[${chordName}]` : "CHORD";
           el.append(label, document.createTextNode(" "), bold);
         }
+        el.title = `${chordName ? `${chordName}: ` : ""}${remainingStr}`;
       } else {
-        el.textContent = formatNote(notes[0]);
+        const single = formatNote(notes[0]);
+        el.textContent = single;
+        el.title = single;
       }
       el.classList.add("active-wait");
     }

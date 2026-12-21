@@ -12,13 +12,13 @@
 .media-console {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   flex: 1;
   min-height: 0;
   background: linear-gradient(180deg, var(--chassis-gunmetal, #161a25) 0%, var(--chassis-obsidian, #0b0d13) 100%);
   border: 1px solid var(--border-medium, rgba(255, 255, 255, 0.14));
   border-radius: var(--radius-md, 8px);
-  padding: 12px 14px;
+  padding: 10px 12px;
   box-shadow: var(--shadow-md), var(--bevel-chamfer-top);
 }
 
@@ -27,35 +27,47 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 8px;
+  gap: 8px;
+  padding-bottom: 6px;
+  min-height: 32px;
   border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
 .media-header-left {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .media-header-badge {
-  font-size: 0.56rem;
-  font-weight: 900;
-  letter-spacing: 0.2em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 9px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.08em;
   color: var(--stage-amber, #fbbf24);
-  padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: 5px;
   border: 1px solid var(--stage-amber-border, rgba(245, 158, 11, 0.45));
   background: var(--stage-amber-bg, rgba(245, 158, 11, 0.1));
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .media-station-title {
-  font-size: 0.92rem;
-  font-weight: 900;
-  letter-spacing: 0.14em;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.08em;
   color: #f8fafc;
   margin: 0;
+  white-space: nowrap;
 }
 
 .media-header-right {
@@ -70,17 +82,21 @@
   justify-content: center;
   gap: 5px;
   font-family: inherit;
-  font-size: 0.64rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.06em;
   color: #e2e8f0;
   background: linear-gradient(180deg, #1e2433 0%, #141822 100%);
   border: 1px solid var(--border-medium, rgba(255, 255, 255, 0.14));
   border-radius: var(--control-radius, 6px);
-  padding: 6px 12px;
+  padding: 0 10px;
+  height: 28px;
+  min-height: 28px;
+  white-space: nowrap;
+  box-sizing: border-box;
   cursor: pointer;
   transition: all 0.15s ease;
-  min-height: 32px;
 }
 
 .media-btn:hover {
@@ -226,11 +242,11 @@ html.sg-android-native .media-dropzone {
 .media-nowplaying {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   background: linear-gradient(180deg, #121622 0%, #090c12 100%);
   border: 1px solid var(--border-medium, rgba(255, 255, 255, 0.12));
   border-radius: var(--radius-md, 8px);
-  padding: 12px 14px;
+  padding: 10px 12px;
   flex: 1 1 auto;
   min-height: 0;
   position: relative;
@@ -266,9 +282,9 @@ html.sg-android-native .media-dropzone {
 
 .media-oled-tag {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.54rem;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   color: rgba(148, 163, 184, 0.78);
   background: rgba(6, 9, 15, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -289,7 +305,7 @@ html.sg-android-native .media-dropzone {
 
 .media-viz-btn {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.52rem;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.06em;
   color: #64748b;
@@ -364,18 +380,24 @@ html.sg-android-native .media-dropzone {
 .media-np-top {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .media-np-tag {
-  font-size: 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.12em;
-  padding: 4px 10px;
+  line-height: 1;
+  letter-spacing: 0.1em;
   border: 1px solid rgba(156, 163, 175, 0.4);
   border-radius: 5px;
   color: #9ca3af;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .media-np-title-wrap {
@@ -387,8 +409,9 @@ html.sg-android-native .media-dropzone {
 }
 
 .media-np-title {
-  font-size: 1rem;
+  font-size: 13px;
   font-weight: 800;
+  line-height: 1.2;
   color: #f9fafb;
   white-space: nowrap;
   overflow: hidden;
@@ -397,18 +420,24 @@ html.sg-android-native .media-dropzone {
 }
 
 .media-np-sub {
-  font-size: 0.58rem;
-  letter-spacing: 0.06em;
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
   color: #6b7280;
 }
 
 .media-np-status {
-  font-size: 0.55rem;
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  padding: 4px 12px;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.1em;
   border-radius: 999px;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .media-np-status-ready {
@@ -554,7 +583,7 @@ html.sg-android-native .media-dropzone {
 
 .media-time {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.72rem;
+  font-size: 11px;
   font-weight: 700;
   color: #22d3ee;
   min-width: 48px;
@@ -755,11 +784,16 @@ html.sg-android-native .media-dropzone {
 }
 
 .media-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
   font-family: inherit;
-  font-size: 0.58rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
   border-radius: 999px;
   color: #cbd5e1;
   background: linear-gradient(180deg, #1e2430 0%, #141820 100%);
@@ -768,6 +802,7 @@ html.sg-android-native .media-dropzone {
   transition: all 0.12s ease;
   -webkit-tap-highlight-color: transparent;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .media-chip:hover {
@@ -782,7 +817,7 @@ html.sg-android-native .media-dropzone {
 
 .media-select {
   font-family: inherit;
-  font-size: 0.58rem;
+  font-size: 11px;
   font-weight: 700;
   padding: 2px 20px 2px 8px;
   height: 28px;
@@ -877,10 +912,10 @@ input[type="range"].media-volume::-moz-range-thumb {
 
 .media-vol-text {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.6rem;
+  font-size: 11px;
   font-weight: 700;
   color: #22d3ee;
-  min-width: 32px;
+  min-width: 36px;
   text-align: right;
   flex-shrink: 0;
 }
@@ -894,8 +929,8 @@ input[type="range"].media-volume::-moz-range-thumb {
   flex-direction: column;
   background: rgba(10, 12, 18, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 10px;
+  border-radius: 8px;
+  padding: 8px 10px;
   min-height: 0;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 16px rgba(0, 0, 0, 0.3);
 }
@@ -923,10 +958,10 @@ input[type="search"].media-pl-search,
 .media-pl-search {
   width: 100%;
   box-sizing: border-box;
-  height: 32px;
+  height: 30px;
   padding: 6px 12px 6px 32px;
   font-family: inherit;
-  font-size: 0.72rem;
+  font-size: 11px;
   font-weight: 600;
   color: #e5e7eb;
   background: #0a0e14;
@@ -950,9 +985,9 @@ input[type="search"].media-pl-search,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.65rem;
-  font-weight: 900;
-  letter-spacing: 0.2em;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
   color: #f59e0b;
   padding-bottom: 6px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
@@ -960,9 +995,10 @@ input[type="search"].media-pl-search,
 
 .media-pl-count {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.55rem;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
   color: #6b7280;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
 }
 
 .media-pl-tools {
@@ -1016,9 +1052,9 @@ input[type="search"].media-pl-search,
 .media-pl-row {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.04);
   border-left: 3px solid transparent;
@@ -1026,7 +1062,7 @@ input[type="search"].media-pl-search,
   transition: all 0.14s ease;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  min-height: 48px;
+  min-height: 40px;
   box-sizing: border-box;
 }
 
@@ -1071,8 +1107,9 @@ input[type="search"].media-pl-search,
 
 .media-pl-idx {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.62rem;
+  font-size: 10px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: #64748b;
   min-width: 20px;
   flex-shrink: 0;
@@ -1097,10 +1134,10 @@ input[type="search"].media-pl-search,
 
 .media-pl-badge {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.54rem;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.06em;
-  padding: 2px 6px;
+  padding: 2px 5px;
   border-radius: 4px;
   border: 1px solid;
   background: rgba(0, 0, 0, 0.35);
@@ -1147,7 +1184,7 @@ input[type="search"].media-pl-search,
 }
 
 .media-pl-name {
-  font-size: 0.74rem;
+  font-size: 11px;
   font-weight: 700;
   color: #e5e7eb;
   white-space: nowrap;
@@ -1158,7 +1195,7 @@ input[type="search"].media-pl-search,
 
 .media-pl-meta {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.52rem;
+  font-size: 10px;
   color: #64748b;
   letter-spacing: 0.04em;
 }
@@ -1297,8 +1334,8 @@ input[type="search"].media-pl-search,
     padding-bottom: 3px;
     gap: 4px;
   }
-  .media-station-title { font-size: 0.8rem; }
-  .media-btn { padding: 4px 8px; font-size: 0.55rem; min-height: 28px; }
+  .media-station-title { font-size: 13px; }
+  .media-btn { padding: 0 9px; font-size: 11px; height: 28px; min-height: 28px; }
   .media-nowplaying { padding: 8px 10px; gap: 6px; }
   .media-oled-stage { min-height: 82px; }
   .media-transport,

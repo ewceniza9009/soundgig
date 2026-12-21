@@ -107,6 +107,79 @@ describe("Tablet UI Polish (Demo Station, FX Rack, Media Player)", () => {
     expect(tritonCss).toMatch(/\.split-visual-map\s*\{[\s\S]*?touch-action:\s*none;/);
     expect(tritonCss).toContain(".split-visual-map.dragging");
   });
+
+  it("enforces uniform compact header badges, titles, and single-row Split controls across PLAYER, SPLIT, and DEMO", () => {
+    const mpCss = readSrc("css/media-player.css");
+    const tritonCss = readSrc("css/triton.css");
+    const demoCss = readSrc("css/workstation-demo-theory.css");
+
+    expect(mpCss).toMatch(/\.media-header-left\s*\{[^}]*align-items:\s*center/);
+    expect(mpCss).toMatch(
+      /\.media-header-badge\s*\{[^}]*display:\s*inline-flex;[^}]*height:\s*22px;[^}]*font-size:\s*10px;/,
+    );
+    expect(mpCss).toMatch(/\.media-station-title\s*\{[^}]*font-size:\s*13px;/);
+
+    expect(tritonCss).toMatch(/\.split-cards-row\s*\{[^}]*align-items:\s*start;/);
+    expect(tritonCss).toMatch(/\.split-card-row\s*\{[^}]*flex-wrap:\s*nowrap;/);
+    expect(tritonCss).toMatch(/input\[type="range"\]\.split-vol\s*\{[^}]*width:\s*0;/);
+    expect(tritonCss).toMatch(/\.split-console-title\s*\{[^}]*font-size:\s*13px;/);
+    expect(tritonCss).toMatch(/\.split-card-title\s*\{[^}]*font-size:\s*13px;/);
+
+    expect(demoCss).toMatch(
+      /\.demo-station-practice-btn\s*\{[^}]*font-size:\s*11px;[^}]*height:\s*26px;/,
+    );
+    expect(demoCss).toMatch(
+      /\.demo-station-play-btn\s*\{[^}]*height:\s*26px;[^}]*font-size:\s*11px;/,
+    );
+    expect(demoCss).toMatch(/\.tutor-badge\s*\{[^}]*height:\s*22px;[^}]*font-size:\s*10px;/);
+
+    // Global 8-tab header title/badge scale, Dark Mode slider parity, and Light Mode pill contrast
+    const themeCss = readSrc("css/theme.css");
+    const groovesCss = readSrc("css/workstation-grooves.css");
+    const fxCss = readSrc("css/fx-rack.css");
+    const lightCss = readSrc("css/light-app.css");
+
+    expect(themeCss).toMatch(
+      /\.combi-main-title,[\s\S]*?\.tutor-song-title\s*\{[^}]*font-size:\s*13px;/,
+    );
+    expect(themeCss).toMatch(
+      /\.combi-pill,[\s\S]*?\.media-header-badge\s*\{[^}]*height:\s*22px;[^}]*font-size:\s*10px;/,
+    );
+    expect(themeCss).toContain(
+      ':root:not([data-theme="light"]) input[type="range"]:not(.sr-only):not(.media-seek)',
+    );
+
+    expect(tritonCss).toMatch(/\.combi-pill\s*\{[^}]*height:\s*22px;[^}]*font-size:\s*10px;/);
+    expect(tritonCss).toMatch(/\.perform-pad-select\s*\{[^}]*text-overflow:\s*ellipsis;/);
+    expect(tritonCss).toMatch(/\.perform-fx-bay select\s*\{[^}]*text-overflow:\s*ellipsis;/);
+
+    expect(groovesCss).toMatch(/\.groove-header-left\s*\{[^}]*align-items:\s*center;/);
+    expect(groovesCss).toMatch(
+      /\.groove-header-badge\s*\{[^}]*height:\s*22px;[^}]*font-size:\s*10px;/,
+    );
+    expect(groovesCss).toMatch(/\.groove-station-title\s*\{[^}]*font-size:\s*13px;/);
+
+    expect(fxCss).toMatch(/\.rack-title\s*\{[^}]*font-size:\s*13px;/);
+    expect(fxCss).toMatch(/\.rack-tag\s*\{[^}]*height:\s*22px;[^}]*font-size:\s*10px;/);
+
+    expect(lightCss).toMatch(
+      /\[data-theme="light"\]\s+\.combi-pill\s*\{[^}]*background:\s*#ede9fe\s*!important;[^}]*color:\s*#5b21b6\s*!important;/,
+    );
+    expect(lightCss).toMatch(
+      /\[data-theme="light"\]\s+\.station-badge,[\s\S]*?background:\s*#e0f2fe\s*!important;[^}]*color:\s*#075985\s*!important;/,
+    );
+    expect(lightCss).toMatch(
+      /\[data-theme="light"\]\s+\.groove-header-badge,[\s\S]*?background:\s*#dcfce7\s*!important;[^}]*color:\s*#166534\s*!important;/,
+    );
+    expect(lightCss).toMatch(
+      /\[data-theme="light"\]\s+\.media-header-badge,[\s\S]*?background:\s*#fef3c7\s*!important;[^}]*color:\s*#92400e\s*!important;/,
+    );
+    expect(lightCss).toContain('[data-theme="light"] .fx-history-btn');
+    expect(lightCss).toContain('[data-theme="light"] .setlist-meta-editor');
+    expect(lightCss).toMatch(
+      /\[data-theme="light"\]\s+\.rig-bank-pill\.active,[\s\S]*?background:\s*#0369a1\s*!important;[^}]*color:\s*#ffffff\s*!important;/,
+    );
+  });
 });
 
 describe("MediaPlayerEngine Passive Analyser & Stereo Levels", () => {

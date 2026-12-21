@@ -45,6 +45,8 @@ export function formatSetlistNotesHtml(raw) {
  *   key: string,
  *   bank: string,
  *   slot: number,
+ *   patchId: string,
+ *   patchName: string,
  *   bpm: number | null,
  *   transpose: number,
  *   notes: string
@@ -74,6 +76,10 @@ export function normalizeSetlistSong(raw, idx = 0) {
   const bank = ["A", "B", "C", "D"].includes(bankRaw) ? bankRaw : "A";
   const slotNum = Math.trunc(Number(r.slot) || 1);
   const slot = Math.max(1, Math.min(8, slotNum));
+  const patchId =
+    typeof r.patchId === "string" ? r.patchId.trim().slice(0, 128) : "";
+  const patchName =
+    typeof r.patchName === "string" ? r.patchName.trim().slice(0, 80) : "";
   const bpmNum = Number(r.bpm);
   const bpm =
     Number.isFinite(bpmNum) && bpmNum >= 40 && bpmNum <= 240
@@ -86,7 +92,7 @@ export function normalizeSetlistSong(raw, idx = 0) {
     typeof r.id === "string" && r.id.trim().length > 0
       ? r.id.trim().slice(0, 64)
       : `song_${Date.now()}_${idx}`;
-  return { id, title, key, bank, slot, bpm, transpose, notes };
+  return { id, title, key, bank, slot, patchId, patchName, bpm, transpose, notes };
 }
 
 export class SetlistStore {

@@ -146,4 +146,118 @@ describe("Phase 2 & 3: Setlist Store, Favorites, FX A/B, and SVG Icon Hygiene", 
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
   });
+
+  it("persists direct patchId/patchName on Setlist songs, fixes 2-arg recallSlot, and covers Stage light-mode controls", () => {
+    const storage = createMemoryStorage();
+    const store = new SetlistStore(storage);
+
+    const legacy = store.addSong({ title: "Legacy Song", bank: "B", slot: 4 });
+    expect(legacy?.patchId).toBe("");
+    expect(legacy?.patchName).toBe("");
+
+    const patched = store.addSong({
+      title: "Patched Song",
+      bank: "A",
+      slot: 1,
+      patchId: "combi:neo_soul_chill",
+      patchName: "Neo-Soul Chill",
+    });
+    expect(patched?.patchId).toBe("combi:neo_soul_chill");
+    expect(patched?.patchName).toBe("Neo-Soul Chill");
+
+    const reloaded = new SetlistStore(storage);
+    expect(reloaded.songs[1].patchId).toBe("combi:neo_soul_chill");
+    expect(reloaded.songs[1].patchName).toBe("Neo-Soul Chill");
+
+    const drawerSrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/setlist-drawer.js"),
+      "utf8",
+    );
+    expect(drawerSrc).toContain("registrationManager.recallSlot?.(song.bank, song.slot)");
+    expect(drawerSrc).not.toContain("registrationManager.recallSlot?.(song.slot)");
+    expect(drawerSrc).toContain('id="setlist-edit-patch"');
+    expect(drawerSrc).toContain('id="btn-setlist-use-live-patch"');
+    expect(drawerSrc).toContain("applyPatch(song.patchId)");
+
+    const lightCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/light-app.css"),
+      "utf8",
+    );
+    expect(lightCss).toContain('[data-theme="light"] .layer-solo-btn');
+    expect(lightCss).toContain('[data-theme="light"] .layer-solo-btn.active');
+    expect(lightCss).toContain('[data-theme="light"] .layer-power-btn.active');
+    expect(lightCss).toContain('[data-theme="light"] .stage-ms-btn.solo.active');
+    expect(lightCss).toContain('[data-theme="light"] .perform-pad-select');
+    expect(lightCss).toContain('[data-theme="light"] .layer-fx-select');
+    expect(lightCss).toContain('[data-theme="light"] .strip-pad-quick-select');
+    expect(lightCss).toContain('[data-theme="light"] .setlist-meta-pill.is-patch');
+
+    // Macro & Tonic Pad slider polish + Setlist patch routing parity
+    const multiUi = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/multi-layer-ui.js"),
+      "utf8",
+    );
+    expect(multiUi).toContain("macro-cell macro-cell-drone");
+    expect(multiUi).not.toContain('style="display:flex;align-items:center;justify-content:space-between;width:100%;"');
+
+    const tritonCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/triton.css"),
+      "utf8",
+    );
+    expect(tritonCss).toMatch(/\.macro-cell\.macro-cell-drone\s*\{[^}]*min-width:\s*155px;/);
+    expect(tritonCss).toMatch(
+      /input\[type="range"\]\.macro-slider\s*\{[^}]*width:\s*0;[^}]*background:\s*transparent;/,
+    );
+
+    expect(lightCss).toMatch(
+      /\[data-theme="light"\]\s+input\[type="range"\]\.macro-slider,[\s\S]*?background:\s*transparent\s*!important;/,
+    );
+    expect(lightCss).toMatch(
+      /\[data-theme="light"\]\s+\.drone-vol-control\s+input\[type="range"\]\s*\{\s*background:\s*transparent\s*!important;/,
+    );
+
+    const browserCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/custom-patch-browser.css"),
+      "utf8",
+    );
+    expect(browserCss).toMatch(/\.drone-vol-control\s+\.vol-icon\s*\{[^}]*flex-shrink:\s*0;/);
+    expect(browserCss).toMatch(
+      /\.drone-vol-control\s+input\[type="range"\]\s*\{[^}]*width:\s*0;[^}]*min-width:\s*0;/,
+    );
+
+    const gigHud = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/gig-hud.js"),
+      "utf8",
+    );
+    const catalog = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/hud/hud-preset-catalog.js"),
+      "utf8",
+    );
+    expect(gigHud).toContain('selectedId.startsWith("dual:")');
+    expect(gigHud).toContain('selectedId.startsWith("custom:")');
+    expect(gigHud).toContain("opts.fromSetlist && multiLayerEngine.isDualLayerActive");
+    expect(catalog).toContain('id: "combi:acid_jazz_afterhours"');
+    expect(catalog).toContain('id: "combi:bebop_quartet"');
+    expect(catalog).not.toContain('id: "combi:acid_jazz_groove"');
+    expect(catalog).not.toContain('id: "combi:blue_note_trio"');
+    expect(drawerSrc).toContain("applySelectedSound?.(id, { fromSetlist: true })");
+
+    // Authoritative unified Light Mode range sliders across the entire Studio
+    expect(lightCss).toMatch(
+      /\[data-theme="light"\]\s+input\[type="range"\]:not\(\.sr-only\):not\(\.media-seek\)\s*\{[^}]*background:\s*transparent\s*!important;/,
+    );
+    expect(lightCss).toMatch(
+      /\[data-theme="light"\]\s+input\[type="range"\]:not\(\.sr-only\):not\(\.media-seek\)::-webkit-slider-runnable-track\s*\{[^}]*background:\s*#cbd5e1\s*!important;/,
+    );
+    expect(lightCss).toMatch(
+      /\[data-theme="light"\]\s+input\[type="range"\]:not\(\.sr-only\):not\(\.media-seek\)::-moz-range-track\s*\{[^}]*background:\s*#cbd5e1\s*!important;/,
+    );
+    expect(lightCss).toMatch(
+      /\[data-theme="light"\]\s+input\[type="range"\]:not\(\.sr-only\):not\(\.media-seek\)::-webkit-slider-thumb\s*\{[^}]*border:\s*1\.5px\s+solid\s+#0284c7\s*!important;/,
+    );
+    expect(lightCss).toMatch(
+      /\[data-theme="light"\]\s+input\[type="range"\]:not\(\.sr-only\):not\(\.media-seek\)::-moz-range-thumb\s*\{[^}]*border:\s*1\.5px\s+solid\s+#0284c7\s*!important;/,
+    );
+    expect(lightCss).toContain('[data-theme="light"] input[type="range"].media-seek');
+  });
 });

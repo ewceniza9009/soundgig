@@ -5,6 +5,7 @@ import { CustomModal } from "./custom-modal.js";
 import { multiLayerEngine, getTimbreDisplayName } from "../audio/multi-layer-engine.js";
 import { audioCore } from "../audio/audio-core.js";
 import { sgIcon } from "../utils/icons.js";
+import { getComponent } from "./component-registry.js";
 
 const DEFAULT_PATCH_COLORS = ["#38bdf8", "#f59e0b", "#10b981", "#c084fc", "#ec4899", "#f97316"];
 
@@ -177,7 +178,14 @@ export class CustomPatchBrowserUI {
     const volSlider = this.container.querySelector("#drone-vol-slider");
     if (volSlider) {
       volSlider.addEventListener("input", (e) => {
-        tonicDroneEngine.setVolume(parseFloat(e.target.value));
+        const val = parseFloat(e.target.value);
+        tonicDroneEngine.setVolume(val);
+        const mle = this.appCore?.multiLayerEngine || multiLayerEngine;
+        if (mle.macros) mle.macros.pad = val;
+        const padMacro = document.querySelector('.macro-slider[data-macro="pad"]');
+        if (padMacro) padMacro.value = String(val);
+        const padVal = document.getElementById("macro-val-pad");
+        if (padVal) padVal.textContent = `${Math.round(val * 100)}%`;
       });
     }
   }
@@ -499,6 +507,10 @@ export class CustomPatchBrowserUI {
       }
       mle.isCombiMode = true;
       mle.isDualLayerActive = false;
+      mle.isSplitMode = false;
+      mle.isTritonVaMode = false;
+      mle.activeTritonVaProg = null;
+      mle.isSynthMode = false;
       mle.activeCombi = {
         id: patch.id || "custom",
         name: patch.name || "Custom Mix",
@@ -517,6 +529,9 @@ export class CustomPatchBrowserUI {
       mle.syncLayerFx();
       mle.syncPinnedInstruments();
       mle.notifyLayerChange();
+      mle.notifySplitChange?.();
+      getComponent("gigHud")?.syncSoundDisplay?.();
+      getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
     }
     
     // Restore FX State

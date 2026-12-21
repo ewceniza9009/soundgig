@@ -29,27 +29,43 @@
   gap: 8px;
   flex-wrap: wrap;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  padding-bottom: 4px;
+  padding-bottom: 6px;
+  min-height: 32px;
   flex-shrink: 0;
 }
 
 .groove-header-left {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .groove-header-badge {
-  font-size: 0.58rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 1px;
-  color: #10b981;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  border-radius: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .groove-station-title {
-  font-size: 0.85rem;
-  font-weight: 900;
-  letter-spacing: 0.4px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.06em;
   margin: 0;
   color: #f1f5f9;
   white-space: nowrap;
@@ -63,18 +79,24 @@
 }
 
 .groove-transport-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 12px;
   background: linear-gradient(135deg, #10b981 0%, #059669 100%);
   color: #fff;
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
   letter-spacing: 0.5px;
   border: none;
-  padding: 4px 12px;
   border-radius: 5px;
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35);
   transition: all 0.15s ease;
   white-space: nowrap;
+  box-sizing: border-box;
 }
 
 .groove-transport-btn:hover {

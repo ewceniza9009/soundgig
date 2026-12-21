@@ -313,10 +313,6 @@ html[data-accent] .triton-mode-btn.active svg {
 .combi-pill svg,
 .bank-btn.active,
 .bank-btn.active svg,
-[data-theme="light"] .station-badge,
-[data-theme="light"] .station-badge svg,
-[data-theme="light"] .combi-pill,
-[data-theme="light"] .combi-pill svg,
 [data-theme="light"] .bank-btn.active,
 [data-theme="light"] .bank-btn.active svg {
   color: #ffffff !important;
@@ -751,6 +747,89 @@ input[type="range"]:hover::-moz-range-thumb {
 input[type="range"]:active::-moz-range-thumb {
   transform: scale(1.05);
   box-shadow: 0 0 10px var(--accent-amber);
+}
+
+/* Authoritative Unified Dark Mode Range Sliders (matches Light Mode geometry) */
+:root:not([data-theme="light"]) input[type="range"]:not(.sr-only):not(.media-seek) {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+}
+
+:root:not([data-theme="light"]) input[type="range"]:not(.sr-only):not(.media-seek)::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+:root:not([data-theme="light"]) input[type="range"]:not(.sr-only):not(.media-seek)::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+:root:not([data-theme="light"]) input[type="range"]:not(.sr-only):not(.media-seek)::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #7dd3fc 52%, #0284c7 100%);
+  border: 1.5px solid #0f172a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+}
+
+:root:not([data-theme="light"]) input[type="range"]:not(.sr-only):not(.media-seek)::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #7dd3fc 52%, #0284c7 100%);
+  border: 1.5px solid #0f172a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+}
+
+/* Authoritative Unified Main-Tab Header Title & Badge Scale (all 8 tabs) */
+.combi-main-title,
+.split-console-title,
+.split-card-title,
+.rack-title,
+.looper-title,
+.groove-station-title,
+.media-station-title,
+.tutor-song-title {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.combi-pill,
+.groove-header-badge,
+.rack-tag,
+.chord-station-card .station-badge,
+.demo-station-header .station-badge,
+.tutor-badge,
+.media-header-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  border-radius: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 /* Universal Button Refinements */

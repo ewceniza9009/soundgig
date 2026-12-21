@@ -353,13 +353,11 @@ export class MultiLayerUI {
                 <input type="range" class="macro-slider" data-macro="tone" min="0" max="1" step="0.01" value="${macros.tone}" />
                 <span class="macro-val" id="macro-val-tone">${Math.round(macros.tone * 100)}%</span>
               </div>
-              <div class="macro-cell" title="Pad: Tonic Ambient Drone Background Sound & Volume">
-                <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-                  <span class="macro-label">PAD</span>
-                  <button type="button" class="drone-quick-toggle-btn ${tonicDroneEngine.activeKey ? "active" : ""}" id="combi-drone-toggle" title="Toggle Infinite Background Drone Pad">
-                    ${tonicDroneEngine.activeKey ? `● ${tonicDroneEngine.activeKey}` : "DRONE"}
-                  </button>
-                </div>
+              <div class="macro-cell macro-cell-drone" title="Pad: Tonic Ambient Drone Background Sound & Volume">
+                <span class="macro-label">PAD</span>
+                <button type="button" class="drone-quick-toggle-btn ${tonicDroneEngine.activeKey ? "active" : ""}" id="combi-drone-toggle" title="Toggle Infinite Background Drone Pad">
+                  ${tonicDroneEngine.activeKey ? `● ${tonicDroneEngine.activeKey}` : "DRONE"}
+                </button>
                 <input type="range" class="macro-slider" data-macro="pad" min="0" max="1" step="0.01" value="${macros.pad}" />
                 <span class="macro-val" id="macro-val-pad">${Math.round(macros.pad * 100)}%</span>
               </div>
