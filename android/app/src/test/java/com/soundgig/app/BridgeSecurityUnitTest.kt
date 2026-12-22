@@ -82,11 +82,12 @@ class BridgeSecurityUnitTest {
 
     @Test
     fun commandAllowList_acceptsDocumentedCommandsAndRejectsUnknowns() {
-        assertEquals(31, MainActivity.ALLOWED_COMMANDS.size)
+        assertEquals(32, MainActivity.ALLOWED_COMMANDS.size)
         for (cmd in MainActivity.ALLOWED_COMMANDS) {
             assertTrue("Expected command to be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }
         assertTrue("Performance command must be allowed", MainActivity.isAllowedCommand("sg_set_performance"))
+        assertTrue("Arp command must be allowed", MainActivity.isAllowedCommand("sg_set_arp"))
         assertTrue("Recorder toggle command must be allowed", MainActivity.isAllowedCommand("sg_recorder_toggle"))
         assertTrue("Share recording command must be allowed", MainActivity.isAllowedCommand("sg_share_recording"))
         assertTrue("Cache trim command must be allowed", MainActivity.isAllowedCommand("sg_trim_cache"))
@@ -263,5 +264,14 @@ class BridgeSecurityUnitTest {
         assertEquals(2, MainActivity.parseVelCurveIndex("punch"))
         assertEquals(3, MainActivity.parseVelCurveIndex("fixed100"))
         assertEquals(4, MainActivity.parseVelCurveIndex("exp"))
+        assertEquals(0, MainActivity.parseArpPatternIndex("up"))
+        assertEquals(1, MainActivity.parseArpPatternIndex("down"))
+        assertEquals(2, MainActivity.parseArpPatternIndex("up_down"))
+        assertEquals(2, MainActivity.parseArpPatternIndex("UP/DOWN"))
+        assertEquals(3, MainActivity.parseArpPatternIndex("random"))
+        assertEquals(0, MainActivity.parseArpDivisionIndex("1/4"))
+        assertEquals(1, MainActivity.parseArpDivisionIndex("1/8"))
+        assertEquals(2, MainActivity.parseArpDivisionIndex("1/16"))
+        assertEquals(3, MainActivity.parseArpDivisionIndex("1/8T"))
     }
 }

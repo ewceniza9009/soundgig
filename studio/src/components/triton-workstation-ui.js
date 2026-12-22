@@ -17,6 +17,7 @@ import { resolveTritonProgram } from "../triton/combi-timbres.js";
 import { synthEngine } from "../audio/synth-engine.js";
 import { audioCore } from "../audio/audio-core.js";
 import { multiLayerEngine, COMBI_PRESETS } from "../audio/multi-layer-engine.js";
+import { arpeggiator } from "../audio/arpeggiator.js";
 import { HD_SOUNDBANKS } from "../audio/soundbanks.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
@@ -1031,8 +1032,22 @@ export class TritonWorkstationUI {
   }
 
   renderArpView() {
-    const curPat = this.activeProg?.arpPattern || multiLayerEngine.arpPattern || "UP";
-    const curRes = this.activeProg?.arpResolution || multiLayerEngine.arpResolution || "1/16 (Default)";
+    const patKeyToLabel = {
+      up: "UP",
+      down: "DOWN",
+      up_down: "UP/DOWN",
+      random: "RANDOM",
+      chord_strum: "CHORD STRUM",
+      gospel_roll: "GOSPEL ROLL",
+    };
+    const rateKeyToLabel = {
+      "1/16": "1/16 (Default)",
+      "1/8": "1/8",
+      "1/8T": "1/8T",
+      "1/4": "1/4",
+    };
+    const curPat = patKeyToLabel[arpeggiator.pattern] || this.activeProg?.arpPattern || multiLayerEngine.arpPattern || "UP";
+    const curRes = rateKeyToLabel[arpeggiator.rate] || this.activeProg?.arpResolution || multiLayerEngine.arpResolution || "1/16 (Default)";
     return `
       <div class="easy-edit-workspace">
         <div class="ifx-mfx-header">
@@ -1049,10 +1064,12 @@ export class TritonWorkstationUI {
                 <span class="easy-slider-val" id="arp-pat-val">${escapeHtml(curPat)}</span>
               </div>
               <select id="arp-pat-sel" class="workstation-select">
-                <option ${curPat === "UP" ? "selected" : ""}>UP</option>
-                <option ${curPat === "DOWN" ? "selected" : ""}>DOWN</option>
-                <option ${curPat === "UP/DOWN" ? "selected" : ""}>UP/DOWN</option>
-                <option ${curPat === "RANDOM" ? "selected" : ""}>RANDOM</option>
+                <option value="UP" ${curPat === "UP" ? "selected" : ""}>UP</option>
+                <option value="DOWN" ${curPat === "DOWN" ? "selected" : ""}>DOWN</option>
+                <option value="UP/DOWN" ${curPat === "UP/DOWN" ? "selected" : ""}>UP/DOWN</option>
+                <option value="RANDOM" ${curPat === "RANDOM" ? "selected" : ""}>RANDOM</option>
+                <option value="CHORD STRUM" ${curPat === "CHORD STRUM" ? "selected" : ""}>CHORD STRUM</option>
+                <option value="GOSPEL ROLL" ${curPat === "GOSPEL ROLL" ? "selected" : ""}>GOSPEL ROLL</option>
               </select>
             </div>
             <div class="easy-slider-card">
@@ -1061,10 +1078,10 @@ export class TritonWorkstationUI {
                 <span class="easy-slider-val" id="arp-res-val">${escapeHtml(curRes.split(" ")[0])}</span>
               </div>
               <select id="arp-res-sel" class="workstation-select">
-                <option ${curRes.startsWith("1/16") ? "selected" : ""}>1/16 (Default)</option>
-                <option ${curRes === "1/8" ? "selected" : ""}>1/8</option>
-                <option ${curRes === "1/4" ? "selected" : ""}>1/4</option>
-                <option ${curRes === "1/32" ? "selected" : ""}>1/32</option>
+                <option value="1/16 (Default)" ${curRes.startsWith("1/16") ? "selected" : ""}>1/16 (Default)</option>
+                <option value="1/8" ${curRes === "1/8" ? "selected" : ""}>1/8</option>
+                <option value="1/8T" ${curRes === "1/8T" ? "selected" : ""}>1/8T</option>
+                <option value="1/4" ${curRes === "1/4" ? "selected" : ""}>1/4</option>
               </select>
             </div>
           </div>
@@ -2572,11 +2589,27 @@ export class TritonWorkstationUI {
   }
 
   bindArpControls() {
+    const labelToPatKey = {
+      UP: "up",
+      DOWN: "down",
+      "UP/DOWN": "up_down",
+      RANDOM: "random",
+      "CHORD STRUM": "chord_strum",
+      "GOSPEL ROLL": "gospel_roll",
+    };
+    const labelToRateKey = {
+      "1/16 (Default)": "1/16",
+      "1/16": "1/16",
+      "1/8": "1/8",
+      "1/8T": "1/8T",
+      "1/4": "1/4",
+    };
     const patSel = document.getElementById("arp-pat-sel");
     patSel?.addEventListener("change", e => {
       const val = e.target.value;
       if (this.activeProg) this.activeProg.arpPattern = val;
       multiLayerEngine.arpPattern = val;
+      arpeggiator.setPattern(labelToPatKey[val] || "up");
       const el = document.getElementById("arp-pat-val");
       if (el) el.textContent = val;
     });
@@ -2586,6 +2619,7 @@ export class TritonWorkstationUI {
       const val = e.target.value;
       if (this.activeProg) this.activeProg.arpResolution = val;
       multiLayerEngine.arpResolution = val;
+      arpeggiator.setRate(labelToRateKey[val] || "1/8");
       const el = document.getElementById("arp-res-val");
       if (el) el.textContent = val.split(" ")[0];
     });

@@ -294,11 +294,11 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 ### Android bridge contract (`MainActivity.kt`)
 
 - WebView content is trusted only from `https://appassets.androidplatform.net/assets/studio/`; `..`, `\`, and NUL in URLs are rejected.
-- Every bridge call must pass: trusted origin **and** bridge active **and** command in `ALLOWED_COMMANDS` (31 commands) **and** args size cap.
+- Every bridge call must pass: trusted origin **and** bridge active **and** command in `ALLOWED_COMMANDS` (32 commands) **and** args size cap.
 - Payload caps: patch JSON `262_144` chars, bridge args `+1_024`, FX JSON `65_536`, instrument name `128`. `clampFinite()` mirrors the Rust `finite_clamp` rule (non-finite → fallback).
 - Patch loads run on a single-thread `ioExec` with latest-wins coalescing (`pendingPatchJson`); FX sync is a separate direct JNI path with no shared transaction.
 - Entitlement features gate patch capabilities: `Combi4Timbre` for >1 layer, `SplitZones` for split bounds, `CustomBankImport` for custom instruments.
-- **Parity status:** `sg_set_performance`, `sg_recorder_toggle`, and `sg_share_recording` are now allow-listed on Android (`MainActivity.ALLOWED_COMMANDS`, 31 commands) alongside monotonic `seq` stale-update rejection on `sg_sync_patch` / `sg_sync_fx`.
+- **Parity status:** `sg_set_performance`, `sg_set_arp`, `sg_recorder_toggle`, and `sg_share_recording` are now allow-listed on Android (`MainActivity.ALLOWED_COMMANDS`, 32 commands) alongside monotonic `seq` stale-update rejection on `sg_sync_patch` / `sg_sync_fx`.
 
 ### JS↔native command surface (`studio/src/audio/rust-native-bridge.js`)
 

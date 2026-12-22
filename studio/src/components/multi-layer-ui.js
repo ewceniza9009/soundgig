@@ -356,7 +356,7 @@ export class MultiLayerUI {
               <div class="macro-cell macro-cell-drone" title="Pad: Tonic Ambient Drone Background Sound & Volume">
                 <span class="macro-label">PAD</span>
                 <button type="button" class="drone-quick-toggle-btn ${tonicDroneEngine.activeKey ? "active" : ""}" id="combi-drone-toggle" title="Toggle Infinite Background Drone Pad">
-                  ${tonicDroneEngine.activeKey ? `● ${tonicDroneEngine.activeKey}` : "DRONE"}
+                  ${tonicDroneEngine.activeKey ? `● ${tonicDroneEngine.activeKey}` : tonicDroneEngine.preparedKey ? `DRONE (${tonicDroneEngine.preparedKey})` : "DRONE"}
                 </button>
                 <input type="range" class="macro-slider" data-macro="pad" min="0" max="1" step="0.01" value="${macros.pad}" />
                 <span class="macro-val" id="macro-val-pad">${Math.round(macros.pad * 100)}%</span>
@@ -1421,7 +1421,10 @@ export class MultiLayerUI {
       if (tonicDroneEngine.activeKey) {
         tonicDroneEngine.stopDrone({ fadeSec: 1.5 });
       } else {
-        const key = multiLayerEngine.activeCombi?.key || "C";
+        const key =
+          tonicDroneEngine.preparedKey ||
+          multiLayerEngine.activeCombi?.key ||
+          "C";
         tonicDroneEngine.playDrone(key, { crossfadeSec: 1.2 });
       }
       this.render();
@@ -1741,7 +1744,9 @@ export class MultiLayerUI {
       droneToggleBtn.classList.toggle("active", !!tonicDroneEngine.activeKey);
       droneToggleBtn.innerText = tonicDroneEngine.activeKey
         ? `● ${tonicDroneEngine.activeKey}`
-        : "DRONE";
+        : tonicDroneEngine.preparedKey
+          ? `DRONE (${tonicDroneEngine.preparedKey})`
+          : "DRONE";
     }
     const profileSelect = this.container?.querySelector("#stage-pad-profile");
     if (profileSelect && tonicDroneEngine.currentProfile) {

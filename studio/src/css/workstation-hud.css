@@ -1609,8 +1609,11 @@ html[data-stage-lock="true"] #hud-rig-save-btn,
 html[data-stage-lock="true"] #hud-setlist-import-btn,
 html[data-stage-lock="true"] #hud-setlist-export,
 html[data-stage-lock="true"] #btn-setlist-add,
+html[data-stage-lock="true"] #btn-setlist-add-current,
 html[data-stage-lock="true"] #btn-setlist-empty-add,
+html[data-stage-lock="true"] #btn-setlist-import,
 html[data-stage-lock="true"] .setlist-delete-btn,
+html[data-stage-lock="true"] .setlist-mini-del,
 html[data-stage-lock="true"] .btn-patch-delete,
 html[data-stage-lock="true"] .fx-mem-delete-btn {
   opacity: 0.35 !important;

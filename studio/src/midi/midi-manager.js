@@ -8,6 +8,7 @@
 import { Capacitor } from "@capacitor/core";
 import { synthEngine } from "../audio/synth-engine.js";
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
+import { rustBridge } from "../audio/rust-native-bridge.js";
 import { latencyMeter } from "../audio/latency-meter.js";
 import { shapeVelocity } from "./velocity-curve.js";
 import { audioCore } from "../audio/audio-core.js";
@@ -166,8 +167,13 @@ export class MidiManager {
   }
 
   _noteOnWithRefCount(rawNote, velocity) {
-    const shaped = shapeVelocity(velocity);
-    const snapped = scaleLock.isLocked ? scaleLock.snapToScale(rawNote) : rawNote;
+    // When native Rust audio is active, Rust applies vel_curve and scale quantization
+    // identically for both WebMIDI and direct USB-MIDI — skip JS shaping to avoid double-curving.
+    const shaped = rustBridge.enabled ? Math.max(1, Math.min(127, velocity | 0)) : shapeVelocity(velocity);
+    const snapped =
+      !rustBridge.enabled && scaleLock.isLocked
+        ? scaleLock.snapToScale(rawNote)
+        : rawNote;
     if (snapped === null || snapped === undefined) return;
 
     // If this physical key was already down without a Note Off, decrement its previous ref count
@@ -183,6 +189,7 @@ export class MidiManager {
 
     this._activeMidiNotes.set(rawNote, snapped);
     this._snappedNoteCounts.set(snapped, (this._snappedNoteCounts.get(snapped) || 0) + 1);
+    getComponent("virtualKeyboard")?.showLiveVelocity?.(shaped);
 
     if (arpeggiator.enabled) {
       arpeggiator.handleNoteOn(snapped, shaped);
@@ -195,7 +202,7 @@ export class MidiManager {
     const hadRaw = this._activeMidiNotes.has(rawNote);
     const snapped = hadRaw
       ? this._activeMidiNotes.get(rawNote)
-      : (scaleLock.isLocked ? scaleLock.snapToScale(rawNote) : rawNote);
+      : (!rustBridge.enabled && scaleLock.isLocked ? scaleLock.snapToScale(rawNote) : rawNote);
     this._activeMidiNotes.delete(rawNote);
 
     if (snapped === null || snapped === undefined) return;

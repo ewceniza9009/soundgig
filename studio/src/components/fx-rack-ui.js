@@ -1226,12 +1226,16 @@ export class FxRackUI {
       let startX = 0;
       let startY = 0;
       let startVal = initVal;
+      let knobTouchId = null;
 
       const onPointerStart = e => {
         if (!e.touches && e.button !== 0) return;
         isTouch = e.type === "touchstart";
-        const pt = isTouch ? e.touches?.[0] : e;
+        // Use the finger that landed on THIS knob (changedTouches), never touches[0],
+        // so a finger already holding a piano key can't hijack the knob.
+        const pt = isTouch ? e.changedTouches?.[0] : e;
         if (!pt) return;
+        knobTouchId = isTouch ? pt.identifier : null;
         // Read fresh data-val synced from audioCore.fxRack so touching a knob never jumps to a stale value
         startVal = readCurrentVal();
         updateHint(startVal);
@@ -1256,7 +1260,16 @@ export class FxRackUI {
 
       const onPointerMove = e => {
         if (!isDragging) return;
-        const pt = e.type === "touchmove" ? e.touches?.[0] : e;
+        let pt = e;
+        if (e.type === "touchmove") {
+          pt = null;
+          for (const t of e.changedTouches || []) {
+            if (t.identifier === knobTouchId) {
+              pt = t;
+              break;
+            }
+          }
+        }
         if (!pt) return;
         const dx = pt.clientX - startX;
         const dy = startY - pt.clientY; // Up is positive
@@ -1283,7 +1296,16 @@ export class FxRackUI {
         this.dispatchParam(param, nextVal);
       };
 
-      const onPointerEnd = () => {
+      const onPointerEnd = (e) => {
+        // Ignore lifts of unrelated fingers (e.g. a held piano key) while dragging this knob
+        if (e?.changedTouches && knobTouchId !== null) {
+          let mine = false;
+          for (const t of e.changedTouches) {
+            if (t.identifier === knobTouchId) mine = true;
+          }
+          if (!mine) return;
+        }
+        knobTouchId = null;
         isDragging = false;
         dragLocked = false;
         knob.classList.remove("is-dragging");

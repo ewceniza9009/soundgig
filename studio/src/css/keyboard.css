@@ -1779,6 +1779,11 @@ html.sg-android-native .velocity-curve-unit {
   display: none !important;
 }
 
+/* Re-show Velocity Curve strip on Android whenever a USB MIDI controller is connected */
+html.sg-android-native.sg-has-usb-midi .velocity-curve-unit {
+  display: inline-flex !important;
+}
+
 /* Hide desktop-only KB labels toggle on Android & coarse touchscreens */
 html.sg-android-native .qwerty-toggle-unit {
   display: none !important;

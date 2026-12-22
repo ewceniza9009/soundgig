@@ -32,6 +32,9 @@ export const ARP_RATES = {
   "gospel_swing": 0.5,
 };
 
+const NATIVE_ARP_PATTERNS = new Set(["up", "down", "up_down", "random"]);
+const NATIVE_ARP_RATES = new Set(["1/4", "1/8", "1/16", "1/8T"]);
+
 export class Arpeggiator {
   constructor() {
     this.enabled = false;
@@ -56,16 +59,44 @@ export class Arpeggiator {
     this._visualTimers = [];
   }
 
+  isNativeDelegated() {
+    return !!(
+      rustBridge.enabled &&
+      NATIVE_ARP_PATTERNS.has(this.pattern) &&
+      NATIVE_ARP_RATES.has(this.rate)
+    );
+  }
+
+  isNativeArpActive() {
+    return !!(this.enabled && this.isNativeDelegated());
+  }
+
+  _syncNative() {
+    if (rustBridge.enabled && typeof rustBridge.syncArp === "function") {
+      rustBridge.syncArp(this);
+    }
+  }
+
   setEnabled(enabled) {
     const next = enabled !== undefined ? !!enabled : !this.enabled;
     if (this.enabled === next) return;
     this.enabled = next;
 
     if (!this.enabled) {
+      if (this.isNativeDelegated()) {
+        for (const item of this.heldNotes) {
+          multiLayerEngine.noteOff(item.midi);
+        }
+        this.heldNotes.clear();
+      }
+      this.stop();
+    } else if (this.isNativeDelegated()) {
       this.stop();
     } else if (this.heldNotes.size > 0) {
       this.start();
     }
+
+    this._syncNative();
 
     if (this.onStateChangeCallback) {
       try { this.onStateChangeCallback(this.enabled, this.bpm, this.rate, this.pattern); } catch (e) {}
@@ -74,6 +105,7 @@ export class Arpeggiator {
 
   setBpm(bpm) {
     this.bpm = Math.max(40, Math.min(260, Math.round(bpm)));
+    this._syncNative();
     if (this.onStateChangeCallback) {
       try { this.onStateChangeCallback(this.enabled, this.bpm, this.rate, this.pattern); } catch (e) {}
     }
@@ -82,6 +114,12 @@ export class Arpeggiator {
   setRate(rateKey) {
     if (ARP_RATES[rateKey] !== undefined) {
       this.rate = rateKey;
+      if (this.isNativeDelegated()) {
+        this.stop();
+      } else if (this.enabled && this.heldNotes.size > 0 && !this._refill) {
+        this.start();
+      }
+      this._syncNative();
       if (this.onStateChangeCallback) {
         try { this.onStateChangeCallback(this.enabled, this.bpm, this.rate, this.pattern); } catch (e) {}
       }
@@ -92,6 +130,12 @@ export class Arpeggiator {
     if (Object.values(ARP_PATTERNS).includes(patternKey)) {
       this.pattern = patternKey;
       this.rebuildSequence();
+      if (this.isNativeDelegated()) {
+        this.stop();
+      } else if (this.enabled && this.heldNotes.size > 0 && !this._refill) {
+        this.start();
+      }
+      this._syncNative();
       if (this.onStateChangeCallback) {
         try { this.onStateChangeCallback(this.enabled, this.bpm, this.rate, this.pattern); } catch (e) {}
       }
@@ -101,6 +145,7 @@ export class Arpeggiator {
   setOctaves(oct) {
     this.octaves = Math.max(1, Math.min(3, Math.round(oct)));
     this.rebuildSequence();
+    this._syncNative();
   }
 
   /**
@@ -115,6 +160,11 @@ export class Arpeggiator {
     this.heldNotes.add({ midi: midiNote, vel: velocity });
     this.rebuildSequence();
 
+    if (this.isNativeDelegated()) {
+      multiLayerEngine.noteOn(midiNote, velocity);
+      return;
+    }
+
     if (this.enabled && !this._refill) {
       this.start();
     }
@@ -125,6 +175,11 @@ export class Arpeggiator {
    */
   handleNoteOff(midiNote) {
     this._dropHeldNote(midiNote);
+
+    if (this.isNativeDelegated()) {
+      multiLayerEngine.noteOff(midiNote);
+      return;
+    }
 
     if (this.heldNotes.size === 0) {
       this.stop();

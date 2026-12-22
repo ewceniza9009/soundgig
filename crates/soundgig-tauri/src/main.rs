@@ -3,9 +3,9 @@
 use serde::{Deserialize, Serialize};
 use soundgig_core::recorder::WavRecordingSession;
 use soundgig_core::{
-    finite_clamp, sanitize_fx, sanitize_host_buffer_frames, ArpConfig, Engine, EngineHandle,
-    FxConfig, LayerConfig, LayerSource, PatchState, ScaleType, VaPatchConfig, VaWaveform,
-    VelocityCurve, MAX_MASTER_GAIN,
+    finite_clamp, sanitize_fx, sanitize_host_buffer_frames, ArpConfig, ArpDivision, ArpPattern,
+    Engine, EngineHandle, FxConfig, LayerConfig, LayerSource, PatchState, ScaleType, VaPatchConfig,
+    VaWaveform, VelocityCurve, MAX_MASTER_GAIN,
 };
 use soundgig_host::audio_io::{self, list_output_devices, start_audio_output};
 use soundgig_host::bank_cache::BankCache;
@@ -1038,6 +1038,46 @@ fn sg_set_performance(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn sg_set_arp(
+    enabled: bool,
+    latch: Option<bool>,
+    pattern: String,
+    division: String,
+    bpm: f32,
+    octaves: Option<u8>,
+    gate: Option<f32>,
+    eng: State<'_, EngineState>,
+    backend: State<'_, Mutex<AppBackend>>,
+) -> Result<(), String> {
+    let pat = match pattern.to_ascii_lowercase().trim() {
+        "down" => ArpPattern::Down,
+        "up_down" | "up/down" | "updown" => ArpPattern::UpDown,
+        "random" => ArpPattern::Random,
+        _ => ArpPattern::Up,
+    };
+    let div = match division.to_ascii_lowercase().trim() {
+        "1/4" | "quarter" => ArpDivision::Quarter,
+        "1/16" | "sixteenth" => ArpDivision::Sixteenth,
+        "1/8t" | "triplet" | "eighth_triplet" => ArpDivision::EighthTriplet,
+        _ => ArpDivision::Eighth,
+    };
+    let cfg = ArpConfig {
+        enabled,
+        latch: latch.unwrap_or(false),
+        pattern: pat,
+        division: div,
+        bpm: finite_clamp(bpm, 30.0, 300.0, 120.0),
+        octaves: octaves.unwrap_or(1).clamp(1, 4),
+        gate: finite_clamp(gate.unwrap_or(0.75), 0.1, 1.0, 0.75),
+    };
+    let mut b = backend.lock().map_err(|e| e.to_string())?;
+    b.arp_state = cfg;
+    eng.handle().set_arp(cfg);
+    Ok(())
+}
+
+#[tauri::command]
 fn sg_telemetry(
     eng: State<'_, EngineState>,
     backend: State<'_, Mutex<AppBackend>>,
@@ -1575,6 +1615,7 @@ fn main() {
             sg_set_master_volume,
             sg_set_drone,
             sg_set_performance,
+            sg_set_arp,
             sg_telemetry,
             sg_list_devices,
             sg_set_audio_device,

@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
             "sg_set_master_volume",
             "sg_set_drone",
             "sg_set_performance",
+            "sg_set_arp",
             "sg_recorder_toggle",
             "sg_share_recording",
             "sg_sync_fx",
@@ -120,6 +121,22 @@ class MainActivity : ComponentActivity() {
                 "fixed", "fixed100" -> 3
                 "exponential", "exp" -> 4
                 else -> 0
+            }
+
+        internal fun parseArpPatternIndex(pattern: String?): Int =
+            when (pattern?.lowercase()?.trim()) {
+                "down" -> 1
+                "up_down", "up/down", "updown" -> 2
+                "random" -> 3
+                else -> 0
+            }
+
+        internal fun parseArpDivisionIndex(division: String?): Int =
+            when (division?.lowercase()?.trim()) {
+                "1/4", "quarter" -> 0
+                "1/16", "sixteenth" -> 2
+                "1/8t", "triplet", "eighth_triplet" -> 3
+                else -> 1
             }
 
         internal fun formatSyncFxResult(fxStr: String?, applied: Boolean): String {
@@ -685,6 +702,17 @@ class MainActivity : ComponentActivity() {
                     val scaleRoot = ((rawRoot % 12) + 12) % 12
                     val velCurveIdx = parseVelCurveIndex(args.optString("velCurve", "linear"))
                     NativeAudio.setPerformance(scaleIdx, scaleRoot, velCurveIdx)
+                    "null"
+                }
+                "sg_set_arp" -> {
+                    val enabled = args.optBoolean("enabled", false)
+                    val latch = args.optBoolean("latch", false)
+                    val patIdx = parseArpPatternIndex(args.optString("pattern", "up"))
+                    val divIdx = parseArpDivisionIndex(args.optString("division", "1/8"))
+                    val bpm = clampFinite(args.optDouble("bpm", 120.0).toFloat(), 30f, 300f, 120f)
+                    val octaves = args.optInt("octaves", 1).coerceIn(1, 4)
+                    val gate = clampFinite(args.optDouble("gate", 0.75).toFloat(), 0.1f, 1.0f, 0.75f)
+                    NativeAudio.setArp(enabled, latch, patIdx, divIdx, bpm, octaves, gate)
                     "null"
                 }
                 "sg_recorder_toggle" -> {

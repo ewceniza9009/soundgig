@@ -12,6 +12,12 @@
 
 import { MASTER_GAIN_MAX, masterGainFromPercent } from "./master-volume.js";
 import { batterySaver } from "../utils/battery-saver.js";
+import {
+  getVelocityCurve,
+  onVelocityCurveChange,
+  toNativeVelCurve,
+} from "../midi/velocity-curve.js";
+import { scaleLock } from "../midi/scale-lock.js";
 
 /** @type {Record<string, number>} */
 const DRONE_PROFILE_MAP = {
@@ -122,6 +128,7 @@ export const ALLOWED_NATIVE_COMMANDS = new Set([
   "sg_set_master_volume",
   "sg_set_drone",
   "sg_set_performance",
+  "sg_set_arp",
   "sg_telemetry",
   "sg_list_devices",
   "sg_set_audio_device",
@@ -217,6 +224,7 @@ class RustNativeBridge {
     /** @type {{ handleControlChange?: (ch: number, cc: number, val: number) => boolean, handleProgramChange?: (p: number) => boolean, onControllerDetected?: (name: string) => any, isLearningActive?: () => boolean } | null} */
     this._midiControlSink = null;
     this._lastDetectedMidiDevice = "";
+    this._perfSyncBound = false;
   }
 
   /** @param {any} sink */
@@ -487,6 +495,40 @@ class RustNativeBridge {
       scale: String(scaleName || "chromatic"),
       scaleRoot: Number(scaleRoot) || 0,
       velCurve: String(velCurve || "linear"),
+    });
+  }
+
+  syncCurrentPerformance() {
+    if (!this.enabled) return;
+    const scaleId = scaleLock.isLocked ? scaleLock.scaleId : "chromatic";
+    const scaleRoot = Number(scaleLock.rootNote) || 0;
+    const velCurve = toNativeVelCurve(getVelocityCurve());
+    this.syncPerformance(scaleId, scaleRoot, velCurve);
+  }
+
+  bindPerformanceSync() {
+    if (!this.enabled || this._perfSyncBound) return;
+    this._perfSyncBound = true;
+    onVelocityCurveChange(() => this.syncCurrentPerformance());
+    scaleLock.addListener(() => this.syncCurrentPerformance());
+    this.syncCurrentPerformance();
+  }
+
+  /** @param {any} arp */
+  syncArp(arp) {
+    if (!this.enabled || !arp) return;
+    const active =
+      typeof arp.isNativeArpActive === "function"
+        ? !!arp.isNativeArpActive()
+        : !!arp.enabled;
+    this._invoke("sg_set_arp", {
+      enabled: active,
+      latch: false,
+      pattern: String(arp.pattern || "up"),
+      division: String(arp.rate || "1/8"),
+      bpm: Number(arp.bpm) || 120,
+      octaves: Number(arp.octaves) || 1,
+      gate: Number(arp.gate) || 0.75,
     });
   }
 
@@ -1102,8 +1144,17 @@ class RustNativeBridge {
     const refs = this._getHudRefs();
     const last = this._lastHudState;
 
+    const connectedMidi = !!t.midiConnected;
+    if (
+      last.midiConnected !== connectedMidi &&
+      typeof document !== "undefined" &&
+      document.documentElement?.classList
+    ) {
+      document.documentElement.classList.toggle("sg-has-usb-midi", connectedMidi);
+    }
+
     if (refs?.midiPill) {
-      const connected = !!t.midiConnected;
+      const connected = connectedMidi;
       if (last.midiConnected !== connected) {
         last.midiConnected = connected;
         refs.midiPill.classList.toggle("connected", connected);
@@ -1196,6 +1247,7 @@ class RustNativeBridge {
   startTelemetryLoop(mle) {
     if (!this.enabled || this._pollRunning) return;
     this._engineRef = mle;
+    this.bindPerformanceSync();
     this._pollRunning = true;
     this.wakeTelemetry();
 

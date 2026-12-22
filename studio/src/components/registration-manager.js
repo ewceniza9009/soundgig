@@ -16,6 +16,8 @@ import {
   parseRigBackupPayload,
 } from "../storage/rig-backup.js";
 import { getComponent } from "./component-registry.js";
+import { isStageLocked } from "../utils/stage-lock.js";
+import { announceStatus } from "../utils/keyboard-note-helper.js";
 
 export class RegistrationManager {
   constructor() {
@@ -373,6 +375,10 @@ export class RegistrationManager {
         if (e.shiftKey || e.altKey) {
           e.preventDefault();
           e.stopPropagation();
+          if (isStageLocked()) {
+            announceStatus("Stage Lock active — unlock to store rig");
+            return;
+          }
           const saved = this.saveCurrentToSlot(this.currentBank, slotNum);
           if (this.onRecallCallback) {
             this.onRecallCallback({ bank: this.currentBank, slot: slotNum, preset: saved });

@@ -20,17 +20,38 @@ const POWER = {
 const CUSTOM_EXPONENT_KEY = "midikey_vel_curve_exp";
 const EXP_MIN = 0.35;
 const EXP_MAX = 2.5;
+const FIXED_VELOCITY = 100;
 
 let currentCurve = "linear";
 let customExponent = 0.9;
+const curveListeners = new Set();
 try {
   const saved = localStorage.getItem("midikey_vel_curve");
-  if (saved === "custom" || POWER[saved] !== undefined) currentCurve = saved;
+  if (saved === "custom" || saved === "fixed" || POWER[saved] !== undefined) {
+    currentCurve = saved;
+  }
   const savedExp = Number(localStorage.getItem(CUSTOM_EXPONENT_KEY));
   if (Number.isFinite(savedExp)) {
     customExponent = Math.max(EXP_MIN, Math.min(EXP_MAX, savedExp));
   }
 } catch (_e) {}
+
+function notifyCurveListeners() {
+  const detail = { curve: currentCurve, exponent: getCurveExponent() };
+  for (const cb of curveListeners) {
+    try {
+      cb(detail);
+    } catch (_e) {}
+  }
+}
+
+export function onVelocityCurveChange(cb) {
+  if (typeof cb !== "function") return () => {};
+  curveListeners.add(cb);
+  return () => {
+    curveListeners.delete(cb);
+  };
+}
 
 function exponentFor(name) {
   if (name === "custom") return customExponent;
@@ -38,8 +59,12 @@ function exponentFor(name) {
 }
 
 export function setVelocityCurve(name) {
-  currentCurve = name === "custom" || POWER[name] !== undefined ? name : "linear";
+  currentCurve =
+    name === "custom" || name === "fixed" || POWER[name] !== undefined
+      ? name
+      : "linear";
   try { localStorage.setItem("midikey_vel_curve", currentCurve); } catch (_e) {}
+  notifyCurveListeners();
 }
 
 export function getVelocityCurve() {
@@ -57,6 +82,7 @@ export function setCurveExponent(value) {
     localStorage.setItem(CUSTOM_EXPONENT_KEY, String(customExponent));
     localStorage.setItem("midikey_vel_curve", currentCurve);
   } catch (_e) {}
+  notifyCurveListeners();
   return customExponent;
 }
 
@@ -64,7 +90,32 @@ export function getCurveExponent() {
   return exponentFor(currentCurve);
 }
 
+/**
+ * Map Studio JS velocity curve name/exponent to Rust `VelocityCurve` wire label.
+ * Polarity note: JS `punch` (x^0.50) boosts light hits -> Rust `easy` (Soft, x^0.65);
+ * JS `soft` (x^1.85) keeps light hits warm -> Rust `heavy` (Hard, x^1.65).
+ * @param {string} [name]
+ * @param {number} [exp]
+ * @returns {"linear" | "easy" | "heavy" | "fixed100" | "exponential"}
+ */
+export function toNativeVelCurve(name = currentCurve, exp = getCurveExponent()) {
+  if (name === "punch") return "easy";
+  if (name === "soft") return "heavy";
+  if (name === "fixed") return "fixed100";
+  if (name === "custom") {
+    const e = Number(exp);
+    if (Number.isFinite(e)) {
+      if (e <= 0.82) return "easy";
+      if (e >= 1.8) return "exponential";
+      if (e >= 1.2) return "heavy";
+    }
+    return "linear";
+  }
+  return "linear";
+}
+
 export function shapeVelocity(v) {
+  if (currentCurve === "fixed") return FIXED_VELOCITY;
   const raw = Math.max(1, Math.min(127, v | 0));
   const p = exponentFor(currentCurve);
   if (p === 1.0) return raw;
@@ -78,8 +129,16 @@ export function shapeVelocity(v) {
  * @returns {Array<{ x: number, y: number }>}
  */
 export function getVelocityCurvePoints(name = currentCurve, steps = 16) {
-  const p = exponentFor(name);
   const count = Math.max(2, steps | 0);
+  if (name === "fixed") {
+    const y = FIXED_VELOCITY / 127;
+    const pts = [];
+    for (let i = 0; i <= count; i++) {
+      pts.push({ x: i / count, y });
+    }
+    return pts;
+  }
+  const p = exponentFor(name);
   const pts = [];
   for (let i = 0; i <= count; i++) {
     const x = i / count;

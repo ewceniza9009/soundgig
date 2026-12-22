@@ -16,6 +16,7 @@
 
 import { synthEngine } from "../audio/synth-engine.js";
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
+import { rustBridge } from "../audio/rust-native-bridge.js";
 import { qwertyKeyboard } from "../midi/qwerty-keyboard.js";
 import {
   shapeVelocity,
@@ -24,6 +25,7 @@ import {
   getVelocityCurveSvgPoints,
   setCurveExponent,
   getCurveExponent,
+  onVelocityCurveChange,
 } from "../midi/velocity-curve.js";
 import { identifyChord } from "../utils/chord-detection.js";
 import { scaleLock, ROOT_NAMES, SCALES } from "../midi/scale-lock.js";
@@ -365,7 +367,34 @@ export class VirtualKeyboardUI {
    * @param {number} velocity
    * @param {string} source
    */
+  /**
+   * Live PP/MP/MF/FF/SFZ badge + VEL readout reflecting the last velocity actually played
+   * (touch keys or hardware MIDI). Diff-only DOM writes.
+   * @param {number} velocity
+   */
+  showLiveVelocity(velocity) {
+    const v = clampMidiVelocity(velocity);
+    let tag = "SFZ";
+    if (v <= 40) tag = "PP";
+    else if (v <= 70) tag = "MP";
+    else if (v <= 100) tag = "MF";
+    else if (v <= 120) tag = "FF";
+    setTextIfChanged(
+      document.getElementById("hud-accent-badge"),
+      this._hudState,
+      "accentBadge",
+      tag,
+    );
+    setTextIfChanged(
+      document.getElementById("hud-velocity-readout"),
+      this._hudState,
+      "velReadout",
+      `VEL: ${v}`,
+    );
+  }
+
   _dispatchNoteOn(midi, velocity, source) {
+    this.showLiveVelocity(velocity);
     const sounded = clampMidiNote(midi + (this.transposeSemitones || 0));
     this._transposedNoteMap?.set(midi, sounded);
     return activateKeyboardNote(multiLayerEngine, sounded, velocity, source, {
@@ -509,13 +538,14 @@ export class VirtualKeyboardUI {
           </div>
 
           <!-- Dynamic Velocity & Expression HUD -->
-          <div class="velocity-accent-unit" title="Dynamic Velocity (Use Shift for FF accent, Alt/Ctrl for PP soft)">
+          <div class="velocity-accent-unit" title="Touch key velocity: DYN follows where you tap the key (top soft, bottom hard). Pick PP-SFZ to lock a fixed level for touch and QWERTY keys.">
             <span class="accent-badge" id="hud-accent-badge">MF</span>
             <span class="velocity-readout" id="hud-velocity-readout">VEL: ${qwertyKeyboard.velocity}</span>
             <select class="hud-dropdown-select velocity-dropdown-select" id="hud-velocity-select" aria-label="Dynamic Velocity Preset" title="Choose Dynamic Velocity Preset">
+              <option value="dynamic" selected>DYN (Touch)</option>
               <option value="35">35 (PP)</option>
               <option value="60">60 (MP)</option>
-              <option value="95" selected>95 (MF)</option>
+              <option value="95">95 (MF)</option>
               <option value="120">120 (FF)</option>
               <option value="127">127 (SFZ)</option>
             </select>
@@ -539,6 +569,7 @@ export class VirtualKeyboardUI {
               <option value="linear" selected>LIN (Flat)</option>
               <option value="punch">PUNCH (Bite)</option>
               <option value="soft">SOFT (Wide)</option>
+              <option value="fixed">FIXED 100 (Organ)</option>
               <option value="custom">CUSTOM (Edit)</option>
             </select>
             <div class="accent-preset-btns" id="hud-curve-btns">
@@ -863,13 +894,16 @@ export class VirtualKeyboardUI {
       if (keyEl && keyEl.classList.contains("white-key") && relativeY < 0.6) {
         relativeY = 0.4 + relativeY * 0.75;
       }
+      if (this.touchFixedVelocity != null) {
+        return this.touchFixedVelocity;
+      }
       let raw = Math.round(5 + relativeY * 122); // 5 to 127 full dynamic span
       if (isGlissando) {
         // Fast horizontal glissando/sweeps floor at 75 (mezzoforte) so notes never
         // drop into muffled pianissimo layers during rapid runs.
         raw = Math.max(raw, 75);
       }
-      return shapeVelocity(raw);
+      return rustBridge.enabled ? raw : shapeVelocity(raw);
     };
 
     let isMouseDown = false;
@@ -1179,7 +1213,17 @@ export class VirtualKeyboardUI {
       if (e._sgMoveHandled) return;
       e._sgMoveHandled = true;
       if (this.activeTouches.size === 0) return;
-      if (e.cancelable) e.preventDefault();
+      // Only claim the gesture when a moving finger is actually playing a piano key.
+      // Previously ANY finger move (e.g. dragging a slider with the other hand while a
+      // key was held) was preventDefault()'d, which froze native range sliders/knobs.
+      let movesPianoFinger = false;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (this.activeTouches.has(e.changedTouches[i].identifier)) {
+          movesPianoFinger = true;
+          break;
+        }
+      }
+      if (movesPianoFinger && e.cancelable) e.preventDefault();
 
       // Reconcile numeric touch IDs no longer reported as active
       if (e.touches) {
@@ -1196,6 +1240,7 @@ export class VirtualKeyboardUI {
 
       for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i];
+        if (!this.activeTouches.has(t.identifier)) continue;
         triggerPointerMove(t.identifier, t.clientX, t.clientY);
       }
     };
@@ -1663,7 +1708,13 @@ export class VirtualKeyboardUI {
     const velSelect = document.getElementById("hud-velocity-select");
 
     velSelect?.addEventListener("change", (e) => {
+      if (e.target.value === "dynamic") {
+        this.touchFixedVelocity = null;
+        accentBtns.forEach((b) => b.classList.remove("active"));
+        return;
+      }
       const vel = parseInt(e.target.value);
+      this.touchFixedVelocity = vel;
       qwertyKeyboard.setVelocity(vel);
       accentBtns.forEach((b) => {
         b.classList.toggle(
@@ -1681,6 +1732,7 @@ export class VirtualKeyboardUI {
         accentBtns.forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         const vel = parseInt(btn.getAttribute("data-vel"));
+        this.touchFixedVelocity = vel;
         qwertyKeyboard.setVelocity(vel);
         if (velSelect) {
           velSelect.value = vel.toString();
@@ -2317,7 +2369,7 @@ export class VirtualKeyboardUI {
       else if (v <= 105) closest = "95";
       else if (v <= 124) closest = "120";
       else closest = "127";
-      velSelect.value = closest;
+      velSelect.value = this.touchFixedVelocity == null ? "dynamic" : closest;
     }
 
     const accentBadge = document.getElementById("hud-accent-badge");
@@ -2368,6 +2420,21 @@ export class VirtualKeyboardUI {
       }
     };
     syncPreview(saved || "linear");
+
+    const syncCurveControls = (val) => {
+      const safe = val || "linear";
+      if (curveSelect && curveSelect.value !== safe) curveSelect.value = safe;
+      syncPreview(safe);
+      if (wrapper) {
+        wrapper.querySelectorAll(".accent-mini-btn").forEach((b) =>
+          b.classList.toggle("active", b.getAttribute("data-curve") === safe),
+        );
+      }
+    };
+    if (this._unsubVelocityCurve) this._unsubVelocityCurve();
+    this._unsubVelocityCurve = onVelocityCurveChange(({ curve }) => {
+      syncCurveControls(curve);
+    });
 
     if (curveSelect) {
       curveSelect.value = saved || "linear";

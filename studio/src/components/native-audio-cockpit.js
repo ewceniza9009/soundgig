@@ -12,6 +12,7 @@ import {
   getTargetMeta,
   midiLearnManager,
 } from "../midi/midi-learn.js";
+import { getVelocityCurve, setVelocityCurve } from "../midi/velocity-curve.js";
 
 class NativeAudioCockpit {
   constructor() {
@@ -425,6 +426,24 @@ class NativeAudioCockpit {
         </select>
       </div>
 
+      <div style="margin-bottom:10px">
+        <label for="sg-cp-vel-curve" style="display:block;font-size:10px;font-weight:700;letter-spacing:0.6px;color:${p.muted};margin-bottom:5px">MIDI VELOCITY CURVE</label>
+        <select id="sg-cp-vel-curve" style="${selStyle}">
+          ${[
+            { v: "linear", label: "Linear (Natural 1:1 Keybed)" },
+            { v: "punch", label: "Punch / Fast Bite (Boosts Light Touch)" },
+            { v: "soft", label: "Soft / Wide Dynamic (Gentle Stays Warm)" },
+            { v: "fixed", label: "Fixed 100 (Organ / Synth Full Level)" },
+          ]
+            .map(
+              (o) =>
+                `<option value="${o.v}" ${getVelocityCurve() === o.v ? "selected" : ""}>${o.label}</option>`,
+            )
+            .join("")}
+          ${getVelocityCurve() === "custom" ? `<option value="custom" selected>Custom Curve</option>` : ""}
+        </select>
+      </div>
+
       <div style="font-size:10px;color:${p.subtle};display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid ${p.divider}">
         <span id="sg-cp-banks">${t.loadedBanks ?? 0} cached / ${t.totalBanks ?? 342} .sgig banks</span>
         <span>${t.sampleRate ? Math.round(t.sampleRate / 1000) + " kHz" : "48 kHz"} · Zero JS Audio</span>
@@ -452,6 +471,10 @@ class NativeAudioCockpit {
         midiLearnManager.onControllerDetected(this.devices.currentMidiPort);
       }
       this._renderHardwareSection();
+    });
+
+    body.querySelector("#sg-cp-vel-curve")?.addEventListener("change", (e) => {
+      setVelocityCurve(e.target.value || "linear");
     });
 
     body.querySelector("#sg-cp-rescan")?.addEventListener("click", async () => {

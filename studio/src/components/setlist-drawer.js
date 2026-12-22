@@ -18,6 +18,7 @@ import { downloadBlob } from "../utils/download-blob.js";
 import { sgIcon } from "../utils/icons.js";
 import { escapeAttr, escapeHtml } from "../utils/escape-html.js";
 import { licenseManager } from "../security/license-manager.js";
+import { isStageLocked } from "../utils/stage-lock.js";
 
 const FONT_SIZE_KEY = "soundgig_setlist_font_px";
 const SECTION_CHIPS = ["[Intro]", "[Verse]", "[Chorus]", "[Bridge]", "[Outro]", "Cue: "];
@@ -719,6 +720,7 @@ export class SetlistDrawer {
       ?.addEventListener("click", () => this.close());
 
     const addSongHandler = () => {
+      if (isStageLocked()) return;
       this._stageMode = false;
       this._searchQuery = "";
       const ctx = this._captureCurrentRigContext();
@@ -788,9 +790,14 @@ export class SetlistDrawer {
     this._backdrop
       .querySelector("#btn-setlist-import")
       ?.addEventListener("click", () => {
+        if (isStageLocked()) return;
         importFileInput?.click();
       });
     importFileInput?.addEventListener("change", async (e) => {
+      if (isStageLocked()) {
+        e.target.value = "";
+        return;
+      }
       const file = e.target.files?.[0];
       if (!file) return;
       try {
@@ -874,6 +881,7 @@ export class SetlistDrawer {
 
     this._backdrop.querySelectorAll("[data-del-song]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (isStageLocked()) return;
         const id = btn.getAttribute("data-del-song");
         if (!id) return;
         if (this._confirmDeleteId === id) {

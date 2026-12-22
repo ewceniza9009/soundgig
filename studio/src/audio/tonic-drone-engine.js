@@ -7,6 +7,53 @@
 import { audioCore } from "./audio-core.js";
 import { rustBridge } from "./rust-native-bridge.js";
 
+const CANONICAL_TONIC_KEYS = [
+  "C",
+  "C#",
+  "D",
+  "Eb",
+  "E",
+  "F",
+  "F#",
+  "G",
+  "Ab",
+  "A",
+  "Bb",
+  "B",
+];
+
+const ENHARMONIC_TONIC_MAP = {
+  Cb: "B",
+  Db: "C#",
+  "D#": "Eb",
+  Fb: "E",
+  "E#": "F",
+  Gb: "F#",
+  "G#": "Ab",
+  "A#": "Bb",
+  "B#": "C",
+};
+
+/**
+ * Parse a free-form musical key label (e.g. "G", "Em", "F#m", "Db major", "Bb min")
+ * into one of the 12 canonical Tonic Pad keys, or null if unrecognized.
+ * @param {unknown} rawKey
+ * @returns {string | null}
+ */
+export function parseTonicRootKey(rawKey) {
+  if (typeof rawKey !== "string") return null;
+  const trimmed = rawKey.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/^([A-Ga-g])\s*([#♯b♭])?/);
+  if (!match) return null;
+  const letter = match[1].toUpperCase();
+  const accRaw = match[2] || "";
+  const acc = accRaw === "♯" ? "#" : accRaw === "♭" ? "b" : accRaw;
+  const candidate = `${letter}${acc}`;
+  const normalized = ENHARMONIC_TONIC_MAP[candidate] || candidate;
+  return CANONICAL_TONIC_KEYS.includes(normalized) ? normalized : null;
+}
+
 export const DRONE_SOUND_PROFILES = {
   // --- Flagship Aura Stage Profiles ---
   sympad: {
@@ -475,6 +522,7 @@ export class TonicDroneEngine {
     this.masterGain = null;
     this.voices = []; // Array of active oscillator nodes
     this.activeKey = null;
+    this.preparedKey = null;
     this.volume = 0.5;
     this.tone = 0.5;
     this.toneFilter = null;
@@ -608,6 +656,25 @@ export class TonicDroneEngine {
         try { voice.gain.disconnect(); } catch (e) {}
       }
     } catch (e) {}
+  }
+
+  /**
+   * Align the Tonic Pad root key with a Setlist song's key.
+   * When a drone is already playing, smoothly crossfade to the new key;
+   * otherwise remember it as `preparedKey` so the next DRONE tap starts on it.
+   * @param {unknown} rawKey
+   * @returns {string | null}
+   */
+  syncToSongKey(rawKey) {
+    const root = parseTonicRootKey(rawKey);
+    if (!root) return null;
+    this.preparedKey = root;
+    if (this.activeKey && this.activeKey !== root) {
+      this.playDrone(root, { crossfadeSec: 1.6, forceRetrigger: true });
+    } else {
+      this.notifyChange();
+    }
+    return root;
   }
 
   playDrone(noteName, { crossfadeSec = 1.6, forceRetrigger = false } = {}) {

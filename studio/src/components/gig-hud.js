@@ -49,6 +49,12 @@ import { SetlistDrawer } from "./setlist-drawer.js";
 import { setlistStore } from "../storage/setlist-store.js";
 import { patchStorage } from "../storage/patch-storage-manager.js";
 import { splitPresetStore } from "../storage/split-preset-store.js";
+import { tonicDroneEngine } from "../audio/tonic-drone-engine.js";
+import {
+  isStageLocked,
+  loadPersistedStageLock,
+  setStageLocked,
+} from "../utils/stage-lock.js";
 
 import {
   getPerformancePresetGroups as getHudPerformancePresetGroups,
@@ -123,6 +129,9 @@ export class GigHudUI {
           const bpmEl = document.getElementById("bpm-val");
           if (bpmEl) bpmEl.textContent = String(song.bpm);
           arpeggiator.setBpm?.(song.bpm);
+        }
+        if (song?.key) {
+          tonicDroneEngine.syncToSongKey(song.key);
         }
         this.syncRegistrationUi?.();
         this.syncSoundDisplay();
@@ -543,8 +552,8 @@ export class GigHudUI {
                 </div>
                 <div class="rig-actions-capsule">
                   <button class="rig-save-btn" id="hud-rig-save-btn" aria-label="Store Current Rig to Active Slot" title="Store Current Sound & FX to Active Slot (Shift+F${curSlot})">${sgIcon("save", 12)}</button>
-                  <button class="rig-save-btn" id="hud-setlist-export" aria-label="Export Rigs and Setlist" title="Export Rigs & Setlist (.mkgig)">${sgIcon("download", 12)}</button>
-                  <button class="rig-save-btn" id="hud-setlist-import-btn" aria-label="Import Rigs and Setlist" title="Import Rigs & Setlist (.mkgig)">${sgIcon("upload", 12)}</button>
+                  <button class="rig-save-btn" id="hud-setlist-export" aria-label="Export Full Rig Backup (.mkgig)" title="Export Full Rig Backup — Rigs, Splits, FX &amp; Setlist (.mkgig)">${sgIcon("download", 12)}</button>
+                  <button class="rig-save-btn" id="hud-setlist-import-btn" aria-label="Import Full Rig Backup (.mkgig)" title="Import Full Rig Backup — Rigs, Splits, FX &amp; Setlist (.mkgig)">${sgIcon("upload", 12)}</button>
                 </div>
                 <!-- Stage Lock placed directly beside the Rig save/export/import actions it locks -->
                 <button type="button" class="hud-stage-lock-btn" id="hud-stage-lock-btn" aria-label="Toggle Stage Lock Mode" aria-pressed="false" title="Stage Lock: freeze Rig save/export/import & Setlist delete/add buttons during live gigs">
@@ -744,6 +753,10 @@ export class GigHudUI {
     document
       .getElementById("hud-rig-save-btn")
       ?.addEventListener("click", () => {
+        if (isStageLocked()) {
+          announceStatus("Stage Lock active — unlock to store rig");
+          return;
+        }
         if (!licenseManager.hasProAccess("Storing Custom Stage Rigs")) {
           licenseManager.requirePro("Storing Custom Stage Rigs");
           return;
@@ -814,10 +827,14 @@ export class GigHudUI {
     this.syncSetlistMiniTransport();
     this.syncModifierChips();
 
-    // P3.7: Export/Import setlist (.mkgig) — Pro-gated, validated via importSetlist
+    // P3.7: Export/Import full rig backup (.mkgig) — Pro-gated, validated via importSetlist
     document
       .getElementById("hud-setlist-export")
       ?.addEventListener("click", () => {
+        if (isStageLocked()) {
+          announceStatus("Stage Lock active — unlock to export rig backup");
+          return;
+        }
         if (!licenseManager.hasProAccess("Exporting Stage Rigs & Setlist")) {
           licenseManager.requirePro("Exporting Stage Rigs & Setlist");
           return;
@@ -829,6 +846,10 @@ export class GigHudUI {
     document
       .getElementById("hud-setlist-import-btn")
       ?.addEventListener("click", () => {
+        if (isStageLocked()) {
+          announceStatus("Stage Lock active — unlock to import rig backup");
+          return;
+        }
         if (!licenseManager.hasProAccess("Importing Stage Rigs & Setlist")) {
           licenseManager.requirePro("Importing Stage Rigs & Setlist");
           return;
@@ -836,6 +857,10 @@ export class GigHudUI {
         importInput?.click();
       });
     importInput?.addEventListener("change", async (e) => {
+      if (isStageLocked()) {
+        e.target.value = "";
+        return;
+      }
       const file = e.target.files?.[0];
       if (!file) return;
       const text = await file.text();
@@ -847,8 +872,8 @@ export class GigHudUI {
         this.syncSoundDisplay();
       } else {
         await CustomModal.alert(
-          "Import Setlist Failed",
-          "Invalid .mkgig file — could not import setlist.",
+          "Import Rig Backup Failed",
+          "Invalid .mkgig file — could not import rig backup.",
         );
       }
       e.target.value = "";
@@ -1468,29 +1493,19 @@ export class GigHudUI {
       this.openLayerPickerSheet();
     });
 
-    // One-Tap Stage Lock Mode
+    // One-Tap Stage Lock Mode (persisted across reloads, guards JS handlers & shortcuts)
     const stageLockBtn = document.getElementById("hud-stage-lock-btn");
     const syncStageLock = (locked) => {
-      if (typeof document !== "undefined") {
-        if (locked) {
-          document.documentElement.setAttribute("data-stage-lock", "true");
-        } else {
-          document.documentElement.removeAttribute("data-stage-lock");
-        }
-      }
+      const active = setStageLocked(locked);
       if (!stageLockBtn) return;
-      stageLockBtn.classList.toggle("active", locked);
-      stageLockBtn.setAttribute("aria-pressed", locked ? "true" : "false");
+      stageLockBtn.classList.toggle("active", active);
+      stageLockBtn.setAttribute("aria-pressed", active ? "true" : "false");
       const lbl = stageLockBtn.querySelector("#hud-stage-lock-label");
-      if (lbl) lbl.textContent = locked ? "LOCKED" : "LOCK";
+      if (lbl) lbl.textContent = active ? "LOCKED" : "LOCK";
     };
-    syncStageLock(
-      typeof document !== "undefined" &&
-        document.documentElement.getAttribute("data-stage-lock") === "true",
-    );
+    syncStageLock(loadPersistedStageLock());
     stageLockBtn?.addEventListener("click", () => {
-      const locked =
-        document.documentElement.getAttribute("data-stage-lock") !== "true";
+      const locked = !isStageLocked();
       syncStageLock(locked);
       announceStatus(
         locked
