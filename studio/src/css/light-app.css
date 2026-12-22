@@ -1470,6 +1470,15 @@
   border-color: #cbd5e1 !important;
   color: #0369a1 !important;
 }
+[data-theme="light"] .latency-pop-back-btn {
+  background: #e0f2fe !important;
+  border: 1px solid #7dd3fc !important;
+  color: #075985 !important;
+}
+[data-theme="light"] .latency-pop-back-btn:hover {
+  background: #bae6fd !important;
+  color: #0c4a6e !important;
+}
 [data-theme="light"] .latency-pop-close,
 [data-theme="light"] .latency-prof-btn,
 [data-theme="light"] .latency-prof-btn .prof-title,
@@ -4670,4 +4679,53 @@
 [data-theme="light"] .triton-mode-btn.active svg {
   color: #ffffff !important;
   stroke: #ffffff !important;
+}
+
+/* Split Console Saved Presets Bar (Sunlight Light Mode, WCAG AAA) */
+[data-theme="light"] .split-presets-bar {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] .split-preset-select {
+  background: #ffffff !important;
+  border: 1px solid #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .split-preset-btn {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #1e293b !important;
+}
+
+[data-theme="light"] .split-preset-btn:hover:not(:disabled) {
+  background: #e2e8f0 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .split-preset-btn-primary {
+  background: #e0f2fe !important;
+  border: 1px solid #38bdf8 !important;
+  color: #075985 !important;
+}
+
+[data-theme="light"] .split-preset-btn-primary:hover:not(:disabled) {
+  background: #bae6fd !important;
+  border-color: #0284c7 !important;
+  color: #0c4a6e !important;
+}
+
+[data-theme="light"] .split-preset-btn-danger {
+  background: #fee2e2 !important;
+  border: 1px solid #fca5a5 !important;
+  color: #991b1b !important;
+}
+
+[data-theme="light"] .split-preset-btn-danger:hover:not(:disabled) {
+  background: #fecaca !important;
+  border-color: #ef4444 !important;
+  color: #7f1d1d !important;
 }

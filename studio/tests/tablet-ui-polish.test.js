@@ -180,6 +180,27 @@ describe("Tablet UI Polish (Demo Station, FX Rack, Media Player)", () => {
       /\[data-theme="light"\]\s+\.rig-bank-pill\.active,[\s\S]*?background:\s*#0369a1\s*!important;[^}]*color:\s*#ffffff\s*!important;/,
     );
   });
+
+  it("wires SETTINGS access from Native Audio & MIDI Cockpit to the detailed MIDI/Settings modal on desktop and Android", () => {
+    const cockpitJs = readSrc("components/native-audio-cockpit.js");
+    const gigHudJs = readSrc("components/gig-hud.js");
+    const popoversCss = readSrc("css/workstation-popovers.css");
+
+    expect(cockpitJs).toContain("setOnOpenDetailedModal(cb)");
+    expect(cockpitJs).toContain('id="sg-cp-open-detailed"');
+
+    expect(gigHudJs).toContain("nativeAudioCockpit.setOnOpenDetailedModal(");
+    expect(gigHudJs).toContain("openDetailedAudioMidiModal()");
+    expect(gigHudJs).toContain('id="hud-latency-native-back"');
+    expect(gigHudJs).toContain("pop.style.maxHeight");
+
+    expect(popoversCss).toMatch(
+      /\.latency-pop-columns\s*\{[^}]*-webkit-overflow-scrolling:\s*touch;/,
+    );
+    expect(popoversCss).toMatch(
+      /@media\s*\(max-width:\s*720px\)\s*\{\s*\.latency-pop-columns\s*\{\s*grid-template-columns:\s*1fr;/,
+    );
+  });
 });
 
 describe("MediaPlayerEngine Passive Analyser & Stereo Levels", () => {

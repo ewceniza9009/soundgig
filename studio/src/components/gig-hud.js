@@ -48,6 +48,7 @@ import { ShortcutsModal } from "./shortcuts-modal.js";
 import { SetlistDrawer } from "./setlist-drawer.js";
 import { setlistStore } from "../storage/setlist-store.js";
 import { patchStorage } from "../storage/patch-storage-manager.js";
+import { splitPresetStore } from "../storage/split-preset-store.js";
 
 import {
   getPerformancePresetGroups as getHudPerformancePresetGroups,
@@ -241,6 +242,13 @@ export class GigHudUI {
 
   getActiveSoundId() {
     if (multiLayerEngine.isSplitMode) {
+      const activeSplit = splitPresetStore.getActivePreset();
+      if (activeSplit?.kind === "user") {
+        return `split_user:${activeSplit.preset.id}`;
+      }
+      if (activeSplit?.kind === "factory") {
+        return `split:${activeSplit.preset.id}`;
+      }
       return "split:custom";
     }
     if (
@@ -273,6 +281,10 @@ export class GigHudUI {
 
   getActiveSoundName() {
     if (multiLayerEngine.isSplitMode) {
+      const activeSplit = splitPresetStore.getActivePreset();
+      if (activeSplit?.preset?.name) {
+        return `Split: ${activeSplit.preset.name}`;
+      }
       const lower = multiLayerEngine.splitZones?.lower?.name || "Bass";
       const upper = multiLayerEngine.splitZones?.upper?.name || "Upper";
       return `Split: ${lower} / ${upper}`;
@@ -1036,6 +1048,21 @@ export class GigHudUI {
       return;
     }
 
+    if (selectedId.startsWith("split_user:")) {
+      if (!licenseManager.hasProAccess("Split Keyboard Zones")) {
+        licenseManager.requirePro("Split Keyboard Zones");
+        this.syncSoundDisplay();
+        return;
+      }
+      const preset = splitPresetStore.getById(selectedId.slice(11));
+      if (preset) {
+        splitPresetStore.applyToEngine(preset, multiLayerEngine, "user");
+        this.syncSoundDisplay();
+        getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+      }
+      return;
+    }
+
     if (selectedId.startsWith("split:")) {
       if (!licenseManager.hasProAccess("Split Keyboard Zones")) {
         licenseManager.requirePro("Split Keyboard Zones");
@@ -1043,42 +1070,9 @@ export class GigHudUI {
         return;
       }
       const splitType = selectedId.slice(6);
-      if (splitType === "dub_roots") {
-        multiLayerEngine.toggleSplitMode(true);
-        multiLayerEngine.setSplitPointMidi(55);
-        multiLayerEngine.setSplitZoneInstrument("lower", "synth_bass_1");
-        multiLayerEngine.setSplitZoneInstrument("upper", "drawbar_organ");
-        multiLayerEngine.setSplitZoneFx("lower", "warm_eq");
-        multiLayerEngine.setSplitZoneFx("upper", "reggae_dub");
-      } else if (splitType === "moog_ep") {
-        multiLayerEngine.toggleSplitMode(true);
-        multiLayerEngine.setSplitPointMidi(60);
-        multiLayerEngine.setSplitZoneInstrument("lower", "synth_bass_1");
-        multiLayerEngine.setSplitZoneInstrument("upper", "electric_piano_1");
-        multiLayerEngine.setSplitZoneFx("lower", "punch_comp");
-        multiLayerEngine.setSplitZoneFx("upper", "autopan_wide");
-      } else if (splitType === "slap_brass") {
-        multiLayerEngine.toggleSplitMode(true);
-        multiLayerEngine.setSplitPointMidi(57);
-        multiLayerEngine.setSplitZoneInstrument("lower", "m1_slap_bass");
-        multiLayerEngine.setSplitZoneInstrument("upper", "brass_section");
-        multiLayerEngine.setSplitZoneFx("lower", "punch_comp");
-        multiLayerEngine.setSplitZoneFx("upper", "tube_warm");
-      } else if (splitType === "upright_piano") {
-        multiLayerEngine.toggleSplitMode(true);
-        multiLayerEngine.setSplitPointMidi(60);
-        multiLayerEngine.setSplitZoneInstrument("lower", "acoustic_bass");
-        multiLayerEngine.setSplitZoneInstrument(
-          "upper",
-          "acoustic_grand_piano",
-        );
-        multiLayerEngine.setSplitZoneFx("lower", "warm_eq");
-        multiLayerEngine.setSplitZoneFx("upper", "clean");
-      } else if (splitType === "synth_sync") {
-        multiLayerEngine.toggleSplitMode(true);
-        multiLayerEngine.setSplitPointMidi(60);
-        multiLayerEngine.setSplitZoneInstrument("lower", "synth_bass_1");
-        multiLayerEngine.setSplitZoneInstrument("upper", "va:A017");
+      const factory = splitPresetStore.getFactoryById(splitType);
+      if (factory) {
+        splitPresetStore.applyToEngine(factory, multiLayerEngine, "factory");
       }
       this.syncSoundDisplay();
       getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
@@ -1728,6 +1722,9 @@ export class GigHudUI {
 
     const unifiedPill =
       document.getElementById("hud-audio-midi-pill") || latencyPill;
+    nativeAudioCockpit.setOnOpenDetailedModal(() =>
+      this.openDetailedAudioMidiModal(),
+    );
     const openCockpit = (e) => {
       e.stopPropagation();
       if (rustBridge.enabled) {
@@ -2180,6 +2177,11 @@ export class GigHudUI {
     }
   }
 
+  openDetailedAudioMidiModal() {
+    const l = audioCore.measureLatency();
+    this._renderLatencyPopover(l, this._latencySmoothed, true);
+  }
+
   _renderLatencyPopover(l, smoothed, forceRebuild = false) {
     const existingPop = document.getElementById("hud-latency-popover");
     if (existingPop && !forceRebuild) {
@@ -2188,9 +2190,10 @@ export class GigHudUI {
     }
     this._closeLatencyPopover();
 
-    const pill = document.getElementById("hud-latency-pill");
-    if (!pill) return;
-    const rect = pill.getBoundingClientRect();
+    const pill =
+      document.getElementById("hud-audio-midi-pill") ||
+      document.getElementById("hud-latency-pill");
+    const rect = pill ? pill.getBoundingClientRect() : null;
 
     const pop = document.createElement("div");
     pop.className = "latency-popover";
@@ -2345,8 +2348,15 @@ export class GigHudUI {
 
     pop.innerHTML = `
       <div class="latency-pop-head">
-        <span>LATENCY & BUFFER CONTROL</span>
-        <button class="latency-pop-close" id="hud-latency-close" title="Close">✕</button>
+        <span>MIDI, LATENCY &amp; PERFORMANCE SETTINGS</span>
+        <div class="latency-pop-head-actions">
+          ${
+            rustBridge.enabled
+              ? `<button type="button" class="latency-pop-back-btn" id="hud-latency-native-back" title="Return to Native Rust Audio &amp; MIDI Cockpit">NATIVE AUDIO</button>`
+              : ""
+          }
+          <button class="latency-pop-close" id="hud-latency-close" title="Close">✕</button>
+        </div>
       </div>
       <div class="latency-pop-columns">
         <!-- COLUMN 1: AUDIO ENGINE & HARDWARE OUTPUT -->
@@ -2567,10 +2577,21 @@ export class GigHudUI {
       </div>
     `;
 
+    const popW = Math.min(860, Math.max(280, Math.round(window.innerWidth * 0.94)));
+    const anchorBottom =
+      rect && rect.height > 0 && rect.bottom < window.innerHeight - 180
+        ? rect.bottom + 6
+        : 52;
+    const top = Math.max(
+      8,
+      Math.min(window.innerHeight - 220, Math.round(anchorBottom)),
+    );
+    const left = Math.max(8, Math.round((window.innerWidth - popW) / 2));
     pop.style.position = "fixed";
-    pop.style.top = `${rect.bottom + 6}px`;
-    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - 868, (window.innerWidth - 860) / 2))}px`;
-    pop.style.zIndex = "10000";
+    pop.style.top = `${top}px`;
+    pop.style.left = `${left}px`;
+    pop.style.maxHeight = `${Math.max(200, window.innerHeight - top - 12)}px`;
+    pop.style.zIndex = "10060";
 
     pop.addEventListener("click", (e) => e.stopPropagation());
 
@@ -2587,6 +2608,17 @@ export class GigHudUI {
         }
       });
     });
+
+    pop
+      .querySelector("#hud-latency-native-back")
+      ?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this._closeLatencyPopover();
+        const anchor =
+          document.getElementById("hud-audio-midi-pill") ||
+          document.getElementById("hud-latency-pill");
+        nativeAudioCockpit.open(anchor, "hardware");
+      });
 
     pop.querySelector("#hud-latency-close")?.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -3044,7 +3076,21 @@ export class GigHudUI {
       document.body.appendChild(overlay);
     }
 
-    const groups = this.getPerformancePresetGroups();
+    const baseGroups = this.getPerformancePresetGroups();
+    const savedSplits = splitPresetStore.getAll();
+    const groups =
+      savedSplits.length > 0
+        ? [
+            ...baseGroups,
+            {
+              label: "SAVED SPLITS",
+              items: savedSplits.map((p) => ({
+                id: `split_user:${p.id}`,
+                name: p.name,
+              })),
+            },
+          ]
+        : baseGroups;
     const tabs = [
       { id: "all", label: "ALL" },
       ...groups.map((g, idx) => ({

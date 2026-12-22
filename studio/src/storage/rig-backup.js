@@ -9,6 +9,7 @@
 
 import { FX_PATCH_MEMORY_KEY } from "./fx-patch-memory.js";
 import { SETLIST_STORAGE_KEY } from "./setlist-store.js";
+import { SPLIT_PRESETS_STORAGE_KEY } from "./split-preset-store.js";
 
 export const RIG_BACKUP_FORMAT = "soundgig-rig-backup";
 export const RIG_BACKUP_VERSION = 2;
@@ -24,6 +25,7 @@ export const RIG_BACKUP_EXTRA_KEYS = Object.freeze({
   midiLearnMeta: "soundgig_midi_learn_meta",
   customDemoSongs: "soundgig_custom_demo_songs",
   chordActiveBank: "soundgig_chord_active_bank",
+  splitPresets: SPLIT_PRESETS_STORAGE_KEY,
 });
 
 /**

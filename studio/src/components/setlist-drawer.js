@@ -10,6 +10,7 @@
  */
 
 import { formatSetlistNotesHtml, setlistStore } from "../storage/setlist-store.js";
+import { splitPresetStore } from "../storage/split-preset-store.js";
 import { registrationManager } from "./registration-manager.js";
 import { getComponent } from "./component-registry.js";
 import { CustomModal } from "./custom-modal.js";
@@ -555,6 +556,26 @@ export class SetlistDrawer {
         }
         if (customGroup.children.length > 0) {
           patchSel.appendChild(customGroup);
+        }
+      }
+      const savedSplits = splitPresetStore.getAll();
+      if (Array.isArray(savedSplits) && savedSplits.length > 0) {
+        const splitGroup = document.createElement("optgroup");
+        splitGroup.label = "SAVED SPLIT COMBINATIONS";
+        for (const p of savedSplits) {
+          if (!p || !p.id) continue;
+          const val = `split_user:${p.id}`;
+          const opt = document.createElement("option");
+          opt.value = val;
+          opt.textContent = p.name || p.id;
+          if (active.patchId && val === active.patchId) {
+            opt.selected = true;
+            foundActive = true;
+          }
+          splitGroup.appendChild(opt);
+        }
+        if (splitGroup.children.length > 0) {
+          patchSel.appendChild(splitGroup);
         }
       }
       for (const group of groups) {

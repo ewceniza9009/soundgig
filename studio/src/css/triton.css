@@ -1993,6 +1993,105 @@
   box-shadow: 0 0 8px var(--accent-cyan-glow);
 }
 
+.split-presets-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  min-height: 36px;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  background: rgba(12, 16, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+
+.split-preset-select {
+  flex: 1 1 180px;
+  min-width: 140px;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  background: #141722;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  outline: none;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.split-preset-select:focus,
+.split-preset-select:hover {
+  border-color: var(--accent-cyan);
+}
+
+.split-presets-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+.split-preset-btn {
+  height: 26px;
+  padding: 0 9px;
+  box-sizing: border-box;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  border-radius: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #1b2232;
+  color: #e2e8f0;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.split-preset-btn:hover:not(:disabled) {
+  background: #243047;
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #f8fafc;
+}
+
+.split-preset-btn-primary {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.48);
+  color: #7dd3fc;
+}
+
+.split-preset-btn-primary:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.28);
+  border-color: rgba(125, 211, 252, 0.72);
+  color: #e0f2fe;
+}
+
+.split-preset-btn-danger {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.38);
+  color: #fca5a5;
+}
+
+.split-preset-btn-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(252, 165, 165, 0.65);
+  color: #fee2e2;
+}
+
+.split-preset-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .split-cards-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5757,6 +5856,21 @@ html.sg-android-native .stage-section-btn {
   .split-console-header {
     padding: 4px 8px !important;
     gap: 6px !important;
+  }
+
+  .split-presets-bar {
+    padding: 3px 6px !important;
+    gap: 5px !important;
+    min-height: 30px !important;
+  }
+
+  .split-preset-select,
+  .split-preset-btn {
+    height: 24px !important;
+  }
+
+  .split-preset-btn {
+    padding: 0 7px !important;
   }
 
   .split-console-sub,

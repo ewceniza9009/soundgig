@@ -68,13 +68,53 @@
   border-color: rgba(239, 68, 68, 0.4);
 }
 
+.latency-pop-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.latency-pop-back-btn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(0, 210, 255, 0.35);
+  background: rgba(0, 210, 255, 0.12);
+  color: #38bdf8;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: all 0.15s ease;
+}
+
+.latency-pop-back-btn:hover {
+  background: rgba(0, 210, 255, 0.22);
+  border-color: rgba(0, 210, 255, 0.65);
+  color: #ffffff;
+}
+
 /* Two-column layout for the popover body */
 .latency-pop-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   max-height: calc(82vh - 44px);
+}
+
+@media (max-width: 720px) {
+  .latency-pop-columns {
+    grid-template-columns: 1fr;
+  }
 }
 .latency-pop-col {
   padding: 12px 14px;

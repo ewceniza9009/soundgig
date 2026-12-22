@@ -19,11 +19,13 @@ class NativeAudioCockpit {
     this.isOpen = false;
     this.activeTab = "hardware"; // "hardware" | "learn"
     this.devices = null;
+    this._onOpenDetailedModal = null;
     this._unsubTelemetry = null;
     this._unsubMidiLearn = null;
     this._outsideHandler = (e) => {
       if (this.isOpen && this.el && !this.el.contains(e.target)) {
         if (
+          e.target.closest("#hud-audio-midi-pill") ||
           e.target.closest("#hud-latency-pill") ||
           e.target.closest("#hud-midi-pill")
         ) {
@@ -33,6 +35,10 @@ class NativeAudioCockpit {
       }
     };
     window.addEventListener("click", this._outsideHandler);
+  }
+
+  setOnOpenDetailedModal(cb) {
+    this._onOpenDetailedModal = typeof cb === "function" ? cb : null;
   }
 
   async toggle(anchorEl) {
@@ -239,7 +245,7 @@ class NativeAudioCockpit {
     if (!this.el) return;
     if (anchorEl) {
       const r = anchorEl.getBoundingClientRect();
-      const top = Math.min(window.innerHeight - 380, r.bottom + 8);
+      const top = Math.min(Math.max(10, window.innerHeight - 240), r.bottom + 8);
       const left = Math.max(10, Math.min(window.innerWidth - 430, r.right - 420));
       this.el.style.top = `${Math.max(10, top)}px`;
       this.el.style.left = `${left}px`;
@@ -287,7 +293,7 @@ class NativeAudioCockpit {
     const p = this._palette();
     const isLearn = this.activeTab === "learn";
     const tabBtnBase =
-      "flex:1;height:32px;border-radius:7px;font-size:11px;font-weight:700;letter-spacing:0.5px;cursor:pointer;border:1px solid ";
+      "flex:1;min-width:0;height:32px;padding:0 6px;border-radius:7px;font-size:10.5px;font-weight:700;letter-spacing:0.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border:1px solid ";
     const activeTabStyle = `${tabBtnBase}${p.activeTabBorder};background:${p.activeTabBg};color:${p.activeTabText}`;
     const idleTabStyle = `${tabBtnBase}${p.idleTabBorder};background:${p.idleTabBg};color:${p.idleTabText}`;
 
@@ -303,6 +309,7 @@ class NativeAudioCockpit {
       <div style="display:flex;gap:6px;margin-bottom:12px" role="tablist" aria-label="Audio and MIDI Cockpit Tabs">
         <button id="sg-cp-tab-hw" role="tab" aria-selected="${!isLearn}" style="${!isLearn ? activeTabStyle : idleTabStyle}">AUDIO &amp; MIDI</button>
         <button id="sg-cp-tab-learn" role="tab" aria-selected="${isLearn}" style="${isLearn ? activeTabStyle : idleTabStyle}">SMART MIDI LEARN</button>
+        <button id="sg-cp-open-detailed" type="button" title="Open Detailed MIDI Out, Performance Settings &amp; Latency Modal" style="${idleTabStyle}">SETTINGS</button>
       </div>
 
       <div id="sg-cp-body"></div>
@@ -321,6 +328,11 @@ class NativeAudioCockpit {
     this.el.querySelector("#sg-cp-tab-learn")?.addEventListener("click", () => {
       this.activeTab = "learn";
       this._render();
+    });
+    this.el.querySelector("#sg-cp-open-detailed")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.close();
+      this._onOpenDetailedModal?.();
     });
 
     if (isLearn) {

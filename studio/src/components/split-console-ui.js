@@ -5,6 +5,13 @@
 
 import { multiLayerEngine, COMBI_TIMBRES } from "../audio/multi-layer-engine.js";
 import { LAYER_FX_OPTIONS } from "../audio/native-pcm-engine.js";
+import {
+  splitPresetStore,
+  FACTORY_SPLIT_PRESETS,
+  MAX_SPLIT_PRESETS,
+} from "../storage/split-preset-store.js";
+import { CustomModal } from "./custom-modal.js";
+import { getComponent } from "./component-registry.js";
 import { timbreSearchModal } from "./timbre-search-modal.js";
 import { sgIcon } from "../utils/icons.js";
 
@@ -26,6 +33,7 @@ export class SplitConsoleUI {
     this.bindCombos();
     this.bindEvents();
     this._splitListener = () => this.syncFromEngine();
+    this._feedbackTimers = new Map();
     multiLayerEngine.addSplitChangeListener(this._splitListener);
   }
 
@@ -52,6 +60,87 @@ export class SplitConsoleUI {
       multiLayerEngine.removeSplitChangeListener(this._splitListener);
       this._splitListener = null;
     }
+    if (this._feedbackTimers) {
+      for (const timer of this._feedbackTimers.values()) clearTimeout(timer);
+      this._feedbackTimers.clear();
+    }
+  }
+
+  _buildPresetSelectOptionsHtml() {
+    const userPresets = splitPresetStore.getAll();
+    const activeRef = splitPresetStore.activePresetId || "";
+    const hasMatch =
+      (activeRef.startsWith("user:") && userPresets.some((p) => `user:${p.id}` === activeRef)) ||
+      (activeRef.startsWith("factory:") &&
+        FACTORY_SPLIT_PRESETS.some((p) => `factory:${p.id}` === activeRef));
+    const selectedRef = hasMatch ? activeRef : "";
+    const parts = [
+      `<option value=""${selectedRef === "" ? " selected" : ""}>Current Split (Unsaved)</option>`,
+    ];
+    if (userPresets.length > 0) {
+      parts.push(
+        `<optgroup label="SAVED SPLITS">${userPresets
+          .map((p) => {
+            const val = `user:${p.id}`;
+            return `<option value="${esc(val)}"${selectedRef === val ? " selected" : ""}>${esc(p.name)}</option>`;
+          })
+          .join("")}</optgroup>`,
+      );
+    }
+    parts.push(
+      `<optgroup label="FACTORY SPLITS">${FACTORY_SPLIT_PRESETS.map((p) => {
+        const val = `factory:${p.id}`;
+        return `<option value="${esc(val)}"${selectedRef === val ? " selected" : ""}>${esc(p.name)}</option>`;
+      }).join("")}</optgroup>`,
+    );
+    return parts.join("");
+  }
+
+  _isUserPresetSelected() {
+    const activeRef = splitPresetStore.activePresetId;
+    return !!(
+      typeof activeRef === "string" &&
+      activeRef.startsWith("user:") &&
+      splitPresetStore.getById(activeRef.slice(5))
+    );
+  }
+
+  _syncPresetBar() {
+    const sel = this.container?.querySelector("#split-preset-select");
+    if (sel) {
+      const nextHtml = this._buildPresetSelectOptionsHtml();
+      if (this._lastPresetOptionsHtml !== nextHtml) {
+        sel.innerHTML = nextHtml;
+        this._lastPresetOptionsHtml = nextHtml;
+      }
+      const activeRef = splitPresetStore.activePresetId || "";
+      const hasOption = Array.from(sel.options).some((opt) => opt.value === activeRef);
+      sel.value = hasOption ? activeRef : "";
+    }
+    const userSelected = this._isUserPresetSelected();
+    for (const id of ["#btn-split-update", "#btn-split-rename", "#btn-split-delete"]) {
+      const btn = this.container?.querySelector(id);
+      if (btn instanceof HTMLButtonElement) btn.disabled = !userSelected;
+    }
+  }
+
+  _flashBtn(id, label, original) {
+    const btn = this.container?.querySelector(id);
+    if (!btn) return;
+    btn.textContent = label;
+    const prev = this._feedbackTimers.get(id);
+    if (prev) clearTimeout(prev);
+    const t = setTimeout(() => {
+      const liveBtn = this.container?.querySelector(id);
+      if (liveBtn) liveBtn.textContent = original;
+      this._feedbackTimers.delete(id);
+    }, 1200);
+    this._feedbackTimers.set(id, t);
+  }
+
+  _notifyHud() {
+    getComponent("gigHud")?.syncSoundDisplay?.();
+    getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
   }
 
   displayForZone(z) {
@@ -111,6 +200,9 @@ export class SplitConsoleUI {
     const lowerEndName = midiName(Math.max(21, point - 1));
     const upperStartName = midiName(point);
     const splitPct = splitMapPct(point);
+    const presetOptionsHtml = this._buildPresetSelectOptionsHtml();
+    this._lastPresetOptionsHtml = presetOptionsHtml;
+    const userSelected = this._isUserPresetSelected();
 
     this.container.innerHTML = `
       <div class="split-console-view ${on ? "on" : ""}">
@@ -131,6 +223,19 @@ export class SplitConsoleUI {
                 .map(m => `<option value="${m}" ${m === point ? "selected" : ""}>${midiName(m)}</option>`)
                 .join("")}
             </select>
+          </div>
+        </div>
+
+        <div class="split-presets-bar">
+          <label class="split-label" for="split-preset-select">PRESETS</label>
+          <select id="split-preset-select" class="split-preset-select" aria-label="Split combinations">
+            ${presetOptionsHtml}
+          </select>
+          <div class="split-presets-actions">
+            <button type="button" class="split-preset-btn split-preset-btn-primary" id="btn-split-save" title="Save current split combination">+ SAVE</button>
+            <button type="button" class="split-preset-btn" id="btn-split-update" title="Update selected saved split" ${userSelected ? "" : "disabled"}>UPDATE</button>
+            <button type="button" class="split-preset-btn" id="btn-split-rename" title="Rename selected saved split" ${userSelected ? "" : "disabled"}>RENAME</button>
+            <button type="button" class="split-preset-btn split-preset-btn-danger" id="btn-split-delete" title="Delete selected saved split" ${userSelected ? "" : "disabled"}>DELETE</button>
           </div>
         </div>
 
@@ -232,6 +337,7 @@ export class SplitConsoleUI {
 
     const pointSel = this.container.querySelector("#split-console-point-select");
     if (pointSel) pointSel.value = multiLayerEngine.splitPointMidi;
+    this._syncPresetBar();
   }
 
   bindCombos() {
@@ -245,11 +351,13 @@ export class SplitConsoleUI {
           currentInst: z?.inst,
           currentName: this.displayForZone(z),
           onSelect: (val) => {
+            splitPresetStore.clearActiveIfFactory();
             if (val === "current_stack") {
               multiLayerEngine.setSplitZoneStack(zk);
             } else {
               multiLayerEngine.setSplitZoneInstrument(zk, val);
             }
+            this._notifyHud();
             this.render();
             this.bindCombos();
             this.bindEvents();
@@ -268,8 +376,108 @@ export class SplitConsoleUI {
   }
 
   bindEvents() {
+    this.container?.querySelector("#split-preset-select")?.addEventListener("change", (e) => {
+      const target = /** @type {HTMLSelectElement} */ (e.target);
+      const val = target.value || "";
+      if (val.startsWith("user:")) {
+        const preset = splitPresetStore.getById(val.slice(5));
+        if (preset) {
+          splitPresetStore.applyToEngine(preset, multiLayerEngine, "user");
+          this._notifyHud();
+        }
+      } else if (val.startsWith("factory:")) {
+        const preset = splitPresetStore.getFactoryById(val.slice(8));
+        if (preset) {
+          splitPresetStore.applyToEngine(preset, multiLayerEngine, "factory");
+          this._notifyHud();
+        }
+      } else {
+        splitPresetStore.setActivePresetId(null);
+      }
+      this._syncPresetBar();
+    });
+
+    this.container?.querySelector("#btn-split-save")?.addEventListener("click", async () => {
+      if (splitPresetStore.getAll().length >= MAX_SPLIT_PRESETS) {
+        await CustomModal.alert(
+          "Split Limit Reached",
+          `You can save up to ${MAX_SPLIT_PRESETS} split combinations. Delete an old one to make room.`,
+        );
+        return;
+      }
+      const zones = multiLayerEngine.splitZones || {};
+      const defaultName = `${this.displayForZone(zones.lower || {})} / ${this.displayForZone(zones.upper || {})}`;
+      const name = await CustomModal.prompt(
+        "Save Split Combination",
+        "Enter a name for this Lower + Upper keyboard split:",
+        "e.g. Worship Bass + Rhodes",
+        defaultName,
+      );
+      if (!name) return;
+      const saved = splitPresetStore.savePreset(
+        splitPresetStore.snapshotFromEngine(multiLayerEngine, name),
+      );
+      if (saved) {
+        this._syncPresetBar();
+        this._notifyHud();
+        this._flashBtn("#btn-split-save", "SAVED", "+ SAVE");
+      }
+    });
+
+    this.container?.querySelector("#btn-split-update")?.addEventListener("click", () => {
+      if (!this._isUserPresetSelected()) return;
+      const id = splitPresetStore.activePresetId.slice(5);
+      const existing = splitPresetStore.getById(id);
+      if (!existing) return;
+      const updated = splitPresetStore.updatePreset(
+        id,
+        splitPresetStore.snapshotFromEngine(multiLayerEngine, existing.name),
+      );
+      if (updated) {
+        this._syncPresetBar();
+        this._notifyHud();
+        this._flashBtn("#btn-split-update", "UPDATED", "UPDATE");
+      }
+    });
+
+    this.container?.querySelector("#btn-split-rename")?.addEventListener("click", async () => {
+      if (!this._isUserPresetSelected()) return;
+      const id = splitPresetStore.activePresetId.slice(5);
+      const existing = splitPresetStore.getById(id);
+      if (!existing) return;
+      const newName = await CustomModal.prompt(
+        "Rename Split Combination",
+        "Enter a new name:",
+        existing.name,
+        existing.name,
+      );
+      if (!newName) return;
+      const renamed = splitPresetStore.renamePreset(id, newName);
+      if (renamed) {
+        this._syncPresetBar();
+        this._notifyHud();
+      }
+    });
+
+    this.container?.querySelector("#btn-split-delete")?.addEventListener("click", async () => {
+      if (!this._isUserPresetSelected()) return;
+      const id = splitPresetStore.activePresetId.slice(5);
+      const existing = splitPresetStore.getById(id);
+      if (!existing) return;
+      const confirmed = await CustomModal.confirm(
+        "Delete Split Combination",
+        `Delete "${existing.name}"?`,
+      );
+      if (!confirmed) return;
+      if (splitPresetStore.deletePreset(id)) {
+        this._syncPresetBar();
+        this._notifyHud();
+      }
+    });
+
     this.container?.querySelector("#split-console-point-select")?.addEventListener("change", e => {
       const target = /** @type {HTMLSelectElement} */ (e.target);
+      splitPresetStore.clearActiveIfFactory();
       multiLayerEngine.setSplitPointMidi(parseInt(target.value, 10));
     });
 
@@ -279,6 +487,7 @@ export class SplitConsoleUI {
       const updateFromX = (clientX) => {
         const midi = this._midiFromClientX(clientX, splitMap);
         if (midi !== multiLayerEngine.splitPointMidi) {
+          splitPresetStore.clearActiveIfFactory();
           multiLayerEngine.setSplitPointMidi(midi);
         }
       };
@@ -329,6 +538,7 @@ export class SplitConsoleUI {
         }
         if (next !== null) {
           ke.preventDefault();
+          splitPresetStore.clearActiveIfFactory();
           multiLayerEngine.setSplitPointMidi(
             Math.max(SPLIT_MIN_MIDI, Math.min(SPLIT_MAX_MIDI, next)),
           );
@@ -338,6 +548,7 @@ export class SplitConsoleUI {
 
     this.container?.querySelectorAll(".split-fx-select").forEach(sel => {
       sel.addEventListener("change", () => {
+        splitPresetStore.clearActiveIfFactory();
         multiLayerEngine.setSplitZoneFx(sel.dataset.zone, sel.value);
       });
     });
@@ -347,12 +558,14 @@ export class SplitConsoleUI {
         const zk = btn.dataset.zone;
         const delta = parseInt(btn.dataset.oct, 10) || 0;
         const z = multiLayerEngine.splitZones[zk];
+        splitPresetStore.clearActiveIfFactory();
         multiLayerEngine.setSplitZoneOctave(zk, (z.oct || 0) + delta);
       });
     });
 
     this.container?.querySelectorAll(".split-vol").forEach(range => {
       range.addEventListener("input", () => {
+        splitPresetStore.clearActiveIfFactory();
         multiLayerEngine.setSplitZoneGain(range.dataset.zone, parseFloat(range.value));
       });
     });
