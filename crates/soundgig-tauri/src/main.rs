@@ -472,6 +472,8 @@ struct SyncLayerPayload {
     fx_bypass: bool,
     #[serde(default = "default_cutoff")]
     cutoff_hz: f32,
+    #[serde(default)]
+    hpf_hz: f32,
     #[serde(default = "default_attack")]
     attack_s: f32,
     #[serde(default = "default_release")]
@@ -737,6 +739,7 @@ fn build_patch_from_parts(
             sustain_enabled: lp.sustain_enabled,
             fx_bypass: lp.fx_bypass,
             cutoff_hz: cutoff,
+            hpf_hz: finite_clamp(lp.hpf_hz, 0.0, 2000.0, 0.0),
             attack_s: attack,
             release_s: release,
         });
@@ -1792,6 +1795,7 @@ mod security_tests {
                 sustain_enabled: true,
                 fx_bypass: false,
                 cutoff_hz: 8000.0,
+                hpf_hz: 0.0,
                 attack_s: 0.002,
                 release_s: 0.2,
             }],
@@ -1844,6 +1848,7 @@ mod security_tests {
                     sustain_enabled: true,
                     fx_bypass: false,
                     cutoff_hz: 8000.0,
+                    hpf_hz: 0.0,
                     attack_s: 0.002,
                     release_s: 0.2,
                 }],

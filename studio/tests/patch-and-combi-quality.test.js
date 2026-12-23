@@ -10,7 +10,7 @@ import {
   DEFAULT_COMBI_FX_PRESETS,
   MultiLayerEngine,
 } from "../src/audio/multi-layer-engine.js";
-import { getInstrumentTrimGain } from "../src/audio/native-pcm-engine.js";
+import { getInstrumentTrimGain, LAYER_FX_OPTIONS } from "../src/audio/native-pcm-engine.js";
 import { rustBridge } from "../src/audio/rust-native-bridge.js";
 import { HD_SOUNDBANKS, isPadSound } from "../src/audio/soundbanks.js";
 import {
@@ -589,6 +589,24 @@ describe("80s Icons & Modern Pop/Funk Combis + Stage EDIT Zone Controls", () => 
       }
       expect(hudIds.has(`combi:${id}`), `Missing combi:${id} in HUD catalog`).toBe(true);
     }
+  });
+
+  it("uses valid per-layer FX inserts and keeps the 24K talkbox mono", () => {
+    for (const id of newCombiIds) {
+      const combi = COMBI_PRESETS[id];
+      for (const layer of combi.layers) {
+        expect(
+          Object.hasOwn(LAYER_FX_OPTIONS, layer.fx),
+          `Unknown layer FX ${layer.fx} in ${id} (${layer.name})`,
+        ).toBe(true);
+      }
+    }
+    // dx7_ep1 enables 0.65 master chorus + 0.35 reverb, which widens the mono talkbox.
+    expect(COMBI_PRESETS.bruno_24k_magic_funk.fxPreset).toBe("rnb_ep");
+    const talkbox = COMBI_PRESETS.bruno_24k_magic_funk.layers[0];
+    expect(talkbox.name).toBe("24K Talkbox Lead");
+    expect(talkbox.pan).toBe(0);
+    expect(talkbox.fx).toBe("clean");
   });
 
   it("clamps per-layer key range and velocity range in MultiLayerEngine and exposes controls in Stage EDIT", () => {

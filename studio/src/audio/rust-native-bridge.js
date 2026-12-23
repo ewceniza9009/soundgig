@@ -639,6 +639,7 @@ class RustNativeBridge {
           sustainEnabled: l.sustain !== false,
           fxBypass: l.fx === "none" || l.fxBypass === true,
           cutoffHz: typeof l.cutoffHz === "number" ? l.cutoffHz : 18000,
+          hpfHz: typeof l.hpfHz === "number" ? l.hpfHz : 0,
           attackS:
             typeof l.attackS === "number" ? l.attackS : isPad ? 0.14 : 0.004,
           releaseS:

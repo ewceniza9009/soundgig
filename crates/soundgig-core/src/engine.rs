@@ -60,6 +60,7 @@ pub struct LayerConfig {
     pub sustain_enabled: bool,
     pub fx_bypass: bool,
     pub cutoff_hz: f32,
+    pub hpf_hz: f32,
     pub attack_s: f32,
     pub release_s: f32,
 }
@@ -82,6 +83,7 @@ impl Default for LayerConfig {
             sustain_enabled: true,
             fx_bypass: false,
             cutoff_hz: 18000.0,
+            hpf_hz: 0.0,
             attack_s: 0.004,
             release_s: 0.32,
         }
@@ -1289,6 +1291,7 @@ impl Engine {
                             n_displaced += 1;
                         }
                         self.voices[v_idx].fx_bypass = layer.fx_bypass;
+                        self.voices[v_idx].set_hpf(layer.hpf_hz, self.sample_rate);
                     }
                 }
                 LayerSource::Va(cfg) => {
@@ -1316,6 +1319,7 @@ impl Engine {
                         n_displaced += 1;
                     }
                     self.voices[v_idx].fx_bypass = layer.fx_bypass;
+                    self.voices[v_idx].set_hpf(layer.hpf_hz, self.sample_rate);
                 }
             }
         }

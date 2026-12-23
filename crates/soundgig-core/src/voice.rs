@@ -145,6 +145,11 @@ pub struct Voice {
     pub env: AdsrEnv,
     pub filter: SvfFilter,
     pub filter_r: SvfFilter,
+    pub hpf_coeff: f32,
+    pub hpf_prev_x_l: f32,
+    pub hpf_prev_x_r: f32,
+    pub hpf_prev_y_l: f32,
+    pub hpf_prev_y_r: f32,
 
     // Click-free 2ms steal microfade
     pub steal_fade_l: f32,
@@ -199,6 +204,11 @@ impl Default for Voice {
             env: AdsrEnv::default(),
             filter: SvfFilter::default(),
             filter_r: SvfFilter::default(),
+            hpf_coeff: 0.0,
+            hpf_prev_x_l: 0.0,
+            hpf_prev_x_r: 0.0,
+            hpf_prev_y_l: 0.0,
+            hpf_prev_y_r: 0.0,
             steal_fade_l: 0.0,
             steal_fade_r: 0.0,
             steal_fade_step: 0.0,
@@ -285,6 +295,22 @@ impl Voice {
         self.env
             .trigger(attack_s, 0.01, 1.0, release_s, sample_rate);
         displaced_pcm
+    }
+
+    #[inline]
+    pub fn set_hpf(&mut self, hpf_hz: f32, sample_rate: f32) {
+        self.hpf_prev_x_l = 0.0;
+        self.hpf_prev_x_r = 0.0;
+        self.hpf_prev_y_l = 0.0;
+        self.hpf_prev_y_r = 0.0;
+        if hpf_hz > 25.0 && sample_rate > 8000.0 {
+            let fc = hpf_hz.clamp(25.0, 2000.0);
+            let rc = 1.0 / (2.0 * std::f32::consts::PI * fc);
+            let dt = 1.0 / sample_rate;
+            self.hpf_coeff = (rc / (rc + dt)).clamp(0.0, 0.9995);
+        } else {
+            self.hpf_coeff = 0.0;
+        }
     }
 
     #[inline]
@@ -479,6 +505,18 @@ impl Voice {
         if !self.bypass_filter {
             l = self.filter.process_lp(l);
             r = self.filter_r.process_lp(r);
+        }
+
+        // Optional per-layer 1-pole stereo HPF (zero-alloc, RT-safe, bypassed when <= 25 Hz)
+        if self.hpf_coeff > 0.0 {
+            let y_l = self.hpf_coeff * (self.hpf_prev_y_l + l - self.hpf_prev_x_l);
+            self.hpf_prev_x_l = l;
+            self.hpf_prev_y_l = y_l;
+            l = y_l;
+            let y_r = self.hpf_coeff * (self.hpf_prev_y_r + r - self.hpf_prev_x_r);
+            self.hpf_prev_x_r = r;
+            self.hpf_prev_y_r = y_r;
+            r = y_r;
         }
 
         let amp = env_val * self.gain;

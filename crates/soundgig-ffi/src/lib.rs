@@ -71,6 +71,8 @@ struct FfiLayerSpec {
     #[serde(default)]
     fx_bypass: bool,
     cutoff_hz: f32,
+    #[serde(default)]
+    hpf_hz: f32,
     attack_s: f32,
     release_s: f32,
 }
@@ -134,6 +136,8 @@ struct StudioLayerPayload {
     fx_bypass: bool,
     #[serde(default = "d_cutoff")]
     cutoff_hz: f32,
+    #[serde(default)]
+    hpf_hz: f32,
     #[serde(default = "d_attack")]
     attack_s: f32,
     #[serde(default = "d_release")]
@@ -826,6 +830,7 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
             sustain_enabled: lp.sustain_enabled,
             fx_bypass: lp.fx_bypass,
             cutoff_hz: cutoff,
+            hpf_hz: finite_clamp(lp.hpf_hz, 0.0, 2000.0, 0.0),
             attack_s: attack,
             release_s: release,
         });
@@ -964,6 +969,7 @@ pub unsafe extern "C" fn soundgig_swap_patch_json(
             sustain_enabled: l.sustain_enabled,
             fx_bypass: l.fx_bypass,
             cutoff_hz: finite_clamp(l.cutoff_hz, 80.0, 20_000.0, 18_000.0),
+            hpf_hz: finite_clamp(l.hpf_hz, 0.0, 2000.0, 0.0),
             attack_s: finite_clamp(l.attack_s, 0.0005, 8.0, 0.005),
             release_s: finite_clamp(l.release_s, 0.01, 12.0, 0.35),
         });

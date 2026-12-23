@@ -814,6 +814,7 @@ impl SoundGigApp {
                 sustain_enabled: l.sustain_enabled,
                 fx_bypass: l.fx_bypass,
                 cutoff_hz: l.cutoff_hz,
+                hpf_hz: 0.0,
                 attack_s: l.attack_s,
                 release_s: l.release_s,
             });
@@ -844,6 +845,7 @@ impl SoundGigApp {
                 sustain_enabled: true,
                 fx_bypass: true,
                 cutoff_hz: 6500.0,
+                hpf_hz: 0.0,
                 attack_s: 0.28,
                 release_s: 1.25,
             });
