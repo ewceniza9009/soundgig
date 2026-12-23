@@ -562,3 +562,55 @@ describe("Patch & Combi Quality Regressions", () => {
     expect(dupCombi, "Duplicate Combi layer sets found").toEqual([]);
   });
 });
+
+describe("80s Icons & Modern Pop/Funk Combis + Stage EDIT Zone Controls", () => {
+  const newCombiIds = [
+    "rule_the_world_80s",
+    "prince_1999_brass",
+    "mj_thriller_nights",
+    "bruno_24k_magic_funk",
+    "silk_sonic_velvet",
+    "espresso_disco_pop",
+    "levitating_nu_disco",
+  ];
+
+  it("registers all 7 new 80s & Modern Pop/Funk combis with valid banks and HUD entries", () => {
+    const groups = getPerformancePresetGroups();
+    expect(groups).toHaveLength(6);
+    const hudIds = new Set(groups.flatMap((g) => g.items.map((item) => item.id)));
+    for (const id of newCombiIds) {
+      const combi = COMBI_PRESETS[id];
+      expect(combi, `Missing COMBI_PRESETS.${id}`).toBeTruthy();
+      expect(combi.layers).toHaveLength(4);
+      for (const layer of combi.layers) {
+        if (!layer.inst.startsWith("va:")) {
+          expect(HD_SOUNDBANKS[layer.inst], `Invalid inst ${layer.inst} in ${id}`).toBeTruthy();
+        }
+      }
+      expect(hudIds.has(`combi:${id}`), `Missing combi:${id} in HUD catalog`).toBe(true);
+    }
+  });
+
+  it("clamps per-layer key range and velocity range in MultiLayerEngine and exposes controls in Stage EDIT", () => {
+    const mle = new MultiLayerEngine();
+    mle.setLayerKeyRange(0, 60, 48);
+    expect(mle.layers[0].minNote).toBe(48);
+    expect(mle.layers[0].maxNote).toBe(60);
+
+    mle.setLayerVelRange(1, 110, 80);
+    expect(mle.layers[1].minVel).toBe(80);
+    expect(mle.layers[1].maxVel).toBe(110);
+
+    const uiSrc = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "../src/components/multi-layer-ui.js"),
+      "utf8",
+    );
+    expect(uiSrc).toContain("layer-pan-slider");
+    expect(uiSrc).toContain("layer-key-low");
+    expect(uiSrc).toContain("layer-key-high");
+    expect(uiSrc).toContain("layer-vel-min");
+    expect(uiSrc).toContain("layer-vel-max");
+    expect(uiSrc).toContain("setLayerKeyRange");
+    expect(uiSrc).toContain("setLayerVelRange");
+  });
+});

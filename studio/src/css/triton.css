@@ -2092,6 +2092,73 @@
   pointer-events: none;
 }
 
+/* Stage EDIT Per-Layer Pan / Key Zone / Velocity Range */
+.strip-zone-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(12, 16, 26, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.strip-zone-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.strip-zone-lbl {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  width: 24px;
+  flex: 0 0 24px;
+}
+
+.strip-zone-sep {
+  font-size: 10px;
+  color: #64748b;
+  flex: 0 0 auto;
+}
+
+.strip-zone-val {
+  font-family: var(--font-family-mono);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+  width: 30px;
+  flex: 0 0 30px;
+  text-align: right;
+}
+
+input[type="range"].layer-pan-slider {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 44px;
+}
+
+.layer-key-select,
+.layer-vel-input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: #141722;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  font-family: var(--font-family-mono);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .split-cards-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

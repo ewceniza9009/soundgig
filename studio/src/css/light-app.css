@@ -4729,3 +4729,24 @@
   border-color: #ef4444 !important;
   color: #7f1d1d !important;
 }
+
+/* Stage EDIT Per-Layer Pan / Key Zone / Velocity Range (Light Mode) */
+[data-theme="light"] .strip-zone-controls {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+[data-theme="light"] .strip-zone-lbl {
+  color: #475569 !important;
+}
+
+[data-theme="light"] .strip-zone-val {
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .layer-key-select,
+[data-theme="light"] .layer-vel-input {
+  background: #ffffff !important;
+  border: 1px solid #94a3b8 !important;
+  color: #0f172a !important;
+}

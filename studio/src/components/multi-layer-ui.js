@@ -533,6 +533,47 @@ export class MultiLayerUI {
                   <div class="fader-readout" id="fader-val-${idx}">${Math.round(layer.gain * 100)}%</div>
                 </div>
 
+                <!-- Layer Zone & Expression Controls: Pan, Key Range, Velocity Range -->
+                <div class="strip-zone-controls">
+                  <div class="strip-zone-row" title="Stereo Pan (double-click to center)">
+                    <span class="strip-zone-lbl">PAN</span>
+                    <input type="range" class="layer-pan-slider" data-layer="${idx}" min="-1" max="1" step="0.05" value="${Number(layer.pan || 0).toFixed(2)}" aria-label="Layer ${idx + 1} Stereo Pan" />
+                    <span class="strip-zone-val" id="pan-val-${idx}">${Math.abs(Number(layer.pan || 0)) < 0.03 ? "C" : Number(layer.pan) < 0 ? `L${Math.round(Math.abs(Number(layer.pan)) * 100)}` : `R${Math.round(Number(layer.pan) * 100)}`}</span>
+                  </div>
+                  <div class="strip-zone-row" title="Key Zone Split (Low–High MIDI notes)">
+                    <span class="strip-zone-lbl">KEY</span>
+                    <select class="layer-key-select layer-key-low" data-layer="${idx}" aria-label="Layer ${idx + 1} Low Key">
+                      ${(() => {
+                        const lo = layer.minNote ?? 21;
+                        const opts = [21, 36, 48, 55, 57, 59, 60, 64, 72, 84, 96, 108];
+                        if (!opts.includes(lo)) opts.push(lo);
+                        return opts
+                          .sort((a, b) => a - b)
+                          .map((m) => `<option value="${escapeAttr(m)}" ${m === lo ? "selected" : ""}>${escapeHtml(midiName(m))}</option>`)
+                          .join("");
+                      })()}
+                    </select>
+                    <span class="strip-zone-sep">–</span>
+                    <select class="layer-key-select layer-key-high" data-layer="${idx}" aria-label="Layer ${idx + 1} High Key">
+                      ${(() => {
+                        const hi = layer.maxNote ?? 108;
+                        const opts = [21, 36, 48, 55, 57, 59, 60, 64, 72, 84, 96, 108];
+                        if (!opts.includes(hi)) opts.push(hi);
+                        return opts
+                          .sort((a, b) => a - b)
+                          .map((m) => `<option value="${escapeAttr(m)}" ${m === hi ? "selected" : ""}>${escapeHtml(midiName(m))}</option>`)
+                          .join("");
+                      })()}
+                    </select>
+                  </div>
+                  <div class="strip-zone-row" title="Velocity Split (trigger only within Min–Max velocity)">
+                    <span class="strip-zone-lbl">VEL</span>
+                    <input type="number" class="layer-vel-input layer-vel-min" data-layer="${idx}" min="1" max="127" value="${layer.minVel ?? 1}" aria-label="Layer ${idx + 1} Min Velocity" />
+                    <span class="strip-zone-sep">–</span>
+                    <input type="number" class="layer-vel-input layer-vel-max" data-layer="${idx}" min="1" max="127" value="${layer.maxVel ?? 127}" aria-label="Layer ${idx + 1} Max Velocity" />
+                  </div>
+                </div>
+
                 <!-- Layer Meta Controls: Octave & Pan -->
                 <div class="strip-footer-controls">
                   <div class="octave-mini-picker">
@@ -1414,6 +1455,45 @@ export class MultiLayerUI {
           }
         });
       });
+
+    // Per-Layer Stereo Pan, Key Zone (Low-High), and Velocity Range (Min-Max)
+    this.container.querySelectorAll(".layer-pan-slider").forEach((slider) => {
+      const idx = parseInt(slider.getAttribute("data-layer") || "0", 10);
+      const formatPan = (p) =>
+        Math.abs(p) < 0.03 ? "C" : p < 0 ? `L${Math.round(Math.abs(p) * 100)}` : `R${Math.round(p * 100)}`;
+      slider.addEventListener("input", (e) => {
+        const val = parseFloat(e.target.value) || 0;
+        multiLayerEngine.setLayerPan(idx, val);
+        const out = document.getElementById(`pan-val-${idx}`);
+        if (out) out.textContent = formatPan(val);
+      });
+      slider.addEventListener("dblclick", () => {
+        slider.value = "0";
+        multiLayerEngine.setLayerPan(idx, 0);
+        const out = document.getElementById(`pan-val-${idx}`);
+        if (out) out.textContent = "C";
+      });
+    });
+
+    this.container.querySelectorAll(".layer-key-low, .layer-key-high").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const idx = parseInt(sel.getAttribute("data-layer") || "0", 10);
+        const strip = sel.closest(".layer-strip");
+        const lo = parseInt(strip?.querySelector(".layer-key-low")?.value || "21", 10);
+        const hi = parseInt(strip?.querySelector(".layer-key-high")?.value || "108", 10);
+        multiLayerEngine.setLayerKeyRange(idx, lo, hi);
+      });
+    });
+
+    this.container.querySelectorAll(".layer-vel-min, .layer-vel-max").forEach((inp) => {
+      inp.addEventListener("change", () => {
+        const idx = parseInt(inp.getAttribute("data-layer") || "0", 10);
+        const strip = inp.closest(".layer-strip");
+        const lo = parseInt(strip?.querySelector(".layer-vel-min")?.value || "1", 10);
+        const hi = parseInt(strip?.querySelector(".layer-vel-max")?.value || "127", 10);
+        multiLayerEngine.setLayerVelRange(idx, lo, hi);
+      });
+    });
 
     // Combi Drone Pad Quick Toggle
     const droneToggleBtn = this.container.querySelector("#combi-drone-toggle");

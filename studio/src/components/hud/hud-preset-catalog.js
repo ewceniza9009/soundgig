@@ -137,6 +137,48 @@ export function getPerformancePresetGroups() {
           type: "combi",
           combiId: "bloom_future_bass_stack",
         },
+        {
+          id: "combi:rule_the_world_80s",
+          name: "Rule The World 80s (Juno Pad + 12-Str + Shimmer)",
+          type: "combi",
+          combiId: "rule_the_world_80s",
+        },
+        {
+          id: "combi:prince_1999_brass",
+          name: "1999 Purple Synth Brass (OB-Xa + DX7 + Sub)",
+          type: "combi",
+          combiId: "prince_1999_brass",
+        },
+        {
+          id: "combi:mj_thriller_nights",
+          name: "Thriller / Human Nature (DX7 EP + 80s Brass + Moog)",
+          type: "combi",
+          combiId: "mj_thriller_nights",
+        },
+        {
+          id: "combi:bruno_24k_magic_funk",
+          name: "24K Magic Retro Funk (Talkbox + Brass + Solid Bass)",
+          type: "combi",
+          combiId: "bruno_24k_magic_funk",
+        },
+        {
+          id: "combi:silk_sonic_velvet",
+          name: "Silk Sonic Velvet Soul (Rhodes + Strings + Vibes)",
+          type: "combi",
+          combiId: "silk_sonic_velvet",
+        },
+        {
+          id: "combi:espresso_disco_pop",
+          name: "Espresso Disco Funk (Clav + Clean Gtr + Juno + Bass)",
+          type: "combi",
+          combiId: "espresso_disco_pop",
+        },
+        {
+          id: "combi:levitating_nu_disco",
+          name: "Levitating Nu-Disco (Synth Brass + Strings + Oct Bass)",
+          type: "combi",
+          combiId: "levitating_nu_disco",
+        },
       ],
     },
     {
