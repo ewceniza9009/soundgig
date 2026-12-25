@@ -232,10 +232,18 @@ export class RegistrationManager {
       }
       // 2. Combi 4-Timbre Stack
       else if (item.type === "combi" || (item.isCombiMode && (item.activeCombiId || Array.isArray(item.layers)))) {
+        try { localStorage.removeItem("soundgig_active_patch_id"); } catch (_e) {}
+        const triton = getComponent("tritonConsole");
+        if (triton) triton.activeProg = null;
         if (item.activeCombiId && COMBI_PRESETS[item.activeCombiId]) {
           multiLayerEngine.setCombiPreset(item.activeCombiId);
         } else {
           multiLayerEngine.toggleCombiMode(true);
+          multiLayerEngine.activeCombi = {
+            id: item.activeCombiId || `rig_${bank}_${slotNumber}`,
+            name: item.name || `Rig ${bank}-${slotNumber}`,
+            category: "RIG",
+          };
         }
         if (Array.isArray(item.layers)) {
           item.layers.forEach((l, idx) => {
@@ -263,9 +271,20 @@ export class RegistrationManager {
       }
       // 3. Single Rompler / Acoustic Instrument
       else {
+        try { localStorage.removeItem("soundgig_active_patch_id"); } catch (_e) {}
+        const triton = getComponent("tritonConsole");
+        if (triton) triton.activeProg = null;
         const instId = item.activeSingleInst || item.instId || item.synthPatchId || item.synth || "acoustic_grand_piano";
         multiLayerEngine.setSingleInstrument(instId);
-        synthEngine.setPatch(instId);
+        const hadSynthPatch = synthEngine.setPatch(instId);
+        if (!hadSynthPatch && audioCore.fxRack) {
+          if (typeof audioCore.fxRack.beginProgramFxUpdate === "function") {
+            audioCore.fxRack.beginProgramFxUpdate();
+            audioCore.fxRack.endProgramFxUpdate();
+          } else {
+            audioCore.fxRack.onPresetChangeCallback?.();
+          }
+        }
       }
 
       // 4. Restore Split Mode
@@ -290,6 +309,11 @@ export class RegistrationManager {
       try {
         getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
       } catch (e) {}
+
+      // 4c. Sync FX Rack active preset label, layer FX line, knobs & per-patch FX memory
+      try {
+        getComponent("fxRackUI")?.syncWithRack?.();
+      } catch (_e) {}
 
       // 5. Toast Feedback
       if (audioCore && typeof audioCore._diagToast === "function") {

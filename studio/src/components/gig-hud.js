@@ -989,6 +989,9 @@ export class GigHudUI {
         multiLayerEngine.isTritonVaMode = false;
         multiLayerEngine.activeTritonVaProg = null;
         multiLayerEngine.isSynthMode = false;
+        try { localStorage.setItem("soundgig_active_patch_id", found.id || customId); } catch (_e) {}
+        const triton = getComponent("tritonConsole");
+        if (triton) triton.activeProg = null;
         multiLayerEngine.activeCombi = {
           id: found.id || customId,
           name: found.name || "Custom Mix",
@@ -1008,6 +1011,7 @@ export class GigHudUI {
       }
       this.syncSoundDisplay();
       getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+      try { getComponent("fxRackUI")?.syncWithRack?.(); } catch (_e) {}
       return true;
     };
 
@@ -1027,6 +1031,16 @@ export class GigHudUI {
   applySelectedSound(selectedId, opts = {}) {
     if (!selectedId) return;
 
+    const clearStaleNonVa = () => {
+      try { localStorage.removeItem("soundgig_active_patch_id"); } catch (_e) {}
+      const triton = getComponent("tritonConsole");
+      if (triton) triton.activeProg = null;
+      return triton;
+    };
+    const syncFx = () => {
+      try { getComponent("fxRackUI")?.syncWithRack?.(); } catch (_e) {}
+    };
+
     const COMBI_ID_ALIASES = {
       acid_jazz_groove: "acid_jazz_afterhours",
       blue_note_trio: "bebop_quartet",
@@ -1037,6 +1051,7 @@ export class GigHudUI {
       this._applySavedCustomPatch(customId);
       this.syncSoundDisplay();
       getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+      syncFx();
       return;
     }
 
@@ -1044,14 +1059,13 @@ export class GigHudUI {
       const parts = selectedId.slice(5).split("+");
       const id0 = parts[0] || "acoustic_grand_piano";
       const id1 = parts[1] || "string_ensemble_1";
-      try { localStorage.removeItem("soundgig_active_patch_id"); } catch (e) {}
-      const triton = getComponent("tritonConsole");
-      if (triton) triton.activeProg = null;
+      const triton = clearStaleNonVa();
       multiLayerEngine.setSingleInstrument(id0);
       multiLayerEngine.setDualLayerInstrument(id1);
       multiLayerEngine.setDualLayerEnabled(true);
       this.syncSoundDisplay();
       triton?.syncLcdFromRigSelection?.();
+      syncFx();
       return;
     }
 
@@ -1064,9 +1078,11 @@ export class GigHudUI {
       const rawCombiId = selectedId.slice(6);
       const combiId = COMBI_ID_ALIASES[rawCombiId] || rawCombiId;
       if (COMBI_PRESETS[combiId]) {
+        const triton = clearStaleNonVa();
         multiLayerEngine.setCombiPreset(combiId);
         this.syncSoundDisplay();
-        getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+        triton?.syncLcdFromRigSelection?.();
+        syncFx();
       } else {
         this._applySavedCustomPatch(rawCombiId);
       }
@@ -1081,9 +1097,11 @@ export class GigHudUI {
       }
       const preset = splitPresetStore.getById(selectedId.slice(11));
       if (preset) {
+        const triton = clearStaleNonVa();
         splitPresetStore.applyToEngine(preset, multiLayerEngine, "user");
         this.syncSoundDisplay();
-        getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+        triton?.syncLcdFromRigSelection?.();
+        syncFx();
       }
       return;
     }
@@ -1097,10 +1115,12 @@ export class GigHudUI {
       const splitType = selectedId.slice(6);
       const factory = splitPresetStore.getFactoryById(splitType);
       if (factory) {
+        clearStaleNonVa();
         splitPresetStore.applyToEngine(factory, multiLayerEngine, "factory");
       }
       this.syncSoundDisplay();
       getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+      syncFx();
       return;
     }
 
@@ -1115,6 +1135,7 @@ export class GigHudUI {
         getComponent("tritonConsole")?.selectProgramById?.(progId);
       }
       this.syncSoundDisplay();
+      syncFx();
       return;
     }
 
@@ -1123,9 +1144,7 @@ export class GigHudUI {
         multiLayerEngine.setDualLayerEnabled(false);
       }
       const instId = selectedId.slice(5);
-      try { localStorage.removeItem("soundgig_active_patch_id"); } catch (e) {}
-      const triton = getComponent("tritonConsole");
-      if (triton) triton.activeProg = null;
+      const triton = clearStaleNonVa();
       multiLayerEngine.setSingleInstrument(instId);
       const hadSynthPatch = synthEngine.setPatch(instId);
       if (!hadSynthPatch && audioCore.fxRack) {
@@ -1138,6 +1157,7 @@ export class GigHudUI {
       }
       this.syncSoundDisplay();
       triton?.syncLcdFromRigSelection?.();
+      syncFx();
       return;
     }
 
@@ -1149,9 +1169,11 @@ export class GigHudUI {
         this.syncSoundDisplay();
         return;
       }
+      const triton = clearStaleNonVa();
       multiLayerEngine.setCombiPreset(resolvedDirectCombi);
       this.syncSoundDisplay();
-      getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+      triton?.syncLcdFromRigSelection?.();
+      syncFx();
       return;
     }
     const tritonProg = getTritonProgramById(selectedId);
@@ -1167,14 +1189,13 @@ export class GigHudUI {
       }
       getComponent("tritonConsole")?.selectProgramById?.(selectedId);
       this.syncSoundDisplay();
+      syncFx();
       return;
     }
     if (opts.fromSetlist && multiLayerEngine.isDualLayerActive) {
       multiLayerEngine.setDualLayerEnabled(false);
     }
-    try { localStorage.removeItem("soundgig_active_patch_id"); } catch (e) {}
-    const triton = getComponent("tritonConsole");
-    if (triton) triton.activeProg = null;
+    const triton = clearStaleNonVa();
     multiLayerEngine.setSingleInstrument(selectedId);
     const hadSynthPatch = synthEngine.setPatch(selectedId);
     if (!hadSynthPatch && audioCore.fxRack) {
@@ -1187,6 +1208,7 @@ export class GigHudUI {
     }
     this.syncSoundDisplay();
     triton?.syncLcdFromRigSelection?.();
+    syncFx();
   }
 
   syncSoundDisplay() {

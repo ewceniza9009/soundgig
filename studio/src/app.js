@@ -494,6 +494,19 @@ class MidiKeyEliteApp {
         multiLayerEngine.toggleCombiMode(true);
       }
 
+      if (view === "fx") {
+        const syncFx = () => {
+          try {
+            this.fxRack?.syncWithRack?.();
+          } catch (_e) {}
+        };
+        if (this._lazyViewPromises?.fx) {
+          this._lazyViewPromises.fx.then(syncFx);
+        } else {
+          syncFx();
+        }
+      }
+
       // Entering SPLIT tab enables Split Mode; leaving SPLIT tab preserves user's split state
       // so the performer can tweak FX, Chords, or Looper while playing their active Split rig.
       if (view === "split" && !multiLayerEngine.isSplitMode) {

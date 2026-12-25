@@ -513,6 +513,8 @@ export class CustomPatchBrowserUI {
       mle.isSplitMode = false;
       mle.isTritonVaMode = false;
       mle.activeTritonVaProg = null;
+      const triton = getComponent("tritonConsole");
+      if (triton) triton.activeProg = null;
       mle.isSynthMode = false;
       mle.activeCombi = {
         id: patch.id || "custom",
@@ -583,6 +585,10 @@ export class CustomPatchBrowserUI {
         }
       }
     }
+
+    try {
+      getComponent("fxRackUI")?.syncWithRack?.();
+    } catch (_e) {}
 
     // Restore Macros & Snapshots if available
     if (patch.data.macros && mle.setMacros) {

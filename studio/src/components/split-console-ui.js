@@ -141,6 +141,7 @@ export class SplitConsoleUI {
   _notifyHud() {
     getComponent("gigHud")?.syncSoundDisplay?.();
     getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+    try { getComponent("fxRackUI")?.syncWithRack?.(); } catch (_e) {}
   }
 
   displayForZone(z) {

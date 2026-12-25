@@ -4,7 +4,7 @@
  */
 
 import { audioCore } from "../audio/audio-core.js";
-import { multiLayerEngine } from "../audio/multi-layer-engine.js";
+import { multiLayerEngine, HD_SOUNDBANKS } from "../audio/multi-layer-engine.js";
 import { synthEngine } from "../audio/synth-engine.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import { getComponent } from "./component-registry.js";
@@ -1654,9 +1654,13 @@ export class FxRackUI {
           name = ml.activeCombi.name;
         } else if (ml?.isTritonVaMode && ml?.activeTritonVaProg) {
           name = ml.activeTritonVaProg.name;
+        } else if (ml?.isSplitMode) {
+          const lo = ml.splitZones?.lower?.name || "Lower";
+          const hi = ml.splitZones?.upper?.name || "Upper";
+          name = `Split: ${lo} / ${hi}`;
         } else if (ml?.activeSingleInst) {
           // If it's a raw PCM instrument, grab the pretty name if available
-          name = window.HD_SOUNDBANKS?.[ml.activeSingleInst]?.name || ml.activeSingleInst;
+          name = HD_SOUNDBANKS?.[ml.activeSingleInst]?.name || ml.activeSingleInst;
         }
         presetEl.textContent = name ? `ACTIVE: ${name}` : "MASTER FX: DEFAULT";
       }
