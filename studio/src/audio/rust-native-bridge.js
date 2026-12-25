@@ -191,6 +191,7 @@ class RustNativeBridge {
     this.telemetry = null;
     this._patchQueued = false;
     this._fxQueued = false;
+    this._fxSyncGen = 0;
     /** @type {Set<ReturnType<typeof setTimeout>>} */
     this._scheduledTimers = new Set();
     this._prevHeld = [0, 0, 0, 0];
@@ -804,14 +805,17 @@ class RustNativeBridge {
     this._fxRackRef = fxRack;
     if (this._fxQueued) return;
     this._fxQueued = true;
+    const gen = this._fxSyncGen;
     queueMicrotask(() => {
       this._fxQueued = false;
+      if (gen !== this._fxSyncGen) return;
       this.syncFxNow(fxRack);
     });
   }
 
   syncFxNow(fxRack) {
     if (!this.enabled || !fxRack) return;
+    this._fxSyncGen += 1;
     this._fxRackRef = fxRack;
 
     const num = (v, fallback) =>

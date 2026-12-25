@@ -212,6 +212,7 @@ private:
             }
         }
 
+        mRenderTimingCounter = 0;
         r = mStream->requestStart();
         if (r != oboe::Result::OK) {
             LOGE("Failed to start Oboe stream: %s", oboe::convertToText(r));
@@ -309,12 +310,16 @@ public:
         // mEngine cannot be destroyed concurrently while render is executing.
         std::shared_lock<std::shared_mutex> lk(mEngineLock, std::try_to_lock);
         if (lk.owns_lock() && mEngine) {
-            auto t0 = std::chrono::steady_clock::now();
-            soundgig_engine_render(mEngine, static_cast<float*>(audioData), reqFrames);
-            auto us = std::chrono::duration_cast<std::chrono::microseconds>(
-                std::chrono::steady_clock::now() - t0
-            ).count();
-            mRenderUs.store(static_cast<uint32_t>(us), std::memory_order_relaxed);
+            if ((mRenderTimingCounter++ & 15u) == 0u) {
+                auto t0 = std::chrono::steady_clock::now();
+                soundgig_engine_render(mEngine, static_cast<float*>(audioData), reqFrames);
+                auto us = std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::steady_clock::now() - t0
+                ).count();
+                mRenderUs.store(static_cast<uint32_t>(us), std::memory_order_relaxed);
+            } else {
+                soundgig_engine_render(mEngine, static_cast<float*>(audioData), reqFrames);
+            }
         } else {
             std::memset(audioData, 0, static_cast<size_t>(reqFrames) * 2 * sizeof(float));
         }
@@ -397,6 +402,7 @@ private:
     std::atomic<uint32_t> mMaxSupportedFrames{16384};
     std::atomic<bool> mIsAAudio{true};
     std::atomic<uint32_t> mRenderUs{0};
+    uint32_t mRenderTimingCounter = 0;
     std::atomic<bool> mShuttingDown{false};
     std::atomic<bool> mRestartScheduled{false};
     std::atomic<int> mRetryAttempts{0};

@@ -296,4 +296,18 @@ describe("RustNativeBridge", () => {
     expect(l.attackS).toBe(0.004);
     expect(l.releaseS).toBe(0.34);
   });
+
+  it("cancels a pending queueFxSync microtask when syncFxNow runs immediately", async () => {
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    const fxRack = { reverb: { enabled: true, mix: 0.35, decay: 2.0 } };
+
+    mockAndroid.invoke.mockClear();
+    rustBridge.queueFxSync(fxRack);
+    rustBridge.syncFxNow(fxRack);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const fxCalls = mockAndroid.invoke.mock.calls.filter(([cmd]) => cmd === "sg_sync_fx");
+    expect(fxCalls).toHaveLength(1);
+  });
 });
