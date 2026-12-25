@@ -2,24 +2,48 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
-import { GroovePlayerUI } from "../src/components/groove-player-ui.js";
+import { GroovePlayerUI, SFX_CATEGORIES } from "../src/components/groove-player-ui.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STUDIO_SRC = path.resolve(__dirname, "../src");
 
 describe("Grooves MPC Hardware Pads, Collapsible Samples & Chords Scroll Containment", () => {
-  it("renders Chord-Pad-style MPC pads without TRIGGER sub-buttons across SFX, Vox, Percussion & Drum Kits", () => {
+  it("removes Genuine Sax and Human Vox tabs and defaults to Drum Kits", () => {
+    expect(SFX_CATEGORIES.map((c) => c.id)).toEqual([
+      "drums",
+      "percussion",
+      "crowd",
+      "nature",
+      "dj",
+      "weird",
+    ]);
+  });
+
+  it("renders Chord-Pad-style MPC pads without TRIGGER sub-buttons across all active SFX tabs", () => {
     const ui = Object.create(GroovePlayerUI.prototype);
     ui.activeDrumKit = "rx7_drums";
     ui.activePercFamily = "latin";
 
-    for (const cat of ["sax", "vox", "percussion", "drums"]) {
+    for (const cat of ["drums", "percussion", "crowd", "nature", "dj", "weird"]) {
       ui.activeSfxCategory = cat;
       const html = ui.renderSfxPads();
       expect(html).toContain("groove-mpc-pad");
       expect(html).toContain("groove-pad-num");
       expect(html).toContain("groove-pad-light");
       expect(html).not.toContain("sfx-trigger-btn");
+    }
+
+    ui.activeSfxCategory = "crowd";
+    const crowdHtml = ui.renderSfxPads();
+    for (const padId of [
+      "applause_clapping",
+      "applause_warm",
+      "applause_stage",
+      "applause_cheers",
+      "applause_ovation",
+      "applause_roar",
+    ]) {
+      expect(crowdHtml).toContain(`data-sfx-id="${padId}"`);
     }
   });
 

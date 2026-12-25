@@ -17,12 +17,10 @@ import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
 
 export const SFX_CATEGORIES = [
-  { id: "sax", icon: "wind", label: "GENUINE SAX" },
-  { id: "crowd", icon: "users", label: "CONCERT CROWD" },
-  { id: "vox", icon: "mic", label: "HUMAN VOX" },
-  { id: "nature", icon: "leaf", label: "NATURE SOUNDS" },
-  { id: "percussion", icon: "drum", label: "PERCUSSIONS" },
   { id: "drums", icon: "disc", label: "DRUM KITS" },
+  { id: "percussion", icon: "drum", label: "PERCUSSIONS" },
+  { id: "crowd", icon: "users", label: "CONCERT CROWD" },
+  { id: "nature", icon: "leaf", label: "NATURE SOUNDS" },
   { id: "dj", icon: "headphones", label: "DJ & CINEMATIC" },
   { id: "weird", icon: "radio", label: "WEIRD SCI-FI" },
 ];
@@ -71,14 +69,17 @@ const MTH_REDUCED_MISSING_KEYS = new Set([42, 44, 45, 46, 47, 49, 50, 51]);
 
 // Long ambient/riser SFX (> 3.5s) where a second tap should toggle stop instead of stacking
 const LONG_TOGGLE_SFX_MS = {
+  applause: 10000,
+  dj_cheer_r: 8000,
   thunder_storm: 30000,
   sf_thunder_storm: 30000,
   sf_lightning_bolt: 6000,
   lightning_bolt: 6000,
-  dj_siren_r: 8000,
-  fx_ghost_r: 8000,
-  fx_mystic_r: 8000,
-  fx_static_r: 6000,
+  dj_siren_r: 3600,
+  fx_ghost_r: 3400,
+  fx_mystic_r: 3400,
+  fx_static_r: 2600,
+  fx_ufo_r: 3600,
   animal_fx_riser_1: 15000,
   animal_fx_downlifter_1: 8400,
   animal_fx_impact_1: 7300,
@@ -175,7 +176,7 @@ export class GroovePlayerUI {
     this.groovePlayer = new SampleGroovePlayer();
     this.sfxGen = null;
 
-    let savedCat = "sax";
+    let savedCat = "drums";
     const storedCat = safeGetStorage("midikey_groove_sfx_cat");
     if (storedCat && SFX_CATEGORIES.some((c) => c.id === storedCat)) {
       savedCat = storedCat;
@@ -568,130 +569,42 @@ export class GroovePlayerUI {
     }
 
     const sfxMap = {
-      sax: [
-        {
-          id: "sax_genuine_solo",
-          icon: "🎷",
-          name: "Solo Alto Sax",
-          desc: "Genuine expressive solo with natural reed breath & delayed vibrato",
-        },
-        {
-          id: "sax_sensual",
-          icon: "💋",
-          name: "Sensual 80s Sax",
-          desc: "80s Careless Whisper style breathy tenor sax with warm plate reverb",
-        },
-        {
-          id: "sax_blues_growl",
-          icon: "🔥",
-          name: "Dirty Blues Growl",
-          desc: "Authentic throat flutter growl with raspy overtones",
-        },
-        {
-          id: "sax_funk_stab",
-          icon: "💥",
-          name: "Funk Section Stab",
-          desc: "Explosive tight brass & horn section stab for grooves",
-        },
-        {
-          id: "sax_fall",
-          icon: "📉",
-          name: "Big Band Sax Fall",
-          desc: "Classic expressive pitch fall and slide off note",
-        },
-        {
-          id: "sax_scoop",
-          icon: "📈",
-          name: "Sax Pitch Scoop",
-          desc: "Deep expressive pitch scoop into warm acoustic reed sustain",
-        },
-      ],
       crowd: [
         {
           id: "applause_clapping",
           icon: "👏",
           name: "Concert Clapping",
-          desc: "Real rhythmic concert audience applause",
+          desc: "Real concert hall audience applause",
         },
         {
-          id: "applause_roar",
-          icon: "🏟️",
-          name: "Stadium Crowd Roar",
-          desc: "Massive roaring arena ovation",
+          id: "applause_warm",
+          icon: "🙌",
+          name: "Warm Applause",
+          desc: "Real warm live audience clapping",
+        },
+        {
+          id: "applause_stage",
+          icon: "🎭",
+          name: "Stage Applause",
+          desc: "Real crisp stage crowd applause",
         },
         {
           id: "applause_cheers",
           icon: "🎉",
-          name: "Cheering & Whistles",
-          desc: "Excited concert fan cheers & whistles",
+          name: "Crowd Cheer",
+          desc: "Real excited audience cheer & roar",
         },
         {
           id: "applause_ovation",
           icon: "🌟",
           name: "Encore Ovation",
-          desc: "Full standing ovation & celebration",
-        },
-      ],
-      vox: [
-        {
-          id: "m1_ooh_ahh",
-          icon: "🎶",
-          name: "Korg M1 Ooh-Ahh",
-          desc: "Doctor Mix authentic dual-formant choir",
+          desc: "Real full crowd encore applause",
         },
         {
-          id: "choir_aahs",
-          icon: "⛪",
-          name: "Cathedral Choir Aahs",
-          desc: "Multi-sampled angelic sacred choir",
-        },
-        {
-          id: "voice_oohs",
-          icon: "✨",
-          name: "Angelic Voice Oohs",
-          desc: "Warm recorded human 'Ooh' voices",
-        },
-        {
-          id: "vox_breath",
-          icon: "💨",
-          name: "Human Breath",
-          desc: "Real recorded breath & atmospheric air",
-        },
-        {
-          id: "vox_hey",
-          icon: "🔥",
-          name: "Hype Vocal 'Hey!'",
-          desc: "Real recorded group vocal shout",
-        },
-        {
-          id: "vox_yeah",
-          icon: "🎤",
-          name: "Vocal 'Yeah!'",
-          desc: "Real recorded passionate shout",
-        },
-        {
-          id: "vox_sigh",
-          icon: "😮‍💨",
-          name: "Real Human Sigh",
-          desc: "Genuine field-recorded woman sigh",
-        },
-        {
-          id: "vox_beatbox_kick",
-          icon: "🥊",
-          name: "Beatbox Kick",
-          desc: "Vocal throat sub kick",
-        },
-        {
-          id: "vox_beatbox_snare",
-          icon: "💥",
-          name: "Beatbox Snare",
-          desc: "Vocal crack snare 'kchhh'",
-        },
-        {
-          id: "vox_beatbox_hat",
-          icon: "🎩",
-          name: "Beatbox Hat",
-          desc: "Vocal crisp hat 'ts-ts'",
+          id: "applause_roar",
+          icon: "🏟️",
+          name: "Large Arena Ovation",
+          desc: "Real massive stadium crowd applause",
         },
       ],
       nature: [
@@ -873,13 +786,31 @@ export class GroovePlayerUI {
           id: "fx_subboom",
           icon: "💣",
           name: "Cinematic Sub-Boom",
-          desc: "Real sub-bass explosive impact",
+          desc: "Studio sub-bass explosive impact",
+        },
+        {
+          id: "fx_boom",
+          icon: "💥",
+          name: "Deep Impact Drop",
+          desc: "48 kHz stereo punchy sub-boom & hall tail",
+        },
+        {
+          id: "fx_airhorn",
+          icon: "🎺",
+          name: "Reggae Airhorn",
+          desc: "4-voice dancehall brass airhorn w/ dub echo",
+        },
+        {
+          id: "fx_siren",
+          icon: "🚨",
+          name: "Dub Siren",
+          desc: "Analog dub siren w/ stereo tape echo",
         },
         {
           id: "fx_scratch",
           icon: "💿",
           name: "Vinyl Scratch",
-          desc: "Hip-hop turntable needle scrub",
+          desc: "Tight rhythmic baby & chirp turntable scratch",
         },
         {
           id: "fx_tapestop",
@@ -888,46 +819,16 @@ export class GroovePlayerUI {
           desc: "Analog motor speed-down",
         },
         {
-          id: "fx_airhorn",
-          icon: "🎺",
-          name: "Reggae Airhorn",
-          desc: "Stadium dancehall blast",
-        },
-        {
-          id: "fx_siren",
-          icon: "🚨",
-          name: "Police Siren",
-          desc: "REAL police siren wail",
-        },
-        {
           id: "fx_whistle",
           icon: "🥅",
-          name: "Referee Whistle",
-          desc: "REAL sharp referee whistle blast",
+          name: "Samba / Ref Whistle",
+          desc: "Crisp pea-trill whistle w/ arena slapback",
         },
         {
           id: "fx_cheer",
           icon: "📣",
           name: "Crowd Cheer",
-          desc: "REAL excited audience cheer",
-        },
-        {
-          id: "fx_boom",
-          icon: "💥",
-          name: "Explosion Boom",
-          desc: "REAL heavy explosion impact",
-        },
-        {
-          id: "fx_partyhorn",
-          icon: "🎉",
-          name: "Party Horn",
-          desc: "REAL blower party horn",
-        },
-        {
-          id: "fx_scratchreal",
-          icon: "💿",
-          name: "Real Vinyl Scratch",
-          desc: "REAL turntable needle scrub",
+          desc: "Real excited audience cheer & roar",
         },
         {
           id: "fx_edm_riser",
@@ -946,74 +847,68 @@ export class GroovePlayerUI {
         {
           id: "fx_laser",
           icon: "⚡",
-          name: "Laser Beam Zap",
-          desc: "Resonant sci-fi pitch drop",
+          name: "Sci-Fi Laser Zap",
+          desc: "Crisp FM laser sweep w/ stereo echo",
+        },
+        {
+          id: "fx_ufo",
+          icon: "🛸",
+          name: "Warp Flyby",
+          desc: "Stereo Doppler rotor flyby & shimmer tail",
         },
         {
           id: "fx_alien",
           icon: "👽",
-          name: "Alien Drone",
-          desc: "Metallic modulation hyperspace",
+          name: "Hyperspace Drone",
+          desc: "Doppler warp flyby layered w/ space voice",
+        },
+        {
+          id: "fx_robot",
+          icon: "🤖",
+          name: "Cyber Servo Glitch",
+          desc: "6-burst stepped vocoder servo sequence",
         },
         {
           id: "fx_bionic",
-          icon: "🤖",
-          name: "Bionic Glitch",
-          desc: "High-speed frequency cascade",
+          icon: "⚙️",
+          name: "Bionic Cascade",
+          desc: "Cyber servo layered w/ FM zap",
         },
         {
           id: "fx_heartbeat",
           icon: "🫀",
-          name: "Human Heartbeat",
-          desc: "REAL deep heartbeat pound",
+          name: "Deep Heartbeat",
+          desc: "Audible 2-beat LUB-DUB chest pulse",
         },
         {
           id: "fx_sonar",
           icon: "📡",
           name: "Submarine Sonar",
-          desc: "REAL sonar ping",
-        },
-        {
-          id: "fx_ufo",
-          icon: "🛸",
-          name: "UFO Whoosh",
-          desc: "REAL UFO flyby whoosh",
+          desc: "Metallic 1320 Hz ping w/ underwater echoes",
         },
         {
           id: "fx_static",
           icon: "📻",
-          name: "Radio Static",
-          desc: "REAL crackling radio static",
+          name: "Radio Dial Sweep",
+          desc: "Warm AM tuning sweep & vinyl dust",
         },
         {
           id: "fx_ghost",
           icon: "👻",
-          name: "Ghostly Whisper",
-          desc: "REAL eerie ghost whispering",
-        },
-        {
-          id: "fx_robot",
-          icon: "🤖",
-          name: "Cyber Robot Voice",
-          desc: "REAL robotic voice FX",
-        },
-        {
-          id: "fx_zombie",
-          icon: "🧟",
-          name: "Zombie Moan",
-          desc: "REAL groaning zombie moan",
+          name: "Spectral Whoosh",
+          desc: "Eerie formant wind-choir swell",
         },
         {
           id: "fx_mystic",
           icon: "🔮",
-          name: "Mystical Whisper",
-          desc: "REAL mysterious chanting whisper",
+          name: "Crystal Shimmer",
+          desc: "Celestial bell arpeggio & shimmer bloom",
         },
         {
-          id: "fx_laserreal",
-          icon: "✨",
-          name: "Retro Laser Shot",
-          desc: "REAL 80s arcade laser zap",
+          id: "fx_zombie",
+          icon: "🧟",
+          name: "Dark Sub Growl",
+          desc: "Guttural trailer bass growl",
         },
       ],
     };
@@ -1301,17 +1196,23 @@ export class GroovePlayerUI {
       const longMs = LONG_TOGGLE_SFX_MS[instId] || 0;
       if (longMs > 0) {
         if (!this._nativeSfxActive) this._nativeSfxActive = new Map();
-        if (this._nativeSfxActive.has(instId)) {
-          clearTimeout(this._nativeSfxActive.get(instId));
-          this._nativeSfxActive.delete(instId);
+        const toggleKey = `${instId}:${midi}`;
+        if (this._nativeSfxActive.has(toggleKey)) {
+          clearTimeout(this._nativeSfxActive.get(toggleKey));
+          this._nativeSfxActive.delete(toggleKey);
           window.rustBridge.stopOneShots();
           return;
         }
+        if (this._nativeSfxActive.size > 0) {
+          for (const t of this._nativeSfxActive.values()) clearTimeout(t);
+          this._nativeSfxActive.clear();
+          window.rustBridge.stopOneShots();
+        }
         window.rustBridge.playBankNote(instId, midi, vel, gain);
         const t = setTimeout(() => {
-          this._nativeSfxActive?.delete(instId);
+          this._nativeSfxActive?.delete(toggleKey);
         }, longMs);
-        this._nativeSfxActive.set(instId, t);
+        this._nativeSfxActive.set(toggleKey, t);
         return;
       }
       // Short punchy one-shots always re-trigger immediately on every tap
@@ -1438,67 +1339,27 @@ export class GroovePlayerUI {
     }
 
     switch (sfxId) {
-      // 1. Concert & Crowd (REAL recorded stadium applause & concert crowd)
+      // 1. Concert & Crowd (6 unique 48 kHz stereo real crowd recordings)
       case "applause_clapping":
-        multiLayerEngine.pcmEngine?.playNote("applause", 60, 115, 1.25);
+        this.toggleRealSample("applause", 60, 122, 1.35);
         break;
-      case "applause_roar":
-        multiLayerEngine.pcmEngine?.playNote("applause", 48, 125, 1.35);
+      case "applause_warm":
+        this.toggleRealSample("applause", 62, 122, 1.35);
+        break;
+      case "applause_stage":
+        this.toggleRealSample("applause", 64, 122, 1.35);
         break;
       case "applause_cheers":
-        multiLayerEngine.pcmEngine?.playNote("dj_cheer_r", 60, 122, 1.35);
-        multiLayerEngine.pcmEngine?.playNote("applause", 66, 105, 0.9);
+        this.toggleRealSample("dj_cheer_r", 60, 124, 1.35);
         break;
       case "applause_ovation":
-        multiLayerEngine.pcmEngine?.playNote("applause", 62, 125, 1.35);
-        multiLayerEngine.pcmEngine?.playNote("dj_cheer_r", 62, 118, 1.2);
+        this.toggleRealSample("applause", 65, 124, 1.35);
+        break;
+      case "applause_roar":
+        this.toggleRealSample("applause", 67, 124, 1.35);
         break;
 
-      // 2. Human Vox & Choir (REAL multi-sampled human choirs & vocal air)
-      case "m1_ooh_ahh":
-        multiLayerEngine.pcmEngine?.playNote("korg_choir_aahs", 60, 115, 1.25);
-        multiLayerEngine.pcmEngine?.playNote("voice_oohs", 60, 100, 0.9);
-        break;
-      case "choir_aahs":
-        multiLayerEngine.pcmEngine?.playNote("choir_aahs", 60, 115, 1.25);
-        break;
-      case "voice_oohs":
-        multiLayerEngine.pcmEngine?.playNote("sc55_angelic_choir", 64, 115, 1.25);
-        break;
-      case "vox_breath":
-        multiLayerEngine.pcmEngine?.playNote("breath_noise", 60, 112, 1.25);
-        break;
-      case "vox_hey":
-        this.toggleRealSample("vox_hey_r", 60, 120, 1.35);
-        break;
-      case "vox_yeah":
-        this.toggleRealSample("vox_yeah_r", 60, 120, 1.35);
-        break;
-      case "vox_sigh":
-        this.toggleRealSample("vox_sigh_r", 60, 115, 1.35);
-        break;
-      case "vox_beatbox_kick":
-        this._playNativeOrDsp("bank_mth_electronic", 36, 124, 1.4, () =>
-          this.sfxGen.triggerBeatbox("kick", 110, 1.0),
-        );
-        break;
-      case "vox_beatbox_snare":
-        if (this._isNative()) {
-          window.rustBridge.playBankNote("percussion_clap", 60, 122, 1.35);
-          window.rustBridge.playBankNote("breath_noise", 64, 95, 0.75);
-        } else {
-          this.sfxGen.triggerBeatbox("snare", 100, 1.0);
-        }
-        break;
-      case "vox_beatbox_hat":
-        if (this._isNative()) {
-          window.rustBridge.playBankNote("sf_drum_hhclosed_r", 64, 118, 1.3);
-        } else {
-          this.sfxGen.triggerBeatbox("hat", 90, 1.0);
-        }
-        break;
-
-      // 3. Real Nature Field Recordings
+      // 2. Real Nature Field Recordings
       case "nature_ocean":
         multiLayerEngine.pcmEngine?.playNote("seashore", 60, 118, 1.35);
         break;
@@ -1685,12 +1546,9 @@ export class GroovePlayerUI {
         );
         break;
       case "fx_airhorn":
-        if (this._isNative()) {
-          window.rustBridge.playBankNote("dj_partyhorn_r", 55, 125, 1.4);
-          window.rustBridge.playBankNote("juno_brass_stab", 60, 115, 1.05);
-        } else {
-          this.sfxGen.triggerReggaeAirhorn(100, 1.0);
-        }
+        this._playNativeOrDsp("dj_partyhorn_r", 60, 125, 1.4, () =>
+          this.sfxGen.triggerReggaeAirhorn(100, 1.0),
+        );
         break;
       case "fx_siren":
         this.toggleRealSample("dj_siren_r", 60, 122, 1.35);
@@ -1702,13 +1560,7 @@ export class GroovePlayerUI {
         this.toggleRealSample("dj_cheer_r", 60, 125, 1.35);
         break;
       case "fx_boom":
-        this.toggleRealSample("fx_boom_r", 54, 126, 1.5);
-        break;
-      case "fx_partyhorn":
-        this.toggleRealSample("dj_partyhorn_r", 60, 122, 1.3);
-        break;
-      case "fx_scratchreal":
-        this.toggleRealSample("dj_scratch_r", 60, 122, 1.35);
+        this.toggleRealSample("fx_boom_r", 60, 126, 1.45);
         break;
       case "fx_edm_riser":
         this.toggleRealSample("animal_fx_riser_1", 60, 125, 1.45);
@@ -1719,7 +1571,7 @@ export class GroovePlayerUI {
 
       // 6. Weird Sci-Fi
       case "fx_laser":
-        this._playNativeOrDsp("fx_laser_r", 67, 124, 1.35, () =>
+        this._playNativeOrDsp("fx_laser_r", 60, 124, 1.35, () =>
           this.sfxGen.triggerLaserZap(100, 1.0),
         );
         break;
@@ -1740,24 +1592,7 @@ export class GroovePlayerUI {
         }
         break;
       case "fx_heartbeat":
-        if (this._isNative()) {
-          // sf_fx_heartbeat_r is 32 Hz sub-bass (inaudible on mobile speakers);
-          // play a realistic 2-beat "LUB-DUB" pitched into audible low-end + warm taiko body.
-          const pulse = (offsetMs) => {
-            setTimeout(() => {
-              window.rustBridge.playBankNote("fx_heartbeat_r", 74, 127, 1.8);
-              window.rustBridge.playBankNote("taiko_drum", 40, 108, 0.95);
-            }, offsetMs);
-            setTimeout(() => {
-              window.rustBridge.playBankNote("fx_heartbeat_r", 71, 124, 1.55);
-              window.rustBridge.playBankNote("taiko_drum", 38, 92, 0.78);
-            }, offsetMs + 220);
-          };
-          pulse(0);
-          pulse(880);
-        } else {
-          this.toggleRealSample("fx_heartbeat_r", 72, 124, 1.5);
-        }
+        this.toggleRealSample("fx_heartbeat_r", 60, 124, 1.4);
         break;
       case "fx_sonar":
         this.toggleRealSample("fx_sonar_r", 60, 120, 1.3);
@@ -1780,113 +1615,6 @@ export class GroovePlayerUI {
       case "fx_mystic":
         this.toggleRealSample("fx_mystic_r", 60, 120, 1.3);
         break;
-      case "fx_laserreal":
-        this.toggleRealSample("fx_laser_r", 60, 122, 1.35);
-        break;
-
-      // 7. Genuine Saxophone Effects (Authentic Studio Roland SC-55 / Korg X5D Acoustic Sax Banks)
-      case "sax_genuine_solo":
-      case "sax_solo": {
-        const pcm = multiLayerEngine.pcmEngine;
-        if (pcm) {
-          const playPhraseNote = (inst, note, vel, gain, startMs, durMs) => {
-            const fire = () => {
-              pcm.playNote(inst, note, vel, gain);
-              this._scheduleSfxNote(() => pcm.stopNote(inst, note), durMs);
-            };
-            if (startMs <= 0) fire();
-            else this._scheduleSfxNote(fire, startMs);
-          };
-          playPhraseNote("breath_noise", 60, 80, 0.4, 0, 120);
-          playPhraseNote("korg_alto_sax", 65, 112, 1.3, 0, 135);
-          playPhraseNote("korg_alto_sax", 67, 116, 1.3, 140, 145);
-          playPhraseNote("korg_alto_sax", 70, 120, 1.3, 290, 165);
-          playPhraseNote("korg_alto_sax", 72, 126, 1.4, 460, 440);
-        }
-        break;
-      }
-      case "sax_sensual": {
-        const pcm = multiLayerEngine.pcmEngine;
-        if (pcm) {
-          const playPhraseNote = (inst, note, vel, gain, startMs, durMs) => {
-            const fire = () => {
-              pcm.playNote(inst, note, vel, gain);
-              this._scheduleSfxNote(() => pcm.stopNote(inst, note), durMs);
-            };
-            if (startMs <= 0) fire();
-            else this._scheduleSfxNote(fire, startMs);
-          };
-          playPhraseNote("breath_noise", 60, 88, 0.45, 0, 130);
-          playPhraseNote("sf_tenor_sax", 62, 108, 1.3, 0, 145);
-          playPhraseNote("sf_tenor_sax", 65, 112, 1.3, 150, 145);
-          playPhraseNote("sf_tenor_sax", 69, 118, 1.35, 300, 155);
-          playPhraseNote("sf_tenor_sax", 67, 110, 1.25, 460, 165);
-          playPhraseNote("sf_tenor_sax", 65, 118, 1.35, 630, 480);
-        }
-        break;
-      }
-      case "sax_blues_growl": {
-        const pcm = multiLayerEngine.pcmEngine;
-        if (pcm) {
-          const playPhraseNote = (inst, note, vel, gain, startMs, durMs) => {
-            const fire = () => {
-              pcm.playNote(inst, note, vel, gain);
-              this._scheduleSfxNote(() => pcm.stopNote(inst, note), durMs);
-            };
-            if (startMs <= 0) fire();
-            else this._scheduleSfxNote(fire, startMs);
-          };
-          playPhraseNote("sf_tenor_sax", 58, 118, 1.3, 0, 115);
-          playPhraseNote("sf_tenor_sax", 60, 120, 1.3, 120, 135);
-          playPhraseNote("sf_tenor_sax", 63, 124, 1.3, 260, 155);
-          playPhraseNote("sf_tenor_sax", 65, 126, 1.4, 420, 420);
-        }
-        break;
-      }
-      case "sax_funk_stab": {
-        const pcm = multiLayerEngine.pcmEngine;
-        if (pcm) {
-          const stabNotes = [
-            ["sf_alto_sax", 65, 125, 1.25],
-            ["sf_alto_sax", 69, 125, 1.25],
-            ["sf_alto_sax", 72, 127, 1.35],
-            ["korg_brass_section", 53, 122, 0.95],
-            ["korg_brass_section", 65, 122, 0.95],
-          ];
-          stabNotes.forEach(([inst, note, vel, gain]) => {
-            pcm.playNote(inst, note, vel, gain);
-            this._scheduleSfxNote(() => pcm.stopNote(inst, note), 260);
-          });
-        }
-        break;
-      }
-      case "sax_fall": {
-        const pcm = multiLayerEngine.pcmEngine;
-        if (pcm) {
-          const notes = [74, 72, 70, 67];
-          notes.forEach((n, idx) => {
-            this._scheduleSfxNote(() => {
-              pcm.playNote("sf_alto_sax", n, 122 - idx * 8, 1.35);
-              this._scheduleSfxNote(() => pcm.stopNote("sf_alto_sax", n), 130);
-            }, idx * 85);
-          });
-        }
-        break;
-      }
-      case "sax_scoop": {
-        const pcm = multiLayerEngine.pcmEngine;
-        if (pcm) {
-          pcm.playNote("breath_noise", 60, 85, 0.45);
-          this._scheduleSfxNote(() => pcm.stopNote("breath_noise", 60), 100);
-          pcm.playNote("sf_alto_sax", 63, 112, 1.2);
-          this._scheduleSfxNote(() => pcm.stopNote("sf_alto_sax", 63), 90);
-          this._scheduleSfxNote(() => {
-            pcm.playNote("sf_alto_sax", 65, 125, 1.4);
-            this._scheduleSfxNote(() => pcm.stopNote("sf_alto_sax", 65), 520);
-          }, 80);
-        }
-        break;
-      }
 
       default:
         break;
