@@ -964,12 +964,11 @@ fn sg_sync_patch(
     {
         return Err("Split keyboard zones require a Pro license".to_string());
     }
-    if payload.layers.iter().any(|layer| {
-        layer
-            .inst
-            .as_deref()
-            .is_some_and(is_custom_or_user_bank_id)
-    }) && !sg::feature_allowed(&entitlements.features, sg::FEATURE_CUSTOM_BANK_IMPORT)
+    if payload
+        .layers
+        .iter()
+        .any(|layer| layer.inst.as_deref().is_some_and(is_custom_or_user_bank_id))
+        && !sg::feature_allowed(&entitlements.features, sg::FEATURE_CUSTOM_BANK_IMPORT)
     {
         return Err("Custom bank import requires a Pro license".to_string());
     }
@@ -1547,8 +1546,9 @@ fn read_granted_media_bytes(path: &str) -> Result<Vec<u8>, String> {
         }
         Ok(_) => {}
     }
-    let granted_canon = resolve_granted_media_file(p)
-        .ok_or_else(|| "read_media rejected: file not explicitly selected via picker".to_string())?;
+    let granted_canon = resolve_granted_media_file(p).ok_or_else(|| {
+        "read_media rejected: file not explicitly selected via picker".to_string()
+    })?;
     let file = std::fs::File::open(&granted_canon).map_err(|e| format!("{e}"))?;
     let meta = file.metadata().map_err(|e| format!("{e}"))?;
     if !meta.is_file() {
@@ -1687,6 +1687,7 @@ async fn sg_pick_user_sound(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 fn sg_import_user_sound(
     path: String,
     kind: String,
@@ -2336,10 +2337,8 @@ mod security_tests {
 
     #[test]
     fn read_granted_media_bytes_reads_canonical_grant_and_rejects_ungranted_or_deleted() {
-        let dir = std::env::temp_dir().join(format!(
-            "soundgig_media_read_test_{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("soundgig_media_read_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("create temp media dir");
         let granted = dir.join("granted.wav");

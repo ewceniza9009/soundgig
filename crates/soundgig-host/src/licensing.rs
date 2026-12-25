@@ -845,8 +845,7 @@ mod tests {
             last_seen_unix: 1_800_000_000,
             tampered: false,
         };
-        let (wrong_status, wrong_next) =
-            compute_entitlement(&wrong_vault, &hash, 1_800_000_001);
+        let (wrong_status, wrong_next) = compute_entitlement(&wrong_vault, &hash, 1_800_000_001);
         assert!(!wrong_status.is_licensed);
         assert!(!wrong_status.is_trial);
         assert!(!wrong_status.can_play_full);
