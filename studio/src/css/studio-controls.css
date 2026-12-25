@@ -106,7 +106,9 @@ button,
 .split-oct-btn,
 .xy-mini-btn,
 .fav-nudge-btn,
-.key-width-trigger-btn {
+.key-width-trigger-btn,
+.stage-mode-btn,
+.xy-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -122,6 +124,11 @@ button,
   text-shadow: none;
 }
 
+.stage-mode-btn,
+.xy-btn {
+  padding: 0 7px;
+}
+
 /* Tier SM — 28px standard toolbar actions, chips, filters, HUD tools */
 .hud-tools-toggle,
 .layer-toggle-btn,
@@ -129,14 +136,10 @@ button,
 .hud-panic-fallback,
 .hud-setlist-pill-btn,
 .hud-tools-license-pill,
-.triton-subtab,
-.triton-mode-btn,
-.triton-search-trigger,
 .triton-fav-arrange-btn,
 .fx-memory-btn,
 .fx-filter-btn,
 .bank-btn,
-.genre-toggle-btn,
 .sfx-cat-btn,
 .drumkit-pill-btn,
 .perc-pill-btn,
@@ -152,9 +155,6 @@ button,
 .buffer-profile-btn,
 .midi-clock-btn,
 .rig-bank-pill,
-.stage-mode-btn,
-.xy-btn,
-.perform-pad-btn,
 .timbre-cat-chip,
 .split-preset-btn {
   display: inline-flex;
@@ -173,13 +173,48 @@ button,
   text-shadow: none;
 }
 
-/* Tier MD — 34px primary modal CTAs, workspace tabs, import actions */
+/* Windows / mouse-only More/Less toggles — hidden on Android & coarse touchscreens
+   where the chord bank row and SFX category row swipe horizontally. */
+.genre-toggle-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  height: var(--btn-h-sm);
+  padding: 0 8px;
+  font-size: var(--btn-fs-sm);
+  line-height: 1;
+  border-radius: var(--btn-radius-md);
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html:not(.sg-android-native) .genre-toggle-btn {
+    display: inline-flex;
+  }
+}
+
+html.sg-android-native .genre-toggle-btn,
+html.sg-android-native .sfx-tab-toggle-btn {
+  display: none !important;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .genre-toggle-btn,
+  .sfx-tab-toggle-btn {
+    display: none !important;
+  }
+}
+
+/* Tier MD — 34px primary modal CTAs, workspace tabs */
 .ws-tab-btn,
 .custom-modal-btn,
 .license-modal-btn,
 .license-primary-btn,
 .license-secondary-btn,
-.triton-import-btn,
 .user-import-primary-btn,
 .user-import-secondary-btn,
 .dsp-modal-close,
@@ -203,6 +238,164 @@ button,
 /* Keep top workspace nav tabs compact enough for crowded tablet rows */
 .ws-tabs-buttons .ws-tab-btn {
   padding: 0 10px;
+}
+
+/* Compact MAIN TouchView subtab bar (BROWSE | EASY EDIT | IFX/MFX | ARP ... BANKS | INSTRUMENTS | FAV | Search | + IMPORT) */
+.triton-subtab-bar {
+  padding: 3px 6px;
+  gap: 6px;
+  min-height: 30px;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.triton-subtab-bar .nav-cluster-left,
+.triton-subtab-bar .nav-cluster-right {
+  gap: 4px;
+  align-items: center;
+}
+
+.triton-subtab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 5px;
+  white-space: nowrap;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.triton-browse-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 6px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.triton-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 7px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 4px;
+  white-space: nowrap;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.triton-search-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 5px;
+  white-space: nowrap;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.triton-import-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  border-radius: 5px;
+  white-space: nowrap;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+@media (max-width: 960px) {
+  .triton-search-trigger-label {
+    display: none;
+  }
+}
+
+/* Compact PERFORM mode pad trigger (fits cleanly inside 36px row) */
+.perform-pad-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+/* Fixed-width collapsible Setlist/Tonic-Pad sidebar toggle (PERFORM & EDIT) */
+.combi-sidebar-toggle-btn {
+  width: 82px;
+  min-width: 82px;
+  max-width: 82px;
+  flex: 0 0 82px;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #141a26;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.combi-sidebar-toggle-btn:hover {
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.combi-sidebar-toggle-btn.active {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #38bdf8;
 }
 
 /* Dedicated Combi Header & Segmented Control (STAGE | PERFORM | EDIT)
@@ -354,6 +547,30 @@ button,
   box-sizing: border-box;
   box-shadow: none;
   text-shadow: none;
+}
+
+/* Fixed widths for dynamic VKeyboard HUD readouts (AGENTS.md Rule 9) */
+.velocity-accent-unit .accent-badge,
+#hud-accent-badge {
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  flex: 0 0 34px;
+  padding: 0;
+  justify-content: center;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+
+#hud-velocity-readout {
+  width: 56px;
+  min-width: 56px;
+  max-width: 56px;
+  flex: 0 0 56px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .floating-license-pill,

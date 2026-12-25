@@ -1,22 +1,95 @@
-/* Stage EDIT 4-layer responsive rack (4-col desktop, 2x2 tablet, 1-col phone) */
+/* Combi Split Body: collapsible left Setlist/Tonic-Pad sidebar + main workspace */
+.combi-split-body {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  padding-bottom: 6px;
+}
+
+.combi-sidebar-mount {
+  flex: 0 0 210px;
+  min-width: 195px;
+  max-width: 220px;
+  background: #0b0f17;
+  border-radius: 6px;
+  border: 1px solid #1a2233;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100%;
+}
+
+.combi-sidebar-mount.collapsed {
+  display: none !important;
+}
+
+.combi-main-workspace {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  height: 100%;
+}
+
+.combi-main-workspace.is-stage {
+  overflow-y: hidden;
+}
+
+/* Stage EDIT 4-layer responsive rack — swipeable when sidebar is open, full-fit when collapsed */
 .layer-strips-rack {
   display: grid;
-  grid-template-columns: repeat(4, minmax(160px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   padding-bottom: 5px;
   flex-shrink: 0;
 }
 
-@media (max-width: 1180px) {
-  .layer-strips-rack {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.combi-split-body:not(.sidebar-collapsed) .layer-strips-rack {
+  grid-template-columns: repeat(4, minmax(225px, 1fr));
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  scroll-snap-type: x proximity;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.combi-split-body:not(.sidebar-collapsed) .layer-strips-rack .layer-channel-strip {
+  min-width: 225px;
+  scroll-snap-align: start;
+}
+
+.combi-split-body.sidebar-collapsed .layer-strips-rack {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow-x: visible;
+}
+
+@media (max-width: 900px) {
+  .combi-split-body.sidebar-collapsed .layer-strips-rack {
+    grid-template-columns: repeat(4, minmax(215px, 1fr));
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    scroll-snap-type: x proximity;
   }
 }
 
-@media (max-width: 760px) {
-  .layer-strips-rack {
-    grid-template-columns: 1fr;
-  }
+.combi-split-body:not(.sidebar-collapsed) .perform-layer-rack {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
 }
 
 /* Stage EDIT Per-Layer Pan / Key Zone / Velocity Range */
@@ -370,19 +443,6 @@ input[type="range"].split-vol {
   color: #ffffff;
 }
 
-/* 4-Layer Strips Rack */
-.layer-strips-rack {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-
-@media (max-width: 768px) {
-  .layer-strips-rack {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
 .layer-channel-strip {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -391,6 +451,7 @@ input[type="range"].split-vol {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
   transition: all 0.15s ease;
 }
 
@@ -614,10 +675,11 @@ input[type="range"].split-vol {
 .perform-pad-bay {
   display: flex;
   align-items: center;
-  gap: 3px;
-  flex: 0 0 115px;
-  min-width: 95px;
-  max-width: 130px;
+  gap: 5px;
+  flex: 0 0 156px;
+  width: 156px;
+  min-width: 156px;
+  max-width: 156px;
 }
 
 .perform-pad-btn {

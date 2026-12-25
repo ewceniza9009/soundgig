@@ -829,6 +829,15 @@
   font-size: 0.56rem;
   font-weight: 800;
   color: #38bdf8;
+  display: inline-block;
+  width: 30px;
+  min-width: 30px;
+  max-width: 30px;
+  flex: 0 0 30px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .key-width-popover {
@@ -1167,12 +1176,46 @@
   box-shadow: none;
 }
 
+.velocity-accent-unit .accent-badge,
+#hud-accent-badge {
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  flex: 0 0 34px;
+  padding: 0;
+  justify-content: center;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
 .velocity-readout {
   font-family: var(--font-family-mono);
   font-size: 0.72rem;
   font-weight: 800;
   color: var(--text-primary);
   min-width: 55px;
+}
+
+#hud-velocity-readout {
+  display: inline-block;
+  width: 56px;
+  min-width: 56px;
+  max-width: 56px;
+  flex: 0 0 56px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.velocity-dropdown-select,
+.curve-dropdown-select {
+  width: 86px;
+  min-width: 86px;
+  max-width: 86px;
+  flex: 0 0 86px;
+  text-overflow: ellipsis;
 }
 
 .accent-preset-btns {
@@ -1233,17 +1276,20 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  height: 24px;
   background: linear-gradient(135deg, rgba(0, 210, 255, 0.2), rgba(0, 210, 255, 0.08));
   border: 1px solid rgba(0, 210, 255, 0.4);
   color: var(--accent-cyan);
   font-weight: 800;
-  font-size: 0.65rem;
+  font-size: 0.62rem;
+  line-height: 1;
   letter-spacing: 0.5px;
-  padding: 4px 8px;
+  padding: 0 7px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
+  box-sizing: border-box;
 }
 
 .stage-mode-btn:hover {

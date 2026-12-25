@@ -124,7 +124,13 @@
   height: 22px;
   outline: none;
   cursor: pointer;
-  max-width: 160px;
+  width: 148px;
+  min-width: 148px;
+  max-width: 148px;
+  flex: 0 0 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .stage-pad-controls {

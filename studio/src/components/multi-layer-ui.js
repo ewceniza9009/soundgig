@@ -57,6 +57,14 @@ export class MultiLayerUI {
     this.viewMode = savedViewMode;
     this.editLayerPage = 0;
     this._stagePadKeysOpen = false;
+    let savedSidebarCollapsed = false;
+    try {
+      savedSidebarCollapsed =
+        localStorage.getItem("soundgig_combi_sidebar_collapsed") === "true";
+    } catch (_e) {
+      savedSidebarCollapsed = false;
+    }
+    this.sidebarCollapsed = savedSidebarCollapsed;
     if (!multiLayerEngine.macros) {
       multiLayerEngine.macros = {
         swell: 0.35,
@@ -304,7 +312,11 @@ export class MultiLayerUI {
                       <button type="button" class="stage-page-btn ${this.editLayerPage === 1 ? "active" : ""}" data-layer-page="1">L5–L8</button>
                     </div>`
                   : "";
-              return `${pagerHtml}
+              const sidebarToggleHtml =
+                this.viewMode !== "stage"
+                  ? `<button type="button" class="combi-sidebar-toggle-btn ${this.sidebarCollapsed ? "" : "active"}" id="combi-sidebar-toggle" aria-expanded="${!this.sidebarCollapsed}" title="${this.sidebarCollapsed ? "Show Setlist & Tonic Pad sidebar" : "Hide Setlist & Tonic Pad sidebar"}">${this.sidebarCollapsed ? "▶ SETLIST" : "◀ SETLIST"}</button>`
+                  : "";
+              return `${sidebarToggleHtml}${pagerHtml}
                 <button type="button" class="stage-add-layer-btn" id="btn-add-combi-layer" ${totalLayers >= 8 ? "disabled" : ""} title="Add an extra layer (up to 8 layers)">+ LAYER ${totalLayers}/8</button>`;
             })()}
             <button type="button" class="combi-preset-btn combi-clear-btn" id="init-layers-btn" title="Initialize a new blank stack">CLEAR</button>
@@ -338,13 +350,13 @@ export class MultiLayerUI {
         }
 
         <!-- Combi Split View: Left Panel (Browser) + Right Panel (Workstation Strips) -->
-        <div style="display: flex; flex-direction: row; gap: 8px; width: 100%; flex: 1 1 auto; min-height: 0; height: 100%; overflow: hidden; padding-bottom: 6px;">
+        <div class="combi-split-body ${this.viewMode === "stage" ? "is-stage" : ""} ${this.sidebarCollapsed ? "sidebar-collapsed" : ""}">
           
-          <!-- Custom Patch Browser (Setlist + Drone - Compact 210px for Medium Tablet) -->
-          <div id="combi-custom-browser-mount" style="flex: 0 0 210px; min-width: 195px; max-width: 220px; background: #0b0f17; border-radius: 6px; border: 1px solid #1a2233; display: ${this.viewMode === "stage" ? "none" : "flex"}; flex-direction: column; overflow: hidden; height: 100%;"></div>
+          <!-- Custom Patch Browser (Setlist + Drone - Collapsible in PERFORM & EDIT) -->
+          <div id="combi-custom-browser-mount" class="combi-sidebar-mount ${this.viewMode === "stage" || this.sidebarCollapsed ? "collapsed" : ""}"></div>
 
           <!-- Right Panel: Stack Layers & Split Zones -->
-          <div style="flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: ${this.viewMode === "stage" ? "hidden" : "auto"}; overflow-x: hidden; height: 100%;">
+          <div class="combi-main-workspace ${this.viewMode === "stage" ? "is-stage" : ""}">
             
             <!-- Performance Macro Sliders & Snapshots Strip -->
             ${
@@ -584,80 +596,86 @@ export class MultiLayerUI {
                 })
                 .join("")}
           </div>
+            `
+            }
 
-          <!-- Split Keyboard Zones Console -->
-          <div class="split-keyboard-console ${multiLayerEngine.isSplitMode ? "active" : ""}" id="split-keyboard-console">
-            <div class="combi-header-bar">
-              <div class="combi-title-group">
-                <span class="combi-pill">SPLIT KEYBOARD</span>
-                <span class="combi-main-title">TWO-ZONE PERFORMANCE SPLIT</span>
+            ${
+              this.viewMode !== "stage"
+                ? `
+            <!-- Split Keyboard Zones Console (PERFORM & EDIT) -->
+            <div class="split-keyboard-console ${multiLayerEngine.isSplitMode ? "active" : ""}" id="split-keyboard-console">
+              <div class="combi-header-bar">
+                <div class="combi-title-group">
+                  <span class="combi-pill">SPLIT KEYBOARD</span>
+                  <span class="combi-main-title">TWO-ZONE PERFORMANCE SPLIT</span>
+                </div>
+                <div class="split-master-row">
+                  <button class="layer-power-btn split-power-btn ${multiLayerEngine.isSplitMode ? "active" : ""}" id="split-power-btn">
+                    ${multiLayerEngine.isSplitMode ? "SPLIT ON" : "SPLIT OFF"}
+                  </button>
+                  <label class="strip-picker-label">POINT</label>
+                  <select class="split-point-select" id="split-point-select" title="Split point">
+                    ${(() => {
+                      const p = multiLayerEngine.splitPointMidi;
+                      return [48, 55, 60, 62, 67, 72]
+                        .concat(Array.from({ length: 37 }, (_, i) => i + 48))
+                        .filter((v, i, a) => a.indexOf(v) === i)
+                        .sort((a, b) => a - b)
+                        .map(
+                          (m) =>
+                            `<option value="${escapeAttr(m)}" ${m === p ? "selected" : ""}>${escapeHtml(midiName(m))}</option>`,
+                        )
+                        .join("");
+                    })()}
+                  </select>
+                </div>
               </div>
-              <div class="split-master-row">
-                <button class="layer-power-btn split-power-btn ${multiLayerEngine.isSplitMode ? "active" : ""}" id="split-power-btn">
-                  ${multiLayerEngine.isSplitMode ? "SPLIT ON" : "SPLIT OFF"}
-                </button>
-                <label class="strip-picker-label">POINT</label>
-                <select class="split-point-select" id="split-point-select" title="Split point">
-                  ${(() => {
-                    const p = multiLayerEngine.splitPointMidi;
-                    return [48, 55, 60, 62, 67, 72]
-                      .concat(Array.from({ length: 37 }, (_, i) => i + 48))
-                      .filter((v, i, a) => a.indexOf(v) === i)
-                      .sort((a, b) => a - b)
-                      .map(
-                        (m) =>
-                          `<option value="${escapeAttr(m)}" ${m === p ? "selected" : ""}>${escapeHtml(midiName(m))}</option>`,
-                      )
-                      .join("");
-                  })()}
-                </select>
-              </div>
-            </div>
 
-            <div class="split-zones-row">
-              ${["lower", "upper"]
-                .map((zk) => {
-                  const z = multiLayerEngine.splitZones[zk];
-                  const isStack = !z.inst || z.inst === "current_stack";
-                  return `
-                  <div class="layer-channel-strip split-zone-strip ${isStack ? "stack" : ""}" id="split-strip-${zk}">
-                    <div class="strip-header">
-                      <span class="strip-num">${zk === "lower" ? "LOWER ZONE" : "UPPER ZONE"} · ${zk === "lower" ? "BELOW POINT" : "AT/ABOVE POINT"}</span>
-                    </div>
-                    <div class="strip-layer-name split-zone-name" id="split-name-${zk}" title="${esc(z.name || "Current Stack")}">${esc(z.name || "Current Stack")}</div>
-                    <div class="strip-inst-picker timbre-picker" data-split-zone="${zk}">
-                      <label class="strip-picker-label">ZONE TIMBRE</label>
-                      <button type="button" class="timbre-picker-trigger" data-split-zone="${zk}" title="Click to browse zone sound">
-                        <div class="timbre-trigger-info">
-                          <span class="timbre-trigger-badge ${isStack ? "badge-auto" : z.inst?.startsWith("va:") ? "badge-va" : "badge-pcm"}">
-                            ${isStack ? "AUTO" : z.inst?.startsWith("va:") ? "VA" : "PCM"}
-                          </span>
-                          <span class="timbre-trigger-name">${esc(isStack ? "Follow Current Stack" : z.name || "Select Sound")}</span>
-                        </div>
-                        <span class="timbre-trigger-icon" aria-hidden="true">${sgIcon("search", 13)}</span>
-                      </button>
-                    </div>
-                    <div class="strip-fx-picker">
-                      <label class="strip-picker-label">INSERT EFFECT / DSP</label>
-                      <select class="layer-fx-select split-zone-fx" data-split-zone="${zk}">${fxOptionsHTML(z.fx || "clean")}</select>
-                    </div>
-                    <div class="strip-footer-controls">
-                      <div class="octave-mini-picker">
-                        <button class="oct-mini-btn" data-split-oct="${zk}" data-oct="-1">-12</button>
-                        <span class="oct-mini-val" id="split-oct-val-${zk}">${z.oct >= 0 ? "+" : ""}${z.oct}</span>
-                        <button class="oct-mini-btn" data-split-oct="${zk}" data-oct="1">+12</button>
+              <div class="split-zones-row">
+                ${["lower", "upper"]
+                  .map((zk) => {
+                    const z = multiLayerEngine.splitZones[zk];
+                    const isStack = !z.inst || z.inst === "current_stack";
+                    return `
+                    <div class="layer-channel-strip split-zone-strip ${isStack ? "stack" : ""}" id="split-strip-${zk}">
+                      <div class="strip-header">
+                        <span class="strip-num">${zk === "lower" ? "LOWER ZONE" : "UPPER ZONE"} · ${zk === "lower" ? "BELOW POINT" : "AT/ABOVE POINT"}</span>
                       </div>
-                      <span class="strip-role-tag">GAIN</span>
-                      <input type="range" class="split-zone-gain" data-split-gain="${zk}" min="0" max="1.5" step="0.05" value="${z.gain}" title="Zone volume" />
-                      <span class="split-gain-val" id="split-gain-val-${zk}">${Math.round(z.gain * 100)}%</span>
+                      <div class="strip-layer-name split-zone-name" id="split-name-${zk}" title="${esc(z.name || "Current Stack")}">${esc(z.name || "Current Stack")}</div>
+                      <div class="strip-inst-picker timbre-picker" data-split-zone="${zk}">
+                        <label class="strip-picker-label">ZONE TIMBRE</label>
+                        <button type="button" class="timbre-picker-trigger" data-split-zone="${zk}" title="Click to browse zone sound">
+                          <div class="timbre-trigger-info">
+                            <span class="timbre-trigger-badge ${isStack ? "badge-auto" : z.inst?.startsWith("va:") ? "badge-va" : "badge-pcm"}">
+                              ${isStack ? "AUTO" : z.inst?.startsWith("va:") ? "VA" : "PCM"}
+                            </span>
+                            <span class="timbre-trigger-name">${esc(isStack ? "Follow Current Stack" : z.name || "Select Sound")}</span>
+                          </div>
+                          <span class="timbre-trigger-icon" aria-hidden="true">${sgIcon("search", 13)}</span>
+                        </button>
+                      </div>
+                      <div class="strip-fx-picker">
+                        <label class="strip-picker-label">INSERT EFFECT / DSP</label>
+                        <select class="layer-fx-select split-zone-fx" data-split-zone="${zk}">${fxOptionsHTML(z.fx || "clean")}</select>
+                      </div>
+                      <div class="strip-footer-controls">
+                        <div class="octave-mini-picker">
+                          <button class="oct-mini-btn" data-split-oct="${zk}" data-oct="-1">-12</button>
+                          <span class="oct-mini-val" id="split-oct-val-${zk}">${z.oct >= 0 ? "+" : ""}${z.oct}</span>
+                          <button class="oct-mini-btn" data-split-oct="${zk}" data-oct="1">+12</button>
+                        </div>
+                        <span class="strip-role-tag">GAIN</span>
+                        <input type="range" class="split-zone-gain" data-split-gain="${zk}" min="0" max="1.5" step="0.05" value="${z.gain}" title="Zone volume" />
+                        <span class="split-gain-val" id="split-gain-val-${zk}">${Math.round(z.gain * 100)}%</span>
+                      </div>
                     </div>
-                  </div>
-                `;
-                })
-                .join("")}
+                  `;
+                  })
+                  .join("")}
               </div>
             </div> <!-- End Split Keyboard Console -->
             `
+                : ""
             }
           </div> <!-- End Right Panel -->
         </div> <!-- End Flex Row -->
@@ -1200,6 +1218,31 @@ export class MultiLayerUI {
     this.container
       .querySelector("#combi-next-btn")
       ?.addEventListener("click", () => stepPreset(1));
+
+    this.container
+      .querySelector("#combi-sidebar-toggle")
+      ?.addEventListener("click", () => {
+        this.sidebarCollapsed = !this.sidebarCollapsed;
+        try {
+          localStorage.setItem(
+            "soundgig_combi_sidebar_collapsed",
+            String(this.sidebarCollapsed),
+          );
+        } catch (_e) {}
+        const body = this.container?.querySelector(".combi-split-body");
+        const sidebar = this.container?.querySelector("#combi-custom-browser-mount");
+        const btn = this.container?.querySelector("#combi-sidebar-toggle");
+        body?.classList.toggle("sidebar-collapsed", this.sidebarCollapsed);
+        sidebar?.classList.toggle("collapsed", this.sidebarCollapsed);
+        if (btn) {
+          btn.classList.toggle("active", !this.sidebarCollapsed);
+          btn.setAttribute("aria-expanded", String(!this.sidebarCollapsed));
+          btn.textContent = this.sidebarCollapsed ? "▶ SETLIST" : "◀ SETLIST";
+          btn.title = this.sidebarCollapsed
+            ? "Show Setlist & Tonic Pad sidebar"
+            : "Hide Setlist & Tonic Pad sidebar";
+        }
+      });
 
     this.container
       .querySelector("#init-layers-btn")

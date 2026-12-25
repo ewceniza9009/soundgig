@@ -1054,23 +1054,61 @@ class RustNativeBridge {
 
   _getHudRefs() {
     if (typeof document === "undefined") return null;
-    const refs = this._hudRefs;
-    if (
-      refs &&
-      (!refs.midiPill || refs.midiPill.isConnected) &&
-      (!refs.latVal || refs.latVal.isConnected) &&
-      (!refs.latPill || refs.latPill.isConnected) &&
-      (!refs.memPill || refs.memPill.isConnected)
-    ) {
-      return refs;
+    const prev = this._hudRefs;
+    const needsFullQuery =
+      !prev ||
+      (prev.midiPill && !prev.midiPill.isConnected) ||
+      (prev.latVal && !prev.latVal.isConnected) ||
+      (prev.latPill && !prev.latPill.isConnected);
+    if (needsFullQuery) {
+      const nextMemPill = document.getElementById("hud-mem-logger");
+      if (prev?.memPill !== nextMemPill) {
+        this._lastHudState.memText = null;
+        this._lastHudState.memState = null;
+      }
+      this._hudRefs = {
+        midiPill: document.getElementById("hud-midi-pill"),
+        latVal: document.getElementById("hud-latency-val"),
+        latPill: document.getElementById("hud-latency-pill"),
+        memPill: nextMemPill,
+      };
+      return this._hudRefs;
     }
-    this._hudRefs = {
-      midiPill: document.getElementById("hud-midi-pill"),
-      latVal: document.getElementById("hud-latency-val"),
-      latPill: document.getElementById("hud-latency-pill"),
-      memPill: document.getElementById("hud-mem-logger"),
-    };
-    return this._hudRefs;
+    if (!prev.memPill || !prev.memPill.isConnected) {
+      const liveMemPill = document.getElementById("hud-mem-logger");
+      if (liveMemPill !== prev.memPill) {
+        prev.memPill = liveMemPill;
+        this._lastHudState.memText = null;
+        this._lastHudState.memState = null;
+      }
+    }
+    return prev;
+  }
+
+  syncMemoryPill(snapshot = this.telemetry) {
+    const t = snapshot;
+    if (!t || typeof t.ramMb !== "number") return;
+    const refs = this._getHudRefs();
+    if (!refs?.memPill) return;
+    const last = this._lastHudState;
+    const used = Math.round(t.ramMb);
+    const budget = Math.round(t.ramBudgetMb || 1024);
+    const memText = t.loading
+      ? `RAM ${used}MB ⏳`
+      : `RAM ${used}/${budget}MB`;
+    if (last.memText !== memText) {
+      last.memText = memText;
+      const memTarget =
+        refs.memPill.querySelector?.("#license-mem-readout") || refs.memPill;
+      memTarget.textContent = memText;
+    }
+    const pct = (used / budget) * 100;
+    const state = pct > 95 ? "error" : pct > 75 ? "warn" : "good";
+    if (last.memState !== state) {
+      if (last.memState) refs.memPill.classList.remove(last.memState);
+      refs.memPill.classList.add(state);
+      last.memState = state;
+    }
   }
 
   /**
@@ -1231,26 +1269,7 @@ class RustNativeBridge {
       }
     }
 
-    if (refs?.memPill && typeof t.ramMb === "number") {
-      const used = Math.round(t.ramMb);
-      const budget = Math.round(t.ramBudgetMb || 1024);
-      const memText = t.loading
-        ? `RAM ${used}MB ⏳`
-        : `RAM ${used}/${budget}MB`;
-      if (last.memText !== memText) {
-        last.memText = memText;
-        const memTarget =
-          refs.memPill.querySelector?.("#license-mem-readout") || refs.memPill;
-        memTarget.textContent = memText;
-      }
-      const pct = (used / budget) * 100;
-      const state = pct > 95 ? "error" : pct > 75 ? "warn" : "good";
-      if (last.memState !== state) {
-        if (last.memState) refs.memPill.classList.remove(last.memState);
-        refs.memPill.classList.add(state);
-        last.memState = state;
-      }
-    }
+    this.syncMemoryPill(t);
 
     for (const cb of this._telemetryListeners) {
       try {

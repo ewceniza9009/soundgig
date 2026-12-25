@@ -4161,6 +4161,18 @@
   border-color: #cbd5e1 !important;
   color: #0f172a !important;
 }
+[data-theme="light"] .combi-sidebar-toggle-btn {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .combi-sidebar-toggle-btn.active {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+  box-shadow: none !important;
+}
 [data-theme="light"] .combi-search-chip {
   background: #f1f5f9 !important;
   border-color: #cbd5e1 !important;

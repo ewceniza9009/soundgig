@@ -99,7 +99,7 @@
   .rig-slot-pill { width: 22px !important; height: 24px !important; min-width: 22px !important; font-size: 0.62rem !important; padding: 0 !important; }
   .rig-save-btn { min-width: 24px !important; height: 24px !important; padding: 0 4px !important; font-size: 0.62rem !important; }
   .layer-bay { flex: 0 0 auto !important; max-width: none !important; }
-  .hud-layer-select { min-width: 72px !important; max-width: 135px !important; font-size: 0.64rem !important; }
+  .hud-layer-select { width: 112px !important; min-width: 112px !important; max-width: 112px !important; flex: 0 0 112px !important; font-size: 0.64rem !important; }
   .hud-drawer-version { display: inline-flex !important; }
 }
 
@@ -472,7 +472,10 @@
   font-weight: 700;
   padding: 3px 6px;
   cursor: pointer;
-  max-width: 145px;
+  width: 124px;
+  min-width: 124px;
+  max-width: 124px;
+  flex: 0 0 124px;
 }
 
 .hud-layer-trigger {
@@ -628,6 +631,12 @@
 
 .bank-selector-scroll::-webkit-scrollbar {
   display: none;
+}
+
+html.sg-android-native .bank-selector-scroll {
+  mask-image: none;
+  -webkit-mask-image: none;
+  padding-right: 0;
 }
 
 .bank-selector {
@@ -1590,5 +1599,11 @@
 
 .bank-selector-scroll::-webkit-scrollbar {
   display: none;
+}
+
+html.sg-android-native .bank-selector-scroll {
+  mask-image: none;
+  -webkit-mask-image: none;
+  padding-right: 0;
 }
 

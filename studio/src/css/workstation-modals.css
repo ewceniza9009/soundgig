@@ -1072,13 +1072,13 @@
  * ========================================================================= */
 .triton-import-btn {
   flex: 0 0 auto;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 5px;
   border: 1px solid rgba(56, 189, 248, 0.42);
   background: rgba(14, 165, 233, 0.14);
   color: #7dd3fc;
-  font-size: 0.68rem;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.04em;
   white-space: nowrap;

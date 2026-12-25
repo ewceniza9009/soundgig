@@ -5,6 +5,7 @@
 
 import { licenseManager } from "../security/license-manager.js";
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
+import { rustBridge } from "../audio/rust-native-bridge.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { sgIcon } from "../utils/icons.js";
 import { batterySaver } from "../utils/battery-saver.js";
@@ -127,7 +128,15 @@ export class LicenseModalUI {
                 <span class="utility-btn-sub">${isLight ? "Sunlight Mode" : "Dark Studio"}</span>
               </button>
               <button type="button" class="license-utility-btn hud-mem-logger" id="hud-mem-logger" aria-label="Memory Usage and Performance Logger" title="Memory Logger: decoded sample RAM vs budget — tap to inspect performance">
-                <span class="utility-btn-top">${sgIcon("sliders", 13)} <span id="license-mem-readout">MEM --</span></span>
+                <span class="utility-btn-top">${sgIcon("sliders", 13)} <span id="license-mem-readout">${(() => {
+                  const t = rustBridge?.telemetry;
+                  if (typeof t?.ramMb === "number") {
+                    const used = Math.round(t.ramMb);
+                    const budget = Math.round(t.ramBudgetMb || 512);
+                    return t.loading ? `RAM ${used}MB ⏳` : `RAM ${used}/${budget}MB`;
+                  }
+                  return "MEM --";
+                })()}</span></span>
                 <span class="utility-btn-sub">RAM &amp; Logger</span>
               </button>
             </div>
@@ -386,6 +395,8 @@ export class LicenseModalUI {
     this.render();
     this.bindEvents();
     this.refreshMachineCode();
+    rustBridge.syncMemoryPill?.();
+    rustBridge.wakeTelemetry?.();
     getComponent("gigHud")?.updateMemoryLogger?.();
   }
 

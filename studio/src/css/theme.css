@@ -349,10 +349,19 @@ html[data-accent] .triton-mode-btn.active svg {
   align-items: center;
   gap: 6px;
   flex-wrap: nowrap !important;
+  overflow: hidden;
 }
 .bank-selector-scroll .bank-selector {
   flex: 1 1 auto;
   min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+.bank-selector-scroll .bank-selector::-webkit-scrollbar {
+  display: none;
 }
 .genre-toggle-btn {
   flex: 0 0 auto;
@@ -369,23 +378,6 @@ html[data-accent] .triton-mode-btn.active svg {
 [data-theme="light"] .bank-btn.active svg {
   color: #ffffff !important;
   stroke: #ffffff !important;
-}
-
-/* Keep Chord Pads genre "More" toggle cleanly inline on the right (never clipped below) */
-.bank-selector-scroll {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap !important;
-}
-.bank-selector-scroll .bank-selector {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.genre-toggle-btn {
-  flex: 0 0 auto;
-  position: relative;
-  z-index: 2;
 }
 
 html[data-accent] .prog-cell.active,

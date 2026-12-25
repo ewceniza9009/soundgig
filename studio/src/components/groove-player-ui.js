@@ -467,6 +467,19 @@ export class GroovePlayerUI {
     const tabsCont = this.container?.querySelector("#sfx-cat-tabs-cont");
     const toggleBtn = this.container?.querySelector("#btn-sfx-tab-toggle");
     if (!tabsCont || !toggleBtn) return;
+    const isAndroidNative =
+      typeof document !== "undefined" &&
+      Boolean(document.documentElement?.classList?.contains("sg-android-native"));
+    const isFinePointerHover =
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(hover: hover) and (pointer: fine)").matches
+        : true;
+    if (isAndroidNative || !isFinePointerHover) {
+      this.sfxTabsExpanded = false;
+      tabsCont.classList.remove("expanded");
+      toggleBtn.hidden = true;
+      return;
+    }
     if (this.sfxTabsExpanded) {
       toggleBtn.hidden = false;
       return;

@@ -425,4 +425,85 @@ describe("B4 Visual Design Tokens, Contrast & Non-Overlap Guards", () => {
     expect(demoCss).toMatch(/\.demo-subtab-btn\.active\s*\{[^}]*box-shadow:\s*none;/);
     expect(demoCss).toMatch(/\.theory-module-tab\.active\s*\{[^}]*box-shadow:\s*none;/);
   });
+
+  it("V-13: enforces Android swipe-only pad bars, even PHONE KEYS height, compact MAIN subtab/+IMPORT bar, and fixed-width dynamic HUD/layer controls", () => {
+    const controlsCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/studio-controls.css"),
+      "utf8",
+    );
+    const themeCssSrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/theme.css"),
+      "utf8",
+    );
+    const grooveCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/workstation-grooves.css"),
+      "utf8",
+    );
+    const kbCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/keyboard.css"),
+      "utf8",
+    );
+    const hudCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/workstation-hud.css"),
+      "utf8",
+    );
+    const stageCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/triton-stage-console.css"),
+      "utf8",
+    );
+
+    // 1. Windows-only More/Less toggles + swipeable Android bars
+    expect(controlsCss).toMatch(
+      /html\.sg-android-native\s+\.genre-toggle-btn,\s*html\.sg-android-native\s+\.sfx-tab-toggle-btn\s*\{[^}]*display:\s*none\s*!important;/,
+    );
+    expect(themeCssSrc).toMatch(/\.bank-selector-scroll\s+\.bank-selector\s*\{[^}]*touch-action:\s*pan-x;/);
+    expect(grooveCss).toMatch(/\.sfx-cat-tabs\s*\{[^}]*touch-action:\s*pan-x;/);
+
+    // 2. PHONE KEYS button is even at 24px (Tier XS)
+    expect(kbCss).toMatch(/\.stage-mode-btn\s*\{[^}]*height:\s*24px;/);
+    expect(controlsCss).toMatch(/\.key-width-trigger-btn,\s*\.stage-mode-btn,\s*\.xy-btn\s*\{[^}]*height:\s*var\(--btn-h-xs\);/);
+
+    // 3. Compact MAIN subtab bar & SF2 +IMPORT button (24px)
+    expect(controlsCss).toMatch(/\.triton-subtab\s*\{[^}]*height:\s*24px;/);
+    expect(controlsCss).toMatch(/\.triton-mode-btn\s*\{[^}]*height:\s*18px;/);
+    expect(controlsCss).toMatch(/\.triton-import-btn\s*\{[^}]*height:\s*24px;/);
+
+    // 4. Fixed widths on dynamic touch velocity & layer/pad comboboxes
+    expect(controlsCss).toMatch(/#hud-accent-badge\s*\{[^}]*width:\s*34px;[^}]*flex:\s*0\s+0\s+34px;/);
+    expect(controlsCss).toMatch(/#hud-velocity-readout\s*\{[^}]*width:\s*56px;[^}]*flex:\s*0\s+0\s+56px;/);
+    expect(kbCss).toMatch(/\.velocity-dropdown-select,\s*\.curve-dropdown-select\s*\{[^}]*width:\s*86px;[^}]*flex:\s*0\s+0\s+86px;/);
+    expect(hudCss).toMatch(/\.hud-layer-select\s*\{[^}]*width:\s*124px;[^}]*min-width:\s*124px;[^}]*max-width:\s*124px;/);
+    expect(stageCss).toMatch(/\.stage-pad-profile-select\s*\{[^}]*width:\s*148px;[^}]*min-width:\s*148px;[^}]*max-width:\s*148px;/);
+  });
+
+  it("V-14: makes Setlist sidebar collapsible in PERFORM/EDIT, layers swipeable when open, and fixes PERFORM row PAD sizing & split console", () => {
+    const mlSrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/multi-layer-ui.js"),
+      "utf8",
+    );
+    const editCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/triton-edit-rack.css"),
+      "utf8",
+    );
+    const performCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/triton-timbre-perform.css"),
+      "utf8",
+    );
+    const controlsCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/studio-controls.css"),
+      "utf8",
+    );
+
+    expect(mlSrc).toContain('id="combi-sidebar-toggle"');
+    expect(mlSrc).toContain("soundgig_combi_sidebar_collapsed");
+    expect(mlSrc).toMatch(/this\.viewMode !== "stage"\s*\?\s*`\s*<!-- Split Keyboard Zones Console \(PERFORM & EDIT\) -->/);
+
+    expect(editCss).toMatch(/\.combi-main-workspace\s*\{[^}]*min-width:\s*0;/);
+    expect(editCss).toMatch(/\.combi-split-body:not\(\.sidebar-collapsed\)\s+\.layer-strips-rack\s*\{[^}]*overflow-x:\s*auto;[^}]*touch-action:\s*pan-x pan-y;/);
+    expect(editCss).toMatch(/\.combi-split-body\.sidebar-collapsed\s+\.layer-strips-rack\s*\{[^}]*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
+    expect(editCss).toMatch(/\.perform-pad-bay\s*\{[^}]*width:\s*156px;/);
+
+    expect(performCss).toMatch(/\.perform-layer-row\s*\{[^}]*height:\s*36px;/);
+    expect(controlsCss).toMatch(/\.perform-pad-btn\s*\{[^}]*height:\s*22px;/);
+  });
 });

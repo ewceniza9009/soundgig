@@ -138,4 +138,66 @@ describe("RustNativeBridge", () => {
     await rustBridge.syncFxNow({ reverb: { enabled: true, mix: 0.2, decay: 2.0 } });
     expect(errors).toHaveLength(1);
   });
+
+  it("updates #license-mem-readout when #hud-mem-logger mounts or re-renders after initial HUD ref caching", async () => {
+    let memEl = null;
+    const makeMemPill = () => {
+      const classes = new Set();
+      const readout = { textContent: "MEM --" };
+      return {
+        isConnected: true,
+        textContent: "",
+        readout,
+        querySelector: (sel) => (sel === "#license-mem-readout" ? readout : null),
+        classList: {
+          add: (c) => classes.add(c),
+          remove: (c) => classes.delete(c),
+          contains: (c) => classes.has(c),
+        },
+      };
+    };
+
+    const midiPill = {
+      isConnected: true,
+      title: "",
+      classList: { add: vi.fn(), remove: vi.fn(), toggle: vi.fn(), contains: () => false },
+    };
+    const latVal = { isConnected: true, textContent: "" };
+    const latPill = {
+      isConnected: true,
+      title: "",
+      classList: { toggle: vi.fn() },
+    };
+
+    globalThis.document = {
+      documentElement: { classList: { add: vi.fn(), toggle: vi.fn() } },
+      getElementById: (id) => {
+        if (id === "hud-midi-pill") return midiPill;
+        if (id === "hud-latency-val") return latVal;
+        if (id === "hud-latency-pill") return latPill;
+        if (id === "hud-mem-logger") return memEl;
+        return null;
+      },
+    };
+
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+
+    // 1. First telemetry snapshot runs before License Modal has ever been opened (memPill = null)
+    rustBridge.applyTelemetrySnapshot({ ramMb: 120, ramBudgetMb: 512, loading: false });
+    expect(rustBridge.telemetry.ramMb).toBe(120);
+
+    // 2. License Modal opens and mounts #hud-mem-logger
+    memEl = makeMemPill();
+    rustBridge.syncMemoryPill();
+    expect(memEl.readout.textContent).toBe("RAM 120/512MB");
+    expect(memEl.classList.contains("good")).toBe(true);
+
+    // 3. License Modal re-renders with a new #hud-mem-logger DOM node (old node disconnected)
+    memEl.isConnected = false;
+    const secondMemEl = makeMemPill();
+    memEl = secondMemEl;
+    rustBridge.applyTelemetrySnapshot({ ramMb: 410, ramBudgetMb: 512, loading: false });
+    expect(secondMemEl.readout.textContent).toBe("RAM 410/512MB");
+    expect(secondMemEl.classList.contains("warn")).toBe(true);
+  });
 });

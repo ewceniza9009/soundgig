@@ -735,9 +735,10 @@ html.sg-android-native .hud-tools-license-pill {
   font-weight: 800;
   outline: none;
   cursor: pointer;
-  flex: 0 0 auto;
-  min-width: 72px;
-  max-width: 130px;
+  flex: 0 0 124px;
+  width: 124px;
+  min-width: 124px;
+  max-width: 124px;
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
@@ -1962,9 +1963,10 @@ html.sg-android-native .layer-toggle-btn {
 }
 
 html.sg-android-native .hud-layer-select {
-  flex: 1 1 auto;
-  min-width: 52px;
-  max-width: 104px;
+  flex: 0 0 96px;
+  width: 96px;
+  min-width: 96px;
+  max-width: 96px;
   font-size: 0.54rem;
   padding: 0 2px;
 }

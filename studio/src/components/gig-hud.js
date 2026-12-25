@@ -1368,7 +1368,11 @@ export class GigHudUI {
   }
 
   updateMemoryLogger() {
-    if (rustBridge.enabled) return;
+    if (rustBridge.enabled) {
+      rustBridge.syncMemoryPill?.();
+      rustBridge.wakeTelemetry?.();
+      return;
+    }
     if (typeof document !== "undefined" && document.hidden) return;
     const pillWrap = document.getElementById("hud-mem-logger");
     const pill = document.getElementById("license-mem-readout") || pillWrap;
