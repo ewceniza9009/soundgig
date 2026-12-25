@@ -383,6 +383,9 @@ export class TritonWorkstationUI {
       for (const p of this._getAllCanonicalProgramsWithSource()) {
         if (!byId.has(p.id)) byId.set(p.id, p);
       }
+      for (const p of this.getMyUserPrograms()) {
+        if (!byId.has(p.id)) byId.set(p.id, p);
+      }
       return favOrder.map((id) => byId.get(id)).filter(Boolean);
     }
     if (this.browseMode === "INSTRUMENTS") {
@@ -467,6 +470,18 @@ export class TritonWorkstationUI {
       });
     }
     return out;
+  }
+
+  _findMyUserProgramById(progId) {
+    if (
+      typeof progId !== "string" ||
+      (!progId.startsWith("user_stage:") &&
+        !progId.startsWith("user_split:") &&
+        !progId.startsWith("user_bank:"))
+    ) {
+      return null;
+    }
+    return this.getMyUserPrograms().find((p) => p.id === progId) || null;
   }
 
   render() {
@@ -1794,7 +1809,12 @@ export class TritonWorkstationUI {
 
       let sourceBankId = this.activeBankId;
       let prog = null;
-      if (this.browseMode !== "INSTRUMENTS") {
+      const userProg = this._findMyUserProgramById(progId);
+      if (userProg) {
+        sourceBankId = "MY_USER";
+        prog = userProg;
+      }
+      if (!prog && this.browseMode !== "INSTRUMENTS") {
         const currentBank = TRITON_BANKS[this.activeBankId] || TRITON_BANKS.USER_A;
         prog = (currentBank.programs || []).find(p => p.id === progId) || null;
       }
@@ -1947,6 +1967,22 @@ export class TritonWorkstationUI {
       return;
     }
 
+    // Check MY USER presets (saved Stage Combis, saved Splits, imported SF2/WAV banks)
+    const userProg = this._findMyUserProgramById(progId);
+    if (userProg) {
+      this.activeBankId = "MY_USER";
+      this.activeProg = userProg;
+      this._persistSelection();
+      this.updateLcdAndGridHighlight(
+        userProg.id,
+        userProg.name,
+        `BANK: MY USER ${userProg.num || ""}`,
+        `CATEGORY: ${(userProg.category || "").toUpperCase()}`,
+      );
+      this.applyTritonProgram(userProg, true);
+      return;
+    }
+
     // Check TRITON_BANKS (prioritize canonical bank IDs)
     for (const bankId of CANONICAL_SOLO_BANK_IDS) {
       const bank = TRITON_BANKS[bankId];
@@ -1977,6 +2013,9 @@ export class TritonWorkstationUI {
 
     if (prog._userKind === "stage_combi" && prog._payload?.data?.layers) {
       const p = prog._payload;
+      try {
+        if (p.id) localStorage.setItem("soundgig_active_patch_id", p.id);
+      } catch (_e) {}
       multiLayerEngine.layers = JSON.parse(JSON.stringify(p.data.layers)).map((l) => ({
         ...l,
         name: getTimbreDisplayName(l.inst, l.name),
@@ -1991,6 +2030,14 @@ export class TritonWorkstationUI {
       if (typeof multiLayerEngine._resolveLayerVaProgs === "function") {
         multiLayerEngine._resolveLayerVaProgs(multiLayerEngine.layers);
       }
+      if (multiLayerEngine.pcmEngine && typeof multiLayerEngine.pcmEngine.preloadInstrument === "function") {
+        multiLayerEngine.layers.forEach((layer) => {
+          if (layer.inst && !layer.inst.startsWith("va:")) {
+            const key = multiLayerEngine.resolveBankKey(layer.inst);
+            multiLayerEngine.pcmEngine.preloadInstrument(key)?.catch?.(() => {});
+          }
+        });
+      }
       multiLayerEngine.syncLayerFx?.();
       multiLayerEngine.syncPinnedInstruments?.();
       multiLayerEngine.notifyLayerChange?.();
@@ -1999,11 +2046,17 @@ export class TritonWorkstationUI {
       return;
     }
     if (prog._userKind === "split" && prog._payload) {
+      try {
+        localStorage.removeItem("soundgig_active_patch_id");
+      } catch (_e) {}
       splitPresetStore.applyToEngine(prog._payload, multiLayerEngine, "user");
       if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
       return;
     }
     if (prog._userKind === "bank" && prog._payload?.id) {
+      try {
+        localStorage.removeItem("soundgig_active_patch_id");
+      } catch (_e) {}
       multiLayerEngine.setSingleInstrument?.(prog._payload.id);
       if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
       return;
