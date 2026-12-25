@@ -20,6 +20,10 @@ import { applyStoredAccent } from "./utils/accent-theme.js";
 import { initMemoryMonitor, emergencyFlushAll, onMemoryPressure } from "./audio/memory-manager.js";
 import { rustBridge } from "./audio/rust-native-bridge.js";
 import { onboardingModal, shouldShowOnboarding } from "./components/onboarding-modal.js";
+import {
+  ensureBootFxPatchMemory,
+  syncActivePatchFxMemory,
+} from "./storage/fx-patch-memory-runtime.js";
 
 class MidiKeyEliteApp {
   constructor() {
@@ -165,7 +169,9 @@ class MidiKeyEliteApp {
           }
         }
         if (this.fxRack) {
-          try { this.fxRack.syncWithRack(); } catch (e) {}
+          try { this.fxRack.syncWithRack({ forceRecall: true }); } catch (_e) {}
+        } else {
+          try { syncActivePatchFxMemory({ forceRecall: true }); } catch (_e) {}
         }
         const splash = document.getElementById("audio-unlock-overlay");
         if (splash) {
@@ -366,6 +372,26 @@ class MidiKeyEliteApp {
       console.warn("TritonWorkstationUI init:", e);
     }
 
+    // 4b. Boot-time per-patch FX memory coordinator & facade registration so
+    // saved FX auto-recalls immediately on boot and every Rig/Setlist/Split/MAIN
+    // switch without needing to open the lazy-loaded FX tab first.
+    try {
+      ensureBootFxPatchMemory();
+      registerComponent("fxRackUI", {
+        get fxPatchMemory() {
+          return audioCore._sharedFxPatchMemory || null;
+        },
+        syncWithRack(opts) {
+          return syncActivePatchFxMemory({
+            forceRecall: Boolean(opts?.forceRecall ?? true),
+          });
+        },
+      });
+      syncActivePatchFxMemory({ forceRecall: true });
+    } catch (e) {
+      console.warn("FX patch memory boot init:", e);
+    }
+
     // Virtual Keyboard - render immediately (always visible at bottom)
     try {
       this.virtualKeyboard = new VirtualKeyboardUI("virtual-keyboard-mount");
@@ -438,6 +464,7 @@ class MidiKeyEliteApp {
         try {
           const { FxRackUI } = await import("./components/fx-rack-ui.js");
           this.fxRack = new FxRackUI("fx-rack-mount");
+          registerComponent("fxRackUI", this.fxRack);
           this._viewsRendered.add("fx");
         } catch (e) { console.warn("FxRackUI lazy init:", e); }
       }
@@ -497,7 +524,7 @@ class MidiKeyEliteApp {
       if (view === "fx") {
         const syncFx = () => {
           try {
-            this.fxRack?.syncWithRack?.();
+            this.fxRack?.syncWithRack?.({ forceRecall: false });
           } catch (_e) {}
         };
         if (this._lazyViewPromises?.fx) {

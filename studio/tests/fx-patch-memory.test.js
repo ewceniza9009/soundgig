@@ -408,6 +408,93 @@ describe("per-patch FX memory", () => {
     expect(store.history("triton:A025")[0].label).toBe("Lush Hall");
     expect(store.history("triton:B001")).toHaveLength(0);
   });
+
+  it("forceRecall re-applies saved FX on same-patch re-select while normal sync preserves unsaved tweaks and reset stays clean", () => {
+    const store = new FxPatchMemoryStore(fakeStorage());
+    const identity = { tritonProgram: { id: "A044", name: "Abletunes Upright Studio" } };
+    const rack = fakeRack();
+    rack.beginProgramFxUpdate.mockImplementation(() => {
+      rack.reverb.mix = 0.08;
+      rack.compressor.threshold = 0;
+    });
+    const controller = new FxPatchMemoryController({
+      fxRack: rack,
+      store,
+      getIdentity: () => identity,
+      now: () => 1000,
+    });
+    rack.endProgramFxUpdate.mockImplementation(() => {
+      controller.syncForCurrentPatch({ forceRecall: true });
+    });
+
+    rack.reverb.mix = 0.45;
+    rack.compressor.threshold = -18;
+    expect(controller.save("My Upright")).toBe(true);
+
+    // Live unsaved edit + FX tab open (forceRecall: false) must preserve the edit
+    rack.reverb.mix = 0.62;
+    controller.markModified();
+    const tabOpen = controller.syncForCurrentPatch({ forceRecall: false });
+    expect(tabOpen).toEqual({ changed: false, recalled: false, key: "triton:A044" });
+    expect(rack.reverb.mix).toBe(0.62);
+
+    // Same-patch re-selection wipes factory FX -> forceRecall restores saved FX
+    rack.reverb.mix = 0.12;
+    rack.compressor.threshold = -4;
+    const reselect = controller.syncForCurrentPatch({ forceRecall: true });
+    expect(reselect).toEqual({ changed: false, recalled: true, key: "triton:A044" });
+    expect(rack.reverb.mix).toBe(0.45);
+    expect(rack.compressor.threshold).toBe(-18);
+
+    // Explicit Reset must stay at clean factory baseline (no auto-recall override)
+    controller.reset();
+    expect(rack.reverb.mix).toBe(0.08);
+    expect(rack.compressor.threshold).toBe(0);
+    expect(controller.activeEntryId).toBeNull();
+  });
+
+  it("auto-recalls saved FX via boot runtime coordinator without mounting FxRackUI", async () => {
+    const { audioCore } = await import("../src/audio/audio-core.js");
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    const { ensureBootFxPatchMemory } = await import("../src/storage/fx-patch-memory-runtime.js");
+
+    const origFxRack = audioCore.fxRack;
+    const origShared = audioCore._sharedFxPatchMemory;
+    const origBridgeEnabled = rustBridge.enabled;
+    const syncSpy = vi.spyOn(rustBridge, "syncFxNow").mockImplementation(() => {});
+
+    try {
+      const rack = fakeRack();
+      const store = new FxPatchMemoryStore(fakeStorage());
+      let identity = { tritonProgram: { id: "A044", name: "Abletunes Upright Studio" } };
+      audioCore.fxRack = rack;
+      audioCore._sharedFxPatchMemory = null;
+      rustBridge.enabled = true;
+
+      const controller = ensureBootFxPatchMemory({ getIdentity: () => identity, store });
+      expect(controller).toBeTruthy();
+
+      // Save custom FX for Abletunes Upright Studio
+      rack.reverb.mix = 0.51;
+      rack.compressor.threshold = -17;
+      expect(controller.save("Studio Mix")).toBe(true);
+
+      // Simulate preset change wiping the rack to factory values (FX tab never opened!)
+      rack.reverb.mix = 0.1;
+      rack.compressor.threshold = -2;
+      syncSpy.mockClear();
+      audioCore.fxRack.onPresetChangeCallback();
+
+      expect(rack.reverb.mix).toBe(0.51);
+      expect(rack.compressor.threshold).toBe(-17);
+      expect(syncSpy).toHaveBeenCalledWith(rack);
+    } finally {
+      syncSpy.mockRestore();
+      audioCore.fxRack = origFxRack;
+      audioCore._sharedFxPatchMemory = origShared;
+      rustBridge.enabled = origBridgeEnabled;
+    }
+  });
 });
 
 function captureSnapshot(rack) {

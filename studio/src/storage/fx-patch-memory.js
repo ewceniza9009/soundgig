@@ -466,6 +466,8 @@ export class FxPatchMemoryController {
     this.activeEntryId = null;
     /** @type {boolean} */
     this.dirty = false;
+    /** @type {boolean} */
+    this._suppressNextPresetRecall = false;
   }
 
   get key() {
@@ -504,12 +506,26 @@ export class FxPatchMemoryController {
    * automatically recalls the latest saved FX setting for the newly selected patch
    * if one exists. Never carries over entries or state from a previous patch.
    *
-   * @param {{ autoRecall?: boolean }} [options]
+   * @param {{ autoRecall?: boolean, forceRecall?: boolean }} [options]
    * @returns {{ changed: boolean, recalled: boolean, key: string }}
    */
   syncForCurrentPatch(options = {}) {
     const currentKey = this.key;
+    if (this._suppressNextPresetRecall) {
+      return { changed: false, recalled: false, key: currentKey };
+    }
     if (currentKey === this._lastPatchKey) {
+      if (!options.forceRecall) {
+        return { changed: false, recalled: false, key: currentKey };
+      }
+      this.enabled = true;
+      this._preOffSnapshot = null;
+      this.activeEntryId = null;
+      this.dirty = false;
+      if (options.autoRecall !== false && this.store.has(currentKey)) {
+        const recalled = this.recall();
+        return { changed: false, recalled, key: currentKey };
+      }
       return { changed: false, recalled: false, key: currentKey };
     }
     this._lastPatchKey = currentKey;
@@ -605,11 +621,16 @@ export class FxPatchMemoryController {
   }
 
   reset() {
-    if (typeof this.fxRack?.beginProgramFxUpdate === "function") {
-      this.fxRack.beginProgramFxUpdate();
-      this.fxRack.endProgramFxUpdate();
-    } else {
-      this.fxRack?.resetAllEffects?.();
+    this._suppressNextPresetRecall = true;
+    try {
+      if (typeof this.fxRack?.beginProgramFxUpdate === "function") {
+        this.fxRack.beginProgramFxUpdate();
+        this.fxRack.endProgramFxUpdate();
+      } else {
+        this.fxRack?.resetAllEffects?.();
+      }
+    } finally {
+      this._suppressNextPresetRecall = false;
     }
     this.enabled = true;
     this._preOffSnapshot = null;

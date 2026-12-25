@@ -10,6 +10,10 @@ import { rustBridge } from "../audio/rust-native-bridge.js";
 import { getComponent } from "./component-registry.js";
 import { CustomModal } from "./custom-modal.js";
 import { FxPatchMemoryController } from "../storage/fx-patch-memory.js";
+import {
+  ensureBootFxPatchMemory,
+  syncActivePatchFxMemory,
+} from "../storage/fx-patch-memory-runtime.js";
 import { applyFxSnapshot, captureFxSnapshot } from "../audio/fx-rack-snapshot.js";
 
 /**
@@ -139,12 +143,12 @@ export class FxRackUI {
   }
 
   _attachRackCallback() {
-    if (audioCore.fxRack && !audioCore.fxRack._fxUiCallbackAttached) {
-      audioCore.fxRack._fxUiCallbackAttached = true;
-      audioCore.fxRack.onPresetChangeCallback = () => {
-        this.syncWithRack();
-      };
-    }
+    if (!audioCore.fxRack) return;
+    audioCore.fxRack._fxBootCallbackAttached = true;
+    audioCore.fxRack._fxUiCallbackAttached = true;
+    audioCore.fxRack.onPresetChangeCallback = () => {
+      syncActivePatchFxMemory({ forceRecall: true });
+    };
   }
 
   _currentFxPatchState() {
@@ -186,10 +190,15 @@ export class FxRackUI {
     if (!audioCore.fxRack) return null;
     this._attachRackCallback();
     if (this.fxPatchMemory) return this.fxPatchMemory;
-    this.fxPatchMemory = new FxPatchMemoryController({
-      fxRack: audioCore.fxRack,
+    const shared = ensureBootFxPatchMemory({
       getIdentity: () => this._currentFxPatchState(),
     });
+    this.fxPatchMemory =
+      shared ||
+      new FxPatchMemoryController({
+        fxRack: audioCore.fxRack,
+        getIdentity: () => this._currentFxPatchState(),
+      });
     return this.fxPatchMemory;
   }
 
@@ -1620,26 +1629,39 @@ export class FxRackUI {
     rotaryBtn?.addEventListener("click", handleRotary);
   }
 
-  syncWithRack() {
+  _renderAfterPatchMemorySync(syncResult) {
+    if (!this.container) return;
+    if (syncResult?.changed) {
+      const panel = this.container.querySelector("#fx-history-panel");
+      if (panel && panel.open) panel.open = false;
+    }
+    this._syncUiFromRack();
+  }
+
+  syncWithRack(options = {}) {
     if (!audioCore.fxRack || !this.container) return;
-    const fx = audioCore.fxRack;
 
     // On patch switch or app startup, clear stale OFF/active-entry state from
     // the previous patch, close any open settings panel from the old patch, and
     // auto-recall any saved FX setting for the newly active patch.
-    if (!this._syncingPatchMemory) {
+    if (!options.skipPatchMemory && !this._syncingPatchMemory) {
       this._syncingPatchMemory = true;
       try {
-        const controller = this._ensureFxPatchMemory();
-        const syncResult = controller?.syncForCurrentPatch?.({ autoRecall: true });
-        if (syncResult?.changed) {
-          const panel = this.container.querySelector("#fx-history-panel");
-          if (panel && panel.open) panel.open = false;
-        }
+        const result = syncActivePatchFxMemory({
+          forceRecall: Boolean(options.forceRecall),
+        });
+        if (result !== null) return;
       } finally {
         this._syncingPatchMemory = false;
       }
     }
+
+    this._syncUiFromRack();
+  }
+
+  _syncUiFromRack() {
+    if (!audioCore.fxRack || !this.container) return;
+    const fx = audioCore.fxRack;
 
     // Active-preset + per-layer FX display: makes the rack VISIBLY respond to
     // preset switches (the master-chain state alone looks identical for most

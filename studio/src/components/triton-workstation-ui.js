@@ -31,6 +31,7 @@ import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
 import { userSoundImportModal } from "./user-sound-import-modal.js";
+import { getComponent } from "./component-registry.js";
 
 export class TritonWorkstationUI {
   constructor(containerId, skipEngineBoot = false) {
@@ -2043,6 +2044,7 @@ export class TritonWorkstationUI {
       multiLayerEngine.notifyLayerChange?.();
       multiLayerEngine.notifySplitChange?.();
       if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
+      try { getComponent("fxRackUI")?.syncWithRack?.({ forceRecall: true }); } catch (_e) {}
       return;
     }
     if (prog._userKind === "split" && prog._payload) {
@@ -2051,6 +2053,7 @@ export class TritonWorkstationUI {
       } catch (_e) {}
       splitPresetStore.applyToEngine(prog._payload, multiLayerEngine, "user");
       if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
+      try { getComponent("fxRackUI")?.syncWithRack?.({ forceRecall: true }); } catch (_e) {}
       return;
     }
     if (prog._userKind === "bank" && prog._payload?.id) {
@@ -2059,6 +2062,7 @@ export class TritonWorkstationUI {
       } catch (_e) {}
       multiLayerEngine.setSingleInstrument?.(prog._payload.id);
       if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
+      try { getComponent("fxRackUI")?.syncWithRack?.({ forceRecall: true }); } catch (_e) {}
       return;
     }
 

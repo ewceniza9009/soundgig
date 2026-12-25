@@ -103,4 +103,12 @@ describe("FX patch memory UI wiring", () => {
       expect(source).not.toMatch(/pull_request:\s*\n\s*branches:/);
     }
   });
+
+  it("wires boot FX patch memory and registers fxRackUI at boot and on lazy FX tab init", () => {
+    const app = read("src/app.js");
+    expect(app).toContain("ensureBootFxPatchMemory");
+    expect(app).toContain("syncActivePatchFxMemory");
+    expect(app).toContain('registerComponent("fxRackUI", {');
+    expect(app).toContain('registerComponent("fxRackUI", this.fxRack);');
+  });
 });
