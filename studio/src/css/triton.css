@@ -675,11 +675,11 @@
   overflow: hidden;
 }
 
-/* Banks Row - Clean 7-Bank Consolidated Toolbar (Single-Screen Workstation Layout) */
+/* Banks Row - Clean 8-Bank Consolidated Toolbar (Single-Screen Workstation Layout) */
 .triton-banks-row {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
   margin-bottom: 6px;
   flex-shrink: 0;
   padding: 2px 2px 4px 2px;
@@ -6062,9 +6062,9 @@ html.sg-android-native .stage-section-btn {
 }
 
 .triton-bank-card {
-  gap: 6px;
-  min-height: 40px;
-  padding: 5px 8px;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 6px;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface-elevated);
@@ -6086,8 +6086,9 @@ html.sg-android-native .stage-section-btn {
 }
 
 .bank-thumb-preview {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
   border-radius: 6px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -6095,15 +6096,42 @@ html.sg-android-native .stage-section-btn {
 }
 
 .bank-card-title {
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bank-card-desc {
-  font-size: 0.55rem;
+  font-size: 0.52rem;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1024px) {
+  .triton-banks-row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 5px;
+    padding-right: 12px;
+  }
+  .triton-banks-row::-webkit-scrollbar {
+    display: none;
+  }
+  .triton-banks-row .triton-bank-card {
+    flex: 0 0 auto;
+    min-width: 112px;
+    max-width: 150px;
+  }
 }
 
 .triton-prog-cell {
