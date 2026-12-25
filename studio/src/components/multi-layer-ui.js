@@ -56,6 +56,7 @@ export class MultiLayerUI {
     }
     this.viewMode = savedViewMode;
     this.editLayerPage = 0;
+    this._stagePadKeysOpen = false;
     if (!multiLayerEngine.macros) {
       multiLayerEngine.macros = {
         swell: 0.35,
@@ -247,33 +248,16 @@ export class MultiLayerUI {
 
     this.container.innerHTML = `
       <div class="combi-layers-console">
-        <!-- Combi Header & Compact Preset Selector -->
-        <div class="combi-header-bar ${this.viewMode === "stage" ? "combi-header-stage-compact" : ""}">
-          <div class="combi-title-group" style="${this.viewMode === "stage" ? "display: none;" : ""}">
-            <span class="combi-pill">WORKSTATION COMBI</span>
-            <span class="combi-main-title">4-TIMBRE MULTI-LAYER INPUT MATRIX</span>
+        <!-- Combi Header — fixed anchor layout across STAGE | PERFORM | EDIT -->
+        <div class="combi-header-bar">
+          <div class="combi-view-mode-toggle" role="tablist" aria-label="Combi view mode">
+            <button type="button" role="tab" aria-selected="${this.viewMode === "stage" ? "true" : "false"}" class="view-mode-btn ${this.viewMode === "stage" ? "active" : ""}" data-view="stage">STAGE</button>
+            <button type="button" role="tab" aria-selected="${this.viewMode === "perform" ? "true" : "false"}" class="view-mode-btn ${this.viewMode === "perform" ? "active" : ""}" data-view="perform">PERFORM</button>
+            <button type="button" role="tab" aria-selected="${this.viewMode === "edit" ? "true" : "false"}" class="view-mode-btn ${this.viewMode === "edit" ? "active" : ""}" data-view="edit">EDIT</button>
           </div>
-          <div class="combi-view-mode-toggle" title="Toggle Stage Console / Compact Live Performance View / Deep Edit Strips">
-            <button class="view-mode-btn ${this.viewMode === "stage" ? "active" : ""}" data-view="stage">STAGE</button>
-            <button class="view-mode-btn ${this.viewMode === "perform" ? "active" : ""}" data-view="perform">PERFORM</button>
-            <button class="view-mode-btn ${this.viewMode === "edit" ? "active" : ""}" data-view="edit">EDIT</button>
-          </div>
-          ${(() => {
-            const totalLayers = Array.isArray(multiLayerEngine.layers) ? multiLayerEngine.layers.length : 4;
-            if (totalLayers <= 4) this.editLayerPage = 0;
-            const pagerHtml =
-              this.viewMode === "edit" && totalLayers > 4
-                ? `<div class="stage-layer-page-toggle" role="group" aria-label="Layer bank page">
-                    <button type="button" class="stage-page-btn ${this.editLayerPage === 0 ? "active" : ""}" data-layer-page="0">L1–L4</button>
-                    <button type="button" class="stage-page-btn ${this.editLayerPage === 1 ? "active" : ""}" data-layer-page="1">L5–L8</button>
-                  </div>`
-                : "";
-            return `${pagerHtml}
-              <button type="button" class="stage-add-layer-btn" id="btn-add-combi-layer" ${totalLayers >= 8 ? "disabled" : ""} title="Add an extra layer (up to 8 layers)">+ LAYER ${totalLayers}/8</button>`;
-          })()}
 
           <div class="combi-selector-row">
-            <button class="preset-arrow-btn" id="combi-prev-btn" title="Previous preset">◀</button>
+            <button type="button" class="preset-arrow-btn" id="combi-prev-btn" title="Previous preset">◀</button>
             <input type="text" id="combi-search-input" class="combi-search-input" placeholder="Search presets..." value="${this.combiSearchQuery && this.combiSearchQuery !== "undefined" ? esc(this.combiSearchQuery) : ""}" />
             <select class="combi-preset-select" id="combi-preset-select" title="Choose combi preset">
               ${catOrder
@@ -306,9 +290,24 @@ export class MultiLayerUI {
                 )
                 .join("")}
             </select>
-            <button class="preset-arrow-btn" id="combi-next-btn" title="Next preset">▶</button>
-            <div style="width: 1px; height: 20px; background: #2a3441; margin: 0 5px;"></div>
-            <button class="combi-preset-btn" id="init-layers-btn" title="Initialize a new blank stack" style="background: rgba(255, 60, 60, 0.2); color: #ff764d; border-color: rgba(255, 60, 60, 0.4);">CLEAR LAYERS</button>
+            <button type="button" class="preset-arrow-btn" id="combi-next-btn" title="Next preset">▶</button>
+          </div>
+
+          <div class="combi-header-actions">
+            ${(() => {
+              const totalLayers = Array.isArray(multiLayerEngine.layers) ? multiLayerEngine.layers.length : 4;
+              if (totalLayers <= 4) this.editLayerPage = 0;
+              const pagerHtml =
+                (this.viewMode === "edit" || this.viewMode === "stage") && totalLayers > 4
+                  ? `<div class="stage-layer-page-toggle" role="group" aria-label="Layer bank page">
+                      <button type="button" class="stage-page-btn ${this.editLayerPage === 0 ? "active" : ""}" data-layer-page="0">L1–L4</button>
+                      <button type="button" class="stage-page-btn ${this.editLayerPage === 1 ? "active" : ""}" data-layer-page="1">L5–L8</button>
+                    </div>`
+                  : "";
+              return `${pagerHtml}
+                <button type="button" class="stage-add-layer-btn" id="btn-add-combi-layer" ${totalLayers >= 8 ? "disabled" : ""} title="Add an extra layer (up to 8 layers)">+ LAYER ${totalLayers}/8</button>`;
+            })()}
+            <button type="button" class="combi-preset-btn combi-clear-btn" id="init-layers-btn" title="Initialize a new blank stack">CLEAR</button>
           </div>
         </div>
 
@@ -667,13 +666,24 @@ export class MultiLayerUI {
   }
 
   renderStageConsole(macros, activeSnap) {
+    const totalLayers = Array.isArray(multiLayerEngine.layers) ? multiLayerEngine.layers.length : 4;
+    const pageStart = totalLayers > 4 && this.editLayerPage === 1 ? 4 : 0;
+    const visibleEntries = multiLayerEngine.layers
+      .map((layer, idx) => ({ layer, idx }))
+      .slice(pageStart, pageStart + 4);
+    const padToggleLabel = tonicDroneEngine.activeKey
+      ? `PAD: ${tonicDroneEngine.activeKey}`
+      : "PAD KEYS";
     return `
       <div class="stage-console-rack">
-        <!-- Section A: Top Ambient Pad Deck (Compact & Responsive) -->
+        <!-- Section A: Top Ambient Pad Deck (Collapsible keys for max fader height) -->
         <div class="stage-pad-deck">
           <div class="stage-pad-top-row">
             <div class="stage-pad-title-group">
-              <span class="stage-pad-badge">AMBIENT PAD DECK</span>
+              <button type="button" class="stage-pad-keys-toggle ${tonicDroneEngine.activeKey ? "has-active" : ""} ${this._stagePadKeysOpen ? "open" : ""}" id="stage-pad-keys-toggle" aria-expanded="${this._stagePadKeysOpen ? "true" : "false"}" title="Show or hide 12-key ambient pad selector">
+                <span class="stage-pad-keys-toggle-label">${esc(padToggleLabel)}</span>
+                <span class="stage-pad-keys-chevron" aria-hidden="true">${this._stagePadKeysOpen ? "▴" : "▾"}</span>
+              </button>
               <select class="stage-pad-profile-select" id="stage-pad-profile" title="Choose Pad Sound">
                 ${Object.values(DRONE_SOUND_PROFILES)
                   .map(
@@ -700,12 +710,12 @@ export class MultiLayerUI {
                 <span class="stage-pad-val" id="stage-pad-vol-val">${Math.round((tonicDroneEngine.volume ?? 0.5) * 100)}%</span>
               </div>
 
-              <button type="button" class="stage-pad-fade-btn" id="stage-pad-fade-btn" title="Smoothly fade ambient pad to silence">FADE OUT</button>
+              <button type="button" class="stage-pad-fade-btn" id="stage-pad-fade-btn" title="Smoothly fade ambient pad to silence">FADE</button>
             </div>
           </div>
 
-          <!-- 12-Key Chromatic Pad Bar -->
-          <div class="stage-pad-keys-bar">
+          <!-- 12-Key Chromatic Pad Bar (collapsed by default for generous fader height) -->
+          <div class="stage-pad-keys-bar${this._stagePadKeysOpen ? "" : " collapsed"}">
             ${["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
               .map(
                 (note) => `
@@ -721,8 +731,8 @@ export class MultiLayerUI {
         <!-- Section B & C: 4-Channel Live Stage Mixer + Dual Master FX Returns -->
         <div class="stage-main-mixer">
           <div class="stage-channels-grid">
-            ${multiLayerEngine.layers
-              .map((layer, idx) => {
+            ${visibleEntries
+              .map(({ layer, idx }) => {
                 const hasSolo = multiLayerEngine.layers.some((l) => l.solo);
                 const isDimmed = hasSolo && !layer.solo;
                 const sendA = layer.reverbSendA ?? 0.35;
@@ -867,12 +877,12 @@ export class MultiLayerUI {
                   : isUpNext
                     ? "up-next"
                     : "";
-                const label = isPlaying
-                  ? `${secName}: PLAYING`
+                const statusTitle = isPlaying
+                  ? `${secName}: Playing`
                   : isUpNext
-                    ? `${secName}: UP NEXT`
-                    : secName;
-                return `<button type="button" class="stage-section-btn ${cls}" data-stage-section="${sIdx}">${label}</button>`;
+                    ? `${secName}: Up Next`
+                    : `Jump to ${secName}`;
+                return `<button type="button" class="stage-section-btn ${cls}" data-stage-section="${sIdx}" aria-pressed="${isPlaying ? "true" : "false"}" title="${statusTitle}">${secName}</button>`;
               })
               .join("")}
           </div>
@@ -1599,6 +1609,19 @@ export class MultiLayerUI {
   }
 
   bindStageEvents() {
+    // 0. Collapsible 12-key ambient pad drawer
+    const padToggleBtn = this.container.querySelector("#stage-pad-keys-toggle");
+    padToggleBtn?.addEventListener("click", () => {
+      this._stagePadKeysOpen = !this._stagePadKeysOpen;
+      padToggleBtn.classList.toggle("open", this._stagePadKeysOpen);
+      padToggleBtn.setAttribute("aria-expanded", this._stagePadKeysOpen ? "true" : "false");
+      const chevron = padToggleBtn.querySelector(".stage-pad-keys-chevron");
+      if (chevron) chevron.textContent = this._stagePadKeysOpen ? "▴" : "▾";
+      this.container
+        .querySelector(".stage-pad-keys-bar")
+        ?.classList.toggle("collapsed", !this._stagePadKeysOpen);
+    });
+
     // 1. Ambient pad chromatic keys
     this.container.querySelectorAll("[data-stage-note]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1864,12 +1887,13 @@ export class MultiLayerUI {
             const isUpNext = i === (sIdx + 1) % 4;
             b.classList.toggle("playing", isPlaying);
             b.classList.toggle("up-next", isUpNext);
+            b.setAttribute("aria-pressed", isPlaying ? "true" : "false");
             const secName = sectionNames[i] || `Sec ${i + 1}`;
-            b.textContent = isPlaying
-              ? `${secName}: PLAYING`
+            b.title = isPlaying
+              ? `${secName}: Playing`
               : isUpNext
-                ? `${secName}: UP NEXT`
-                : secName;
+                ? `${secName}: Up Next`
+                : `Jump to ${secName}`;
           });
       });
     });
@@ -1897,6 +1921,16 @@ export class MultiLayerUI {
   }
 
   updateStageDroneState() {
+    const padToggleBtn = this.container?.querySelector("#stage-pad-keys-toggle");
+    if (padToggleBtn) {
+      padToggleBtn.classList.toggle("has-active", !!tonicDroneEngine.activeKey);
+      const labelEl = padToggleBtn.querySelector(".stage-pad-keys-toggle-label");
+      if (labelEl) {
+        labelEl.textContent = tonicDroneEngine.activeKey
+          ? `PAD: ${tonicDroneEngine.activeKey}`
+          : "PAD KEYS";
+      }
+    }
     this.container?.querySelectorAll("[data-stage-note]").forEach((btn) => {
       const note = btn.getAttribute("data-stage-note");
       btn.classList.toggle("active", tonicDroneEngine.activeKey === note);

@@ -255,7 +255,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 14px rgba(255, 118, 77, 0.3);
+  box-shadow: none;
   flex-shrink: 0;
 }
 
@@ -330,7 +330,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.15);
+  box-shadow: none;
 }
 
 /* Base License Card */
@@ -407,7 +407,7 @@
   font-weight: 800;
   color: var(--accent-cyan);
   letter-spacing: 1px;
-  text-shadow: 0 0 10px rgba(0, 210, 255, 0.4);
+  text-shadow: none;
 }
 
 .copy-hw-btn {
@@ -458,13 +458,13 @@
 .license-status-card.status-trial {
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(180, 83, 9, 0.05) 100%);
   border: 1px solid rgba(245, 158, 11, 0.38);
-  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.1);
+  box-shadow: none;
 }
 
 .license-status-card.status-pro {
   background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.05) 100%);
   border: 1px solid rgba(16, 185, 129, 0.45);
-  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.12);
+  box-shadow: none;
 }
 
 .license-status-card.status-expired {
@@ -483,19 +483,19 @@
 
 .status-trial .status-indicator-dot {
   background: #f59e0b;
-  box-shadow: 0 0 10px #f59e0b, 0 0 18px rgba(245, 158, 11, 0.6);
+  box-shadow: 0 0 4px rgba(245, 158, 11, 0.7);
   animation: pulseAmber 2s infinite ease-in-out;
 }
 
 .status-pro .status-indicator-dot {
   background: var(--accent-green);
-  box-shadow: 0 0 10px var(--accent-green), 0 0 18px rgba(16, 185, 129, 0.6);
+  box-shadow: 0 0 4px rgba(16, 185, 129, 0.7);
   animation: pulseGreen 2s infinite ease-in-out;
 }
 
 .status-expired .status-indicator-dot {
   background: #ef4444;
-  box-shadow: 0 0 8px #ef4444;
+  box-shadow: 0 0 4px #ef4444;
 }
 
 @keyframes pulseAmber {
@@ -712,7 +712,7 @@
 .key-input-row input:focus {
   outline: none;
   border-color: var(--accent-amber);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(255, 118, 77, 0.35), 0 0 12px rgba(255, 118, 77, 0.3);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(255, 118, 77, 0.45);
 }
 
 .key-input-row input[type="file"] {
@@ -759,7 +759,7 @@
   height: 34px;
   border-radius: 6px;
   cursor: pointer;
-  box-shadow: 0 3px 12px rgba(234, 88, 12, 0.45);
+  box-shadow: var(--shadow-sm);
   transition: all 0.15s ease;
   white-space: nowrap;
   display: inline-flex;
@@ -770,13 +770,13 @@
 
 .activate-submit-btn:hover {
   background: linear-gradient(135deg, #ff8c66 0%, #f97316 100%);
-  box-shadow: 0 4px 16px rgba(234, 88, 12, 0.65);
+  box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }
 
 .activate-submit-btn:active {
   transform: translateY(1px);
-  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.4);
+  box-shadow: none;
 }
 
 .activate-submit-btn:disabled {
@@ -815,7 +815,7 @@
   background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(239, 68, 68, 0.08));
   color: #fca5a5;
   border: 1px solid rgba(239, 68, 68, 0.4);
-  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.2);
+  box-shadow: none;
 }
 
 .activation-msg.success {
@@ -823,7 +823,7 @@
   background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(16, 185, 129, 0.08));
   color: #6ee7b7;
   border: 1px solid rgba(16, 185, 129, 0.4);
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
+  box-shadow: none;
 }
 
 .deactivation-row {
@@ -848,7 +848,7 @@
   background: #ef4444;
   color: #ffffff;
   border-color: #ef4444;
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+  box-shadow: none;
 }
 
 /* Modal Responsive for Mobile & Android */
@@ -1673,7 +1673,7 @@
 
 .strip-adv-mix-btn.has-custom .strip-adv-dot {
   background: #38bdf8;
-  box-shadow: 0 0 6px rgba(56, 189, 248, 0.8);
+  box-shadow: 0 0 4px rgba(56, 189, 248, 0.7);
 }
 
 .sg-layer-mix-overlay {

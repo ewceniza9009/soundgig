@@ -739,7 +739,7 @@
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.18);
   border: 1px solid rgba(251, 191, 36, 0.85);
-  box-shadow: 0 0 6px rgba(245, 158, 11, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -952,7 +952,7 @@
   font-size: 0.98rem;
   font-weight: 900;
   color: #0284c7;
-  text-shadow: 0 0 2px rgba(2, 132, 199, 0.4);
+  text-shadow: none;
 }
 
 .piano-roll-container.zoom-touch .key-qwerty-label {
@@ -1137,7 +1137,7 @@
   color: #0284c7;
   font-weight: 900;
   font-size: 0.78rem;
-  text-shadow: 0 0 1px rgba(2, 132, 199, 0.5);
+  text-shadow: none;
 }
 
 .white-key.active .key-note-name {
@@ -1164,7 +1164,7 @@
   background: var(--accent-amber);
   padding: 2px 6px;
   border-radius: 4px;
-  box-shadow: 0 0 10px var(--accent-amber-glow);
+  box-shadow: none;
 }
 
 .velocity-readout {
@@ -1248,14 +1248,14 @@
 
 .stage-mode-btn:hover {
   background: rgba(0, 210, 255, 0.3);
-  box-shadow: 0 0 10px rgba(0, 210, 255, 0.4);
+  box-shadow: none;
 }
 
 .stage-mode-btn.active {
   background: linear-gradient(135deg, var(--accent-amber), #ea580c);
   border-color: #f97316;
   color: #000;
-  box-shadow: 0 0 12px var(--accent-amber-glow);
+  box-shadow: none;
 }
 
 /* Fullscreen Stage Keys Mode for Phones & Tablets */
@@ -1464,7 +1464,7 @@ body.mobile-stage-keys .wheel-track {
   right: 0;
   height: 1px;
   background: rgba(245, 158, 11, 0.45);
-  box-shadow: 0 0 4px rgba(245, 158, 11, 0.6);
+  box-shadow: none;
   pointer-events: none;
   z-index: 1;
 }
@@ -1504,14 +1504,14 @@ body.mobile-stage-keys .wheel-track {
   background: var(--accent-amber, #f59e0b);
   height: 3px;
   width: 86%;
-  box-shadow: 0 0 5px var(--accent-amber, #f59e0b);
+  box-shadow: none;
 }
 
 .side-wheel-rib-active {
   background: var(--accent-cyan, #06b6d4);
   height: 3px;
   width: 86%;
-  box-shadow: 0 0 5px var(--accent-cyan, #06b6d4);
+  box-shadow: none;
 }
 
 /* Docked X/Y Pad Bay (Left of Keybed) */
@@ -1542,7 +1542,7 @@ body.mobile-stage-keys .wheel-track {
   border-radius: var(--radius-sm);
   padding: 4px;
   box-sizing: border-box;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.75), inset 0 0 15px rgba(0, 210, 255, 0.05);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.75);
 }
 
 .xy-pad-header {
@@ -1558,7 +1558,7 @@ body.mobile-stage-keys .wheel-track {
   font-weight: 900;
   color: #00d2ff;
   letter-spacing: 0.8px;
-  text-shadow: 0 0 6px rgba(0, 210, 255, 0.4);
+  text-shadow: none;
 }
 
 .xy-pad-actions {
@@ -1587,7 +1587,7 @@ body.mobile-stage-keys .wheel-track {
   background: rgba(0, 210, 255, 0.25);
   color: #00d2ff;
   border-color: #00d2ff;
-  box-shadow: 0 0 6px rgba(0, 210, 255, 0.4);
+  box-shadow: none;
 }
 
 /* Touch Surface Area */
@@ -1623,7 +1623,7 @@ body.mobile-stage-keys .wheel-track {
   background: rgba(0, 210, 255, 0.4);
   pointer-events: none;
   transform: translateY(-50%);
-  box-shadow: 0 0 4px rgba(0, 210, 255, 0.6);
+  box-shadow: none;
 }
 
 .xy-crosshair-y {
@@ -1634,7 +1634,7 @@ body.mobile-stage-keys .wheel-track {
   background: rgba(0, 210, 255, 0.4);
   pointer-events: none;
   transform: translateX(-50%);
-  box-shadow: 0 0 4px rgba(0, 210, 255, 0.6);
+  box-shadow: none;
 }
 
 .xy-touch-puck {
@@ -1645,7 +1645,7 @@ body.mobile-stage-keys .wheel-track {
   background: radial-gradient(circle at 35% 35%, #ffffff 0%, #00d2ff 60%, #0284c7 100%);
   border: 2px solid #ffffff;
   transform: translate(-50%, -50%);
-  box-shadow: 0 0 12px #00d2ff, 0 0 24px rgba(0, 210, 255, 0.6);
+  box-shadow: 0 0 6px rgba(0, 210, 255, 0.55);
   pointer-events: none;
 }
 
@@ -1692,12 +1692,12 @@ body.mobile-stage-keys .wheel-track {
   background: rgba(0, 210, 255, 0.22);
   color: #00d2ff;
   border-color: #00d2ff;
-  box-shadow: 0 0 8px rgba(0, 210, 255, 0.4);
+  box-shadow: none;
 }
 
 .xy-btn.active .xy-led {
   background: #00d2ff;
-  box-shadow: 0 0 6px #00d2ff;
+  box-shadow: 0 0 4px #00d2ff;
 }
 
 /* Smart "Zero Wrong Notes" Scale Lock Dropdowns */
@@ -1746,7 +1746,7 @@ body.mobile-stage-keys .wheel-track {
 
 .piano-key.scale-note .key-note-name {
   color: var(--accent-cyan) !important;
-  text-shadow: 0 0 8px rgba(0, 229, 255, 0.6);
+  text-shadow: none;
   font-weight: 900;
 }
 
@@ -1963,7 +1963,7 @@ html.sg-android-native .qwerty-toggle-unit {
 
 .xy-touch-surface.is-dragging {
   border-color: rgba(0, 210, 255, 0.65);
-  box-shadow: inset 0 0 16px rgba(0, 210, 255, 0.22);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.85);
 }
 
 /* P4: inline visual velocity-curve editor */

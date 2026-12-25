@@ -58,7 +58,7 @@
 }
 
 .loader-brand-icon {
-  filter: drop-shadow(0 0 16px rgba(255, 118, 77, 0.4));
+  filter: none;
   animation: pulseGlow 2.2s infinite ease-in-out;
 }
 
@@ -82,11 +82,11 @@
   0%,
   100% {
     transform: scale(1);
-    filter: drop-shadow(0 0 14px rgba(255, 118, 77, 0.35));
+    opacity: 0.88;
   }
   50% {
-    transform: scale(1.05);
-    filter: drop-shadow(0 0 24px rgba(255, 118, 77, 0.7));
+    transform: scale(1.04);
+    opacity: 1;
   }
 }
 
@@ -173,7 +173,7 @@
 .unlock-card {
   background: var(--bg-surface-elevated);
   border: 1px solid var(--accent-amber);
-  box-shadow: 0 0 35px var(--accent-amber-glow);
+  box-shadow: var(--shadow-lg);
   border-radius: var(--radius-lg);
   padding: 30px;
   text-align: center;
@@ -209,11 +209,11 @@
   padding: 14px 28px;
   border-radius: var(--radius-md);
   cursor: pointer;
-  box-shadow: 0 4px 15px rgba(255, 118, 77, 0.4);
+  box-shadow: var(--shadow-sm);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .unlock-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(255, 118, 77, 0.6);
+  box-shadow: var(--shadow-md);
 }

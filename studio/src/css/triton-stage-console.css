@@ -59,6 +59,46 @@
   flex-shrink: 0;
 }
 
+.stage-pad-keys-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 24px;
+  min-width: 84px;
+  padding: 0 8px;
+  border-radius: 5px;
+  background: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+  font-family: var(--font-family-mono, monospace);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: none;
+}
+
+.stage-pad-keys-toggle:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #f8fafc;
+}
+
+.stage-pad-keys-toggle.has-active {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+}
+
+.stage-pad-keys-bar.collapsed {
+  display: none;
+}
+
 .stage-pad-badge {
   font-family: var(--font-family-mono, monospace);
   font-size: 0.54rem;
@@ -69,7 +109,7 @@
   border: 1px solid rgba(0, 229, 255, 0.35);
   padding: 2px 5px;
   border-radius: 3px;
-  text-shadow: 0 0 8px rgba(0, 229, 255, 0.6);
+  text-shadow: none;
   white-space: nowrap;
 }
 
@@ -152,20 +192,21 @@
 
 .stage-pad-key-btn {
   background: linear-gradient(180deg, #182232 0%, #0f1522 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 3px;
-  color: #94a3b8;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  color: #cbd5e1;
   font-family: var(--font-family-mono, monospace);
-  font-size: 0.54rem;
-  font-weight: 800;
-  height: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  height: 28px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   user-select: none;
   padding: 0;
+  box-shadow: none;
 }
 
 .stage-pad-key-btn:hover {
@@ -177,7 +218,7 @@
   background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
   border-color: #00e5ff;
   color: #ffffff;
-  box-shadow: 0 0 10px rgba(0, 229, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
   transform: translateY(-1px);
 }
 
@@ -241,7 +282,7 @@
 
 .stage-strip.is-soloed {
   border-color: #f59e0b;
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.25);
+  box-shadow: none;
 }
 
 /* Strip Header */
@@ -327,7 +368,7 @@
   background: rgba(0, 229, 255, 0.18);
   border-color: #00e5ff;
   color: #00e5ff;
-  box-shadow: 0 0 8px rgba(0, 229, 255, 0.4);
+  box-shadow: none;
 }
 
 .stage-strip-subrow .octave-mini-picker {
@@ -434,7 +475,7 @@
   justify-content: center;
   gap: 8px;
   flex: 1 1 auto;
-  min-height: 60px;
+  min-height: 96px;
   height: 100%;
   padding: 8px 10px;
   border-radius: var(--radius-sm, 5px);
@@ -474,7 +515,7 @@
 .stage-fader-scale .scale-zero {
   color: #00e5ff;
   font-weight: 900;
-  text-shadow: 0 0 6px rgba(0, 229, 255, 0.6);
+  text-shadow: none;
 }
 
 /* High-Precision Touch & Pointer Fader Bay */
@@ -571,12 +612,12 @@
   width: 100%;
   height: 2px;
   background: #00e5ff;
-  box-shadow: 0 0 6px rgba(0, 229, 255, 0.9);
+  box-shadow: none;
 }
 
 .stage-fader-cap.dragging .stage-cap-line {
   background: #ffffff;
-  box-shadow: 0 0 10px #00e5ff, 0 0 4px #ffffff;
+  box-shadow: none;
 }
 
 /* Reactive LED Peak/RMS Meter running parallel to fader */
@@ -599,7 +640,7 @@
   height: 0%;
   background: linear-gradient(0deg, #10b981 0%, #06b6d4 70%, #f59e0b 88%, #ef4444 100%);
   transition: height 0.06s ease;
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.8);
+  box-shadow: 0 0 4px rgba(16, 185, 129, 0.6);
 }
 
 /* Precision dB Readout below fader deck */
@@ -656,25 +697,17 @@
   background: #dc2626;
   border-color: #ef4444;
   color: #ffffff;
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+  box-shadow: none;
 }
 
 .stage-ms-btn.solo.active {
   background: #d97706;
   border-color: #f59e0b;
   color: #ffffff;
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
+  box-shadow: none;
 }
 
 /* Android Tablet / Phone First: Maximize Stage Fader Height & Touch Area */
-html.sg-android-native .combi-header-bar.combi-header-stage-compact {
-  min-height: 28px;
-  height: 28px;
-  padding: 1px 5px;
-  margin-bottom: 1px;
-  gap: 4px;
-}
-
 html.sg-android-native .stage-console-rack {
   padding: 2px 4px;
   gap: 3px;
@@ -700,8 +733,8 @@ html.sg-android-native .stage-pad-range {
 }
 
 html.sg-android-native .stage-pad-key-btn {
-  height: 18px;
-  font-size: 0.50rem;
+  height: 28px;
+  font-size: 11px;
 }
 
 html.sg-android-native .stage-strip {
@@ -872,34 +905,49 @@ html.sg-android-native .stage-section-btn {
 }
 
 .stage-section-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: #111827;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
+  border-radius: 5px;
   color: #94a3b8;
-  font-size: 0.58rem;
-  font-weight: 800;
-  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 66px;
+  height: 24px;
+  padding: 0 10px;
+  text-align: center;
+  box-sizing: border-box;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   user-select: none;
   white-space: nowrap;
+  box-shadow: none;
 }
 
 .stage-section-btn:hover {
-  border-color: rgba(0, 229, 255, 0.4);
-  color: #fff;
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #f8fafc;
 }
 
 .stage-section-btn.playing {
-  background: linear-gradient(180deg, #ec4899 0%, #db2777 100%);
-  border-color: #f472b6;
-  color: #fff;
-  box-shadow: 0 0 12px rgba(236, 72, 153, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  background: var(--accent-amber);
+  border-color: var(--accent-amber);
+  color: #ffffff;
+  box-shadow: none;
 }
 
 .stage-section-btn.up-next {
-  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
-  border-color: #38bdf8;
-  color: #fff;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  box-shadow: none;
+}
+
+@media (max-height: 540px) {
+  .stage-console-rack {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
 }

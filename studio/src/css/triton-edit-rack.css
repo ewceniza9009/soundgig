@@ -162,7 +162,7 @@ input[type="range"].layer-eq-slider {
 
 .split-card-lower:hover {
   border-color: rgba(255, 118, 77, 0.45);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 0 16px rgba(255, 118, 77, 0.15);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
 }
 
 .split-card-upper {
@@ -175,7 +175,7 @@ input[type="range"].layer-eq-slider {
 
 .split-card-upper:hover {
   border-color: rgba(0, 229, 255, 0.45);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 0 16px rgba(0, 229, 255, 0.15);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
 }
 
 .split-card-side {
@@ -296,7 +296,7 @@ input[type="range"].layer-eq-slider {
   background: linear-gradient(180deg, #2d3547 0%, #1c212d 100%);
   border-color: var(--accent-amber);
   color: var(--accent-amber);
-  box-shadow: 0 0 8px var(--accent-amber-glow);
+  box-shadow: none;
 }
 
 .split-oct-btn:active {
@@ -406,7 +406,7 @@ input[type="range"].split-vol {
 
 .layer-channel-strip.is-soloed {
   border-color: #facc15;
-  box-shadow: 0 0 10px rgba(250, 204, 21, 0.25);
+  box-shadow: none;
 }
 
 .strip-header {
@@ -438,7 +438,7 @@ input[type="range"].split-vol {
   background: linear-gradient(180deg, #10b981 0%, #059669 100%);
   color: #052e16;
   border-color: #34d399;
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .layer-solo-btn {
@@ -466,7 +466,7 @@ input[type="range"].split-vol {
   color: #422006;
   border-color: #fde047;
   font-weight: 900;
-  box-shadow: 0 0 10px rgba(250, 204, 21, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .strip-sig-led {
@@ -482,7 +482,7 @@ input[type="range"].split-vol {
 .strip-sig-led.active {
   background: #00d2ff;
   border-color: #38bdf8;
-  box-shadow: 0 0 8px #00d2ff, 0 0 14px rgba(0, 210, 255, 0.8);
+  box-shadow: 0 0 4px #00d2ff;
   transition: none;
 }
 
@@ -560,7 +560,7 @@ input[type="range"].split-vol {
 
 .strip-pad-label.active-pad {
   color: #c084fc;
-  text-shadow: 0 0 8px rgba(192, 132, 252, 0.5);
+  text-shadow: none;
 }
 
 .strip-pad-browse-btn {
@@ -580,7 +580,7 @@ input[type="range"].split-vol {
   background: linear-gradient(180deg, #3b0764 0%, #2e1065 100%);
   border-color: #c084fc;
   color: #fff;
-  box-shadow: 0 0 8px rgba(168, 85, 247, 0.4);
+  box-shadow: none;
 }
 
 .strip-pad-quick-select {
@@ -600,13 +600,13 @@ input[type="range"].split-vol {
 
 .strip-pad-quick-select:focus {
   border-color: #c084fc;
-  box-shadow: 0 0 6px rgba(192, 132, 252, 0.4);
+  box-shadow: 0 0 0 1.5px rgba(192, 132, 252, 0.5);
 }
 
 .strip-role-tag.pad-tag-active {
   color: #c084fc;
   font-weight: 900;
-  text-shadow: 0 0 6px rgba(192, 132, 252, 0.6);
+  text-shadow: none;
   letter-spacing: 0.5px;
 }
 
@@ -639,7 +639,7 @@ input[type="range"].split-vol {
   background: linear-gradient(180deg, #7e22ce 0%, #581c87 100%);
   color: #fff;
   border-color: #c084fc;
-  box-shadow: 0 0 8px rgba(168, 85, 247, 0.5);
+  box-shadow: none;
 }
 
 .perform-pad-select {
@@ -690,7 +690,7 @@ input[type="range"].split-vol {
   background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
   color: #fff;
   border-color: #38bdf8;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+  box-shadow: none;
 }
 
 /* Searchable Timbre Combobox (all PCM workstation banks + Triton tab banks incl. VA) */
@@ -718,7 +718,7 @@ input[type="range"].split-vol {
 
 .timbre-combo-input:focus {
   border-color: var(--accent-amber);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 0 1.5px rgba(255, 118, 77, 0.3), 0 0 8px var(--accent-amber-glow);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 0 1.5px rgba(255, 118, 77, 0.45);
 }
 
 .timbre-combo-list {
@@ -761,7 +761,7 @@ input[type="range"].split-vol {
 
 .timbre-opt.selected .timbre-opt-name {
   color: var(--accent-amber);
-  text-shadow: 0 0 6px var(--accent-amber-glow);
+  text-shadow: none;
 }
 
 .timbre-opt-name {
@@ -828,7 +828,7 @@ input[type="range"].split-vol {
   color: #fb923c;
   min-width: 38px;
   text-align: right;
-  text-shadow: 0 0 6px rgba(251, 146, 60, 0.4);
+  text-shadow: none;
 }
 
 .strip-meter-track {

@@ -616,7 +616,7 @@ input[type="number"]:focus,
 input[type="search"]:focus {
   border-color: var(--accent-amber);
   background: #0f131a;
-  box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.8), 0 0 0 1.5px rgba(255, 118, 77, 0.3), 0 0 8px var(--accent-amber-glow);
+  box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.8), 0 0 0 1.5px rgba(255, 118, 77, 0.45);
 }
 
 input[type="text"]::placeholder,
@@ -667,7 +667,7 @@ select:hover {
 
 select:focus {
   border-color: var(--accent-amber);
-  box-shadow: 0 0 0 1.5px rgba(255, 118, 77, 0.35), 0 0 8px var(--accent-amber-glow);
+  box-shadow: 0 0 0 1.5px rgba(255, 118, 77, 0.45);
 }
 
 select option, select optgroup {
@@ -732,12 +732,12 @@ input[type="range"]::-webkit-slider-thumb {
 input[type="range"]:hover::-webkit-slider-thumb {
   transform: scale(1.15);
   border-color: var(--accent-amber);
-  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.9), 0 0 8px var(--accent-amber);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
 }
 
 input[type="range"]:active::-webkit-slider-thumb {
   transform: scale(1.05);
-  box-shadow: 0 0 10px var(--accent-amber);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
 }
 
 /* Range Track - Firefox */
@@ -765,12 +765,12 @@ input[type="range"]::-moz-range-thumb {
 input[type="range"]:hover::-moz-range-thumb {
   transform: scale(1.15);
   border-color: var(--accent-amber);
-  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.9), 0 0 8px var(--accent-amber);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
 }
 
 input[type="range"]:active::-moz-range-thumb {
   transform: scale(1.05);
-  box-shadow: 0 0 10px var(--accent-amber);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
 }
 
 /* Authoritative Unified Dark Mode Range Sliders (matches Light Mode geometry) */
@@ -913,7 +913,7 @@ button:active {
   height: 5px;
   border-radius: 50%;
   background: #22c55e;
-  box-shadow: 0 0 5px rgba(34, 197, 94, 0.7);
+  box-shadow: 0 0 4px rgba(34, 197, 94, 0.7);
   flex-shrink: 0;
 }
 

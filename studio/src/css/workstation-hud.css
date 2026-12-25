@@ -254,7 +254,7 @@ body.piano-collapsed .keyboard-controls-bar {
   background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
   color: #38bdf8;
   border-color: #0284c7;
-  box-shadow: 0 0 8px rgba(2, 132, 199, 0.4);
+  box-shadow: none;
 }
 
 .tools-btn-icon {
@@ -271,7 +271,7 @@ body.piano-collapsed .keyboard-controls-bar {
   height: 6px;
   border-radius: 50%;
   background: #f59e0b;
-  box-shadow: 0 0 6px #f59e0b;
+  box-shadow: 0 0 4px #f59e0b;
   margin-left: 2px;
   display: inline-block;
 }
@@ -457,7 +457,7 @@ body.piano-collapsed .keyboard-controls-bar {
   height: 6px;
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 6px currentColor;
+  box-shadow: 0 0 4px currentColor;
   flex-shrink: 0;
 }
 .hud-tools-license-pill.pro {
@@ -538,7 +538,7 @@ html.sg-android-native .hud-tools-license-pill {
   padding: 2px 8px;
   height: 28px;
   box-sizing: border-box;
-  box-shadow: var(--oled-inner-shadow), 0 0 10px rgba(0, 229, 255, 0.2);
+  box-shadow: var(--oled-inner-shadow);
   cursor: pointer;
   width: 220px;
   max-width: 260px;
@@ -550,7 +550,7 @@ html.sg-android-native .hud-tools-license-pill {
 
 .hud-sound-cockpit:hover {
   border-color: var(--accent-cyan, #00e5ff);
-  box-shadow: var(--oled-inner-shadow), 0 0 16px rgba(0, 229, 255, 0.35);
+  box-shadow: var(--oled-inner-shadow);
 }
 
 .sound-cockpit-icon {
@@ -713,7 +713,7 @@ html.sg-android-native .hud-tools-license-pill {
   background: rgba(0, 210, 255, 0.25);
   color: #00d2ff;
   border-color: #00d2ff;
-  box-shadow: 0 0 6px rgba(0, 210, 255, 0.4);
+  box-shadow: none;
 }
 
 .layer-toggle-btn.is-pad {
@@ -724,7 +724,7 @@ html.sg-android-native .hud-tools-license-pill {
   background: rgba(168, 85, 247, 0.28);
   color: #e9d5ff;
   border-color: #c084fc;
-  box-shadow: 0 0 8px rgba(168, 85, 247, 0.45);
+  box-shadow: none;
 }
 
 .hud-layer-select {
@@ -779,7 +779,7 @@ html.sg-android-native .hud-tools-license-pill {
 
 .hud-layer-select.active {
   color: #38bdf8;
-  text-shadow: 0 0 6px rgba(56, 189, 248, 0.4);
+  text-shadow: none;
 }
 
 .hud-layer-select option {
@@ -810,7 +810,7 @@ html.sg-android-native .hud-tools-license-pill {
   background: rgba(168, 85, 247, 0.32);
   border-color: #c084fc;
   color: #ffffff;
-  box-shadow: 0 0 8px rgba(168, 85, 247, 0.45);
+  box-shadow: none;
 }
 
 .hud-layer-picker-grid {
@@ -853,7 +853,7 @@ html.sg-android-native .hud-tools-license-pill {
 .hud-layer-tile.active {
   border-color: #c084fc;
   background: linear-gradient(135deg, rgba(168, 85, 247, 0.25) 0%, rgba(14, 165, 233, 0.18) 100%);
-  box-shadow: 0 0 10px rgba(168, 85, 247, 0.28);
+  box-shadow: none;
 }
 
 .hud-layer-tile-name {
@@ -917,7 +917,7 @@ html.sg-android-native .hud-tools-license-pill {
   background: rgba(245, 158, 11, 0.20);
   color: #f59e0b;
   border-color: #f59e0b;
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.45);
+  box-shadow: none;
 }
 
 .duck-led {
@@ -931,7 +931,7 @@ html.sg-android-native .hud-tools-license-pill {
 
 .duck-toggle-btn.active .duck-led {
   background: #f59e0b;
-  box-shadow: 0 0 6px #f59e0b;
+  box-shadow: 0 0 4px #f59e0b;
 }
 
 /* Stage Registration Rig Widget */
@@ -991,7 +991,7 @@ html.sg-android-native .hud-tools-license-pill {
   background: linear-gradient(180deg, #f97316 0%, #ea580c 100%);
   color: #0b0f17;
   font-weight: 900;
-  box-shadow: 0 0 10px rgba(249, 115, 22, 0.6);
+  box-shadow: none;
 }
 
 .rig-slot-pills {
@@ -1033,7 +1033,7 @@ html.sg-android-native .hud-tools-license-pill {
   background: linear-gradient(180deg, #00d2ff 0%, #0284c7 100%);
   color: #0b0f17;
   font-weight: 900;
-  box-shadow: 0 0 10px rgba(0, 210, 255, 0.6);
+  box-shadow: none;
 }
 
 .rig-actions-capsule {
@@ -1103,7 +1103,7 @@ html.sg-android-native .hud-tools-license-pill {
   background: #ef4444 !important;
   color: #000 !important;
   border-color: #fff !important;
-  animation: recPulse 1s infinite alternate ease-in-out;
+  animation: none;
 }
 
 .hud-rec-btn.recording .rec-dot {
@@ -1188,7 +1188,7 @@ html.sg-android-native .hud-tools-license-pill {
   background: rgba(16, 185, 129, 0.25);
   color: #10b981;
   border-color: #10b981;
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.45);
+  box-shadow: none;
 }
 
 .arp-led {
@@ -1202,8 +1202,8 @@ html.sg-android-native .hud-tools-license-pill {
 
 .arp-btn.active .arp-led {
   background: #10b981;
-  box-shadow: 0 0 5px #10b981;
-  animation: pulse-glow 0.8s infinite alternate ease-in-out;
+  box-shadow: 0 0 4px #10b981;
+  animation: none;
 }
 
 /* Master Volume Unit */
@@ -1302,7 +1302,7 @@ html.sg-android-native .hud-tools-license-pill {
   background: rgba(16, 185, 129, 0.2);
   border-color: var(--accent-green);
   color: #34d399;
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.35);
+  box-shadow: none;
 }
 
 .latency-hud-pill, .midi-status-pill {
@@ -1330,7 +1330,7 @@ html.sg-android-native .hud-tools-license-pill {
 
 .latency-hud-pill.interactive:hover {
   border-color: var(--accent-cyan);
-  box-shadow: var(--oled-inner-shadow), 0 0 10px rgba(0, 229, 255, 0.4);
+  box-shadow: var(--oled-inner-shadow);
 }
 
 #hud-latency-val {
@@ -1348,7 +1348,7 @@ html.sg-android-native .hud-tools-license-pill {
 
 .latency-hud-pill.latency-hot #hud-latency-val {
   color: var(--accent-red, #ff334b);
-  text-shadow: var(--led-red-on);
+  text-shadow: none;
 }
 
 .latency-dot, .midi-indicator {
@@ -1356,7 +1356,7 @@ html.sg-android-native .hud-tools-license-pill {
   height: 5px;
   border-radius: 50%;
   background: var(--accent-green);
-  box-shadow: 0 0 6px var(--accent-green);
+  box-shadow: 0 0 4px var(--accent-green);
 }
 
 .midi-status-pill .midi-indicator {
@@ -1366,7 +1366,7 @@ html.sg-android-native .hud-tools-license-pill {
 
 .midi-status-pill.connected .midi-indicator {
   background: var(--accent-green);
-  box-shadow: 0 0 6px var(--accent-green);
+  box-shadow: 0 0 4px var(--accent-green);
 }
 
 /* Hardware Theme & Stage Contrast Capsule Switch */
@@ -1408,12 +1408,12 @@ html.sg-android-native .hud-tools-license-pill {
 
 .theme-svg-moon {
   color: #38bdf8;
-  filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.6));
+  filter: none;
 }
 
 .theme-svg-sun {
   color: #f59e0b;
-  filter: drop-shadow(0 0 5px rgba(245, 158, 11, 0.7));
+  filter: none;
 }
 
 .theme-toggle-label {
@@ -1426,18 +1426,18 @@ html.sg-android-native .hud-tools-license-pill {
 
 .hud-theme-toggle-btn.dark-active .theme-toggle-label {
   color: #93c5fd;
-  text-shadow: 0 0 6px rgba(59, 130, 246, 0.3);
+  text-shadow: none;
 }
 
 .hud-theme-toggle-btn.light-active {
   background: linear-gradient(180deg, rgba(245, 158, 11, 0.18) 0%, rgba(20, 24, 34, 0.95) 100%);
   border-color: rgba(245, 158, 11, 0.5);
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 .hud-theme-toggle-btn.light-active .theme-toggle-label {
   color: #fbbf24;
-  text-shadow: 0 0 6px rgba(251, 191, 36, 0.5);
+  text-shadow: none;
 }
 
 /* Gig Battery Saver (ECO) Hardware Pill */

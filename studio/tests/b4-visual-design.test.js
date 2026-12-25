@@ -290,4 +290,139 @@ describe("B4 Visual Design Tokens, Contrast & Non-Overlap Guards", () => {
     );
     expect(hudCss).not.toMatch(/\.floating-license-pill\.(pro|trial|expired|demo)[^}]*0 0 10px/);
   });
+
+  it("V-11: anchors STAGE | PERFORM | EDIT header, adds 8-layer paging & collapsible pad keys, and prevents section button shifting", () => {
+    const mlSrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/multi-layer-ui.js"),
+      "utf8",
+    );
+    const controlsCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/studio-controls.css"),
+      "utf8",
+    );
+    const stageCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/triton-stage-console.css"),
+      "utf8",
+    );
+
+    expect(mlSrc).not.toContain('combi-header-stage-compact');
+    expect(mlSrc).toContain('role="tablist" aria-label="Combi view mode"');
+    expect(mlSrc).toContain('class="combi-header-actions"');
+    expect(mlSrc).toContain('.slice(pageStart, pageStart + 4)');
+    expect(mlSrc).toContain('id="stage-pad-keys-toggle"');
+    expect(mlSrc).toContain('classList.toggle("collapsed"');
+    expect(mlSrc).not.toContain(": PLAYING`");
+    expect(mlSrc).not.toContain(": UP NEXT`");
+
+    expect(controlsCss).toMatch(/\.combi-view-mode-toggle\s*\{[^}]*height:\s*30px;/);
+    expect(controlsCss).toMatch(/\.view-mode-btn\s*\{[^}]*height:\s*24px;/);
+    expect(stageCss).toContain(".stage-pad-keys-bar.collapsed");
+    expect(stageCss).toMatch(/\.stage-section-btn\s*\{[^}]*min-width:\s*66px;/);
+  });
+
+  it("V-12: bans colored outer glow halos on all non-LED UI chrome across all Studio stylesheets", () => {
+    const cssDir = path.join(STUDIO_SRC, "css");
+    const files = fs
+      .readdirSync(cssDir)
+      .filter((f) => f.endsWith(".css"))
+      .sort();
+
+    const splitTopLevelCommas = (str) => {
+      const parts = [];
+      let depth = 0;
+      let cur = "";
+      for (const ch of str) {
+        if (ch === "(") depth++;
+        else if (ch === ")") depth--;
+        if (ch === "," && depth === 0) {
+          parts.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      if (cur.trim()) parts.push(cur.trim());
+      return parts;
+    };
+
+    const isNeutralColor = (token) => {
+      const t = token.toLowerCase().replace(/\s+/g, "");
+      if (!t) return true;
+      if (/^#(?:fff|ffffff|000|000000|f1f5f9)$/.test(t)) return true;
+      if (/^rgba?\((?:0,0,0|255,255,255|15,23,42|15,19,28|241,245,249)(?:,[\d.]+)?\)$/.test(t)) {
+        return true;
+      }
+      if (/^var\(--(?:shadow|milled|bevel|oled|border)-/.test(t)) return true;
+      return false;
+    };
+
+    const isAllowedGlowSelector = (sel) =>
+      /(\.rec-dot|\.pill-dot|\.pedal-led|\.clock-led|\.duck-led|\.arp-led|\.xy-led|\.tools-active-dot|\.latency-dot|\.midi-indicator|\.midi-out-status\.has-output::before|\.hud-eco-pill-btn\.active::after|\.strip-sig-led\.active|\.strip-adv-dot|\.version-dot|\.groove-step-led\.active|\.groove-pad-light|\.drum-pad-led|\.pad-light|\.dev-power-btn\.active::before|\.split-status-badge\.on::before|\.status-indicator-dot|\.stage-meter-fill|\.media-meter-peak|\.white-key\.active|\.black-key\.active|\.piano-key\.scale-note|\.white-key\.tutor-target-key|\.black-key\.tutor-target-key|\.white-key\.tutor-held-key|\.black-key\.tutor-held-key|\.xy-touch-puck)/.test(
+        sel,
+      );
+
+    const hasColoredBlur = (prop, val) => {
+      const clean = val.replace(/!important/gi, "").trim();
+      if (/^none$/i.test(clean)) return false;
+      if (/^text-shadow$/i.test(prop)) {
+        const colorMatch = clean.match(/(#[0-9a-f]{3,8}|rgba?\([^)]+\)|currentColor|var\([^)]+\))/i);
+        if (!colorMatch) return false;
+        return !isNeutralColor(colorMatch[1]);
+      }
+      if (/^filter$/i.test(prop)) {
+        const dsList = clean.match(/drop-shadow\(([^)]+)\)/gi);
+        if (!dsList) return false;
+        return dsList.some((ds) => {
+          const inner = ds.replace(/^drop-shadow\(|\)$/gi, "");
+          const colorMatch = inner.match(/(#[0-9a-f]{3,8}|rgba?\([^)]+\)|currentColor|var\([^)]+\))/i);
+          if (!colorMatch) return false;
+          return !isNeutralColor(colorMatch[1]);
+        });
+      }
+      for (const layer of splitTopLevelCommas(clean)) {
+        if (/^var\(--(?:shadow|milled|bevel|oled|border)-/i.test(layer.trim())) continue;
+        const colorMatch = layer.match(/(#[0-9a-f]{3,8}|rgba?\([^)]+\)|currentColor|var\([^)]+\))/i);
+        if (!colorMatch) continue;
+        const color = colorMatch[1];
+        if (isNeutralColor(color)) continue;
+        const noColor = layer.replace(color, "").replace(/\binset\b/gi, "").trim();
+        const nums = noColor.match(/-?[\d.]+(?:px|rem|em)?/g) || [];
+        const blur = nums.length >= 3 ? parseFloat(nums[2]) : 0;
+        if (blur > 0) return true;
+      }
+      return false;
+    };
+
+    const violations = [];
+    for (const fname of files) {
+      const raw = fs.readFileSync(path.join(cssDir, fname), "utf8");
+      const lines = raw.split(/\r?\n/);
+      const selStack = [];
+      for (let i = 0; i < lines.length; i++) {
+        const tr = lines[i].trim();
+        if (tr.startsWith("/*")) continue;
+        if (tr.includes("{")) {
+          const before = tr.split("{")[0].trim();
+          selStack.push(before || (i > 0 ? lines[i - 1].trim() : ""));
+        }
+        const m = tr.match(/^(box-shadow|text-shadow|filter)\s*:\s*([^;]+)/i);
+        if (m && hasColoredBlur(m[1], m[2])) {
+          const sel = selStack.filter((s) => !/^@/.test(s)).join(" | ");
+          if (!isAllowedGlowSelector(sel)) {
+            violations.push(`${fname}:${i + 1} [${sel}]: ${tr}`);
+          }
+        }
+        if (tr.includes("}") && selStack.length) selStack.pop();
+      }
+    }
+
+    expect(violations).toEqual([]);
+
+    const demoCss = fs.readFileSync(
+      path.join(cssDir, "workstation-demo-theory.css"),
+      "utf8",
+    );
+    expect(demoCss).toMatch(/\.demo-subtab-btn\.active\s*\{[^}]*box-shadow:\s*none;/);
+    expect(demoCss).toMatch(/\.theory-module-tab\.active\s*\{[^}]*box-shadow:\s*none;/);
+  });
 });

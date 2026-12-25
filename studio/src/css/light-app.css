@@ -173,7 +173,7 @@
 }
 [data-theme="light"] .sustain-btn.active .pedal-led {
   background: #10b981;
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+  box-shadow: 0 0 4px rgba(16, 185, 129, 0.6);
 }
 
 /* ----------------------------------------------------------------------------
@@ -264,7 +264,7 @@
   background: rgba(2, 132, 199, 0.16);
   border-color: #0284c7;
   color: #0369a1;
-  box-shadow: 0 0 10px rgba(2, 132, 199, 0.2);
+  box-shadow: none;
 }
 
 /* COMBICHEM LAYERS CONSOLE — light shell with token-driven descendants. */
@@ -602,7 +602,7 @@
 
 [data-theme="light"] .hud-theme-toggle-btn .theme-svg-sun {
   color: #d97706 !important;
-  filter: drop-shadow(0 0 3px rgba(217, 119, 6, 0.5)) !important;
+  filter: none !important;
 }
 
 [data-theme="light"] .triton-browse-mode-toggle {
@@ -622,7 +622,7 @@
 [data-theme="light"] .triton-mode-btn.active {
   background: #0284c7;
   color: #ffffff;
-  box-shadow: 0 1px 4px rgba(2, 132, 199, 0.35);
+  box-shadow: none;
 }
 
 [data-theme="light"] .hud-layer-trigger {
@@ -734,7 +734,7 @@
 [data-theme="light"] .chord-pad.active {
   background: linear-gradient(180deg, rgba(2, 132, 199, 0.18) 0%, #e0f2fe 100%);
   border-color: #0284c7;
-  box-shadow: 0 0 12px rgba(2, 132, 199, 0.25);
+  box-shadow: none;
 }
 
 [data-theme="light"] .key-width-trigger-btn .key-width-label {
@@ -2864,7 +2864,7 @@
 }
 [data-theme="light"] .midi-status-pill.connected .midi-indicator {
   background: #10b981 !important;
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.45) !important;
+  box-shadow: 0 0 4px rgba(16, 185, 129, 0.45) !important;
 }
 [data-theme="light"] .latency-hud-pill.latency-warm {
   border-color: #f59e0b !important;
@@ -3163,7 +3163,7 @@
 }
 .hud-eco-pill-btn.active::after {
   background: #10b981;
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.8);
+  box-shadow: 0 0 4px rgba(16, 185, 129, 0.75);
 }
 [data-theme="light"] .hud-eco-pill-btn {
   background: #ffffff !important;
@@ -3218,7 +3218,7 @@
 }
 [data-theme="light"] .triton-prog-cell.active,
 [data-theme="light"] .triton-bank-card.active {
-  box-shadow: inset 3px 0 0 #ea580c, 0 1px 2px rgba(234, 88, 12, 0.12) !important;
+  box-shadow: inset 3px 0 0 #ea580c !important;
 }
 
 /* ---- Grooves MPC pads pressed / firing / playing in Sunlight Light ---- */
@@ -3260,7 +3260,7 @@
   background: #059669 !important;
   border: 1px solid #047857 !important;
   color: #ffffff !important;
-  box-shadow: 0 1px 2px rgba(5, 150, 105, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
   text-shadow: none !important;
 }
 [data-theme="light"] .groove-transport-btn:hover,
@@ -3274,7 +3274,7 @@
   background: #dc2626 !important;
   border: 1px solid #b91c1c !important;
   color: #ffffff !important;
-  box-shadow: 0 1px 2px rgba(220, 38, 38, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
   text-shadow: none !important;
 }
 [data-theme="light"] .groove-transport-btn.playing:hover,
@@ -4044,7 +4044,7 @@
 [data-theme="light"] .hud-unified-cockpit-pill:hover {
   border-color: #0284c7 !important;
   background: #ffffff !important;
-  box-shadow: 0 1px 4px rgba(2, 132, 199, 0.18) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12) !important;
 }
 
 [data-theme="light"] .hud-unified-cockpit-pill .midi-status-pill,
@@ -4125,10 +4125,20 @@
   color: #0f172a !important;
 }
 [data-theme="light"] .view-mode-btn.active {
-  background: #ffffff !important;
-  color: #0369a1 !important;
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14) !important;
+}
+[data-theme="light"] .stage-pad-keys-toggle {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .stage-pad-keys-toggle.has-active {
+  background: #e0f2fe !important;
   border-color: #0284c7 !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+  color: #0369a1 !important;
 }
 [data-theme="light"] .combi-search-input,
 [data-theme="light"] .combi-preset-select,

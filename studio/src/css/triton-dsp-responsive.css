@@ -20,7 +20,7 @@
   background: linear-gradient(180deg, #151b27 0%, #0c1018 100%);
   border: 1px solid rgba(0, 229, 255, 0.25);
   border-radius: 8px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 229, 255, 0.15);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -80,7 +80,7 @@
   background: #0284c7;
   border-color: #00e5ff;
   color: #fff;
-  box-shadow: 0 0 8px rgba(0, 229, 255, 0.5);
+  box-shadow: none;
 }
 
 .dsp-close-btn {
@@ -342,7 +342,7 @@
   padding: 5px 16px;
   border-radius: 4px;
   cursor: pointer;
-  box-shadow: 0 0 8px rgba(0, 229, 255, 0.4);
+  box-shadow: none;
 }
 
 /* ==========================================================================
@@ -492,9 +492,10 @@
   }
 
   .view-mode-btn {
-    height: 24px !important;
-    padding: 0 9px !important;
-    font-size: 0.58rem !important;
+    height: 22px !important;
+    min-width: 56px !important;
+    padding: 0 8px !important;
+    font-size: 10px !important;
   }
 
   .combi-macro-strip {
@@ -613,7 +614,7 @@
   background: #0284c7;
   border-color: #0284c7;
   color: #ffffff;
-  box-shadow: 0 1px 3px rgba(2, 132, 199, 0.35);
+  box-shadow: none;
 }
 
 .triton-mode-btn:focus-visible {
@@ -642,7 +643,7 @@
 .triton-bank-card.active {
   background: var(--selected-bg);
   border-color: #ea580c;
-  box-shadow: inset 3px 0 0 #ea580c, 0 1px 4px rgba(234, 88, 12, 0.14);
+  box-shadow: inset 3px 0 0 #ea580c;
 }
 
 .bank-thumb-preview {

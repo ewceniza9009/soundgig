@@ -121,7 +121,7 @@
 .triton-silver-knob.is-dragging {
   transform: scale(1.1);
   border-color: var(--accent-amber);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.9), 0 0 10px var(--accent-amber-glow);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.9);
 }
 
 .triton-silver-knob:focus-visible {
@@ -139,7 +139,7 @@
   left: calc(50% - 1px);
   transform-origin: bottom center;
   transform: rotate(-30deg);
-  box-shadow: 0 0 4px var(--accent-amber);
+  box-shadow: none;
 }
 
 .rt-label {
@@ -156,7 +156,7 @@
   border: 1px solid rgba(0, 229, 255, 0.35);
   border-radius: var(--radius-sm);
   padding: 5px 12px;
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 229, 255, 0.12);
+  box-shadow: var(--oled-inner-shadow);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -204,7 +204,7 @@
   font-weight: 900;
   color: #ffffff;
   letter-spacing: 1px;
-  text-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+  text-shadow: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -278,7 +278,7 @@
   background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
   color: #fff;
   border-color: #38bdf8;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .triton-search-box {
@@ -297,7 +297,7 @@
 
 .triton-search-box:focus-within {
   border-color: var(--accent-amber);
-  box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.8), 0 0 0 1.5px rgba(255, 118, 77, 0.3), 0 0 8px var(--accent-amber-glow);
+  box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.8), 0 0 0 1.5px rgba(255, 118, 77, 0.45);
 }
 
 .triton-search-box .search-ico {
@@ -409,7 +409,7 @@
 .triton-mode-btn.active {
   background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
   color: #ffffff;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+  box-shadow: none;
 }
 
 .triton-mode-btn:focus-visible {
@@ -733,7 +733,7 @@
 .triton-bank-card.active {
   background: linear-gradient(135deg, rgba(255, 118, 77, 0.25) 0%, rgba(20, 25, 36, 0.95) 100%);
   border-color: var(--accent-amber);
-  box-shadow: 0 0 12px var(--accent-amber-glow), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 .bank-thumb-preview {
@@ -776,12 +776,12 @@
 .triton-bank-card.active .bank-thumb-preview {
   border-color: var(--accent-amber);
   background: rgba(255, 118, 77, 0.15);
-  box-shadow: 0 0 8px var(--accent-amber-glow);
+  box-shadow: none;
 }
 
 .triton-bank-card.active .bank-svg-icon {
   transform: scale(1.1);
-  filter: drop-shadow(0 0 4px currentColor);
+  filter: none;
 }
 
 .mini-triton-icon {
@@ -987,7 +987,7 @@
 .triton-prog-cell.active .prog-name-label {
   color: #ffffff !important;
   font-weight: 800 !important;
-  text-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
+  text-shadow: none;
 }
 
 .prog-star {
@@ -1080,7 +1080,7 @@
   background: linear-gradient(135deg, #10b981, #059669);
   border-color: #34d399;
   color: #ffffff;
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.38);
+  box-shadow: none;
 }
 
 .triton-fav-arrange-btn:focus-visible {
@@ -1171,7 +1171,7 @@
 
 .triton-prog-cell.is-drop-target {
   border-color: var(--stage-amber, #f59e0b);
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.48), 0 6px 16px rgba(245, 158, 11, 0.22);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.55);
   transform: scale(1.025);
 }
 
@@ -1189,7 +1189,7 @@
   background: rgba(15, 23, 42, 0.94);
   border: 1.5px solid var(--stage-amber, #f59e0b);
   color: #fef3c7;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55), 0 0 14px rgba(245, 158, 11, 0.32);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
   will-change: transform;
 }
 
@@ -1214,7 +1214,7 @@
 @keyframes favSettlePulse {
   0% {
     transform: scale(1.03);
-    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.7), 0 0 14px rgba(245, 158, 11, 0.4);
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.7);
   }
   100% {
     transform: scale(1);
