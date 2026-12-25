@@ -94,7 +94,7 @@ Current status: investigation remains read-only. The owner reports low/multi-key
   - Test Windows installer / `.exe` / portable → `dist-windows-test\SoundGig-Studio-vX.Y.Z-<context>-test-setup.exe` (and `-portable.7z`).
   - Full release ("build all installers and release all") → `dist-release\` with `RELEASE_NOTES-vX.Y.Z.md`, `SHA256SUMS-vX.Y.Z.txt`, `SoundGig-Studio-vX.Y.Z-android-arm64.apk`, `SoundGig-Studio-vX.Y.Z-win64-portable.7z`, and `SoundGig-Studio-vX.Y.Z-win64-setup.exe`. If the version was bumped, delete old-version files in `dist-release\` and keep only the current version; if the version was not bumped, replace all files in `dist-release\`.
 - Version must match in all six places (section 0 and `docs/runbook.md` §4.1); run the doc/version consistency test.
-- `v2.9.0` is staged as a full multi-platform release (Windows NSIS setup `.exe`, Windows portable `.7z`, signed Android arm64 `.apk`, `SHA256SUMS-v2.9.0.txt`, `RELEASE_NOTES-v2.9.0.md`). Always confirm with the owner which artifacts to attach before publishing any new release.
+- `v2.9.2` is staged as a full multi-platform release (Windows NSIS setup `.exe`, Windows portable `.7z`, signed Android arm64 `.apk`, `SHA256SUMS-v2.9.2.txt`, `RELEASE_NOTES-v2.9.2.md`). Always confirm with the owner which artifacts to attach before publishing any new release.
 - Licensing & asset hygiene: root `LICENSE` is source-available (code-only); `NOTICE.md` separates code from audio banks and provides trademark disclaimers. Never commit `.sgig` banks to Git.
 - Generate checksums only after final assets are built; confirm each asset is `< 2 GiB` and re-hash to verify.
 - Never print, commit, or upload signing material. `untracked/.env` and keystore values stay local.
