@@ -12,7 +12,7 @@ Use this skill at the start of every implementation task in this repository, inc
 ## 0. Orientation — do this before editing
 
 1. Read `docs/LLM_PROJECT_GUIDE.md` in full. It is the single source of truth for accumulated project knowledge; this skill is only the implementation workflow, not a replacement for the guide.
-2. Read `AGENTS.md` (auto-loaded). It carries the never-violate rules and the **v2.9.0** release target and active workspace baseline.
+2. Read `AGENTS.md` (auto-loaded). It carries the never-violate rules and the **v2.9.1** release target and active workspace baseline.
 3. If the task touches Studio UI, HUD, CSS, SVG icons, or touch-keyboard / Kaoss X/Y behavior, also load `.opencode/skills/soundgig-studio-ui/SKILL.md` and `docs/ui-module-boundaries.md`.
 4. If the task touches FX, noise, patches, or Android audio, read `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` (if present) and `references/audio-symptom-evidence.md`. If `untracked/` does not exist (fresh clone), use the committed docs in section 6 and state the limitation.
 5. Confirm git state and target version from `Cargo.toml`, `studio/package.json`, `studio/src/version.js`, `crates/soundgig-tauri/tauri.conf.json`, `android/app/build.gradle.kts`, and `README.md`. Version drift is release-blocking and is checked by `studio/tests/docs-and-version-consistency.test.js`.
@@ -21,7 +21,7 @@ Use this skill at the start of every implementation task in this repository, inc
 
 | Class | Typical files | Rules |
 |---|---|---|
-| **RT / DSP / FFI** | `crates/soundgig-core/src/**`, `crates/soundgig-ffi/src/**`, `android/app/src/main/cpp/oboe_engine.cpp`, WASAPI callback | Zero heap allocation, zero locks, no logging on the audio/MIDI callback. Preserve SPSC rings, `finite_clamp` / `sanitize_fx`, `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`, deferred-drop reclamation, and the 41-symbol C-ABI. Run the RT/FFI gates in section 3. |
+| **RT / DSP / FFI** | `crates/soundgig-core/src/**`, `crates/soundgig-ffi/src/**`, `android/app/src/main/cpp/oboe_engine.cpp`, WASAPI callback | Zero heap allocation, zero locks, no logging on the audio/MIDI callback. Preserve SPSC rings, `finite_clamp` / `sanitize_fx`, `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`, deferred-drop reclamation, and the 47-symbol C-ABI. Run the RT/FFI gates in section 3. |
 | **Control plane / state sync** | `studio/src/audio/rust-native-bridge.js`, `studio/src/audio/fx-rack-manager.js`, `android/.../MainActivity.kt`, `NativeAudio.kt`, `crates/soundgig-tauri/src/**` | JS is the control plane; packaged audio is rendered natively. Keep patch and FX commands explicit, sequenced, and observable. Never ignore native boolean results or silently swallowed bridge errors. Add regression tests for ordering/state transitions. |
 | **UI / workflow / accessibility** | `studio/src/components/**`, `studio/src/css/**`, `studio/tests/**` | Follow the selected direction: **A + B-lite — Stage HUD with active-rig chip**; secondary controls stay in the drawer. Preserve keyboard/touch parity, NVDA/TalkBack labels, and `pf1-hud-perf` invariants. |
 | **Docs / release / infra** | `docs/**`, `.github/workflows/**`, `build-*.ps1`, `README.md` | Docs are source evidence, not claims. Update all six version sources together. Never commit keystores, `.env`, or signing values. Do not publish assets without an explicit owner request. |
