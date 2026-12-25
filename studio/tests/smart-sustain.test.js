@@ -1,5 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { SmartSustainController } from "../src/midi/smart-sustain.js";
+import { qwertyKeyboard } from "../src/midi/qwerty-keyboard.js";
+import { multiLayerEngine } from "../src/audio/multi-layer-engine.js";
+import { synthEngine } from "../src/audio/synth-engine.js";
 
 describe("SmartSustainController", () => {
   it("cycles off -> auto -> hold -> off and clears sustained notes on off", () => {
@@ -141,5 +144,62 @@ describe("SmartSustainController", () => {
     sc.reset();
     expect(sc.heldNotes.size).toBe(0);
     expect(sc.sustainedNotes.size).toBe(0);
+  });
+
+  it("keeps AUTO SUS active when onSustainForceOffCallback fires during smart re-pedal", () => {
+    const calls = [];
+    const prevCallback = multiLayerEngine.onSustainForceOffCallback;
+    const mlSpy = vi
+      .spyOn(multiLayerEngine, "setSustainPedal")
+      .mockImplementation((down) => {
+        calls.push(!!down);
+        if (!down && multiLayerEngine.onSustainForceOffCallback) {
+          multiLayerEngine.onSustainForceOffCallback();
+        }
+      });
+    const sySpy = vi
+      .spyOn(synthEngine, "setSustainPedal")
+      .mockImplementation(() => {});
+
+    // Mirror VirtualKeyboard's guarded force-off callback
+    multiLayerEngine.onSustainForceOffCallback = () => {
+      if (qwertyKeyboard._isRepedaling) return;
+      qwertyKeyboard.smartSustain.reset();
+      qwertyKeyboard.sustainPedal = false;
+      qwertyKeyboard.sustainLatched = false;
+    };
+
+    try {
+      qwertyKeyboard.smartSustain.reset();
+      qwertyKeyboard.setSustainMode("auto");
+      expect(qwertyKeyboard.sustainMode).toBe("auto");
+
+      // Play and release chord 1
+      qwertyKeyboard.prepareSmartSustainForNotes([48, 52, 55], { now: 100 });
+      qwertyKeyboard.notifySmartSustainNoteOff([48, 52, 55]);
+
+      calls.length = 0;
+      // Strike chord 2 -> triggers re-pedal (false -> true) without turning AUTO SUS off
+      const repedaled = qwertyKeyboard.prepareSmartSustainForNotes([53, 57, 60], {
+        now: 600,
+      });
+      expect(repedaled).toBe(true);
+      expect(calls).toEqual([false, true]);
+      expect(qwertyKeyboard.sustainMode).toBe("auto");
+      expect(qwertyKeyboard.sustainLatched).toBe(true);
+      expect(qwertyKeyboard.sustainPedal).toBe(true);
+      expect(qwertyKeyboard._isRepedaling).toBe(false);
+
+      // Force-off OUTSIDE re-pedal (e.g. preset switch) still clears AUTO SUS
+      multiLayerEngine.onSustainForceOffCallback();
+      expect(qwertyKeyboard.sustainMode).toBe("off");
+      expect(qwertyKeyboard.sustainLatched).toBe(false);
+    } finally {
+      multiLayerEngine.onSustainForceOffCallback = prevCallback;
+      mlSpy.mockRestore();
+      sySpy.mockRestore();
+      qwertyKeyboard.smartSustain.reset();
+      qwertyKeyboard.sustainPedal = false;
+    }
   });
 });

@@ -295,7 +295,9 @@ export class VirtualKeyboardUI {
     } catch (e) {}
 
     // When engine force-clears sustain (preset switch), sync the UI button
+    // (ignore transient lifts during AUTO SUS smart re-pedaling)
     multiLayerEngine.onSustainForceOffCallback = () => {
+      if (qwertyKeyboard._isRepedaling) return;
       qwertyKeyboard.smartSustain.reset();
       qwertyKeyboard.sustainPedal = false;
       qwertyKeyboard.sustainLatched = false;

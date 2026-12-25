@@ -110,6 +110,7 @@ export class QwertyKeyboard {
     this.activeChordMap = new Map(); // KeyCode -> [midiNote, ...]
     this.enabled = true;
     this.sustainPedal = false;
+    this._isRepedaling = false;
     this.smartSustain = new SmartSustainController();
     this.onStateChangeCallback = null;
     this.onChordVisualCallback = null; // (notes, isPressed) => void
@@ -418,10 +419,15 @@ export class QwertyKeyboard {
       isSmartChord: Boolean(isSmartChord ?? this.chordMode !== "off"),
     });
     if (shouldRepedal && (this.sustainPedal || this.sustainLatched)) {
-      multiLayerEngine.setSustainPedal(false);
-      synthEngine.setSustainPedal(false);
-      multiLayerEngine.setSustainPedal(true);
-      synthEngine.setSustainPedal(true);
+      this._isRepedaling = true;
+      try {
+        multiLayerEngine.setSustainPedal(false);
+        synthEngine.setSustainPedal(false);
+        multiLayerEngine.setSustainPedal(true);
+        synthEngine.setSustainPedal(true);
+      } finally {
+        this._isRepedaling = false;
+      }
     }
     return shouldRepedal;
   }
