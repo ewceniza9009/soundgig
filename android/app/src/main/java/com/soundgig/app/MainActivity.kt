@@ -188,6 +188,18 @@ class MainActivity : ComponentActivity() {
         internal fun isFeatureAllowedByEntitlement(feature: String, entitlementJson: String?): Boolean =
             feature in extractEntitlementFeatures(entitlementJson)
 
+        internal fun isMonotonicSeqUpdate(
+            seq: Long,
+            lastSeq: java.util.concurrent.atomic.AtomicLong
+        ): Boolean {
+            if (seq <= 0L) return true
+            while (true) {
+                val prev = lastSeq.get()
+                if (seq <= prev) return false
+                if (lastSeq.compareAndSet(prev, seq)) return true
+            }
+        }
+
         internal fun isPatchAllowedByEntitlement(
             layerCount: Int,
             hasSplitBounds: Boolean,
@@ -902,13 +914,9 @@ class MainActivity : ComponentActivity() {
                 }
                 "sg_sync_fx" -> {
                     val seq = args.optLong("seq", 0L)
-                    if (seq > 0L) {
-                        val prev = lastFxSeq.get()
-                        if (seq < prev) {
-                            Log.w("SoundGig", "sg_sync_fx dropped stale seq=$seq < $prev")
-                            return """{"ok":false,"error":"stale_fx_seq"}"""
-                        }
-                        lastFxSeq.set(seq)
+                    if (!isMonotonicSeqUpdate(seq, lastFxSeq)) {
+                        Log.w("SoundGig", "sg_sync_fx dropped stale/duplicate seq=$seq <= ${lastFxSeq.get()}")
+                        return """{"ok":false,"error":"stale_fx_seq"}"""
                     }
                     val fxObj = args.optJSONObject("fx")
                     val fxStr = fxObj?.toString()
@@ -960,13 +968,9 @@ class MainActivity : ComponentActivity() {
                         val entJson = LicenseVault.entitlementJson(applicationContext)
                         if (isPatchAllowedByEntitlement(layerCount, hasSplitBounds, hasCustomInst, entJson)) {
                             val seq = args.optLong("seq", 0L)
-                            if (seq > 0L) {
-                                val prev = lastPatchSeq.get()
-                                if (seq < prev) {
-                                    Log.w("SoundGig", "sg_sync_patch dropped stale seq=$seq < $prev")
-                                    return "null"
-                                }
-                                lastPatchSeq.set(seq)
+                            if (!isMonotonicSeqUpdate(seq, lastPatchSeq)) {
+                                Log.w("SoundGig", "sg_sync_patch dropped stale/duplicate seq=$seq <= ${lastPatchSeq.get()}")
+                                return "null"
                             }
                             scheduleLatestPatchLoad(payload!!)
                         }

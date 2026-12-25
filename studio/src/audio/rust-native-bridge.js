@@ -162,7 +162,7 @@ function getTauriInvoke() {
   const win = /** @type {SoundGigWindow} */ (window);
   // S-1: withGlobalTauri is disabled; route exclusively via internal Tauri v2 IPC.
   return typeof win.__TAURI_INTERNALS__?.invoke === "function"
-    ? win.__TAURI_INTERNALS__.invoke
+    ? win.__TAURI_INTERNALS__.invoke.bind(win.__TAURI_INTERNALS__)
     : null;
 }
 
@@ -224,8 +224,8 @@ class RustNativeBridge {
     this._telemetryListeners = new Set();
     /** @type {Set<(evt: { cmd: string, error: string }) => void>} */
     this._errorListeners = new Set();
-    /** @type {number} */
-    this._lastErrorEmitMs = 0;
+    /** @type {Map<string, number>} */
+    this._lastErrorEmitByCmd = new Map();
     /** @type {{ handleControlChange?: (ch: number, cc: number, val: number) => boolean, handleProgramChange?: (p: number) => boolean, onControllerDetected?: (name: string) => any, isLearningActive?: () => boolean } | null} */
     this._midiControlSink = null;
     this._lastDetectedMidiDevice = "";
@@ -259,8 +259,9 @@ class RustNativeBridge {
     if (!this._errorListeners.size) return;
     if (!CONTROL_PLANE_ERROR_COMMANDS.has(cmd)) return;
     const now = Date.now();
-    if (now - this._lastErrorEmitMs < 400) return;
-    this._lastErrorEmitMs = now;
+    const prevMs = this._lastErrorEmitByCmd.get(cmd) || 0;
+    if (now - prevMs < 400) return;
+    this._lastErrorEmitByCmd.set(cmd, now);
     const error =
       err instanceof Error
         ? err.message
@@ -295,18 +296,24 @@ class RustNativeBridge {
         : null;
     const tauriFn = getTauriInvoke();
     if (tauriFn) {
-      return tauriFn(cmd, args)
-        .then((res) => {
-          if (res && typeof res === "object" && res.ok === false) {
-            this._emitControlError(cmd, res.error || "command_rejected");
-          }
-          return res;
-        })
-        .catch((err) => {
-          console.warn(`[SoundGig Rust IPC] ${cmd} failed:`, err);
-          this._emitControlError(cmd, err);
-          return noResult();
-        });
+      try {
+        return Promise.resolve(tauriFn(cmd, args))
+          .then((res) => {
+            if (res && typeof res === "object" && res.ok === false) {
+              this._emitControlError(cmd, res.error || "command_rejected");
+            }
+            return res;
+          })
+          .catch((err) => {
+            console.warn(`[SoundGig Rust IPC] ${cmd} failed:`, err);
+            this._emitControlError(cmd, err);
+            return noResult();
+          });
+      } catch (err) {
+        console.warn(`[SoundGig Rust IPC] ${cmd} failed:`, err);
+        this._emitControlError(cmd, err);
+        return Promise.resolve(noResult());
+      }
     }
     const android = getAndroidBridge();
     if (android) {
@@ -591,6 +598,9 @@ class RustNativeBridge {
       return out;
     }
 
+    const finiteNum = (v, fb) =>
+      typeof v === "number" && Number.isFinite(v) ? v : fb;
+
     if (mle.isCombiMode && Array.isArray(mle.layers)) {
       const hasSolo = mle.layers.some((l) => l && l.solo);
       for (let i = 0; i < mle.layers.length; i++) {
@@ -601,10 +611,10 @@ class RustNativeBridge {
           i > 0 &&
           /(bass|sub)/i.test(`${l.name || ""} ${l.inst || ""}`);
         const isPad = i > 0 && mle.isPadSound?.(l.inst || l.name);
-        const lKeyLow = Math.max(keyLow, l.minNote ?? 0);
+        const lKeyLow = Math.max(keyLow, finiteNum(l.minNote, 0));
         const lKeyHigh = Math.min(
           keyHigh,
-          l.maxNote ?? (isBass ? 60 : 127),
+          finiteNum(l.maxNote, isBass ? 60 : 127),
         );
         if (lKeyLow > lKeyHigh) continue;
 
@@ -634,39 +644,25 @@ class RustNativeBridge {
           enabled: true,
           mute: !!l.muted,
           solo: !!l.solo,
-          gain: (l.gain ?? 0.85) * (isPad ? 0.68 : 1.0),
-          pan: Number(l.pan) || 0,
-          oct: Math.max(-3, Math.min(3, Math.round(l.oct || 0))),
+          gain: finiteNum(l.gain, 0.85) * (isPad ? 0.68 : 1.0),
+          pan: finiteNum(Number(l.pan), 0),
+          oct: Math.max(-3, Math.min(3, Math.round(finiteNum(l.oct, 0)))),
           keyLow: Math.max(0, Math.min(127, Math.round(lKeyLow))),
           keyHigh: Math.max(0, Math.min(127, Math.round(lKeyHigh))),
-          velLow: Math.max(1, Math.min(127, Math.round(l.minVel ?? 1))),
-          velHigh: Math.max(1, Math.min(127, Math.round(l.maxVel ?? 127))),
+          velLow: Math.max(1, Math.min(127, Math.round(finiteNum(l.minVel, 1)))),
+          velHigh: Math.max(1, Math.min(127, Math.round(finiteNum(l.maxVel, 127)))),
           sustainEnabled: l.sustain !== false,
           expressionEnabled: l.expressionEnabled !== false,
           modWheelEnabled: l.modWheelEnabled !== false,
           fxBypass: l.fx === "none" || l.fxBypass === true,
-          fxSend:
-            typeof l.fxSend === "number"
-              ? Math.max(0, Math.min(1, l.fxSend))
-              : 1.0,
-          cutoffHz: typeof l.cutoffHz === "number" ? l.cutoffHz : 18000,
-          hpfHz: typeof l.hpfHz === "number" ? l.hpfHz : 0,
-          eqLowDb:
-            typeof l.eqLowDb === "number"
-              ? Math.max(-12, Math.min(12, l.eqLowDb))
-              : 0,
-          eqMidDb:
-            typeof l.eqMidDb === "number"
-              ? Math.max(-12, Math.min(12, l.eqMidDb))
-              : 0,
-          eqHighDb:
-            typeof l.eqHighDb === "number"
-              ? Math.max(-12, Math.min(12, l.eqHighDb))
-              : 0,
-          attackS:
-            typeof l.attackS === "number" ? l.attackS : isPad ? 0.14 : 0.004,
-          releaseS:
-            typeof l.releaseS === "number" ? l.releaseS : isPad ? 0.95 : 0.34,
+          fxSend: Math.max(0, Math.min(1, finiteNum(l.fxSend, 1.0))),
+          cutoffHz: finiteNum(l.cutoffHz, 18000),
+          hpfHz: finiteNum(l.hpfHz, 0),
+          eqLowDb: Math.max(-12, Math.min(12, finiteNum(l.eqLowDb, 0))),
+          eqMidDb: Math.max(-12, Math.min(12, finiteNum(l.eqMidDb, 0))),
+          eqHighDb: Math.max(-12, Math.min(12, finiteNum(l.eqHighDb, 0))),
+          attackS: finiteNum(l.attackS, isPad ? 0.14 : 0.004),
+          releaseS: finiteNum(l.releaseS, isPad ? 0.95 : 0.34),
         });
       }
       if (out.length > 0) return out;
@@ -696,12 +692,9 @@ class RustNativeBridge {
       velHigh: 127,
       sustainEnabled: true,
       fxBypass: false,
-      cutoffHz:
-        typeof singleLayer0?.cutoffHz === "number" ? singleLayer0.cutoffHz : 18000,
-      attackS:
-        typeof singleLayer0?.attackS === "number" ? singleLayer0.attackS : 0.004,
-      releaseS:
-        typeof singleLayer0?.releaseS === "number" ? singleLayer0.releaseS : 0.34,
+      cutoffHz: finiteNum(singleLayer0?.cutoffHz, 18000),
+      attackS: finiteNum(singleLayer0?.attackS, 0.004),
+      releaseS: finiteNum(singleLayer0?.releaseS, 0.34),
     });
     return out;
   }
@@ -797,7 +790,7 @@ class RustNativeBridge {
     }
 
     this._syncSeq = (this._syncSeq || 0) + 1;
-    this._invoke("sg_sync_patch", {
+    return this._invoke("sg_sync_patch", {
       seq: this._syncSeq,
       payload: {
         name: String(name),
@@ -1349,15 +1342,21 @@ class RustNativeBridge {
     }
     if (getAndroidBridge()) {
       return new Promise((resolve) => {
-        const handler = (ev) => {
+        let settled = false;
+        /** @param {any} val */
+        const finish = (val) => {
+          if (settled) return;
+          settled = true;
           window.removeEventListener("sg-user-sound-picked", handler);
-          resolve(ev?.detail || { ok: false, cancelled: true });
+          resolve(val);
+        };
+        const handler = (ev) => {
+          finish(ev?.detail || { ok: false, cancelled: true });
         };
         window.addEventListener("sg-user-sound-picked", handler);
         this._invoke("sg_pick_user_sound").then((r) => {
-          if (r && r.ok === false) {
-            window.removeEventListener("sg-user-sound-picked", handler);
-            resolve(r);
+          if (!r || r.ok !== true) {
+            finish(r || { ok: false, error: "picker_unavailable" });
           }
         });
       });

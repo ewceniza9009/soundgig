@@ -288,4 +288,21 @@ class BridgeSecurityUnitTest {
         assertEquals(2, MainActivity.parseArpDivisionIndex("1/16"))
         assertEquals(3, MainActivity.parseArpDivisionIndex("1/8T"))
     }
+
+    @Test
+    fun monotonicSeqUpdate_acceptsIncreasingAndLegacyZero_rejectsStaleAndDuplicate() {
+        val last = java.util.concurrent.atomic.AtomicLong(0L)
+        assertTrue(MainActivity.isMonotonicSeqUpdate(0L, last))
+        assertTrue(MainActivity.isMonotonicSeqUpdate(-1L, last))
+        assertEquals(0L, last.get())
+
+        assertTrue(MainActivity.isMonotonicSeqUpdate(5L, last))
+        assertEquals(5L, last.get())
+        assertFalse(MainActivity.isMonotonicSeqUpdate(5L, last))
+        assertFalse(MainActivity.isMonotonicSeqUpdate(4L, last))
+        assertEquals(5L, last.get())
+
+        assertTrue(MainActivity.isMonotonicSeqUpdate(6L, last))
+        assertEquals(6L, last.get())
+    }
 }

@@ -63,7 +63,7 @@ Version drift is a release-blocking bug. Never bump versions or publish assets w
 |---|---|
 | `crates/soundgig-core` | Platform-independent real-time DSP: `Engine`, `EngineHandle`, voices/VA synth, `dsp` FX, `sgig`, arpeggiator, looper, tonic drone, recorder, performance state. Defines `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`. |
 | `crates/soundgig-host` | Desktop host services: WASAPI audio I/O, `midir` USB MIDI with Running Status + hotplug, LRU `i16` `.sgig` bank cache, strict Triton DB resolution, media decode, per-file media grants, settings/licensing. |
-| `crates/soundgig-ffi` | 41-symbol C-ABI (`libsoundgig_ffi.so`) consumed by Android: strict bounds, UTF-8/JSON caps, float sanitization, SeqCst Dekker quiesce between render and destroy, Tonic Drone profile selection, native WAV recorder start/stop. |
+| `crates/soundgig-ffi` | 47-symbol C-ABI (`libsoundgig_ffi.so`) consumed by Android: strict bounds, UTF-8/JSON caps, float sanitization, SeqCst Dekker quiesce between render and destroy, Tonic Drone profile selection, native WAV recorder start/stop. |
 | `crates/soundgig-tauri` | Windows Tauri v2 shell: IPC allow-list, `EngineState`, `EngineSnapshot` device-switch recovery, media grant registry, bundled `studio/dist`. |
 | `crates/soundgig-packer` | Offline `.sgig` bank authoring/packing CLI using the same strict header/payload invariants as core. |
 | `crates/soundgig-desktop` | Standalone native harness plus shared chord/demo databases. |
@@ -126,7 +126,7 @@ Hard-won consequences:
 2. No changes to limiter or soft-clip behavior.
 3. No allocation, blocking locks, or logging in real-time callbacks (Rust render/MIDI callbacks remain lock-free; Oboe C++ `onAudioReady` uses non-blocking `try_to_lock`). Preserve SPSC rings and deferred-drop reclamation.
 4. Untrusted floats crossing FFI (`soundgig-ffi`) or desktop IPC (`soundgig-tauri`) go through `soundgig_core::{finite_clamp, sanitize_fx}`. Raw `.clamp()` is forbidden because `f32::NAN.clamp(lo, hi)` returns `NaN`.
-5. Preserve C-ABI bounds: `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`, `MAX_FFI_JSON_BYTES = 524_288`, sample rate `4_000..=384_000`; all pointer/length null checks and 41 exported symbols behave as documented in `docs/ffi-invariants.md`.
+5. Preserve C-ABI bounds: `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`, `MAX_FFI_JSON_BYTES = 524_288`, sample rate `4_000..=384_000`; all pointer/length null checks and 47 exported symbols behave as documented in `docs/ffi-invariants.md`.
 6. Never print, commit, or upload signing material. `untracked/.env`, keystores, and passwords stay local.
 7. Never publish binary assets or bump versions without an explicit request.
 8. `untracked/` stays local: read it for direction, never delete it, never make clean-clone builds depend on it.
@@ -148,8 +148,8 @@ Full source evidence: `untracked/docs/261130_Android_FX_Static_Noise_Investigati
 
 ### 5.2 Native FX state survives switches
 
-- `EngineCommand` has `SwapPatch`, `SetFx`, `Panic`, but **no FX reset command**.
-- `SetFx` only assigns `self.patch.fx`; `SwapPatch` only swaps the patch/generation; `Panic` clears voices, arp, pedals, one-shots — **not FX buffers**.
+- `EngineCommand` includes `SwapPatch`, `SetFx`, `Panic`, and `ClearFxTails`.
+- `SetFx` only assigns `self.patch.fx`; `SwapPatch` only swaps the patch/generation without flushing FX tail buffers. `Panic` clears voices, arp, pedals, one-shots, **and** calls `clear_buffers()` on chorus, delay, and reverb (`engine.rs`), verified by `clear_fx_tails_and_panic_silence_fx_buffers`.
 - Chorus, ping-pong delay, reverb, and master insert FX hold long-lived buffers; when mix is near zero they early-return dry without clearing those buffers.
 - JS `resetAllEffects()` flushes JS delay nodes but not native DSP state; JS `PANIC` mutes/unmutes with short timers.
 
@@ -294,11 +294,11 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 ### Android bridge contract (`MainActivity.kt`)
 
 - WebView content is trusted only from `https://appassets.androidplatform.net/assets/studio/`; `..`, `\`, and NUL in URLs are rejected.
-- Every bridge call must pass: trusted origin **and** bridge active **and** command in `ALLOWED_COMMANDS` (32 commands) **and** args size cap.
+- Every bridge call must pass: trusted origin **and** bridge active **and** command in `ALLOWED_COMMANDS` (37 commands) **and** args size cap.
 - Payload caps: patch JSON `262_144` chars, bridge args `+1_024`, FX JSON `65_536`, instrument name `128`. `clampFinite()` mirrors the Rust `finite_clamp` rule (non-finite → fallback).
 - Patch loads run on a single-thread `ioExec` with latest-wins coalescing (`pendingPatchJson`); FX sync is a separate direct JNI path with no shared transaction.
 - Entitlement features gate patch capabilities: `Combi4Timbre` for >1 layer, `SplitZones` for split bounds, `CustomBankImport` for custom instruments.
-- **Parity status:** `sg_set_performance`, `sg_set_arp`, `sg_recorder_toggle`, and `sg_share_recording` are now allow-listed on Android (`MainActivity.ALLOWED_COMMANDS`, 32 commands) alongside monotonic `seq` stale-update rejection on `sg_sync_patch` / `sg_sync_fx`.
+- **Parity status:** `sg_set_performance`, `sg_set_arp`, `sg_recorder_toggle`, and `sg_share_recording` are now allow-listed on Android (`MainActivity.ALLOWED_COMMANDS`, 37 commands) alongside monotonic `seq` stale-update rejection on `sg_sync_patch` / `sg_sync_fx`.
 
 ### JS↔native command surface (`studio/src/audio/rust-native-bridge.js`)
 
@@ -311,7 +311,7 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 - Jobs: Studio Biome lint + `tsc --noEmit` typecheck + Vitest + Vite build (Node 22); Rust fmt/clippy/tests for `soundgig-core`, `soundgig-ffi`, `soundgig-packer` on Ubuntu; a security job (npm audit high, RustSec audit, `Cargo.lock` must be tracked, forbids keystores/`untracked/` in the git index and private-key text outside `SECURITY.md`/the workflow itself); and a Windows full-workspace job that builds `studio` first, then fmt/clippy/tests.
 - `release-windows.yml` triggers on `v*` tags and `workflow_dispatch`; it always runs a companion Android APK job, so tagging runs Android CI even for a Windows-only release. `nightly.yml` exists for scheduled heavy runs.
 
-### Studio test inventory (`studio/tests/`, 30 files)
+### Studio test inventory (`studio/tests/`, 45 files)
 
 | Group | Tests |
 |---|---|

@@ -200,4 +200,100 @@ describe("RustNativeBridge", () => {
     expect(secondMemEl.readout.textContent).toBe("RAM 410/512MB");
     expect(secondMemEl.classList.contains("warn")).toBe(true);
   });
+
+  it("settles pickUserSound and removes listener when Android bridge returns null or error", async () => {
+    const listeners = new Map();
+    globalThis.window.addEventListener = vi.fn((type, fn) => {
+      listeners.set(type, fn);
+    });
+    globalThis.window.removeEventListener = vi.fn((type, fn) => {
+      if (listeners.get(type) === fn) listeners.delete(type);
+    });
+    mockAndroid.invoke.mockImplementation((cmd) => {
+      if (cmd === "sg_pick_user_sound") return "null";
+      return "null";
+    });
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+
+    const nullRes = await rustBridge.pickUserSound();
+    expect(nullRes).toEqual({ ok: false, error: "picker_unavailable" });
+    expect(globalThis.window.removeEventListener).toHaveBeenCalledTimes(1);
+    expect(listeners.size).toBe(0);
+
+    mockAndroid.invoke.mockImplementation((cmd) => {
+      if (cmd === "sg_pick_user_sound") {
+        return JSON.stringify({ ok: false, error: "Custom bank import requires a Pro license" });
+      }
+      return "null";
+    });
+    const errRes = await rustBridge.pickUserSound();
+    expect(errRes).toEqual({ ok: false, error: "Custom bank import requires a Pro license" });
+    expect(globalThis.window.removeEventListener).toHaveBeenCalledTimes(2);
+    expect(listeners.size).toBe(0);
+  });
+
+  it("throttles repeated control errors per command without dropping distinct concurrent errors", async () => {
+    const errors = [];
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    rustBridge.onError((evt) => errors.push(evt));
+
+    rustBridge._emitControlError("sg_sync_fx", "fx_err_1");
+    rustBridge._emitControlError("sg_sync_fx", "fx_err_2");
+    rustBridge._emitControlError("sg_sync_patch", "patch_err_1");
+
+    expect(errors).toEqual([
+      { cmd: "sg_sync_fx", error: "fx_err_1" },
+      { cmd: "sg_sync_patch", error: "patch_err_1" },
+    ]);
+  });
+
+  it("sanitizes NaN and Infinity layer fields in _buildBaseLayers", async () => {
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    const layers = rustBridge._buildBaseLayers(
+      {
+        isCombiMode: true,
+        resolveBankKey: (k) => k,
+        layers: [
+          {
+            enabled: true,
+            inst: "acoustic_grand_piano",
+            gain: Number.NaN,
+            pan: Number.POSITIVE_INFINITY,
+            oct: Number.NaN,
+            minNote: Number.NaN,
+            maxNote: Number.POSITIVE_INFINITY,
+            minVel: Number.NaN,
+            maxVel: Number.NEGATIVE_INFINITY,
+            fxSend: Number.NaN,
+            cutoffHz: Number.POSITIVE_INFINITY,
+            hpfHz: Number.NaN,
+            eqLowDb: Number.NaN,
+            eqMidDb: Number.POSITIVE_INFINITY,
+            eqHighDb: Number.NEGATIVE_INFINITY,
+            attackS: Number.NaN,
+            releaseS: Number.POSITIVE_INFINITY,
+          },
+        ],
+      },
+      0,
+      127,
+    );
+    expect(layers).toHaveLength(1);
+    const l = layers[0];
+    expect(l.gain).toBe(0.85);
+    expect(l.pan).toBe(0);
+    expect(l.oct).toBe(0);
+    expect(l.keyLow).toBe(0);
+    expect(l.keyHigh).toBe(127);
+    expect(l.velLow).toBe(1);
+    expect(l.velHigh).toBe(127);
+    expect(l.fxSend).toBe(1.0);
+    expect(l.cutoffHz).toBe(18000);
+    expect(l.hpfHz).toBe(0);
+    expect(l.eqLowDb).toBe(0);
+    expect(l.eqMidDb).toBe(0);
+    expect(l.eqHighDb).toBe(0);
+    expect(l.attackS).toBe(0.004);
+    expect(l.releaseS).toBe(0.34);
+  });
 });
