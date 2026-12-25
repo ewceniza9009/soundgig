@@ -875,6 +875,11 @@ fn sg_panic(eng: State<'_, EngineState>) {
     eng.handle().panic();
 }
 
+fn is_custom_or_user_bank_id(id: &str) -> bool {
+    let lower = id.trim().to_ascii_lowercase();
+    lower.contains("custom") || lower.starts_with("user_")
+}
+
 #[tauri::command]
 fn sg_play_bank_note(
     inst: String,
@@ -883,7 +888,11 @@ fn sg_play_bank_note(
     gain: f32,
     eng: State<'_, EngineState>,
     backend: State<'_, Mutex<AppBackend>>,
+    licensing: State<'_, licensing::DesktopLicensing>,
 ) -> Result<(), String> {
+    if is_custom_or_user_bank_id(&inst) {
+        licensing.require_feature(sg::FEATURE_CUSTOM_BANK_IMPORT)?;
+    }
     let handle = eng.handle();
     let mut b = backend.lock().map_err(|e| e.to_string())?;
     let available: Vec<&str> = b.cache.entries.iter().map(|e| e.id.as_str()).collect();
@@ -894,6 +903,9 @@ fn sg_play_bank_note(
             return Err(err.to_string());
         }
     };
+    if is_custom_or_user_bank_id(&bid) {
+        licensing.require_feature(sg::FEATURE_CUSTOM_BANK_IMPORT)?;
+    }
     if !b.one_shot_banks.iter().any(|x| x == &bid) {
         if b.one_shot_banks.len() >= 16 {
             b.one_shot_banks.remove(0);
@@ -956,7 +968,7 @@ fn sg_sync_patch(
         layer
             .inst
             .as_deref()
-            .is_some_and(|inst| inst.to_ascii_lowercase().contains("custom"))
+            .is_some_and(is_custom_or_user_bank_id)
     }) && !sg::feature_allowed(&entitlements.features, sg::FEATURE_CUSTOM_BANK_IMPORT)
     {
         return Err("Custom bank import requires a Pro license".to_string());
@@ -1591,12 +1603,18 @@ fn granted_user_sounds() -> &'static Mutex<std::collections::HashSet<PathBuf>> {
 fn sg_list_user_banks(
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Vec<soundgig_host::sf2_import::UserBankInfo> {
-    let user_dir = backend.lock().unwrap().user_banks_dir.clone();
+    let Ok(user_dir) = backend.lock().map(|b| b.user_banks_dir.clone()) else {
+        log::warn!("sg_list_user_banks: backend mutex poisoned");
+        return Vec::new();
+    };
     soundgig_host::sf2_import::list_user_sgig_banks(&user_dir)
 }
 
 #[tauri::command]
-async fn sg_pick_user_sound() -> Result<serde_json::Value, String> {
+async fn sg_pick_user_sound(
+    licensing: State<'_, licensing::DesktopLicensing>,
+) -> Result<serde_json::Value, String> {
+    licensing.require_feature(sg::FEATURE_CUSTOM_BANK_IMPORT)?;
     tauri::async_runtime::spawn_blocking(|| {
         let picked = rfd::FileDialog::new()
             .set_title("Import SoundFont (.sf2) or WAV Sample (.wav)")
@@ -1632,6 +1650,21 @@ async fn sg_pick_user_sound() -> Result<serde_json::Value, String> {
             "name": name,
         });
         if ext == "sf2" {
+            let meta = match std::fs::metadata(&canon) {
+                Ok(m)
+                    if m.is_file()
+                        && m.len() <= soundgig_host::sf2_import::MAX_IMPORT_BYTES as u64 =>
+                {
+                    m
+                }
+                _ => {
+                    return Ok(serde_json::json!({
+                        "ok": false,
+                        "error": "file_too_large_or_invalid"
+                    }));
+                }
+            };
+            let _ = meta;
             let bytes = std::fs::read(&canon).map_err(|e| e.to_string())?;
             let presets = soundgig_host::sf2_import::list_sf2_presets(&bytes)?;
             resp["presets"] = serde_json::to_value(presets).map_err(|e| e.to_string())?;
@@ -1651,7 +1684,11 @@ fn sg_import_user_sound(
     root_note: Option<u8>,
     name: Option<String>,
     backend: State<'_, Mutex<AppBackend>>,
+    licensing: State<'_, licensing::DesktopLicensing>,
 ) -> serde_json::Value {
+    if let Err(msg) = licensing.require_feature(sg::FEATURE_CUSTOM_BANK_IMPORT) {
+        return serde_json::json!({ "ok": false, "error": msg });
+    }
     let Ok(canon) = std::fs::canonicalize(Path::new(&path)) else {
         return serde_json::json!({ "ok": false, "error": "invalid_source_path" });
     };
@@ -1671,7 +1708,10 @@ fn sg_import_user_sound(
         Ok(b) => b,
         Err(e) => return serde_json::json!({ "ok": false, "error": e.to_string() }),
     };
-    let user_dir = backend.lock().unwrap().user_banks_dir.clone();
+    let user_dir = match backend.lock() {
+        Ok(b) => b.user_banks_dir.clone(),
+        Err(e) => return serde_json::json!({ "ok": false, "error": e.to_string() }),
+    };
     let display_name = name.unwrap_or_default();
     let res = match kind.to_ascii_lowercase().as_str() {
         "sf2" => soundgig_host::sf2_import::import_sf2_preset_to_sgig(
@@ -1702,7 +1742,10 @@ fn sg_import_user_sound(
 
 #[tauri::command]
 fn sg_delete_user_bank(id: String, backend: State<'_, Mutex<AppBackend>>) -> serde_json::Value {
-    let mut b = backend.lock().unwrap();
+    let mut b = match backend.lock() {
+        Ok(g) => g,
+        Err(e) => return serde_json::json!({ "ok": false, "error": e.to_string() }),
+    };
     let dir = b.user_banks_dir.clone();
     match b.cache.remove_user_bank(&dir, &id) {
         Ok(deleted) => serde_json::json!({ "ok": deleted }),
@@ -2268,6 +2311,16 @@ mod security_tests {
         ] {
             assert!(v.is_finite(), "va_from_spec left non-finite value: {v}");
         }
+    }
+
+    #[test]
+    fn custom_or_user_bank_id_matches_user_slugs_and_custom() {
+        assert!(is_custom_or_user_bank_id("user_my_piano"));
+        assert!(is_custom_or_user_bank_id("USER_TEST"));
+        assert!(is_custom_or_user_bank_id("custom_ep"));
+        assert!(is_custom_or_user_bank_id("  My_Custom_Bank  "));
+        assert!(!is_custom_or_user_bank_id("acoustic_grand_piano"));
+        assert!(!is_custom_or_user_bank_id("triton_piano"));
     }
 
     #[test]

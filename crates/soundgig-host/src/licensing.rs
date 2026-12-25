@@ -560,6 +560,7 @@ pub fn compute_entitlement(
             Err(reason) => {
                 snapshot.reason = Some(reason);
                 snapshot.is_expired = true;
+                return (snapshot, next);
             }
         }
     }
@@ -809,5 +810,65 @@ mod tests {
         assert!(!status.is_trial);
         assert!(!status.can_play_full);
         assert!(status.is_expired);
+    }
+
+    #[test]
+    fn expired_license_never_mints_a_fresh_trial() {
+        let hash = derive_machine_hash("test-machine");
+        let expiry = 1_800_000_000;
+        let json = signed_license(&hash, &[PRESET_PRO_ALL], Some(expiry));
+        let vault = VaultData {
+            version: VAULT_VERSION,
+            license_json: Some(json),
+            trial_started_unix: None,
+            last_seen_unix: expiry + 1,
+            tampered: false,
+        };
+        let (status, next) = compute_entitlement(&vault, &hash, expiry + 1);
+        assert!(!status.is_licensed);
+        assert!(!status.is_trial);
+        assert!(!status.can_play_full);
+        assert!(status.is_expired);
+        assert!(status.features.is_empty());
+        assert_eq!(next.trial_started_unix, None);
+    }
+
+    #[test]
+    fn invalid_or_wrong_machine_license_never_mints_a_fresh_trial() {
+        let hash = derive_machine_hash("test-machine");
+        let other = derive_machine_hash("other-machine");
+        let wrong_machine_json = signed_license(&other, &[PRESET_PRO_ALL], None);
+        let wrong_vault = VaultData {
+            version: VAULT_VERSION,
+            license_json: Some(wrong_machine_json),
+            trial_started_unix: None,
+            last_seen_unix: 1_800_000_000,
+            tampered: false,
+        };
+        let (wrong_status, wrong_next) =
+            compute_entitlement(&wrong_vault, &hash, 1_800_000_001);
+        assert!(!wrong_status.is_licensed);
+        assert!(!wrong_status.is_trial);
+        assert!(!wrong_status.can_play_full);
+        assert!(wrong_status.is_expired);
+        assert!(wrong_status.features.is_empty());
+        assert_eq!(wrong_next.trial_started_unix, None);
+
+        let mut bad = parse_license_json(&signed_license(&hash, &[PRESET_PRO_ALL], None)).unwrap();
+        bad.note = Some("tampered".to_string());
+        let bad_vault = VaultData {
+            version: VAULT_VERSION,
+            license_json: Some(serde_json::to_string(&bad).unwrap()),
+            trial_started_unix: None,
+            last_seen_unix: 1_800_000_000,
+            tampered: false,
+        };
+        let (bad_status, bad_next) = compute_entitlement(&bad_vault, &hash, 1_800_000_001);
+        assert!(!bad_status.is_licensed);
+        assert!(!bad_status.is_trial);
+        assert!(!bad_status.can_play_full);
+        assert!(bad_status.is_expired);
+        assert!(bad_status.features.is_empty());
+        assert_eq!(bad_next.trial_started_unix, None);
     }
 }

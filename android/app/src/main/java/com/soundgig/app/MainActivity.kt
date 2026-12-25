@@ -180,6 +180,14 @@ class MainActivity : ComponentActivity() {
                 .toSet()
         }
 
+        internal fun isCustomOrUserInstrument(inst: String?): Boolean {
+            val lower = inst?.trim()?.lowercase() ?: return false
+            return lower.contains("custom") || lower.startsWith("user_")
+        }
+
+        internal fun isFeatureAllowedByEntitlement(feature: String, entitlementJson: String?): Boolean =
+            feature in extractEntitlementFeatures(entitlementJson)
+
         internal fun isPatchAllowedByEntitlement(
             layerCount: Int,
             hasSplitBounds: Boolean,
@@ -943,8 +951,8 @@ class MainActivity : ComponentActivity() {
                                 if (keyLow > 0 || keyHigh < 127 || velLow > 0 || velHigh < 127) {
                                     hasSplitBounds = true
                                 }
-                                val inst = layer.optString("inst", "").lowercase()
-                                if (inst.contains("custom") || inst.startsWith("user_")) {
+                                val inst = layer.optString("inst", "")
+                                if (isCustomOrUserInstrument(inst)) {
                                     hasCustomInst = true
                                 }
                             }
@@ -970,10 +978,26 @@ class MainActivity : ComponentActivity() {
                     val note = clampNote(args.optInt("note", 60))
                     val vel = clampVelocity(args.optInt("velocity", 110))
                     val gain = clampFinite(args.optDouble("gain", 1.0).toFloat(), 0.05f, 2.5f, 1.0f)
+                    if (isCustomOrUserInstrument(inst) &&
+                        !isFeatureAllowedByEntitlement(
+                            "CustomBankImport",
+                            LicenseVault.entitlementJson(applicationContext)
+                        )
+                    ) {
+                        return "null"
+                    }
                     if (inst.isNotEmpty() && bridgeActive.get() && !sfxExec.isShutdown) {
                         sfxExec.execute {
                             if (!bridgeActive.get()) return@execute
                             val bankId = NativeAudio.resolveBankForInst(inst)
+                            if (isCustomOrUserInstrument(bankId) &&
+                                !isFeatureAllowedByEntitlement(
+                                    "CustomBankImport",
+                                    LicenseVault.entitlementJson(applicationContext)
+                                )
+                            ) {
+                                return@execute
+                            }
                             if (bankId.isNotEmpty()) {
                                 NativeAudio.ensureBankExtracted(applicationContext, banksDir, bankId, force = false)
                             }
@@ -1057,6 +1081,13 @@ class MainActivity : ComponentActivity() {
                     if (json.isBlank()) "[]" else json
                 }
                 "sg_pick_user_sound" -> {
+                    if (!isFeatureAllowedByEntitlement(
+                            "CustomBankImport",
+                            LicenseVault.entitlementJson(applicationContext)
+                        )
+                    ) {
+                        return """{"ok":false,"error":"Custom bank import requires a Pro license"}"""
+                    }
                     runOnUiThread {
                         val pickIntent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
@@ -1075,6 +1106,13 @@ class MainActivity : ComponentActivity() {
                     """{"ok":true}"""
                 }
                 "sg_import_user_sound" -> {
+                    if (!isFeatureAllowedByEntitlement(
+                            "CustomBankImport",
+                            LicenseVault.entitlementJson(applicationContext)
+                        )
+                    ) {
+                        return """{"ok":false,"error":"Custom bank import requires a Pro license"}"""
+                    }
                     val rawPath = args.optString("path", "")
                     val kind = args.optString("kind", "").lowercase()
                     val bank = args.optInt("bank", 0).coerceIn(0, 65535)

@@ -238,6 +238,16 @@ class BridgeSecurityUnitTest {
         assertFalse(MainActivity.isPatchAllowedByEntitlement(1, false, true, stageLiteEnt))
 
         assertTrue(MainActivity.isPatchAllowedByEntitlement(4, true, true, proAllEnt))
+
+        assertTrue(MainActivity.isCustomOrUserInstrument("user_my_piano"))
+        assertTrue(MainActivity.isCustomOrUserInstrument("USER_TEST"))
+        assertTrue(MainActivity.isCustomOrUserInstrument("custom_ep"))
+        assertFalse(MainActivity.isCustomOrUserInstrument("acoustic_grand_piano"))
+        assertFalse(MainActivity.isCustomOrUserInstrument(null))
+
+        assertFalse(MainActivity.isFeatureAllowedByEntitlement("CustomBankImport", freeEnt))
+        assertFalse(MainActivity.isFeatureAllowedByEntitlement("CustomBankImport", stageLiteEnt))
+        assertTrue(MainActivity.isFeatureAllowedByEntitlement("CustomBankImport", proAllEnt))
     }
 
     @Test
