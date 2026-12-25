@@ -1441,18 +1441,20 @@ fn revoke_all_media_files() -> usize {
     count
 }
 
-fn is_granted_media_file(path: &Path) -> bool {
+fn resolve_granted_media_file(path: &Path) -> Option<PathBuf> {
     let Some((key, canon)) = canonical_key(path) else {
         // File disappeared, was renamed, or became a symlink — revoke any stale grant immediately
         revoke_media_file(path);
-        return false;
+        return None;
     };
     let Ok(reg) = allowed_media_files().lock() else {
-        return false;
+        return None;
     };
     match reg.grants.get(&key) {
-        Some(granted_canon) => normalize_path_key(granted_canon) == normalize_path_key(&canon),
-        None => false,
+        Some(granted_canon) if normalize_path_key(granted_canon) == normalize_path_key(&canon) => {
+            Some(granted_canon.clone())
+        }
+        _ => None,
     }
 }
 
@@ -1545,10 +1547,10 @@ fn read_granted_media_bytes(path: &str) -> Result<Vec<u8>, String> {
         }
         Ok(_) => {}
     }
-    if !is_granted_media_file(p) {
-        return Err("read_media rejected: file not explicitly selected via picker".into());
-    }
-    let meta = std::fs::metadata(p).map_err(|e| format!("{e}"))?;
+    let granted_canon = resolve_granted_media_file(p)
+        .ok_or_else(|| "read_media rejected: file not explicitly selected via picker".to_string())?;
+    let file = std::fs::File::open(&granted_canon).map_err(|e| format!("{e}"))?;
+    let meta = file.metadata().map_err(|e| format!("{e}"))?;
     if !meta.is_file() {
         return Err("read_media rejected: target is not a regular file".into());
     }
@@ -1558,7 +1560,16 @@ fn read_granted_media_bytes(path: &str) -> Result<Vec<u8>, String> {
             MAX_MEDIA_READ_BYTES / (1024 * 1024)
         ));
     }
-    std::fs::read(p).map_err(|e| format!("{e}"))
+    let mut bytes = Vec::with_capacity(meta.len().min(MAX_MEDIA_READ_BYTES) as usize);
+    let mut limited = std::io::Read::take(file, MAX_MEDIA_READ_BYTES + 1);
+    std::io::Read::read_to_end(&mut limited, &mut bytes).map_err(|e| format!("{e}"))?;
+    if bytes.len() as u64 > MAX_MEDIA_READ_BYTES {
+        return Err(format!(
+            "read_media rejected: file exceeds {} MiB limit",
+            MAX_MEDIA_READ_BYTES / (1024 * 1024)
+        ));
+    }
+    Ok(bytes)
 }
 
 fn locate_user_banks_dir() -> PathBuf {
@@ -2321,6 +2332,36 @@ mod security_tests {
         assert!(is_custom_or_user_bank_id("  My_Custom_Bank  "));
         assert!(!is_custom_or_user_bank_id("acoustic_grand_piano"));
         assert!(!is_custom_or_user_bank_id("triton_piano"));
+    }
+
+    #[test]
+    fn read_granted_media_bytes_reads_canonical_grant_and_rejects_ungranted_or_deleted() {
+        let dir = std::env::temp_dir().join(format!(
+            "soundgig_media_read_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp media dir");
+        let granted = dir.join("granted.wav");
+        let ungranted = dir.join("ungranted.wav");
+        let payload = b"RIFFtestwavpayload";
+        std::fs::write(&granted, payload).expect("write granted wav");
+        std::fs::write(&ungranted, payload).expect("write ungranted wav");
+
+        let ungranted_str = ungranted.to_string_lossy().to_string();
+        assert!(read_granted_media_bytes(&ungranted_str).is_err());
+
+        assert!(grant_media_file(&granted));
+        let granted_str = granted.to_string_lossy().to_string();
+        let read_back =
+            read_granted_media_bytes(&granted_str).expect("granted media file must read");
+        assert_eq!(read_back, payload);
+
+        std::fs::remove_file(&granted).expect("delete granted wav");
+        assert!(read_granted_media_bytes(&granted_str).is_err());
+        assert!(resolve_granted_media_file(&granted).is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -1046,12 +1046,24 @@ pub unsafe extern "C" fn soundgig_swap_patch_json(
     true
 }
 
+fn is_safe_bank_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
 fn load_or_cache_bank(
     sg: &SgEngine,
     bank_id: &str,
     dir_path: &Path,
     active_ids: &HashSet<String>,
 ) -> Option<Arc<LoadedBank>> {
+    if !is_safe_bank_id(bank_id) {
+        return None;
+    }
+
     let now = {
         let mut t = sg.tick.lock().ok()?;
         *t += 1;
@@ -2313,5 +2325,38 @@ mod tests {
 
             soundgig_engine_destroy(eng);
         }
+    }
+
+    #[test]
+    fn swap_patch_json_rejects_traversal_bank_id_without_deleting_files() {
+        let base = std::env::temp_dir().join(format!(
+            "soundgig_ffi_traversal_test_{}",
+            std::process::id()
+        ));
+        let banks_dir = base.join("banks");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&banks_dir).expect("create temp banks dir");
+        let victim = base.join("victim.sgig");
+        std::fs::write(&victim, b"not-a-valid-sgig-file").expect("write victim file");
+
+        let eng = soundgig_engine_create(48_000.0);
+        assert!(!eng.is_null());
+
+        let patch_json = CString::new(
+            r#"{"name":"Traversal","layers":[{"name":"L1","enabled":true,"bank_id":"../victim"}]}"#,
+        )
+        .unwrap();
+        let dir_c = CString::new(banks_dir.to_string_lossy().as_ref()).unwrap();
+
+        unsafe {
+            let _ = soundgig_swap_patch_json(eng, patch_json.as_ptr(), dir_c.as_ptr());
+            soundgig_engine_destroy(eng);
+        }
+
+        assert!(
+            victim.exists(),
+            "Path traversal bank_id must never delete files outside banks_dir"
+        );
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
