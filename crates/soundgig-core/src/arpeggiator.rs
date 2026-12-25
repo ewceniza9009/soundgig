@@ -1,5 +1,6 @@
 //! Sample-accurate real-time Arpeggiator (runs directly on the audio thread).
 
+use crate::dsp::finite_clamp;
 use crate::performance::ArpPattern;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -146,26 +147,24 @@ impl Arpeggiator {
         self.current_playing.take()
     }
 
-    /// Advance by `frames` samples and emit up to 2 events (off + on).
+    /// Advance by `frames` samples, emitting NoteOff/NoteOn pairs across multiple steps
+    /// when a single buffer spans more than one step (capped for RT zero-allocation safety).
     pub fn advance(&mut self, frames: usize, out: &mut Vec<ArpEvent>) {
         out.clear();
         if !self.cfg.enabled || self.held_notes.is_empty() {
             return;
         }
 
-        let sec_per_beat = 60.0 / (self.cfg.bpm.clamp(30.0, 300.0) as f64);
+        const MAX_STEPS_PER_ADVANCE: usize = 32;
+        let bpm = finite_clamp(self.cfg.bpm, 30.0, 300.0, 120.0);
+        let gate = finite_clamp(self.cfg.gate, 0.1, 0.98, 0.75);
+        let sec_per_beat = 60.0 / (bpm as f64);
         let step_samples =
             (sec_per_beat * self.cfg.division.beats_per_step() * self.sample_rate).max(64.0) as u64;
-        let gate_samples = ((step_samples as f64) * (self.cfg.gate.clamp(0.1, 0.98) as f64)) as u64;
+        let gate_samples = ((step_samples as f64) * (gate as f64)) as u64;
 
-        let prev_counter = self.sample_counter;
-        self.sample_counter += frames as u64;
-
-        // Trigger step on 0 or when wrapping step_samples
-        if prev_counter == 0 || self.sample_counter >= step_samples {
-            if self.sample_counter >= step_samples {
-                self.sample_counter %= step_samples;
-            }
+        let mut steps_emitted = 0usize;
+        if self.sample_counter == 0 {
             if let Some(prev) = self.current_playing.take() {
                 out.push(ArpEvent::NoteOff { note: prev });
             }
@@ -176,7 +175,31 @@ impl Arpeggiator {
                     velocity: vel,
                 });
             }
-        } else if self.sample_counter >= gate_samples {
+            steps_emitted += 1;
+        }
+
+        self.sample_counter += frames as u64;
+
+        while self.sample_counter >= step_samples && steps_emitted < MAX_STEPS_PER_ADVANCE {
+            self.sample_counter -= step_samples;
+            if let Some(prev) = self.current_playing.take() {
+                out.push(ArpEvent::NoteOff { note: prev });
+            }
+            if let Some((note, vel)) = self.next_note() {
+                self.current_playing = Some(note);
+                out.push(ArpEvent::NoteOn {
+                    note,
+                    velocity: vel,
+                });
+            }
+            steps_emitted += 1;
+        }
+
+        if self.sample_counter >= step_samples {
+            self.sample_counter %= step_samples;
+        }
+
+        if self.sample_counter >= gate_samples {
             if let Some(prev) = self.current_playing.take() {
                 out.push(ArpEvent::NoteOff { note: prev });
             }
@@ -235,5 +258,41 @@ impl Arpeggiator {
         let oct_offset = (idx / len) as u8 * 12;
         let (base_note, vel) = self.held_notes[base_idx];
         Some(((base_note + oct_offset).min(127), vel))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn arpeggiator_advances_multiple_steps_on_large_buffer() {
+        let mut arp = Arpeggiator::new(48_000.0);
+        arp.set_config(ArpConfig {
+            enabled: true,
+            latch: false,
+            pattern: ArpPattern::Up,
+            division: ArpDivision::Eighth,
+            bpm: 120.0, // 0.25s per eighth = 12_000 samples @ 48kHz
+            octaves: 1,
+            gate: 0.5,
+        });
+        arp.note_on(60, 100);
+        arp.note_on(64, 100);
+        arp.note_on(67, 100);
+
+        let step_samples = 12_000usize;
+        let mut events = Vec::with_capacity(64);
+        arp.advance(step_samples * 3 + 10, &mut events);
+
+        let note_ons: Vec<u8> = events
+            .iter()
+            .filter_map(|e| match *e {
+                ArpEvent::NoteOn { note, .. } => Some(note),
+                _ => None,
+            })
+            .collect();
+        // Initial step (60) + 3 wrapped steps (64, 67, 60)
+        assert_eq!(note_ons, vec![60, 64, 67, 60]);
     }
 }

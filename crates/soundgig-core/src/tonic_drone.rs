@@ -1,6 +1,6 @@
 //! Continuous Tonic Drone Pad engine with smooth 1.5s crossfade and 12 distinct profiles.
 
-use crate::dsp::SvfFilter;
+use crate::dsp::{finite_clamp, SvfFilter};
 use std::f32::consts::TAU;
 
 #[derive(Clone, Copy, Debug)]
@@ -222,9 +222,10 @@ impl TonicDrone {
         let key_changed = (root_note % 12) != self.root_note;
         self.enabled = enabled;
         self.root_note = root_note % 12;
-        self.volume = volume.clamp(0.0, 1.0);
-        if (brightness_hz - self.brightness_hz).abs() > 1.0 {
-            self.brightness_hz = brightness_hz.clamp(120.0, 8000.0);
+        self.volume = finite_clamp(volume, 0.0, 1.0, 0.0);
+        let safe_bright = finite_clamp(brightness_hz, 120.0, 8000.0, self.brightness_hz);
+        if (safe_bright - self.brightness_hz).abs() > 1.0 {
+            self.brightness_hz = safe_bright;
             self.apply_filter(self.effective_cutoff((self.lfo_phase * TAU).sin()));
         }
         if key_changed {

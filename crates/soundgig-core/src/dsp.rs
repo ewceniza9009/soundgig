@@ -68,6 +68,9 @@ pub fn catmull_rom(y0: f32, y1: f32, y2: f32, y3: f32, t: f32) -> f32 {
 /// Soft-clipper safety limiter (transparent below 0.85, smooth ceiling at ~0.985).
 #[inline(always)]
 pub fn soft_limit(x: f32) -> f32 {
+    if !x.is_finite() {
+        return 0.0;
+    }
     let ax = x.abs();
     if ax <= 0.85 {
         x
@@ -115,8 +118,8 @@ impl SvfFilter {
 
     #[inline]
     pub fn set_params(&mut self, cutoff_hz: f32, q: f32, sample_rate: f32) {
-        let fc = cutoff_hz.clamp(20.0, sample_rate * 0.45);
-        let q_clamped = q.clamp(0.5, 18.0);
+        let fc = finite_clamp(cutoff_hz, 20.0, sample_rate * 0.45, 1000.0);
+        let q_clamped = finite_clamp(q, 0.5, 18.0, 0.707);
         self.g = (PI * fc / sample_rate).tan();
         self.k = 1.0 / q_clamped;
         self.a1 = 1.0 / (1.0 + self.g * (self.g + self.k));
@@ -131,6 +134,12 @@ impl SvfFilter {
         let v2 = self.ic2eq + self.a2 * self.ic1eq + self.a3 * v3;
         self.ic1eq = 2.0 * v1 - self.ic1eq;
         self.ic2eq = 2.0 * v2 - self.ic2eq;
+        if self.ic1eq.abs() < 1e-20 {
+            self.ic1eq = 0.0;
+        }
+        if self.ic2eq.abs() < 1e-20 {
+            self.ic2eq = 0.0;
+        }
         v2
     }
 
@@ -141,6 +150,12 @@ impl SvfFilter {
         let v2 = self.ic2eq + self.a2 * self.ic1eq + self.a3 * v3;
         self.ic1eq = 2.0 * v1 - self.ic1eq;
         self.ic2eq = 2.0 * v2 - self.ic2eq;
+        if self.ic1eq.abs() < 1e-20 {
+            self.ic1eq = 0.0;
+        }
+        if self.ic2eq.abs() < 1e-20 {
+            self.ic2eq = 0.0;
+        }
         v1
     }
 }
@@ -427,6 +442,12 @@ impl Biquad {
         let y = self.b0 * x + self.z1;
         self.z1 = self.b1 * x - self.a1 * y + self.z2;
         self.z2 = self.b2 * x - self.a2 * y;
+        if self.z1.abs() < 1e-20 {
+            self.z1 = 0.0;
+        }
+        if self.z2.abs() < 1e-20 {
+            self.z2 = 0.0;
+        }
         y
     }
 }
@@ -521,15 +542,15 @@ impl MasterInsertFx {
     }
 
     fn sync_eq_if_needed(&mut self, fx: &FxConfig) {
-        let cur = (fx.eq_low_db, fx.eq_mid_db, fx.eq_high_db);
+        let low = finite_clamp(fx.eq_low_db, -12.0, 12.0, 0.0);
+        let mid = finite_clamp(fx.eq_mid_db, -12.0, 12.0, 0.0);
+        let high = finite_clamp(fx.eq_high_db, -12.0, 12.0, 0.0);
+        let cur = (low, mid, high);
         if (cur.0 - self.last_eq.0).abs() > 0.02
             || (cur.1 - self.last_eq.1).abs() > 0.02
             || (cur.2 - self.last_eq.2).abs() > 0.02
         {
             self.last_eq = cur;
-            let low = fx.eq_low_db.clamp(-12.0, 12.0);
-            let mid = fx.eq_mid_db.clamp(-12.0, 12.0);
-            let high = fx.eq_high_db.clamp(-12.0, 12.0);
             self.eq_low_l.set_low_shelf(115.0, low, self.sample_rate);
             self.eq_low_r.set_low_shelf(115.0, low, self.sample_rate);
             self.eq_mid_l
@@ -1362,6 +1383,17 @@ impl BiquadEq3 {
 #[cfg(test)]
 mod biquad_eq3_tests {
     use super::*;
+
+    #[test]
+    fn soft_limit_returns_zero_for_non_finite_and_preserves_finite() {
+        assert_eq!(soft_limit(f32::NAN), 0.0);
+        assert_eq!(soft_limit(f32::INFINITY), 0.0);
+        assert_eq!(soft_limit(f32::NEG_INFINITY), 0.0);
+        assert_eq!(soft_limit(0.5), 0.5);
+        assert_eq!(soft_limit(-0.85), -0.85);
+        let limited = soft_limit(2.0);
+        assert!(limited.is_finite() && limited > 0.85 && limited <= 0.985);
+    }
 
     #[test]
     fn eq3_flat_is_exact_identity_and_bands_stay_finite() {

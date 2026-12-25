@@ -8,7 +8,7 @@
 //! - Studio Virtual Analog (VA) engine with 3-osc + 5-voice SuperSaw unison,
 //!   punchy analog filter envelope, hard sync, portamento glide, and voice LFO.
 
-use crate::dsp::{catmull_rom, AdsrEnv, BiquadEq3, EnvStage, SvfFilter};
+use crate::dsp::{catmull_rom, finite_clamp, AdsrEnv, BiquadEq3, EnvStage, SvfFilter};
 use crate::sgig::DecodedSample;
 use std::f32::consts::TAU;
 use std::sync::Arc;
@@ -436,7 +436,7 @@ impl Voice {
     }
 
     fn set_pan(&mut self, pan: f32) {
-        let p = (pan.clamp(-1.0, 1.0) + 1.0) * 0.5 * std::f32::consts::FRAC_PI_2;
+        let p = (finite_clamp(pan, -1.0, 1.0, 0.0) + 1.0) * 0.5 * std::f32::consts::FRAC_PI_2;
         self.pan_l = p.cos();
         self.pan_r = p.sin();
     }
@@ -517,11 +517,17 @@ impl Voice {
 
         // Optional per-layer 1-pole stereo HPF (zero-alloc, RT-safe, bypassed when <= 25 Hz)
         if self.hpf_coeff > 0.0 {
-            let y_l = self.hpf_coeff * (self.hpf_prev_y_l + l - self.hpf_prev_x_l);
+            let mut y_l = self.hpf_coeff * (self.hpf_prev_y_l + l - self.hpf_prev_x_l);
+            if y_l.abs() < 1e-20 {
+                y_l = 0.0;
+            }
             self.hpf_prev_x_l = l;
             self.hpf_prev_y_l = y_l;
             l = y_l;
-            let y_r = self.hpf_coeff * (self.hpf_prev_y_r + r - self.hpf_prev_x_r);
+            let mut y_r = self.hpf_coeff * (self.hpf_prev_y_r + r - self.hpf_prev_x_r);
+            if y_r.abs() < 1e-20 {
+                y_r = 0.0;
+            }
             self.hpf_prev_x_r = r;
             self.hpf_prev_y_r = y_r;
             r = y_r;

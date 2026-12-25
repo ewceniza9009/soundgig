@@ -2,7 +2,8 @@
 
 use crate::arpeggiator::{ArpConfig, ArpEvent, Arpeggiator};
 use crate::dsp::{
-    soft_limit, FxConfig, MasterInsertFx, PingPongDelay, StereoChorus, StereoReverb, SvfFilter,
+    finite_clamp, soft_limit, FxConfig, MasterInsertFx, PingPongDelay, StereoChorus, StereoReverb,
+    SvfFilter,
 };
 use crate::looper::LiveLooper;
 use crate::performance::{quantize_note_to_scale, ScaleType, VelocityCurve};
@@ -426,19 +427,25 @@ impl EngineHandle {
     }
 
     pub fn mod_wheel(&self, amount: f32) {
-        self.send(EngineCommand::ModWheel(amount.clamp(0.0, 1.0)));
+        self.send(EngineCommand::ModWheel(finite_clamp(amount, 0.0, 1.0, 0.0)));
     }
 
     pub fn expression(&self, amount: f32) {
-        self.send(EngineCommand::Expression(amount.clamp(0.0, 1.0)));
+        self.send(EngineCommand::Expression(finite_clamp(
+            amount, 0.0, 1.0, 1.0,
+        )));
     }
 
     pub fn filter_cutoff_scale(&self, scale: f32) {
-        self.send(EngineCommand::FilterCutoffScale(scale.clamp(0.15, 2.0)));
+        self.send(EngineCommand::FilterCutoffScale(finite_clamp(
+            scale, 0.15, 2.0, 1.0,
+        )));
     }
 
     pub fn pitch_bend(&self, semitones: f32) {
-        self.send(EngineCommand::PitchBend { semitones });
+        self.send(EngineCommand::PitchBend {
+            semitones: finite_clamp(semitones, -12.0, 12.0, 0.0),
+        });
     }
 
     pub fn poly_aftertouch(&self, note: u8, pressure: u8) {
@@ -565,7 +572,7 @@ impl EngineHandle {
             bank,
             note,
             velocity: velocity.clamp(1, 127),
-            gain: gain.clamp(0.0, 2.5),
+            gain: finite_clamp(gain, 0.0, 2.5, 0.85),
         });
     }
 
@@ -750,7 +757,7 @@ impl Engine {
             scale_root: 0,
             vel_curve: VelocityCurve::Linear,
             arp: Arpeggiator::new(sample_rate as f64),
-            arp_events: Vec::with_capacity(4),
+            arp_events: Vec::with_capacity(64),
             drone: TonicDrone::new(sample_rate),
             looper: LiveLooper::new(sample_rate),
             recorder: WavRecorderTap::inactive(),
@@ -1101,16 +1108,16 @@ impl Engine {
                 self.soft_pedal_down = down;
             }
             EngineCommand::ModWheel(amt) => {
-                self.mod_wheel = amt.clamp(0.0, 1.0);
+                self.mod_wheel = finite_clamp(amt, 0.0, 1.0, 0.0);
             }
             EngineCommand::Expression(amt) => {
-                self.expression = amt.clamp(0.0, 1.0);
+                self.expression = finite_clamp(amt, 0.0, 1.0, 1.0);
             }
             EngineCommand::FilterCutoffScale(scale) => {
-                self.filter_cutoff_scale = scale.clamp(0.01, 2.0);
+                self.filter_cutoff_scale = finite_clamp(scale, 0.01, 2.0, 1.0);
             }
             EngineCommand::PitchBend { semitones } => {
-                self.pitch_bend_semitones = semitones.clamp(-12.0, 12.0);
+                self.pitch_bend_semitones = finite_clamp(semitones, -12.0, 12.0, 0.0);
             }
             EngineCommand::PolyAftertouch { note: _, pressure } => {
                 self.channel_pressure = (pressure.min(127) as f32) / 127.0;
@@ -1134,7 +1141,7 @@ impl Engine {
             }
             EngineCommand::SetLayerVolume { layer_idx, volume } => {
                 if let Some(layer) = self.patch.layers.get_mut(layer_idx) {
-                    layer.volume = volume.clamp(0.0, 1.5);
+                    layer.volume = finite_clamp(volume, 0.0, 1.5, 1.0);
                 }
             }
             EngineCommand::SetLayerMute { layer_idx, mute } => {
@@ -1194,7 +1201,7 @@ impl Engine {
             EngineCommand::LooperStop => self.looper.stop(),
             EngineCommand::LooperClear => self.looper.clear(),
             EngineCommand::LooperSetVolume(v) => {
-                self.looper.volume = v.clamp(0.0, 1.5);
+                self.looper.volume = finite_clamp(v, 0.0, 1.5, 1.0);
             }
             EngineCommand::StartRecorder { tx, active } => {
                 let (old_tx, old_active) = self.recorder.set_tap(tx, active);
@@ -1242,7 +1249,7 @@ impl Engine {
                 self.media.looping = looping;
             }
             EngineCommand::MediaSetVolume(v) => {
-                self.media.volume = v.clamp(0.0, 1.5);
+                self.media.volume = finite_clamp(v, 0.0, 1.5, 1.0);
             }
             EngineCommand::TriggerOneShot {
                 bank,
@@ -1628,6 +1635,31 @@ mod tests {
         handle.clear_fx_tails();
         engine.render(&mut buf);
         assert!(buf.iter().all(|s| s.is_finite()));
+    }
+
+    #[test]
+    fn engine_handle_non_finite_controls_do_not_poison_output() {
+        let (mut engine, handle) = Engine::new(48_000.0);
+        handle.mod_wheel(f32::NAN);
+        handle.expression(f32::INFINITY);
+        handle.filter_cutoff_scale(f32::NAN);
+        handle.pitch_bend(f32::NEG_INFINITY);
+        handle.looper_volume(f32::NAN);
+        handle.media_set_volume(f32::INFINITY);
+        handle.note_on(60, 110);
+
+        let mut buf = [0.0_f32; 1024];
+        engine.render(&mut buf);
+
+        assert!(engine.mod_wheel.is_finite());
+        assert!(engine.expression.is_finite());
+        assert!(engine.filter_cutoff_scale.is_finite());
+        assert!(engine.pitch_bend_semitones.is_finite());
+        assert!(buf.iter().all(|s| s.is_finite()));
+        assert!(
+            buf.iter().any(|s| s.abs() > 1e-4),
+            "Non-finite control inputs must not silence subsequent note output"
+        );
     }
 
     #[test]
