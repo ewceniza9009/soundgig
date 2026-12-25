@@ -296,6 +296,7 @@ export class VirtualKeyboardUI {
 
     // When engine force-clears sustain (preset switch), sync the UI button
     multiLayerEngine.onSustainForceOffCallback = () => {
+      qwertyKeyboard.smartSustain.reset();
       qwertyKeyboard.sustainPedal = false;
       qwertyKeyboard.sustainLatched = false;
       this.updateHudState();
@@ -413,10 +414,14 @@ export class VirtualKeyboardUI {
       ? this._transposedNoteMap.get(midi)
       : clampMidiNote(midi + (this.transposeSemitones || 0));
     this._transposedNoteMap?.delete(midi);
-    return releaseKeyboardNote(multiLayerEngine, sounded, source, {
+    const res = releaseKeyboardNote(multiLayerEngine, sounded, source, {
       arpeggiator,
       onVisual: (_m, pressed) => this.setKeyVisualState(midi, pressed),
     });
+    if (!arpeggiator.enabled) {
+      qwertyKeyboard.notifySmartSustainNoteOff([sounded]);
+    }
+    return res;
   }
 
   /**
@@ -604,9 +609,9 @@ export class VirtualKeyboardUI {
 
           <!-- Sustain / Damper Pedal (grouped next to PANIC for quick live access) -->
           <div class="sustain-latch-unit">
-            <button class="hud-btn sustain-btn" id="sustain-latch-btn" aria-label="Toggle Sustain Damper Pedal" aria-pressed="false" title="Acoustic Damper Pedal (Hold SPACEBAR)">
+            <button class="hud-btn sustain-btn" id="sustain-latch-btn" aria-label="Sustain Pedal: Off" aria-pressed="false" title="Sustain Pedal: Click to cycle OFF → AUTO (Smart Re-Pedal) → HOLD (Hold SPACEBAR for momentary)">
               <span class="pedal-led"></span>
-              SUSTAIN (SPACE)
+              <span class="sustain-btn-label">SUSTAIN</span>
             </button>
           </div>
 
@@ -931,6 +936,12 @@ export class VirtualKeyboardUI {
         );
         this.activeMouseChord = notes;
 
+        if (!arpeggiator.enabled) {
+          qwertyKeyboard.prepareSmartSustainForNotes(
+            notes.map((n) => clampMidiNote(n + (this.transposeSemitones || 0))),
+            { isSmartChord: qwertyKeyboard.chordMode !== "off" },
+          );
+        }
         notes.forEach((n) => {
           this._dispatchNoteOn(n, vel, "mouse");
         });
@@ -967,6 +978,12 @@ export class VirtualKeyboardUI {
           this.activeMouseChord = notes;
 
           // 1. Trigger new note(s) first for seamless legato continuity
+          if (!arpeggiator.enabled) {
+            qwertyKeyboard.prepareSmartSustainForNotes(
+              notes.map((n) => clampMidiNote(n + (this.transposeSemitones || 0))),
+              { isSmartChord: qwertyKeyboard.chordMode !== "off" },
+            );
+          }
           notes.forEach((n) => {
             this._dispatchNoteOn(n, vel, "mouse");
           });
@@ -1059,6 +1076,12 @@ export class VirtualKeyboardUI {
           lastGlissandoTime: lastTouchTime,
         });
 
+        if (!arpeggiator.enabled) {
+          qwertyKeyboard.prepareSmartSustainForNotes(
+            notes.map((n) => clampMidiNote(n + (this.transposeSemitones || 0))),
+            { isSmartChord: qwertyKeyboard.chordMode !== "off" },
+          );
+        }
         notes.forEach((n) => {
           this._dispatchNoteOn(n, vel, "touch");
         });
@@ -1114,6 +1137,12 @@ export class VirtualKeyboardUI {
           });
 
           // 1. Trigger new note(s) first for seamless legato continuity
+          if (!arpeggiator.enabled) {
+            qwertyKeyboard.prepareSmartSustainForNotes(
+              notes.map((n) => clampMidiNote(n + (this.transposeSemitones || 0))),
+              { isSmartChord: qwertyKeyboard.chordMode !== "off" },
+            );
+          }
           notes.forEach((n) => {
             this._dispatchNoteOn(n, vel, "touch");
           });
@@ -1377,6 +1406,12 @@ export class VirtualKeyboardUI {
         chordNotes: notes,
         lastGlissandoTime: performance.now(),
       });
+      if (!arpeggiator.enabled) {
+        qwertyKeyboard.prepareSmartSustainForNotes(
+          notes.map((n) => clampMidiNote(n + (this.transposeSemitones || 0))),
+          { isSmartChord: qwertyKeyboard.chordMode !== "off" },
+        );
+      }
       notes.forEach((n) => {
         this._dispatchNoteOn(n, vel, "keyboard");
       });
@@ -1682,6 +1717,7 @@ export class VirtualKeyboardUI {
       this.clearAllKeyVisuals();
 
       // Reset on-screen sustain button visual and latch state
+      qwertyKeyboard.smartSustain.reset();
       qwertyKeyboard.sustainLatched = false;
       this.updateHudState();
     };
@@ -1693,6 +1729,7 @@ export class VirtualKeyboardUI {
       this.activeTouches.clear();
       this.activeMouseChord = null;
       this.clearAllKeyVisuals();
+      qwertyKeyboard.smartSustain.reset();
       qwertyKeyboard.sustainLatched = false;
       this.updateHudState();
     });
@@ -2386,6 +2423,7 @@ export class VirtualKeyboardUI {
 
     const sustainBtn = document.getElementById("sustain-latch-btn");
     if (sustainBtn) {
+      const mode = qwertyKeyboard.sustainMode;
       const isDown =
         qwertyKeyboard.sustainPedal || qwertyKeyboard.sustainLatched;
       toggleClassIfChanged(
@@ -2395,6 +2433,41 @@ export class VirtualKeyboardUI {
         "active",
         isDown,
       );
+      toggleClassIfChanged(
+        sustainBtn,
+        this._hudState,
+        "sustainModeAuto",
+        "mode-auto",
+        mode === "auto",
+      );
+      toggleClassIfChanged(
+        sustainBtn,
+        this._hudState,
+        "sustainModeHold",
+        "mode-hold",
+        mode === "hold",
+      );
+      const labelText =
+        mode === "auto"
+          ? "AUTO SUS"
+          : mode === "hold"
+            ? "HOLD SUS"
+            : isDown
+              ? "PEDAL ON"
+              : "SUSTAIN";
+      const labelEl = sustainBtn.querySelector(".sustain-btn-label");
+      if (labelEl) {
+        setTextIfChanged(labelEl, this._hudState, "sustainLabel", labelText);
+      }
+      const ariaLabel =
+        mode === "auto"
+          ? "Sustain Pedal: Auto Re-Pedal"
+          : mode === "hold"
+            ? "Sustain Pedal: Hold Latch"
+            : isDown
+              ? "Sustain Pedal: Momentary"
+              : "Sustain Pedal: Off";
+      sustainBtn.setAttribute("aria-label", ariaLabel);
       sustainBtn.setAttribute("aria-pressed", isDown ? "true" : "false");
       const led = sustainBtn.querySelector(".pedal-led");
       if (led) {

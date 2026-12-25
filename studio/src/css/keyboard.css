@@ -428,14 +428,28 @@
   font-weight: 800;
 }
 
-/* Sustain / Damper Button */
+/* Sustain / Damper Button (fixed width prevents HUD shift across OFF / AUTO / HOLD) */
 .sustain-btn {
   gap: 5px;
+  width: 86px;
+  min-width: 86px;
+  max-width: 86px;
+  flex: 0 0 86px;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.sustain-btn-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pedal-led {
   width: 5px;
   height: 5px;
+  flex: 0 0 5px;
   border-radius: 50%;
   background: #475569;
   transition: background 0.15s ease;
@@ -449,6 +463,16 @@
 
 .sustain-btn.active .pedal-led {
   background: #10b981;
+}
+
+.sustain-btn.active.mode-hold {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.48);
+  color: #fbbf24;
+}
+
+.sustain-btn.active.mode-hold .pedal-led {
+  background: #f59e0b;
 }
 
 /* Key Zoom Unit */

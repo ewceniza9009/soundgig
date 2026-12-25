@@ -175,6 +175,13 @@
   background: #10b981;
   box-shadow: 0 0 4px rgba(16, 185, 129, 0.6);
 }
+[data-theme="light"] .sustain-btn.active.mode-hold {
+  color: #b45309;
+}
+[data-theme="light"] .sustain-btn.active.mode-hold .pedal-led {
+  background: #d97706;
+  box-shadow: 0 0 4px rgba(217, 119, 6, 0.55);
+}
 
 /* ----------------------------------------------------------------------------
    8 · PANIC & HIDE KEYS BUTTONS
@@ -3094,6 +3101,15 @@
   background: #e0f2fe !important;
   border-color: #0284c7 !important;
   color: #0369a1 !important;
+}
+[data-theme="light"] .keyboard-controls-bar .sustain-btn.active.mode-hold .pedal-led {
+  background: #d97706 !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .keyboard-controls-bar .sustain-btn.active.mode-hold {
+  background: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #b45309 !important;
 }
 
 /* PANIC keeps its warning colour but matches the chip geometry */

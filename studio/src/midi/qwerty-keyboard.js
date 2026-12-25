@@ -12,6 +12,7 @@ import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { scaleLock } from "./scale-lock.js";
 import { arpeggiator } from "../audio/arpeggiator.js";
 import { latencyMeter } from "../audio/latency-meter.js";
+import { SmartSustainController } from "./smart-sustain.js";
 
 // Layout 1: Continuous Two-Tier Melody Layout (Natural scale along letter rows - easy song playback!)
 const MELODY_KEYMAP = {
@@ -109,11 +110,27 @@ export class QwertyKeyboard {
     this.activeChordMap = new Map(); // KeyCode -> [midiNote, ...]
     this.enabled = true;
     this.sustainPedal = false;
-    this.sustainLatched = false;
+    this.smartSustain = new SmartSustainController();
     this.onStateChangeCallback = null;
     this.onChordVisualCallback = null; // (notes, isPressed) => void
 
     this.bindEvents();
+  }
+
+  get sustainMode() {
+    return this.smartSustain.mode;
+  }
+
+  get sustainLatched() {
+    return this.smartSustain.isLatched();
+  }
+
+  set sustainLatched(value) {
+    if (!value) {
+      this.smartSustain.setMode("off");
+    } else if (!this.smartSustain.isLatched()) {
+      this.smartSustain.setMode("auto");
+    }
   }
 
   get activeKeyMap() {
@@ -277,6 +294,7 @@ export class QwertyKeyboard {
       if (this._modalIsOpen()) return;
       e.preventDefault();
       arpeggiator.stop();
+      this.smartSustain.reset();
       synthEngine.panic();
       multiLayerEngine.panic();
       this.activeChordMap.clear();
@@ -293,6 +311,12 @@ export class QwertyKeyboard {
       const chordNotes = this.generateSmartVoicing(rootMidi, this.chordMode);
 
       this.activeChordMap.set(e.code, chordNotes);
+
+      if (!arpeggiator.enabled) {
+        this.prepareSmartSustainForNotes(chordNotes, {
+          isSmartChord: this.chordMode !== "off",
+        });
+      }
 
       // Trigger multi-layer PCM engine or arpeggiator
       chordNotes.forEach((note, idx) => {
@@ -344,6 +368,10 @@ export class QwertyKeyboard {
         }
       });
 
+      if (!arpeggiator.enabled) {
+        this.notifySmartSustainNoteOff(chordNotes);
+      }
+
       if (this.onChordVisualCallback) {
         this.onChordVisualCallback(chordNotes, false);
       }
@@ -376,16 +404,56 @@ export class QwertyKeyboard {
     }
   }
 
+  getActiveSplitMidi() {
+    return multiLayerEngine.isSplitMode &&
+      Number.isFinite(multiLayerEngine.splitPointMidi)
+      ? multiLayerEngine.splitPointMidi
+      : 60;
+  }
+
+  prepareSmartSustainForNotes(notes, { now, isSmartChord } = {}) {
+    const shouldRepedal = this.smartSustain.onNoteOn(notes, {
+      now: now ?? performance.now(),
+      splitMidi: this.getActiveSplitMidi(),
+      isSmartChord: Boolean(isSmartChord ?? this.chordMode !== "off"),
+    });
+    if (shouldRepedal && (this.sustainPedal || this.sustainLatched)) {
+      multiLayerEngine.setSustainPedal(false);
+      synthEngine.setSustainPedal(false);
+      multiLayerEngine.setSustainPedal(true);
+      synthEngine.setSustainPedal(true);
+    }
+    return shouldRepedal;
+  }
+
+  notifySmartSustainNoteOff(notes) {
+    this.smartSustain.onNoteOff(notes, {
+      sustainActive: this.sustainPedal || this.sustainLatched,
+    });
+  }
+
   setSustainPedal(isDown) {
     this.sustainPedal = !!isDown;
+    this.smartSustain.onSustainPedalChange(this.sustainPedal);
     multiLayerEngine.setSustainPedal(this.sustainPedal);
     synthEngine.setSustainPedal(this.sustainPedal);
     if (this.onStateChangeCallback) this.onStateChangeCallback();
   }
 
+  setSustainMode(mode) {
+    this.smartSustain.setMode(mode);
+    this.setSustainPedal(this.smartSustain.isLatched());
+    return this.smartSustain.mode;
+  }
+
+  cycleSustainMode() {
+    const next = this.smartSustain.cycleMode();
+    this.setSustainPedal(this.smartSustain.isLatched());
+    return next;
+  }
+
   toggleSustainLatch() {
-    this.sustainLatched = !this.sustainLatched;
-    this.setSustainPedal(this.sustainLatched);
+    return this.cycleSustainMode();
   }
 
   shiftOctave(delta) {
