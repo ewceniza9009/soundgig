@@ -198,16 +198,29 @@ private:
                 mSampleRate.store(newSampleRate, std::memory_order_release);
                 mEngine = soundgig_engine_create(static_cast<float>(newSampleRate));
                 if (mEngine) {
-                    if (!mAvailableBanksCsv.empty()) {
-                        soundgig_register_available_banks(mEngine, mAvailableBanksCsv.c_str());
+                    std::string banksCsv;
+                    std::string patchJson;
+                    std::string banksDir;
+                    std::string fxJson;
+                    float masterGain = 2.85056f;
+                    {
+                        std::lock_guard<std::mutex> clk(mCacheMutex);
+                        banksCsv = mAvailableBanksCsv;
+                        patchJson = mLastPatchJson;
+                        banksDir = mLastBanksDir;
+                        fxJson = mLastFxJson;
+                        masterGain = mLastMasterGain;
                     }
-                    if (!mLastPatchJson.empty() && !mLastBanksDir.empty()) {
-                        soundgig_sync_studio_patch(mEngine, mLastPatchJson.c_str(), mLastBanksDir.c_str());
+                    if (!banksCsv.empty()) {
+                        soundgig_register_available_banks(mEngine, banksCsv.c_str());
                     }
-                    if (!mLastFxJson.empty()) {
-                        soundgig_set_fx_json(mEngine, mLastFxJson.c_str());
+                    if (!patchJson.empty() && !banksDir.empty()) {
+                        soundgig_sync_studio_patch(mEngine, patchJson.c_str(), banksDir.c_str());
                     }
-                    soundgig_set_master_volume(mEngine, mLastMasterGain);
+                    if (!fxJson.empty()) {
+                        soundgig_set_fx_json(mEngine, fxJson.c_str());
+                    }
+                    soundgig_set_master_volume(mEngine, masterGain);
                 }
             }
         }
@@ -348,31 +361,44 @@ public:
     SgEngine* engine() const { return mEngine; }
     std::shared_mutex& engineLock() { return mEngineLock; }
     void setAvailableBanksCsv(const char* csv) {
-        std::unique_lock<std::shared_mutex> elock(mEngineLock);
-        mAvailableBanksCsv = csv ? csv : "";
-        if (mEngine && !mAvailableBanksCsv.empty()) {
-            soundgig_register_available_banks(mEngine, mAvailableBanksCsv.c_str());
+        std::string csvCopy = csv ? csv : "";
+        {
+            std::lock_guard<std::mutex> clk(mCacheMutex);
+            mAvailableBanksCsv = csvCopy;
+        }
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
+        if (mEngine && !csvCopy.empty()) {
+            soundgig_register_available_banks(mEngine, csvCopy.c_str());
         }
     }
 
     bool syncStudioPatchAndCache(const char* payloadJson, const char* banksDir) {
-        std::unique_lock<std::shared_mutex> elock(mEngineLock);
-        if (payloadJson) mLastPatchJson = payloadJson;
-        if (banksDir) mLastBanksDir = banksDir;
+        {
+            std::lock_guard<std::mutex> clk(mCacheMutex);
+            if (payloadJson) mLastPatchJson = payloadJson;
+            if (banksDir) mLastBanksDir = banksDir;
+        }
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
         if (!mEngine) return false;
         return soundgig_sync_studio_patch(mEngine, payloadJson, banksDir);
     }
 
     bool setFxJsonAndCache(const char* fxJson) {
-        std::unique_lock<std::shared_mutex> elock(mEngineLock);
-        if (fxJson) mLastFxJson = fxJson;
+        {
+            std::lock_guard<std::mutex> clk(mCacheMutex);
+            if (fxJson) mLastFxJson = fxJson;
+        }
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
         if (!mEngine) return false;
         return soundgig_set_fx_json(mEngine, fxJson);
     }
 
     void setMasterVolumeAndCache(float gain) {
-        std::unique_lock<std::shared_mutex> elock(mEngineLock);
-        mLastMasterGain = gain;
+        {
+            std::lock_guard<std::mutex> clk(mCacheMutex);
+            mLastMasterGain = gain;
+        }
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
         if (mEngine) {
             soundgig_set_master_volume(mEngine, gain);
         }
@@ -388,8 +414,11 @@ private:
         }
     }
 
+    // Lock order: mMutex -> mEngineLock -> mCacheMutex.
+    // onAudioReady() must NEVER lock mMutex or mCacheMutex, and mCacheMutex must NEVER be held across Rust FFI calls.
     mutable std::mutex mMutex;
     std::shared_mutex mEngineLock;
+    mutable std::mutex mCacheMutex;
     std::shared_ptr<oboe::AudioStream> mStream;
     SgEngine* mEngine = nullptr;
     std::string mAvailableBanksCsv;

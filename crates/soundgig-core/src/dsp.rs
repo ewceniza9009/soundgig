@@ -367,6 +367,12 @@ impl Default for Biquad {
 }
 
 impl Biquad {
+    #[inline]
+    fn reset(&mut self) {
+        self.z1 = 0.0;
+        self.z2 = 0.0;
+    }
+
     fn set_low_shelf(&mut self, fc: f32, db: f32, sr: f32) {
         if db.abs() < 0.05 {
             self.b0 = 1.0;
@@ -493,6 +499,15 @@ pub struct MasterInsertFx {
     eq_high_l: Biquad,
     eq_high_r: Biquad,
     last_eq: (f32, f32, f32),
+    param_smooth_coeff: f32,
+    drive_smooth: f32,
+    rotary_mix_smooth: f32,
+    rotary_dirty: bool,
+    lofi_dirty: bool,
+    eq_low_smooth: f32,
+    eq_mid_smooth: f32,
+    eq_high_smooth: f32,
+    eq_counter: u8,
 }
 
 impl MasterInsertFx {
@@ -538,29 +553,54 @@ impl MasterInsertFx {
             eq_high_l: Biquad::default(),
             eq_high_r: Biquad::default(),
             last_eq: (999.0, 999.0, 999.0),
+            param_smooth_coeff: 1.0 - (-1.0 / (0.012 * sample_rate)).exp(),
+            drive_smooth: 0.0,
+            rotary_mix_smooth: 0.0,
+            rotary_dirty: false,
+            lofi_dirty: false,
+            eq_low_smooth: 0.0,
+            eq_mid_smooth: 0.0,
+            eq_high_smooth: 0.0,
+            eq_counter: 0,
         }
     }
 
     fn sync_eq_if_needed(&mut self, fx: &FxConfig) {
-        let low = finite_clamp(fx.eq_low_db, -12.0, 12.0, 0.0);
-        let mid = finite_clamp(fx.eq_mid_db, -12.0, 12.0, 0.0);
-        let high = finite_clamp(fx.eq_high_db, -12.0, 12.0, 0.0);
-        let cur = (low, mid, high);
+        let should_update = (self.eq_counter & 31) == 0;
+        self.eq_counter = self.eq_counter.wrapping_add(1);
+        if !should_update {
+            return;
+        }
+        let target_low = finite_clamp(fx.eq_low_db, -12.0, 12.0, 0.0);
+        let target_mid = finite_clamp(fx.eq_mid_db, -12.0, 12.0, 0.0);
+        let target_high = finite_clamp(fx.eq_high_db, -12.0, 12.0, 0.0);
+        let step = |cur: f32, target: f32| -> f32 {
+            let diff = target - cur;
+            if diff.abs() < 0.02 {
+                target
+            } else {
+                cur + diff * 0.18
+            }
+        };
+        self.eq_low_smooth = step(self.eq_low_smooth, target_low);
+        self.eq_mid_smooth = step(self.eq_mid_smooth, target_mid);
+        self.eq_high_smooth = step(self.eq_high_smooth, target_high);
+        let cur = (self.eq_low_smooth, self.eq_mid_smooth, self.eq_high_smooth);
         if (cur.0 - self.last_eq.0).abs() > 0.02
             || (cur.1 - self.last_eq.1).abs() > 0.02
             || (cur.2 - self.last_eq.2).abs() > 0.02
         {
             self.last_eq = cur;
-            self.eq_low_l.set_low_shelf(115.0, low, self.sample_rate);
-            self.eq_low_r.set_low_shelf(115.0, low, self.sample_rate);
+            self.eq_low_l.set_low_shelf(115.0, cur.0, self.sample_rate);
+            self.eq_low_r.set_low_shelf(115.0, cur.0, self.sample_rate);
             self.eq_mid_l
-                .set_peaking(1150.0, 0.9, mid, self.sample_rate);
+                .set_peaking(1150.0, 0.9, cur.1, self.sample_rate);
             self.eq_mid_r
-                .set_peaking(1150.0, 0.9, mid, self.sample_rate);
+                .set_peaking(1150.0, 0.9, cur.1, self.sample_rate);
             self.eq_high_l
-                .set_high_shelf(4800.0, high, self.sample_rate);
+                .set_high_shelf(4800.0, cur.2, self.sample_rate);
             self.eq_high_r
-                .set_high_shelf(4800.0, high, self.sample_rate);
+                .set_high_shelf(4800.0, cur.2, self.sample_rate);
         }
     }
 
@@ -598,14 +638,19 @@ impl MasterInsertFx {
             r = r * (1.0 - m * 0.75) + wr * m;
         }
 
-        // 2. Asymmetric Tube Overdrive
-        if fx.drive_amount > 0.005 {
-            let g = 1.0 + fx.drive_amount * 6.5;
-            let dl = ((l * g + 0.06 * fx.drive_amount).tanh() - (0.06 * fx.drive_amount).tanh())
-                / g.powf(0.55);
-            let dr = ((r * g + 0.06 * fx.drive_amount).tanh() - (0.06 * fx.drive_amount).tanh())
-                / g.powf(0.55);
-            let mix = (0.35 + fx.drive_amount * 0.65).min(1.0);
+        // 2. Asymmetric Tube Overdrive (smoothed continuous onset ramp — zero step click)
+        let target_drive = finite_clamp(fx.drive_amount, 0.0, 1.0, 0.0);
+        self.drive_smooth += (target_drive - self.drive_smooth) * self.param_smooth_coeff;
+        if self.drive_smooth > 0.0005 {
+            let d = self.drive_smooth;
+            let g = 1.0 + d * 6.5;
+            let dl = ((l * g + 0.06 * d).tanh() - (0.06 * d).tanh()) / g.powf(0.55);
+            let dr = ((r * g + 0.06 * d).tanh() - (0.06 * d).tanh()) / g.powf(0.55);
+            let mix = if d < 0.08 {
+                (d / 0.08) * (0.35 + 0.08 * 0.65)
+            } else {
+                (0.35 + d * 0.65).min(1.0)
+            };
             l = l * (1.0 - mix) + dl * mix;
             r = r * (1.0 - mix) + dr * mix;
         }
@@ -626,6 +671,7 @@ impl MasterInsertFx {
 
         // 4. Lo-Fi Vinyl Tape Wobble & Warm Roll-off
         if fx.lofi_amount > 0.005 {
+            self.lofi_dirty = true;
             let amt = fx.lofi_amount.clamp(0.0, 1.0);
             let len = self.lofi_buf_l.len();
             self.lofi_buf_l[self.lofi_write] = l;
@@ -642,6 +688,13 @@ impl MasterInsertFx {
             self.lofi_lp_r += c * (wr - self.lofi_lp_r);
             l = l * (1.0 - amt * 0.72) + self.lofi_lp_l * (amt * 0.72);
             r = r * (1.0 - amt * 0.72) + self.lofi_lp_r * (amt * 0.72);
+        } else if self.lofi_dirty {
+            self.lofi_buf_l.fill(0.0);
+            self.lofi_buf_r.fill(0.0);
+            self.lofi_lp_l = 0.0;
+            self.lofi_lp_r = 0.0;
+            self.lofi_write = 0;
+            self.lofi_dirty = false;
         }
 
         // 5. 4-Stage Stereo Phaser (classic Small Stone / Roland phaser sweep)
@@ -671,8 +724,12 @@ impl MasterInsertFx {
         }
 
         // 6. Leslie 122 Rotary Speaker (studio rotary.js parity: 800Hz crossover,
-        // subtle 0.6ms treble-horn Doppler + gentle bass drum throb, 50/50 dry-wet blend)
-        if fx.rotary_speed > 0.01 {
+        // subtle 0.6ms treble-horn Doppler + gentle bass drum throb, smoothed wet blend)
+        let target_rot_mix = if fx.rotary_speed > 0.01 { 0.48 } else { 0.0 };
+        self.rotary_mix_smooth +=
+            (target_rot_mix - self.rotary_mix_smooth) * self.param_smooth_coeff;
+        if self.rotary_mix_smooth > 0.0005 || fx.rotary_speed > 0.01 {
+            self.rotary_dirty = true;
             let target_hz = 0.85 + fx.rotary_speed.clamp(0.0, 1.0) * 5.95; // 0.85Hz Chorale -> 6.8Hz Fast
             self.rotary_cur_hz += (target_hz - self.rotary_cur_hz) * (2.5 / self.sample_rate);
             self.rotary_horn_phase =
@@ -707,9 +764,16 @@ impl MasterInsertFx {
             let drum_mod = 0.86 + 0.14 * (self.rotary_bass_phase * TAU).sin();
             let wet_l = low_l * drum_mod + horn_l * pan_l;
             let wet_r = low_r * drum_mod + horn_r * pan_r;
-            // Smooth 50% dry / 50% rotary cabinet blend
-            l = l * 0.52 + wet_l * 0.48;
-            r = r * 0.52 + wet_r * 0.48;
+            let rm = self.rotary_mix_smooth;
+            l = l * (1.0 - rm) + wet_l * rm;
+            r = r * (1.0 - rm) + wet_r * rm;
+        } else if self.rotary_dirty {
+            self.rotary_buf_l.fill(0.0);
+            self.rotary_buf_r.fill(0.0);
+            self.rotary_xover_l = 0.0;
+            self.rotary_xover_r = 0.0;
+            self.rotary_write = 0;
+            self.rotary_dirty = false;
         }
 
         // 7. Stereo Suitcase Auto-Pan (expressive Rhodes stereo sway)
@@ -743,17 +807,26 @@ impl MasterInsertFx {
         }
 
         // 10. Studio 3-Band Master EQ
-        if fx.eq_low_db.abs() > 0.05 {
+        if self.eq_low_smooth.abs() > 0.05 {
             l = self.eq_low_l.process(l);
             r = self.eq_low_r.process(r);
+        } else {
+            self.eq_low_l.reset();
+            self.eq_low_r.reset();
         }
-        if fx.eq_mid_db.abs() > 0.05 {
+        if self.eq_mid_smooth.abs() > 0.05 {
             l = self.eq_mid_l.process(l);
             r = self.eq_mid_r.process(r);
+        } else {
+            self.eq_mid_l.reset();
+            self.eq_mid_r.reset();
         }
-        if fx.eq_high_db.abs() > 0.05 {
+        if self.eq_high_smooth.abs() > 0.05 {
             l = self.eq_high_l.process(l);
             r = self.eq_high_r.process(r);
+        } else {
+            self.eq_high_l.reset();
+            self.eq_high_r.reset();
         }
 
         // 11. Transparent Studio Glue Compressor (gentle punch + makeup)
@@ -793,6 +866,7 @@ pub struct StereoChorus {
     wet_lp_l: f32,
     wet_lp_r: f32,
     sample_rate: f32,
+    dirty: bool,
 }
 
 impl StereoChorus {
@@ -806,13 +880,19 @@ impl StereoChorus {
             wet_lp_l: 0.0,
             wet_lp_r: 0.0,
             sample_rate,
+            dirty: false,
         }
     }
 
     pub fn process(&mut self, l: f32, r: f32, mix: f32) -> (f32, f32) {
         if mix <= 0.002 {
+            if self.dirty {
+                self.clear_buffers();
+                self.dirty = false;
+            }
             return (l, r);
         }
+        self.dirty = true;
         let len = self.buf_l.len();
         // 8.5 kHz studio lowpass on chorus send for silky Dimension D sheen
         let lp_c = (1.0 - (-TAU * 8500.0 / self.sample_rate).exp()).clamp(0.1, 0.95);
@@ -871,6 +951,9 @@ pub struct PingPongDelay {
     fb_lp_l: f32,
     fb_lp_r: f32,
     sample_rate: f32,
+    dirty: bool,
+    delay_samples_smooth: f32,
+    delay_smooth_coeff: f32,
 }
 
 impl PingPongDelay {
@@ -883,6 +966,9 @@ impl PingPongDelay {
             fb_lp_l: 0.0,
             fb_lp_r: 0.0,
             sample_rate,
+            dirty: false,
+            delay_samples_smooth: (0.340 * sample_rate).clamp(16.0, (max_samples - 3) as f32),
+            delay_smooth_coeff: 1.0 - (-1.0 / (0.045 * sample_rate)).exp(),
         }
     }
 
@@ -896,15 +982,25 @@ impl PingPongDelay {
     }
 
     pub fn process(&mut self, l: f32, r: f32, ms: f32, feedback: f32, mix: f32) -> (f32, f32) {
+        let len = self.buf_l.len();
+        let target_samples = ((ms / 1000.0) * self.sample_rate).clamp(16.0, (len - 3) as f32);
         if mix <= 0.002 {
+            self.delay_samples_smooth = target_samples;
+            if self.dirty {
+                self.clear_buffers();
+                self.dirty = false;
+            }
             return (l, r);
         }
-        let len = self.buf_l.len();
-        let delay_samples =
-            ((ms / 1000.0) * self.sample_rate).clamp(16.0, (len - 2) as f32) as usize;
-        let read_pos = (self.write_pos + len - delay_samples) % len;
-        let tap_l = self.buf_l[read_pos];
-        let tap_r = self.buf_r[read_pos];
+        self.dirty = true;
+        self.delay_samples_smooth +=
+            (target_samples - self.delay_samples_smooth) * self.delay_smooth_coeff;
+        let d_int = self.delay_samples_smooth as usize;
+        let frac = self.delay_samples_smooth - d_int as f32;
+        let idx0 = (self.write_pos + len - (d_int % len)) % len;
+        let idx1 = (idx0 + len - 1) % len;
+        let tap_l = self.buf_l[idx0] * (1.0 - frac) + self.buf_l[idx1] * frac;
+        let tap_r = self.buf_r[idx0] * (1.0 - frac) + self.buf_r[idx1] * frac;
 
         // Analog tape damping (~5.2 kHz one-pole lowpass in feedback path) + denormal flush
         self.fb_lp_l += 0.42 * (tap_l - self.fb_lp_l);
@@ -950,6 +1046,7 @@ pub struct StereoReverb {
     shim_phase: f32,
     shim_lp: f32,
     shim_fb: f32,
+    dirty: bool,
 }
 
 struct Comb {
@@ -1104,6 +1201,7 @@ impl StereoReverb {
             shim_phase: 0.0,
             shim_lp: 0.0,
             shim_fb: 0.0,
+            dirty: false,
         }
     }
 
@@ -1126,8 +1224,13 @@ impl StereoReverb {
         shimmer_mix: f32,
     ) -> (f32, f32) {
         if mix <= 0.002 && shimmer_mix <= 0.002 {
+            if self.dirty {
+                self.clear_buffers();
+                self.dirty = false;
+            }
             return (l, r);
         }
+        self.dirty = true;
 
         // 30Hz DC highpass + 7.2kHz warm studio lowpass on reverb send (precomputed coeffs + denormal flush)
         let hp_c = self.pre_hp_c;

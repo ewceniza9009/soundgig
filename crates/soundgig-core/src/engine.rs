@@ -3,7 +3,7 @@
 use crate::arpeggiator::{ArpConfig, ArpEvent, Arpeggiator};
 use crate::dsp::{
     finite_clamp, soft_limit, FxConfig, MasterInsertFx, PingPongDelay, StereoChorus, StereoReverb,
-    SvfFilter,
+    SvfFilter, MAX_MASTER_GAIN,
 };
 use crate::looper::LiveLooper;
 use crate::performance::{quantize_note_to_scale, ScaleType, VelocityCurve};
@@ -700,6 +700,10 @@ pub struct Engine {
     kaoss_lp_l: SvfFilter,
     kaoss_lp_r: SvfFilter,
     kaoss_cutoff_smooth: f32,
+    kaoss_was_active: bool,
+    kaoss_mod_counter: u8,
+    param_smooth_coeff: f32,
+    master_gain_smooth: f32,
     fx_mix_smoothing_coeff: f32,
     chorus_mix_smooth: f32,
     delay_mix_smooth: f32,
@@ -769,6 +773,10 @@ impl Engine {
             kaoss_lp_l: SvfFilter::default(),
             kaoss_lp_r: SvfFilter::default(),
             kaoss_cutoff_smooth: 18000.0,
+            kaoss_was_active: false,
+            kaoss_mod_counter: 0,
+            param_smooth_coeff: 1.0 - (-1.0 / (0.008 * sample_rate)).exp(),
+            master_gain_smooth: FxConfig::default().master_gain,
             fx_mix_smoothing_coeff: 1.0 - (-1.0 / (0.025 * sample_rate)).exp(),
             chorus_mix_smooth: FxConfig::default().chorus_mix,
             delay_mix_smooth: FxConfig::default().delay_mix,
@@ -868,8 +876,7 @@ impl Engine {
             (ref_voices / audible_voices as f32).sqrt()
         };
         let target_poly = (0.80 * scale_ref).clamp(0.42, 0.85);
-        self.poly_scale += (target_poly - self.poly_scale) * 0.14;
-        let poly_g = self.poly_scale;
+        let target_master_gain = finite_clamp(fx.master_gain, 0.0, MAX_MASTER_GAIN, 0.92);
 
         let mut peak_l = 0.0_f32;
         let mut peak_r = 0.0_f32;
@@ -877,20 +884,11 @@ impl Engine {
 
         // Real-time Kaoss X/Y Master Filter (180 Hz .. 18 kHz, transparent bypass >= 17.2 kHz)
         let target_kaoss_hz = (self.filter_cutoff_scale * 18000.0).clamp(180.0, 18000.0);
-        self.kaoss_cutoff_smooth += (target_kaoss_hz - self.kaoss_cutoff_smooth) * 0.35;
-        let kaoss_active = self.kaoss_cutoff_smooth < 17200.0;
-        if kaoss_active {
-            // Musical synth resonance rises gently during mid/low Kaoss sweeps
-            let sweep_norm = ((self.kaoss_cutoff_smooth - 180.0) / 17020.0).clamp(0.0, 1.0);
-            let kaoss_q = 0.85 + (1.0 - sweep_norm) * 1.45;
-            self.kaoss_lp_l
-                .set_params(self.kaoss_cutoff_smooth, kaoss_q, self.sample_rate);
-            self.kaoss_lp_r
-                .set_params(self.kaoss_cutoff_smooth, kaoss_q, self.sample_rate);
-        }
 
         let fast_interp = audible_voices > 16;
         for frame in output_interleaved.as_chunks_mut::<2>().0 {
+            self.poly_scale += (target_poly - self.poly_scale) * self.param_smooth_coeff;
+            let poly_g = self.poly_scale;
             self.expression_smooth += (target_expr - self.expression_smooth) * 0.004;
             let expr_g = self.expression_smooth;
             let mod_vib_mul = if mod_depth > 0.01 {
@@ -934,9 +932,27 @@ impl Engine {
                 }
             }
 
-            if kaoss_active {
+            self.kaoss_cutoff_smooth +=
+                (target_kaoss_hz - self.kaoss_cutoff_smooth) * self.param_smooth_coeff;
+            if self.kaoss_cutoff_smooth < 17200.0 {
+                if !self.kaoss_was_active || (self.kaoss_mod_counter & 15) == 0 {
+                    // Musical synth resonance rises gently during mid/low Kaoss sweeps
+                    let sweep_norm = ((self.kaoss_cutoff_smooth - 180.0) / 17020.0).clamp(0.0, 1.0);
+                    let kaoss_q = 0.85 + (1.0 - sweep_norm) * 1.45;
+                    self.kaoss_lp_l
+                        .set_params(self.kaoss_cutoff_smooth, kaoss_q, self.sample_rate);
+                    self.kaoss_lp_r
+                        .set_params(self.kaoss_cutoff_smooth, kaoss_q, self.sample_rate);
+                }
+                self.kaoss_was_active = true;
+                self.kaoss_mod_counter = self.kaoss_mod_counter.wrapping_add(1);
                 sum_l = self.kaoss_lp_l.process_lp(sum_l);
                 sum_r = self.kaoss_lp_r.process_lp(sum_r);
+            } else if self.kaoss_was_active {
+                self.kaoss_lp_l.reset();
+                self.kaoss_lp_r.reset();
+                self.kaoss_was_active = false;
+                self.kaoss_mod_counter = 0;
             }
 
             let (il, ir) = self.insert_fx.process(sum_l, sum_r, &fx);
@@ -969,8 +985,11 @@ impl Engine {
             let (loop_l, loop_r) = self.looper.process_sample(rl, rr);
             let (med_l, med_r) = self.media.render_sample(self.sample_rate);
 
-            let out_l = soft_limit((rl + loop_l) * fx.master_gain + med_l);
-            let out_r = soft_limit((rr + loop_r) * fx.master_gain + med_r);
+            self.master_gain_smooth +=
+                (target_master_gain - self.master_gain_smooth) * self.param_smooth_coeff;
+            let mg = self.master_gain_smooth;
+            let out_l = soft_limit((rl + loop_l) * mg + med_l);
+            let out_r = soft_limit((rr + loop_r) * mg + med_r);
 
             let (final_l, final_r) = if !self.split_mono_cue && !self.click_enabled {
                 (out_l, out_r)
@@ -1681,6 +1700,167 @@ mod tests {
         assert!(
             max_r > 0.05,
             "IEM Right cue channel must contain audible click, got {max_r}"
+        );
+    }
+
+    #[test]
+    fn master_gain_and_poly_scale_smooth_without_hard_step_clicks() {
+        let (mut engine, handle) = Engine::new(48_000.0);
+        handle.set_fx(FxConfig {
+            master_gain: 0.5,
+            reverb_mix: 0.0,
+            chorus_mix: 0.0,
+            delay_mix: 0.0,
+            ..FxConfig::default()
+        });
+        handle.note_on(60, 110);
+
+        let mut buf = [0.0f32; 512];
+        for _ in 0..24 {
+            engine.render(&mut buf);
+        }
+        assert!(
+            (engine.master_gain_smooth - 0.5).abs() < 0.01,
+            "expected master_gain_smooth settled near 0.5, got {}",
+            engine.master_gain_smooth
+        );
+
+        let mut prev_l = buf[buf.len() - 2];
+        let mut prev_r = buf[buf.len() - 1];
+        handle.set_fx(FxConfig {
+            master_gain: 2.5,
+            reverb_mix: 0.0,
+            chorus_mix: 0.0,
+            delay_mix: 0.0,
+            ..FxConfig::default()
+        });
+        engine.render(&mut buf);
+
+        let mut max_delta = 0.0f32;
+        for f in buf.as_chunks::<2>().0 {
+            assert!(f[0].is_finite() && f[1].is_finite());
+            max_delta = max_delta
+                .max((f[0] - prev_l).abs())
+                .max((f[1] - prev_r).abs());
+            prev_l = f[0];
+            prev_r = f[1];
+        }
+        assert!(
+            engine.master_gain_smooth > 0.5 && engine.master_gain_smooth < 2.5,
+            "expected smooth ramp, got {}",
+            engine.master_gain_smooth
+        );
+        assert!(
+            max_delta < 0.35,
+            "expected bounded adjacent sample delta during master_gain jump, got {max_delta}"
+        );
+
+        for _ in 0..64 {
+            engine.render(&mut buf);
+        }
+        assert!(
+            (engine.master_gain_smooth - 2.5).abs() < 0.01,
+            "expected master_gain_smooth converged near 2.5, got {}",
+            engine.master_gain_smooth
+        );
+    }
+
+    #[test]
+    fn fx_transitions_clear_stale_buffers_and_avoid_discontinuities() {
+        let (mut engine, handle) = Engine::new(48_000.0);
+        handle.set_fx(FxConfig {
+            chorus_mix: 0.6,
+            delay_mix: 0.6,
+            delay_ms: 340.0,
+            delay_feedback: 0.8,
+            reverb_mix: 0.8,
+            rotary_speed: 0.7,
+            drive_amount: 0.5,
+            lofi_amount: 0.3,
+            eq_low_db: 4.0,
+            ..FxConfig::default()
+        });
+        handle.note_on(60, 110);
+
+        let mut buf = [0.0f32; 1024];
+        for _ in 0..10 {
+            engine.render(&mut buf);
+        }
+
+        // Sweep delay time mid-note and verify finite, bounded sample-to-sample jumps
+        let mut prev_l = buf[buf.len() - 2];
+        let mut prev_r = buf[buf.len() - 1];
+        handle.set_fx(FxConfig {
+            chorus_mix: 0.6,
+            delay_mix: 0.6,
+            delay_ms: 180.0,
+            delay_feedback: 0.8,
+            reverb_mix: 0.8,
+            rotary_speed: 0.7,
+            drive_amount: 0.02,
+            lofi_amount: 0.3,
+            eq_low_db: 4.0,
+            ..FxConfig::default()
+        });
+        engine.render(&mut buf);
+        let mut max_delta = 0.0f32;
+        for f in buf.as_chunks::<2>().0 {
+            assert!(f[0].is_finite() && f[1].is_finite());
+            max_delta = max_delta
+                .max((f[0] - prev_l).abs())
+                .max((f[1] - prev_r).abs());
+            prev_l = f[0];
+            prev_r = f[1];
+        }
+        assert!(
+            max_delta < 0.5,
+            "expected bounded delta during delay_ms/drive sweep, got {max_delta}"
+        );
+
+        // Turn FX off and release note; let smoothers drop below 0.002 so bypass clears buffers
+        handle.note_off(60);
+        handle.set_fx(FxConfig {
+            chorus_mix: 0.0,
+            delay_mix: 0.0,
+            reverb_mix: 0.0,
+            shimmer_mix: 0.0,
+            rotary_speed: 0.0,
+            drive_amount: 0.0,
+            lofi_amount: 0.0,
+            eq_low_db: 0.0,
+            ..FxConfig::default()
+        });
+        for _ in 0..240 {
+            engine.render(&mut buf);
+        }
+        assert!(engine.chorus_mix_smooth <= 0.002);
+        assert!(engine.delay_mix_smooth <= 0.002);
+        assert!(engine.reverb_mix_smooth <= 0.002);
+
+        // Re-enable FX with silent input and verify zero stale buffer burst
+        handle.set_fx(FxConfig {
+            chorus_mix: 0.6,
+            delay_mix: 0.6,
+            delay_ms: 180.0,
+            delay_feedback: 0.8,
+            reverb_mix: 0.8,
+            rotary_speed: 0.7,
+            drive_amount: 0.02,
+            lofi_amount: 0.3,
+            eq_low_db: 4.0,
+            ..FxConfig::default()
+        });
+        let mut max_after_reenable = 0.0f32;
+        for _ in 0..6 {
+            engine.render(&mut buf);
+            for &s in &buf {
+                assert!(s.is_finite());
+                max_after_reenable = max_after_reenable.max(s.abs());
+            }
+        }
+        assert!(
+            max_after_reenable < 1e-4,
+            "expected no stale audio burst after re-enabling bypassed FX, got {max_after_reenable}"
         );
     }
 }
