@@ -327,7 +327,7 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 
 - `soundgig-core/src`: `engine.rs`, `voice.rs`, `dsp.rs`, `sgig.rs`, `arpeggiator.rs`, `looper.rs`, `tonic_drone.rs`, `performance.rs`, `recorder.rs`, `lib.rs`.
 - `soundgig-host/src`: `audio_io.rs`, `midi_io.rs`, `bank_cache.rs`, `media_decode.rs`, `triton_db.rs`, `settings.rs`, `licensing.rs`, `lib.rs`.
-- `soundgig-tauri/src`: `main.rs`, `licensing.rs`. `soundgig-desktop/src`: `main.rs`, `chord_banks.rs`, `demo_db.rs`, `ui_widgets.rs`. `soundgig-packer/src`: `main.rs`.
+- `soundgig-tauri/src`: `main.rs`, `licensing.rs`. `soundgig-desktop/src`: `main.rs`, `chord_banks.rs`, `demo_db.rs`, `presets.rs`, `ui_fx.rs`, `ui_grooves_demo.rs`, `ui_media.rs`, `ui_performance.rs`, `ui_touchview.rs`, `ui_widgets.rs`. `soundgig-packer/src`: `main.rs`.
 
 ---
 

@@ -13,6 +13,15 @@ import { RIG_BACKUP_EXTRA_KEYS } from "../src/storage/rig-backup.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STUDIO_SRC = path.resolve(__dirname, "../src");
 
+function readCssBundle(fullPath) {
+  const raw = fs.readFileSync(fullPath, "utf8");
+  const dir = path.dirname(fullPath);
+  return raw.replace(/@import\s+["']([^"']+)["'];/g, (_, target) => {
+    const resolved = path.resolve(dir, target);
+    return fs.existsSync(resolved) ? fs.readFileSync(resolved, "utf8") : "";
+  });
+}
+
 function createMemoryStorage() {
   const map = new Map();
   return {
@@ -200,9 +209,8 @@ describe("Phase 2 & 3: Setlist Store, Favorites, FX A/B, and SVG Icon Hygiene", 
     expect(multiUi).toContain("macro-cell macro-cell-drone");
     expect(multiUi).not.toContain('style="display:flex;align-items:center;justify-content:space-between;width:100%;"');
 
-    const tritonCss = fs.readFileSync(
+    const tritonCss = readCssBundle(
       path.join(STUDIO_SRC, "css/triton.css"),
-      "utf8",
     );
     expect(tritonCss).toMatch(/\.macro-cell\.macro-cell-drone\s*\{[^}]*min-width:\s*155px;/);
     expect(tritonCss).toMatch(

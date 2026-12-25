@@ -1,0 +1,905 @@
+/* ==========================================================================
+   SOUNDGIG STAGE LIVE CONSOLE & CHANNEL DSP MODALS
+   Dark Glass Concert Aesthetic, Long-Throw Faders, Reactive LED Meters
+   ========================================================================== */
+
+.stage-console-rack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  flex: 1 1 100%;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 3px 6px 4px 6px;
+  background: radial-gradient(circle at 50% 0%, #161c28 0%, #0d1118 60%, #07090e 100%);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.combi-header-bar.combi-header-stage-compact {
+  padding: 2px 6px;
+  min-height: 34px;
+  height: 34px;
+  margin-bottom: 2px;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Top Ambient Pad Deck (Sleek Compact Bar) */
+.stage-pad-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: rgba(15, 21, 32, 0.85);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(0, 229, 255, 0.15);
+  border-radius: 6px;
+  padding: 2px 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.stage-pad-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: nowrap;
+  height: 24px;
+}
+
+.stage-pad-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.stage-pad-badge {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.54rem;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #00e5ff;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  padding: 2px 5px;
+  border-radius: 3px;
+  text-shadow: 0 0 8px rgba(0, 229, 255, 0.6);
+  white-space: nowrap;
+}
+
+.stage-pad-profile-select {
+  background: #090d14;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  color: #38bdf8;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  height: 22px;
+  outline: none;
+  cursor: pointer;
+  max-width: 160px;
+}
+
+.stage-pad-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.stage-pad-slider-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stage-pad-slider-label {
+  font-size: 0.54rem;
+  font-weight: 800;
+  color: #94a3b8;
+  letter-spacing: 0.5px;
+}
+
+.stage-pad-range {
+  width: 65px;
+  height: 4px;
+  background: #1e293b;
+  border-radius: 2px;
+  accent-color: #00e5ff;
+  cursor: pointer;
+}
+
+.stage-pad-val {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: #38bdf8;
+  min-width: 26px;
+}
+
+.stage-pad-fade-btn {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+  font-size: 0.55rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  height: 22px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.stage-pad-fade-btn:hover {
+  background: rgba(239, 68, 68, 0.3);
+  color: #fff;
+}
+
+/* 12-Key Chromatic Pad Bar */
+.stage-pad-keys-bar {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 3px;
+}
+
+.stage-pad-key-btn {
+  background: linear-gradient(180deg, #182232 0%, #0f1522 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  color: #94a3b8;
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.54rem;
+  font-weight: 800;
+  height: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  user-select: none;
+  padding: 0;
+}
+
+.stage-pad-key-btn:hover {
+  border-color: rgba(0, 229, 255, 0.4);
+  color: #fff;
+}
+
+.stage-pad-key-btn.active {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  border-color: #00e5ff;
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transform: translateY(-1px);
+}
+
+/* Middle Section: Main Playable Channel Strips + Master FX */
+.stage-main-mixer {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.stage-channels-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+
+.stage-strip {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #171c28 0%, #0c1018 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 2px solid rgba(56, 189, 248, 0.35);
+  border-radius: var(--radius-md, 7px);
+  padding: 6px 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  box-sizing: border-box;
+  gap: 5px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stage-strip:nth-child(1) {
+  border-top-color: rgba(245, 158, 11, 0.75);
+}
+
+.stage-strip:nth-child(2) {
+  border-top-color: rgba(0, 229, 255, 0.75);
+}
+
+.stage-strip:nth-child(3) {
+  border-top-color: rgba(16, 185, 129, 0.75);
+}
+
+.stage-strip:nth-child(4) {
+  border-top-color: rgba(168, 85, 247, 0.75);
+}
+
+.stage-strip.active {
+  border-color: rgba(56, 189, 248, 0.32);
+}
+
+.stage-strip.muted {
+  opacity: 0.45;
+}
+
+.stage-strip.is-soloed {
+  border-color: #f59e0b;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.25);
+}
+
+/* Strip Header */
+.stage-strip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.stage-strip-header .stage-ms-btn {
+  width: 22px;
+  height: 20px;
+  flex: 0 0 22px;
+  font-size: 0.58rem;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stage-strip-num {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.65rem;
+  font-weight: 900;
+  color: #f59e0b;
+}
+
+.stage-strip-sound-btn {
+  flex: 1;
+  text-align: left;
+  background: #090c12;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  padding: 3px 6px;
+  color: #e2e8f0;
+  font-size: 0.60rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* Compact Subrow: DSP Shortcuts & Octave */
+.stage-strip-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.stage-strip-subrow .stage-dsp-shortcuts {
+  display: flex;
+  gap: 3px;
+  flex: 1;
+}
+
+.stage-strip-subrow .stage-dsp-btn {
+  flex: 1;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  color: #38bdf8;
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.54rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.stage-strip-subrow .stage-dsp-btn:hover {
+  background: #1f2937;
+  border-color: #00e5ff;
+  color: #fff;
+}
+
+.stage-strip-subrow .stage-dsp-btn.active {
+  background: rgba(0, 229, 255, 0.18);
+  border-color: #00e5ff;
+  color: #00e5ff;
+  box-shadow: 0 0 8px rgba(0, 229, 255, 0.4);
+}
+
+.stage-strip-subrow .octave-mini-picker {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(0, 0, 0, 0.35);
+  padding: 1px 3px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.stage-strip-subrow .oct-mini-btn {
+  padding: 1px 4px;
+  font-size: 0.52rem;
+  height: 18px;
+  background: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #94a3b8;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.stage-strip-subrow .oct-mini-val {
+  font-size: 0.55rem;
+  font-family: var(--font-family-mono, monospace);
+  font-weight: 800;
+  color: #38bdf8;
+  min-width: 14px;
+  text-align: center;
+}
+
+/* Aux Sends */
+.stage-sends-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 4px;
+  padding: 2px 4px;
+  gap: 4px;
+}
+
+.stage-send-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  gap: 2px;
+}
+
+.stage-send-label {
+  font-size: 0.50rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.stage-send-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.stage-send-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #1e293b;
+}
+
+.stage-send-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  margin-top: -5px;
+  background: #38bdf8;
+  border: 1.5px solid #e0f2fe;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.stage-send-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #1e293b;
+}
+
+.stage-send-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #38bdf8;
+  border: 1.5px solid #e0f2fe;
+}
+
+/* Pro Studio Hardware Stage Fader Deck & LED Meter (B4 Console Well Upgrade) */
+.stage-fader-deck {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 60px;
+  height: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm, 5px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.045) 0px,
+      rgba(255, 255, 255, 0.045) 1px,
+      transparent 1px,
+      transparent 18px
+    ),
+    linear-gradient(180deg, #090c12 0%, #06080d 100%);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85);
+  box-sizing: border-box;
+  position: relative;
+  overflow: visible;
+}
+
+/* Authentic dB Scale Markings (+6, 0, -6, -12, -24, -inf) */
+.stage-fader-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: var(--font-family-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.52rem;
+  font-weight: 700;
+  color: #7c8aa3;
+  user-select: none;
+  pointer-events: none;
+  text-align: right;
+  padding: 4px 0;
+  line-height: 1;
+}
+
+.stage-fader-scale .scale-zero {
+  color: #00e5ff;
+  font-weight: 900;
+  text-shadow: 0 0 6px rgba(0, 229, 255, 0.6);
+}
+
+/* High-Precision Touch & Pointer Fader Bay */
+.stage-fader-bay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 60px;
+  position: relative;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+/* Deep Recessed Slot Milled into Aluminum Console Chassis */
+.stage-fader-slot {
+  width: 8px;
+  height: 100%;
+  min-height: 60px;
+  background: #06090e;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 1px rgba(0, 0, 0, 0.8);
+  position: relative;
+  box-sizing: border-box;
+}
+
+/* Slot Center Laser Guide Groove */
+.stage-fader-slot::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 2px;
+  background: rgba(0, 0, 0, 0.9);
+}
+
+/* Heavyweight Brushed Aluminum Fader Cap (Mathematically Locked inside Slot) */
+.stage-fader-cap {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 24px;
+  bottom: calc(var(--fader-pct, 66) * 0.01 * (100% - 24px));
+  background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 18%, #94a3b8 42%, #64748b 58%, #334155 85%, #1e293b 100%);
+  border: 1px solid #1e293b;
+  border-radius: 3px;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.95),
+    0 1px 0 rgba(255, 255, 255, 0.85) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.6) inset;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  cursor: grab;
+  z-index: 10;
+  transition: box-shadow 0.1s ease, border-color 0.1s ease;
+}
+
+.stage-fader-cap:hover,
+.stage-fader-cap.dragging {
+  cursor: grabbing;
+  border-color: #00e5ff;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.95),
+    0 0 10px rgba(0, 229, 255, 0.5),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset;
+}
+
+/* Cap Tactile Milled Grips */
+.stage-cap-ribs {
+  width: 24px;
+  height: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.5) 0px,
+    rgba(0, 0, 0, 0.5) 2px,
+    rgba(255, 255, 255, 0.3) 2px,
+    rgba(255, 255, 255, 0.3) 4px
+  );
+  border-radius: 1px;
+}
+
+/* Glowing Laser Center Index Indicator */
+.stage-cap-line {
+  width: 100%;
+  height: 2px;
+  background: #00e5ff;
+  box-shadow: 0 0 6px rgba(0, 229, 255, 0.9);
+}
+
+.stage-fader-cap.dragging .stage-cap-line {
+  background: #ffffff;
+  box-shadow: 0 0 10px #00e5ff, 0 0 4px #ffffff;
+}
+
+/* Reactive LED Peak/RMS Meter running parallel to fader */
+.stage-meter-track {
+  width: 6px;
+  height: 100%;
+  min-height: 60px;
+  background: #080b10;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column-reverse;
+  box-sizing: border-box;
+}
+
+.stage-meter-fill {
+  width: 100%;
+  height: 0%;
+  background: linear-gradient(0deg, #10b981 0%, #06b6d4 70%, #f59e0b 88%, #ef4444 100%);
+  transition: height 0.06s ease;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.8);
+}
+
+/* Precision dB Readout below fader deck */
+.stage-db-readout {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: #38bdf8;
+  text-align: center;
+  background: #080b10;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  padding: 2px 4px;
+  line-height: 1.1;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+/* Accessible hidden range input */
+.stage-gain-fader.sr-only,
+.stage-long-fader.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Mute / Solo Buttons */
+.stage-mute-solo-row {
+  display: flex;
+  gap: 4px;
+}
+
+.stage-ms-btn {
+  flex: 1;
+  height: 24px;
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.62rem;
+  font-weight: 800;
+  border-radius: 3px;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #111827;
+  color: #94a3b8;
+  transition: all 0.12s ease;
+}
+
+.stage-ms-btn.mute.active {
+  background: #dc2626;
+  border-color: #ef4444;
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+}
+
+.stage-ms-btn.solo.active {
+  background: #d97706;
+  border-color: #f59e0b;
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
+}
+
+/* Android Tablet / Phone First: Maximize Stage Fader Height & Touch Area */
+html.sg-android-native .combi-header-bar.combi-header-stage-compact {
+  min-height: 28px;
+  height: 28px;
+  padding: 1px 5px;
+  margin-bottom: 1px;
+  gap: 4px;
+}
+
+html.sg-android-native .stage-console-rack {
+  padding: 2px 4px;
+  gap: 3px;
+}
+
+html.sg-android-native .stage-pad-deck {
+  padding: 2px 4px;
+  gap: 2px;
+}
+
+html.sg-android-native .stage-pad-badge {
+  display: none;
+}
+
+html.sg-android-native .stage-pad-top-row {
+  height: 22px;
+  gap: 4px;
+}
+
+html.sg-android-native .stage-pad-range {
+  height: 22px;
+  width: 78px;
+}
+
+html.sg-android-native .stage-pad-key-btn {
+  height: 18px;
+  font-size: 0.50rem;
+}
+
+html.sg-android-native .stage-strip {
+  padding: 3px 4px;
+  gap: 2px;
+}
+
+html.sg-android-native .stage-strip-sound-btn {
+  padding: 2px 4px;
+  font-size: 0.56rem;
+}
+
+html.sg-android-native .stage-sends-row {
+  padding: 1px 3px;
+  gap: 4px;
+}
+
+html.sg-android-native .stage-send-slider {
+  height: 22px;
+}
+
+html.sg-android-native .stage-fader-deck {
+  padding: 4px 4px;
+  gap: 4px;
+  min-height: 82px;
+}
+
+html.sg-android-native .stage-fader-bay {
+  min-height: 82px;
+  min-width: 36px;
+}
+
+html.sg-android-native .stage-fader-cap {
+  width: 42px;
+  height: 28px;
+  bottom: calc(var(--fader-pct, 66) * 0.01 * (100% - 28px));
+}
+
+html.sg-android-native .stage-fader-scale {
+  font-size: 0.46rem;
+  padding: 2px 0;
+}
+
+html.sg-android-native .stage-master-returns {
+  flex: 0 0 128px;
+  gap: 4px;
+}
+
+html.sg-android-native .stage-return-strip {
+  padding: 3px 3px;
+  gap: 2px;
+}
+
+html.sg-android-native .stage-song-controller {
+  height: 24px;
+  padding: 1px 6px;
+  margin-top: 0;
+}
+
+html.sg-android-native .stage-section-btn {
+  padding: 2px 6px;
+  font-size: 0.54rem;
+}
+
+@media (max-width: 900px), (max-height: 680px) {
+  .stage-pad-badge {
+    display: none;
+  }
+
+  .stage-console-rack {
+    padding: 2px 4px;
+    gap: 3px;
+  }
+
+  .stage-strip {
+    padding: 4px 5px;
+    gap: 3px;
+  }
+
+  .stage-fader-deck {
+    padding: 4px 5px;
+    gap: 5px;
+  }
+
+  .stage-master-returns {
+    flex: 0 0 132px;
+    gap: 4px;
+  }
+
+  .stage-song-controller {
+    height: 24px;
+    padding: 1px 6px;
+  }
+}
+
+/* Master FX Return Strips (Right Side) */
+.stage-master-returns {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 170px;
+}
+
+.stage-return-strip {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 14, 22, 0.95);
+  border: 1px solid rgba(0, 229, 255, 0.18);
+  border-radius: 6px;
+  padding: 4px 5px;
+  gap: 4px;
+  box-sizing: border-box;
+  min-height: 0;
+}
+
+.stage-return-title {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.54rem;
+  font-weight: 900;
+  color: #00e5ff;
+  text-align: center;
+  letter-spacing: 0.5px;
+}
+
+/* Bottom Song Section Rundown Controller */
+.stage-song-controller {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(11, 15, 24, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 2px 8px;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 28px;
+  box-sizing: border-box;
+  z-index: 5;
+  margin-top: 2px;
+}
+
+.stage-song-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stage-song-label {
+  font-size: 0.54rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.stage-song-name {
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #f3f4f6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+
+.stage-sections-deck {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stage-section-btn {
+  background: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  color: #94a3b8;
+  font-size: 0.58rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.stage-section-btn:hover {
+  border-color: rgba(0, 229, 255, 0.4);
+  color: #fff;
+}
+
+.stage-section-btn.playing {
+  background: linear-gradient(180deg, #ec4899 0%, #db2777 100%);
+  border-color: #f472b6;
+  color: #fff;
+  box-shadow: 0 0 12px rgba(236, 72, 153, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.stage-section-btn.up-next {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  border-color: #38bdf8;
+  color: #fff;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+}

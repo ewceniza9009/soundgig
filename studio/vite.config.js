@@ -45,7 +45,10 @@ export default defineConfig({
           if (norm.includes("/src/components/virtual-keyboard.js")) {
             return "studio-keyboard-ui";
           }
-          if (norm.includes("/src/audio/native-pcm-engine.js")) {
+          if (
+            norm.includes("/src/audio/native-pcm-engine.js") ||
+            norm.includes("/src/audio/pcm/")
+          ) {
             return "studio-pcm-engine";
           }
           return undefined;

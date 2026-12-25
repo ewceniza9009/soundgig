@@ -6,7 +6,16 @@ import { MediaPlayerEngine } from "../src/audio/media-player-engine.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STUDIO_SRC = path.resolve(__dirname, "../src");
-const readSrc = (rel) => fs.readFileSync(path.join(STUDIO_SRC, rel), "utf8");
+const readSrc = (rel) => {
+  const fullPath = path.join(STUDIO_SRC, rel);
+  const raw = fs.readFileSync(fullPath, "utf8");
+  if (!rel.endsWith(".css")) return raw;
+  const dir = path.dirname(fullPath);
+  return raw.replace(/@import\s+["']([^"']+)["'];/g, (_, target) => {
+    const resolved = path.resolve(dir, target);
+    return fs.existsSync(resolved) ? fs.readFileSync(resolved, "utf8") : "";
+  });
+};
 
 describe("Tablet UI Polish (Demo Station, FX Rack, Media Player)", () => {
   it("Demo Station removes hardcoded 100vh - 275px height cap and pins headers while scrolling song list only", () => {

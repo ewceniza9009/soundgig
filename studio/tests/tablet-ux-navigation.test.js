@@ -22,10 +22,16 @@ const tritonSrc = fs.readFileSync(
   path.join(STUDIO_SRC, "components/triton-workstation-ui.js"),
   "utf8",
 );
-const tritonCss = fs.readFileSync(
-  path.join(STUDIO_SRC, "css/triton.css"),
-  "utf8",
-);
+function readCssBundle(fullPath) {
+  const raw = fs.readFileSync(fullPath, "utf8");
+  const dir = path.dirname(fullPath);
+  return raw.replace(/@import\s+["']([^"']+)["'];/g, (_, target) => {
+    const resolved = path.resolve(dir, target);
+    return fs.existsSync(resolved) ? fs.readFileSync(resolved, "utf8") : "";
+  });
+}
+
+const tritonCss = readCssBundle(path.join(STUDIO_SRC, "css/triton.css"));
 const gigHudSrc = fs.readFileSync(
   path.join(STUDIO_SRC, "components/gig-hud.js"),
   "utf8",

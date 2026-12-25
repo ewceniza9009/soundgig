@@ -14,6 +14,10 @@
 | `studio/src/components/virtual-keyboard.js` | Multi-touch keybed (`#piano-keys-track`), geometry cache, velocity shaping, scale lock, smart chord voicing, X/Y & Side Wheels bay toggles | Audio DSP rendering, HUD drawer state | `studio/tests/b3-hud-workflow.test.js`, `studio/tests/demo-visual-timer-cleanup.test.js` |
 | `studio/src/components/xy-pad-ui.js` | Kaoss X/Y touch surface (`#xy-surface`), normalized X/Y filter & space modulation, isolated touch/pointer capture | Piano key dispatch | `studio/tests/b4-visual-design.test.js` |
 | `studio/src/utils/icons.js` | Shared stroke SVG icon library (`sgIcon`, `setSvgIconIfChanged`) used across all HUD/workspace views | Inline business logic or state | `studio/tests/b4-visual-design.test.js`, `studio/tests/no-orphaned-modules.test.js` |
+| `studio/src/audio/multilayer/timbre-registry.js` | Unified `COMBI_TIMBRES` catalog, `getTimbreDisplayName`, and `user_*` bank registry (`getUserBanks`, `registerUserBank`, `unregisterUserBank`), re-exported via `studio/src/audio/multi-layer-engine.js` | Runtime voice allocation, `MultiLayerEngine` state, DOM queries | `studio/tests/b5-maintainability-char.test.js`, `studio/tests/my-user-bank.test.js`, `studio/tests/user-sound-import.test.js`, `studio/tests/no-orphaned-modules.test.js` |
+| `studio/src/audio/multilayer/combi-presets.js` | Assembled `COMBI_PRESETS` (from ordered slices `combi-presets-signature.js`, `combi-presets-jazz-retro.js`, `combi-presets-stage-icons.js`) and `DEFAULT_COMBI_FX_PRESETS`, re-exported via `studio/src/audio/multi-layer-engine.js` | Runtime audio engine calls, gain mapping, DOM queries | `studio/tests/b5-maintainability-char.test.js`, `studio/tests/patch-and-combi-quality.test.js`, `studio/tests/no-orphaned-modules.test.js` |
+| `studio/src/audio/pcm/pcm-catalog-trims.js` | Pure `INST_ALIASES`, `INST_TRIM_GAINS`, `CALIBRATED_SGIG_TRIMS`, `getInstrumentTrimGain`, `noteNameToMidi`, and `LAYER_FX_OPTIONS`, re-exported via `studio/src/audio/native-pcm-engine.js` | `NativePcmEngine` buffer decoding, voice lifecycle, DOM queries | `studio/tests/b5-maintainability-char.test.js`, `studio/tests/patch-and-combi-quality.test.js`, `studio/tests/no-orphaned-modules.test.js` |
+| `studio/src/audio/pcm/layer-insert-processor.js` | Standalone `LayerInsertProcessor` class and lazy insert grid helpers (`LAZY_INSERT_RAW`, `createLazyInsertGrid`, `createLazySplitZone`), re-exported via `studio/src/audio/native-pcm-engine.js` | Sample bank loading, eviction budgets, DOM queries | `studio/tests/b5-maintainability-char.test.js`, `studio/tests/looper-sustain-and-replay.test.js`, `studio/tests/no-orphaned-modules.test.js` |
 
 ## 2. Native Bridge vs. Browser Fallback Rules
 
@@ -34,6 +38,16 @@
 6. `workstation-grooves.css` — Groove Station, SFX soundboard, registration/recorder/visualizer chrome
 7. `workstation-demo-theory.css` — Piano Tutor, Demo Station, Music Theory crash course
 8. `workstation-system.css` — Custom modal system, Android WebView GPU overrides, `prefers-reduced-motion`, Performance Logger console
+
+`studio/src/css/triton.css` is likewise an ordered `@import` entry stylesheet preserving exact cascade order across seven responsibility partials:
+
+1. `triton-touchview.css` — Triton chassis, sub-tab nav, Patch Search Sheet, 8-Bank toolbar, TouchView program grid, Favorites reordering bar
+2. `triton-combi-split.css` — 4-Timbre Multi-Layer Combi Mixer Rack, Split Keyboard Console, hardware hierarchy
+3. `triton-edit-rack.css` — Stage EDIT 4-layer responsive rack, per-layer pan/key/vel controls, 4-layer strips rack, quick drone toggle, searchable timbre combobox
+4. `triton-ifx-mobile.css` — Triton IFX/MFX routing matrix, Easy Edit, ARP sub-tabs, mobile/small-screen responsiveness
+5. `triton-timbre-perform.css` — Touch-friendly timbre picker trigger & popup search modal, compact PERFORM mode & macro strip
+6. `triton-stage-console.css` — Stage Live Console, playable channel strips, hardware fader deck & LED meter, Android tablet/phone stage fader layout, song section rundown controller
+7. `triton-dsp-responsive.css` — Channel DSP modals (EQ & Compressor), 3-step typography scale, phone landscape responsive rules, professional browse controls & patch buttons
 
 Design tokens live in `studio/src/css/theme.css` (Dark Studio + Sunlight Light `[data-theme="light"]`), and light-mode overrides live in `studio/src/css/light-app.css`.
 

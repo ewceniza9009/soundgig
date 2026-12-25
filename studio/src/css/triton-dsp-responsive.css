@@ -1,0 +1,848 @@
+/* ==========================================================================
+   CHANNEL DSP MODALS (EQ & COMPRESSOR)
+   ========================================================================== */
+.dsp-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(4, 7, 12, 0.78);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.dsp-modal-window {
+  width: 520px;
+  max-width: 95vw;
+  background: linear-gradient(180deg, #151b27 0%, #0c1018 100%);
+  border: 1px solid rgba(0, 229, 255, 0.25);
+  border-radius: 8px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 229, 255, 0.15);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dsp-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dsp-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dsp-badge {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.56rem;
+  font-weight: 900;
+  color: #00e5ff;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  padding: 2px 5px;
+  border-radius: 3px;
+}
+
+.dsp-title-text {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+
+.dsp-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dsp-bypass-btn {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.60rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: #1e293b;
+  border: 1px solid #475569;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.dsp-bypass-btn.active {
+  background: #0284c7;
+  border-color: #00e5ff;
+  color: #fff;
+  box-shadow: 0 0 8px rgba(0, 229, 255, 0.5);
+}
+
+.dsp-close-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.dsp-close-btn:hover {
+  color: #fff;
+}
+
+.dsp-modal-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dsp-canvas-wrap {
+  width: 100%;
+  background: #070a0f;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  position: relative;
+  overflow: hidden;
+}
+
+.dsp-curve-canvas {
+  width: 100%;
+  height: 140px;
+  display: block;
+}
+
+.dsp-canvas-grid-labels {
+  position: absolute;
+  bottom: 4px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.52rem;
+  color: #475569;
+  pointer-events: none;
+}
+
+.eq-bands-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.eq-band-card {
+  display: flex;
+  flex-direction: column;
+  background: rgba(15, 21, 32, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  padding: 8px 6px;
+  align-items: center;
+  gap: 4px;
+}
+
+.eq-band-title {
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: #00e5ff;
+}
+
+.eq-band-meta {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.52rem;
+  color: #64748b;
+}
+
+.eq-slider-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.eq-slider {
+  width: 90%;
+  height: 4px;
+  accent-color: #00e5ff;
+  cursor: pointer;
+}
+
+.eq-val-badge {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.60rem;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+/* Compressor Layout */
+.comp-body-layout {
+  display: flex;
+  gap: 16px;
+}
+
+.comp-meter-deck {
+  display: flex;
+  gap: 10px;
+  background: #070a0f;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 10px 14px;
+}
+
+.comp-meter-channel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 28px;
+}
+
+.comp-meter-label {
+  font-size: 0.50rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.comp-meter-track {
+  width: 10px;
+  height: 140px;
+  background: #0f1522;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.comp-meter-track.gr {
+  flex-direction: column;
+}
+
+.comp-meter-bar-fill {
+  width: 100%;
+  height: 0%;
+  background: linear-gradient(0deg, #10b981 0%, #00e5ff 70%, #ef4444 100%);
+  transition: height 0.05s ease;
+}
+
+.comp-meter-bar-fill.gr {
+  background: linear-gradient(180deg, #f59e0b 0%, #ef4444 100%);
+}
+
+.comp-meter-val {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.54rem;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+.comp-controls-deck {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.comp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.comp-param-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.comp-param-val {
+  font-family: var(--font-family-mono, monospace);
+  color: #00e5ff;
+}
+
+.comp-slider {
+  width: 100%;
+  height: 4px;
+  accent-color: #00e5ff;
+  cursor: pointer;
+}
+
+.comp-grid-2x2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.comp-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(15, 21, 32, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.comp-cell-label {
+  font-size: 0.52rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.comp-cell-val {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: #38bdf8;
+  text-align: right;
+}
+
+.dsp-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: rgba(0, 0, 0, 0.35);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dsp-reset-btn {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #94a3b8;
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.dsp-reset-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+
+.dsp-done-btn {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  border: 1px solid #00e5ff;
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 5px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  box-shadow: 0 0 8px rgba(0, 229, 255, 0.4);
+}
+
+/* ==========================================================================
+   STAGE | PERFORM | EDIT UNIFORM 3-STEP TYPOGRAPHY SCALE
+   Labels: 10px · Controls & Readouts: 11px · Titles: 13px
+   Placed before phone-landscape overrides so compact phone rules still apply.
+   ========================================================================== */
+.macro-label,
+.snapshots-label,
+.strip-picker-label,
+.strip-pad-label,
+.fader-label,
+.stage-pad-badge,
+.stage-pad-slider-label,
+.stage-send-label,
+.stage-song-label,
+.stage-return-title,
+.strip-role-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.view-mode-btn,
+.combi-search-input,
+.combi-preset-select,
+.combi-preset-btn,
+.combi-search-chip,
+.macro-val,
+.drone-quick-toggle-btn,
+.snapshot-btn,
+.perform-layer-badge,
+.layer-power-btn,
+.layer-solo-btn,
+.timbre-trigger-name,
+.perform-pad-btn,
+.perform-pad-select,
+.perform-fader-bay .fader-readout,
+.perform-fx-bay select,
+.oct-mini-btn,
+.oct-mini-val,
+.strip-pad-browse-btn,
+.strip-pad-quick-select,
+.strip-fx-picker select,
+.layer-fx-select,
+.strip-fader-bay .fader-readout,
+.stage-pad-profile-select,
+.stage-pad-val,
+.stage-pad-fade-btn,
+.stage-pad-key-btn,
+.stage-strip-num,
+.stage-strip-sound-btn,
+.stage-ms-btn,
+.stage-dsp-btn,
+.stage-db-readout,
+.stage-return-val,
+.stage-section-btn,
+.stage-song-nav-btn {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.macro-val,
+.perform-fader-bay .fader-readout,
+.strip-fader-bay .fader-readout,
+.stage-pad-val,
+.stage-db-readout,
+.stage-return-val,
+.oct-mini-val {
+  font-variant-numeric: tabular-nums;
+}
+
+.combi-main-title,
+.strip-layer-name,
+.stage-song-name {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* ==========================================================================
+   PHONE LANDSCAPE (6.67" / 20:9 smartphones ~800-915x360-412 CSS px)
+   Scoped strictly to max-height: 460px so desktop & 11" tablets are untouched.
+   ========================================================================== */
+@media (max-height: 460px) and (orientation: landscape) {
+  /* MAIN (Triton Workstation) */
+  .triton-hardware-chassis {
+    padding: 3px 6px;
+    gap: 3px;
+  }
+
+  .triton-top-header {
+    padding: 2px 6px;
+    gap: 6px;
+  }
+
+  .korg-badge,
+  .triton-brand-badge,
+  .triton-realtime-bay {
+    display: none !important;
+  }
+
+  .triton-lcd-display {
+    padding: 2px 8px;
+    gap: 1px;
+  }
+
+  .lcd-meta-row {
+    font-size: 0.54rem;
+    padding-bottom: 1px;
+  }
+
+  .triton-subtab-bar,
+  .triton-banks-row {
+    gap: 3px;
+    padding: 1px 0;
+  }
+
+  .touchview-program-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-auto-rows: 36px !important;
+    gap: 4px !important;
+  }
+
+  .triton-prog-cell {
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 6px !important;
+    gap: 4px !important;
+  }
+
+  /* STAGE (Combi Multi-Layer Mixer) */
+  .combi-layers-console {
+    padding: 4px 6px !important;
+    gap: 4px !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .combi-header-bar {
+    padding: 3px 6px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .combi-view-mode-toggle {
+    height: 28px !important;
+  }
+
+  .view-mode-btn {
+    height: 24px !important;
+    padding: 0 9px !important;
+    font-size: 0.58rem !important;
+  }
+
+  .combi-macro-strip {
+    height: 32px !important;
+    min-height: 32px !important;
+    max-height: 32px !important;
+    gap: 6px !important;
+    padding: 0 6px !important;
+    overflow-x: auto !important;
+  }
+
+  .macro-slider::-webkit-slider-thumb {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  .snapshot-btn {
+    width: 28px !important;
+    height: 26px !important;
+    font-size: 0.58rem !important;
+  }
+
+  .perform-layer-row {
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    padding: 0 6px !important;
+  }
+
+  /* SPLIT Console: keep 2 side-by-side Lower | Upper cards on landscape phones */
+  .split-console-view {
+    padding: 4px 6px !important;
+    gap: 5px !important;
+  }
+
+  .split-console-header {
+    padding: 4px 8px !important;
+    gap: 6px !important;
+  }
+
+  .split-presets-bar {
+    padding: 3px 6px !important;
+    gap: 5px !important;
+    min-height: 30px !important;
+  }
+
+  .split-preset-select,
+  .split-preset-btn {
+    height: 24px !important;
+  }
+
+  .split-preset-btn {
+    padding: 0 7px !important;
+  }
+
+  .split-console-sub,
+  .split-card-hint,
+  .split-help-line {
+    display: none !important;
+  }
+
+  .split-visual-map {
+    min-height: 36px !important;
+    padding: 4px 8px !important;
+  }
+
+  .split-cards-row {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+
+  .split-card {
+    padding: 8px 10px !important;
+    gap: 6px !important;
+  }
+
+  .split-oct-btn {
+    min-width: 30px !important;
+    min-height: 28px !important;
+  }
+}
+
+/* ==========================================================================
+   Professional browse controls — BANKS / INSTRUMENTS / FAV segmented toggle,
+   tidy bank cards and patch rows. Uses semantic tokens so both themes match.
+   ========================================================================== */
+.triton-browse-mode-toggle {
+  padding: 3px;
+  gap: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.triton-mode-btn {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  box-shadow: none;
+}
+
+.triton-mode-btn:hover {
+  background: var(--border-subtle);
+  border-color: var(--border-medium);
+  color: var(--text-primary);
+}
+
+.triton-mode-btn.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(2, 132, 199, 0.35);
+}
+
+.triton-mode-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.triton-bank-card {
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: background-color 0.14s ease, border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.triton-bank-card:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-medium);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.triton-bank-card.active {
+  background: var(--selected-bg);
+  border-color: #ea580c;
+  box-shadow: inset 3px 0 0 #ea580c, 0 1px 4px rgba(234, 88, 12, 0.14);
+}
+
+.bank-thumb-preview {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
+}
+
+.bank-card-title {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bank-card-desc {
+  font-size: 0.52rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1024px) {
+  .triton-banks-row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 5px;
+    padding-right: 12px;
+  }
+  .triton-banks-row::-webkit-scrollbar {
+    display: none;
+  }
+  .triton-banks-row .triton-bank-card {
+    flex: 0 0 auto;
+    min-width: 112px;
+    max-width: 150px;
+  }
+}
+
+.triton-prog-cell {
+  height: 32px;
+  min-height: 32px;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: background-color 0.14s ease, border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.triton-prog-cell:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-medium);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+.triton-prog-cell.active {
+  background: var(--selected-bg);
+  border-color: #ea580c;
+  box-shadow: inset 3px 0 0 #ea580c;
+}
+
+.prog-bank-code {
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.triton-prog-cell.active .prog-bank-code {
+  color: var(--stage-amber);
+}
+
+.prog-num {
+  font-size: 0.62rem;
+  color: #ea580c;
+}
+
+.triton-prog-cell.active .prog-num {
+  color: var(--stage-amber);
+}
+
+.prog-name-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.triton-prog-cell.active .prog-name-label {
+  color: var(--text-primary);
+  font-weight: 700;
+  text-shadow: none;
+}
+
+.triton-search-trigger {
+  border-radius: 8px;
+  border-color: var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.triton-search-trigger:hover {
+  border-color: var(--border-medium);
+  color: var(--text-primary);
+}
+
+
+
+
+/* ==========================================================================
+   Professional patch buttons — one tight, aligned row per patch:
+   [BANK] [NUM | NAME ........................ ★]
+   Fixed-width id columns so every name starts on the same vertical line.
+   ========================================================================== */
+.touchview-program-grid {
+  gap: 6px;
+  padding: 4px 6px 8px 2px;
+}
+
+.triton-prog-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.triton-prog-cell .prog-bank-code {
+  flex: 0 0 auto;
+  min-width: 34px;
+  max-width: 52px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+  opacity: 0.9;
+}
+
+.triton-prog-cell .prog-num {
+  flex: 0 0 auto;
+  min-width: 26px;
+  padding-right: 8px;
+  border-right: 1px solid var(--border-subtle);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.triton-prog-cell .prog-name-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 2px;
+  line-height: 1.15;
+}
+
+.triton-prog-cell .prog-star {
+  flex: 0 0 auto;
+  margin-left: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.triton-prog-cell.active .prog-num {
+  border-right-color: var(--selected-border, #ea580c);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .touchview-program-grid {
+    grid-auto-rows: 44px;
+    gap: 6px;
+  }
+  .triton-prog-cell {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 6px 0 10px;
+  }
+  .triton-prog-cell .prog-star {
+    width: 32px;
+    height: 32px;
+  }
+}

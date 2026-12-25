@@ -7,7 +7,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CSS_DIR = path.resolve(__dirname, "../src/css");
 
 function readCss(name) {
-  return fs.readFileSync(path.join(CSS_DIR, name), "utf8");
+  const fullPath = path.join(CSS_DIR, name);
+  const raw = fs.readFileSync(fullPath, "utf8");
+  const dir = path.dirname(fullPath);
+  return raw.replace(/@import\s+["']([^"']+)["'];/g, (_, target) => {
+    const resolved = path.resolve(dir, target);
+    return fs.existsSync(resolved) ? fs.readFileSync(resolved, "utf8") : "";
+  });
 }
 
 function extractPhoneLandscapeBlock(css) {

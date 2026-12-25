@@ -20,6 +20,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STUDIO_ROOT = path.resolve(__dirname, "..");
 const REPO_ROOT = path.resolve(STUDIO_ROOT, "..");
 
+function readCssBundle(fullPath) {
+  const raw = fs.readFileSync(fullPath, "utf8");
+  const dir = path.dirname(fullPath);
+  return raw.replace(/@import\s+["']([^"']+)["'];/g, (_, target) => {
+    const resolved = path.resolve(dir, target);
+    return fs.existsSync(resolved) ? fs.readFileSync(resolved, "utf8") : "";
+  });
+}
+
 /**
  * Minimal lightweight DOM shim so modal and live-region tests run in Node without jsdom.
  */
@@ -467,9 +476,8 @@ describe("A-1: VirtualKeyboardUI & GigHudUI static ARIA and keyboard coverage gu
     expect(tritonSrc).toContain("programs[0]?.id");
     expect(tritonSrc).toContain('setAttribute("aria-pressed", isActive ? "true" : "false")');
     expect(tritonSrc).toContain("announceStatus(`Sound selected: ${prog.name}`)");
-    const tritonCss = fs.readFileSync(
+    const tritonCss = readCssBundle(
       path.join(STUDIO_ROOT, "src/css/triton.css"),
-      "utf8",
     );
     expect(tritonCss).toContain(".triton-prog-cell:focus-visible");
     expect(tritonCss).toContain("grid-auto-rows: 48px");

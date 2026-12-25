@@ -277,6 +277,22 @@ describe("B5 Maintainability Characterization (M-1)", () => {
     }
   });
 
+  it("characterizes triton.css full responsibility coverage across ordered @import partials", () => {
+    const css = readCssBundle("css/triton.css");
+    const requiredSelectors = [
+      ".triton-prog-cell",
+      ".split-visual-map",
+      ".layer-strips-rack",
+      ".timbre-picker-trigger",
+      ".macro-cell.macro-cell-drone",
+      ".dsp-modal-overlay",
+      "@media (max-height: 460px) and (orientation: landscape)",
+    ];
+    for (const sel of requiredSelectors) {
+      expect(css).toContain(sel);
+    }
+  });
+
   it("verifies Kaoss X/Y touch isolation, mini wheel bay removal, Android curve hiding, and emoji-free Combi names", () => {
     const kbJs = fs.readFileSync(
       path.join(STUDIO_SRC, "components/virtual-keyboard.js"),
@@ -286,10 +302,15 @@ describe("B5 Maintainability Characterization (M-1)", () => {
       path.join(STUDIO_SRC, "css/keyboard.css"),
       "utf8",
     );
-    const mlEngineJs = fs.readFileSync(
-      path.join(STUDIO_SRC, "audio/multi-layer-engine.js"),
-      "utf8",
-    );
+    const mlEngineFiles = [
+      "audio/multi-layer-engine.js",
+      "audio/multilayer/combi-presets-signature.js",
+      "audio/multilayer/combi-presets-jazz-retro.js",
+      "audio/multilayer/combi-presets-stage-icons.js",
+    ];
+    const mlEngineJs = mlEngineFiles
+      .map((rel) => fs.readFileSync(path.join(STUDIO_SRC, rel), "utf8"))
+      .join("\n");
 
     // Mini pitch / mod-air bar removed from keyboard-controls-bar; large WHEELS toggle kept
     expect(kbJs).not.toContain('id="pitch-bend-track"');
@@ -307,5 +328,28 @@ describe("B5 Maintainability Characterization (M-1)", () => {
 
     // Combi preset names have no leading OS emojis or stars
     expect(mlEngineJs).not.toMatch(/name:\s*"(?:[\u{1F300}-\u{1FAFF}\u2600-\u27BF★])/u);
+  });
+
+  it("characterizes multi-layer-engine.js re-exported catalog and registry surface", async () => {
+    const ml = await import("../src/audio/multi-layer-engine.js");
+    expect(Object.keys(ml.COMBI_PRESETS).length).toBe(84);
+    expect(ml.DEFAULT_COMBI_FX_PRESETS).toBeTruthy();
+    expect(Array.isArray(ml.COMBI_TIMBRES)).toBe(true);
+    expect(typeof ml.getTimbreDisplayName).toBe("function");
+    expect(typeof ml.getUserBanks).toBe("function");
+    expect(typeof ml.registerUserBank).toBe("function");
+    expect(typeof ml.unregisterUserBank).toBe("function");
+  });
+
+  it("characterizes native-pcm-engine.js re-exported catalog, trim, and insert processor surface", async () => {
+    const pcm = await import("../src/audio/native-pcm-engine.js");
+    expect(pcm.INST_ALIASES).toBeTruthy();
+    expect(pcm.LAYER_FX_OPTIONS).toBeTruthy();
+    expect(typeof pcm.getInstrumentTrimGain).toBe("function");
+    expect(typeof pcm.noteNameToMidi).toBe("function");
+    expect(typeof pcm.LayerInsertProcessor).toBe("function");
+    expect(typeof pcm.NativePcmEngine).toBe("function");
+    expect(pcm.getInstrumentTrimGain("acoustic_grand_piano")).toBe(1.29);
+    expect(pcm.noteNameToMidi("C4")).toBe(60);
   });
 });
