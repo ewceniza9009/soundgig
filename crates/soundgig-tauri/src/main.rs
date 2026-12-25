@@ -401,6 +401,7 @@ struct AppBackend {
     audio: AudioHostClient,
     midi: MidiManager,
     cache: BankCache,
+    user_banks_dir: PathBuf,
     triton: TritonDatabase,
     settings: AppSettings,
     fx: FxConfig,
@@ -468,12 +469,24 @@ struct SyncLayerPayload {
     vel_high: u8,
     #[serde(default = "default_true")]
     sustain_enabled: bool,
+    #[serde(default = "default_true")]
+    expression_enabled: bool,
+    #[serde(default = "default_true")]
+    mod_wheel_enabled: bool,
     #[serde(default)]
     fx_bypass: bool,
+    #[serde(default = "default_one")]
+    fx_send: f32,
     #[serde(default = "default_cutoff")]
     cutoff_hz: f32,
     #[serde(default)]
     hpf_hz: f32,
+    #[serde(default)]
+    eq_low_db: f32,
+    #[serde(default)]
+    eq_mid_db: f32,
+    #[serde(default)]
+    eq_high_db: f32,
     #[serde(default = "default_attack")]
     attack_s: f32,
     #[serde(default = "default_release")]
@@ -489,6 +502,9 @@ struct SyncPatchPayload {
 
 fn default_true() -> bool {
     true
+}
+fn default_one() -> f32 {
+    1.0
 }
 fn default_gain() -> f32 {
     0.85
@@ -737,9 +753,15 @@ fn build_patch_from_parts(
             volume: finite_clamp(lp.gain * trim, 0.0, MAX_MASTER_GAIN, 0.85),
             pan: finite_clamp(lp.pan, -1.0, 1.0, 0.0),
             sustain_enabled: lp.sustain_enabled,
+            expression_enabled: lp.expression_enabled,
+            mod_wheel_enabled: lp.mod_wheel_enabled,
             fx_bypass: lp.fx_bypass,
+            fx_send: finite_clamp(lp.fx_send, 0.0, 1.0, 1.0),
             cutoff_hz: cutoff,
             hpf_hz: finite_clamp(lp.hpf_hz, 0.0, 2000.0, 0.0),
+            eq_low_db: finite_clamp(lp.eq_low_db, -12.0, 12.0, 0.0),
+            eq_mid_db: finite_clamp(lp.eq_mid_db, -12.0, 12.0, 0.0),
+            eq_high_db: finite_clamp(lp.eq_high_db, -12.0, 12.0, 0.0),
             attack_s: attack,
             release_s: release,
         });
@@ -1037,6 +1059,23 @@ fn sg_set_performance(
     b.perf_state.scale_root = scale_root % 12;
     b.perf_state.vel_curve = vc;
     eng.handle().set_performance(st, scale_root % 12, vc);
+    Ok(())
+}
+
+#[tauri::command]
+fn sg_set_cue_routing(
+    split_mono_cue: bool,
+    click_enabled: bool,
+    click_bpm: f32,
+    click_gain: f32,
+    eng: State<'_, EngineState>,
+) -> Result<(), String> {
+    eng.handle().set_cue_routing(
+        split_mono_cue,
+        click_enabled,
+        finite_clamp(click_bpm, 40.0, 240.0, 120.0),
+        finite_clamp(click_gain, 0.0, 1.0, 0.5),
+    );
     Ok(())
 }
 
@@ -1510,6 +1549,167 @@ fn read_granted_media_bytes(path: &str) -> Result<Vec<u8>, String> {
     std::fs::read(p).map_err(|e| format!("{e}"))
 }
 
+fn locate_user_banks_dir() -> PathBuf {
+    #[cfg(windows)]
+    {
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            let trimmed = appdata.trim();
+            if !trimmed.is_empty() {
+                return PathBuf::from(trimmed)
+                    .join("SoundGig Studio")
+                    .join("user_banks");
+            }
+        }
+    }
+    if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+        let trimmed = xdg.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed).join("soundgig").join("user_banks");
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        let trimmed = home.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed)
+                .join(".local")
+                .join("share")
+                .join("soundgig")
+                .join("user_banks");
+        }
+    }
+    PathBuf::from("user_banks")
+}
+
+static GRANTED_USER_SOUND_PATHS: OnceLock<Mutex<std::collections::HashSet<PathBuf>>> =
+    OnceLock::new();
+
+fn granted_user_sounds() -> &'static Mutex<std::collections::HashSet<PathBuf>> {
+    GRANTED_USER_SOUND_PATHS.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
+}
+
+#[tauri::command]
+fn sg_list_user_banks(
+    backend: State<'_, Mutex<AppBackend>>,
+) -> Vec<soundgig_host::sf2_import::UserBankInfo> {
+    let user_dir = backend.lock().unwrap().user_banks_dir.clone();
+    soundgig_host::sf2_import::list_user_sgig_banks(&user_dir)
+}
+
+#[tauri::command]
+async fn sg_pick_user_sound() -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let picked = rfd::FileDialog::new()
+            .set_title("Import SoundFont (.sf2) or WAV Sample (.wav)")
+            .add_filter("SoundFonts & WAV", &["sf2", "wav"])
+            .pick_file();
+        let Some(path) = picked else {
+            return Ok(serde_json::json!({ "ok": false, "cancelled": true }));
+        };
+        let ext = path
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if ext != "sf2" && ext != "wav" {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "error": "Please select a .sf2 SoundFont or .wav audio file."
+            }));
+        }
+        let canon = std::fs::canonicalize(&path).map_err(|e| e.to_string())?;
+        let name = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("User Sound")
+            .to_string();
+        if let Ok(mut set) = granted_user_sounds().lock() {
+            set.insert(canon.clone());
+        }
+        let mut resp = serde_json::json!({
+            "ok": true,
+            "kind": ext,
+            "path": canon.to_string_lossy().to_string(),
+            "name": name,
+        });
+        if ext == "sf2" {
+            let bytes = std::fs::read(&canon).map_err(|e| e.to_string())?;
+            let presets = soundgig_host::sf2_import::list_sf2_presets(&bytes)?;
+            resp["presets"] = serde_json::to_value(presets).map_err(|e| e.to_string())?;
+        }
+        Ok(resp)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn sg_import_user_sound(
+    path: String,
+    kind: String,
+    bank: Option<u16>,
+    program: Option<u16>,
+    root_note: Option<u8>,
+    name: Option<String>,
+    backend: State<'_, Mutex<AppBackend>>,
+) -> serde_json::Value {
+    let Ok(canon) = std::fs::canonicalize(Path::new(&path)) else {
+        return serde_json::json!({ "ok": false, "error": "invalid_source_path" });
+    };
+    let allowed = granted_user_sounds()
+        .lock()
+        .map(|s| s.contains(&canon))
+        .unwrap_or(false);
+    if !allowed {
+        return serde_json::json!({ "ok": false, "error": "file_not_selected_via_picker" });
+    }
+    let meta = match std::fs::metadata(&canon) {
+        Ok(m) if m.is_file() && m.len() <= soundgig_host::sf2_import::MAX_IMPORT_BYTES as u64 => m,
+        _ => return serde_json::json!({ "ok": false, "error": "file_too_large_or_invalid" }),
+    };
+    let _ = meta;
+    let bytes = match std::fs::read(&canon) {
+        Ok(b) => b,
+        Err(e) => return serde_json::json!({ "ok": false, "error": e.to_string() }),
+    };
+    let user_dir = backend.lock().unwrap().user_banks_dir.clone();
+    let display_name = name.unwrap_or_default();
+    let res = match kind.to_ascii_lowercase().as_str() {
+        "sf2" => soundgig_host::sf2_import::import_sf2_preset_to_sgig(
+            &bytes,
+            bank.unwrap_or(0),
+            program.unwrap_or(0),
+            &display_name,
+            &user_dir,
+        ),
+        "wav" => soundgig_host::sf2_import::import_wav_bytes_to_sgig(
+            &bytes,
+            &display_name,
+            root_note.unwrap_or(60),
+            &user_dir,
+        ),
+        _ => Err("Unsupported import kind (expected sf2 or wav)".into()),
+    };
+    match res {
+        Ok((id, clean_name, sgig_path)) => {
+            if let Ok(mut b) = backend.lock() {
+                let _ = b.cache.register_sgig_file(&sgig_path, Some(&clean_name));
+            }
+            serde_json::json!({ "ok": true, "id": id, "name": clean_name })
+        }
+        Err(err) => serde_json::json!({ "ok": false, "error": err }),
+    }
+}
+
+#[tauri::command]
+fn sg_delete_user_bank(id: String, backend: State<'_, Mutex<AppBackend>>) -> serde_json::Value {
+    let mut b = backend.lock().unwrap();
+    let dir = b.user_banks_dir.clone();
+    match b.cache.remove_user_bank(&dir, &id) {
+        Ok(deleted) => serde_json::json!({ "ok": deleted }),
+        Err(err) => serde_json::json!({ "ok": false, "error": err }),
+    }
+}
+
 #[tauri::command]
 fn read_media(
     path: String,
@@ -1529,8 +1729,15 @@ fn main() {
 
     let settings = AppSettings::load();
     let banks_dir = locate_banks_dir();
+    let user_banks_dir = locate_user_banks_dir();
+    let _ = std::fs::create_dir_all(&user_banks_dir);
     log::info!("SoundGig Studio banks dir: {}", banks_dir.display());
-    let cache = BankCache::scan(&banks_dir);
+    log::info!(
+        "SoundGig Studio user banks dir: {}",
+        user_banks_dir.display()
+    );
+    let mut cache = BankCache::scan(&banks_dir);
+    cache.scan_extra_dir(&user_banks_dir);
     let triton = TritonDatabase::load_embedded();
 
     // Pre-warm flagship Concert Grand, FM Piano, and Warm Pad in background threads immediately
@@ -1559,6 +1766,7 @@ fn main() {
         audio,
         midi,
         cache,
+        user_banks_dir,
         triton,
         settings,
         fx,
@@ -1619,11 +1827,16 @@ fn main() {
             sg_set_drone,
             sg_set_performance,
             sg_set_arp,
+            sg_set_cue_routing,
             sg_telemetry,
             sg_list_devices,
             sg_set_audio_device,
             sg_set_midi_device,
             sg_recorder_toggle,
+            sg_list_user_banks,
+            sg_pick_user_sound,
+            sg_import_user_sound,
+            sg_delete_user_bank,
             pick_media,
             read_media,
             revoke_media,
@@ -1793,9 +2006,15 @@ mod security_tests {
                 volume: 0.9,
                 pan: 0.0,
                 sustain_enabled: true,
+                expression_enabled: true,
+                mod_wheel_enabled: true,
                 fx_bypass: false,
+                fx_send: 1.0,
                 cutoff_hz: 8000.0,
                 hpf_hz: 0.0,
+                eq_low_db: 0.0,
+                eq_mid_db: 0.0,
+                eq_high_db: 0.0,
                 attack_s: 0.002,
                 release_s: 0.2,
             }],
@@ -1846,9 +2065,15 @@ mod security_tests {
                     vel_low: 1,
                     vel_high: 127,
                     sustain_enabled: true,
+                    expression_enabled: true,
+                    mod_wheel_enabled: true,
                     fx_bypass: false,
+                    fx_send: 1.0,
                     cutoff_hz: 8000.0,
                     hpf_hz: 0.0,
+                    eq_low_db: 0.0,
+                    eq_mid_db: 0.0,
+                    eq_high_db: 0.0,
                     attack_s: 0.002,
                     release_s: 0.2,
                 }],

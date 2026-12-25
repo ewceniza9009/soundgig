@@ -1580,7 +1580,7 @@
 
 @media (max-width: 768px) {
   .split-zones-row {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: 1fr;
   }
 }
 
@@ -2092,6 +2092,27 @@
   pointer-events: none;
 }
 
+/* Stage EDIT 4-layer responsive rack (4-col desktop, 2x2 tablet, 1-col phone) */
+.layer-strips-rack {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(160px, 1fr));
+  gap: 8px;
+  padding-bottom: 5px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1180px) {
+  .layer-strips-rack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .layer-strips-rack {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Stage EDIT Per-Layer Pan / Key Zone / Velocity Range */
 .strip-zone-controls {
   display: flex;
@@ -2136,10 +2157,39 @@
   text-align: right;
 }
 
-input[type="range"].layer-pan-slider {
+input[type="range"].layer-pan-slider,
+input[type="range"].layer-send-slider,
+input[type="range"].layer-eq-slider {
   flex: 1 1 0;
   width: 0;
   min-width: 44px;
+}
+
+.strip-expr-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.strip-expr-btn {
+  flex: 1 1 0;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.72);
+  color: #64748b;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.strip-expr-btn.active {
+  background: rgba(14, 165, 233, 0.22);
+  border-color: rgba(56, 189, 248, 0.6);
+  color: #e0f2fe;
 }
 
 .layer-key-select,

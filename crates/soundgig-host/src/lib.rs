@@ -1,6 +1,7 @@
 //! Shared host-layer modules for SoundGig Studio (Windows Tauri, Desktop, and Android FFI).
 
 pub mod licensing;
+pub mod sf2_import;
 pub mod triton_db;
 
 #[cfg(feature = "desktop-io")]

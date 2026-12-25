@@ -50,8 +50,18 @@ object NativeAudio {
         enabled: Boolean, latch: Boolean, patIdx: Int,
         divIdx: Int, bpm: Float, octaves: Int, gate: Float
     )
+    external fun setCueRouting(
+        splitMonoCue: Boolean, clickEnabled: Boolean, clickBpm: Float, clickGain: Float
+    )
     external fun swapPatchJson(patchJson: String, banksDir: String): Boolean
     external fun registerAvailableBanks(csv: String)
+    external fun registerUserBanksDir(dirPath: String)
+    external fun listUserBanksJson(): String
+    external fun listSf2PresetsJson(path: String): String
+    external fun importUserSoundJson(
+        srcPath: String, kind: String, bank: Int, program: Int, rootNote: Int, name: String
+    ): String
+    external fun deleteUserBank(id: String): Boolean
     external fun resolveBanksForPatch(payloadJson: String): String
     external fun resolveBankForInst(inst: String): String
     external fun syncStudioPatch(payloadJson: String, banksDir: String): Boolean

@@ -444,6 +444,33 @@ class NativeAudioCockpit {
         </select>
       </div>
 
+      ${(() => {
+        let cue = { splitMonoCue: false, clickEnabled: false, clickBpm: 120, clickGain: 0.5 };
+        try {
+          const saved = JSON.parse(localStorage.getItem("soundgig_cue_routing") || "null");
+          if (saved && typeof saved === "object") cue = { ...cue, ...saved };
+        } catch {}
+        return `
+      <div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;border:1px solid ${p.divider};background:${p.cardBg || "rgba(15,23,42,0.35)"}">
+        <div style="font-size:10px;font-weight:700;letter-spacing:0.6px;color:${p.muted};margin-bottom:6px">LIVE BAND CUE ROUTING (FOH L / IEM R)</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+          <button id="sg-cp-split-mono" type="button" aria-pressed="${cue.splitMonoCue ? "true" : "false"}" style="flex:1;padding:5px 8px;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid ${cue.splitMonoCue ? p.autoOnBorder : p.autoOffBorder};background:${cue.splitMonoCue ? p.autoOnBg : p.autoOffBg};color:${cue.splitMonoCue ? p.autoOnText : p.autoOffText}">
+            SPLIT-MONO: ${cue.splitMonoCue ? "ON" : "OFF"}
+          </button>
+          <button id="sg-cp-click-toggle" type="button" aria-pressed="${cue.clickEnabled ? "true" : "false"}" style="flex:1;padding:5px 8px;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid ${cue.clickEnabled ? p.autoOnBorder : p.autoOffBorder};background:${cue.clickEnabled ? p.autoOnBg : p.autoOffBg};color:${cue.clickEnabled ? p.autoOnText : p.autoOffText}">
+            STAGE CLICK: ${cue.clickEnabled ? "ON" : "OFF"}
+          </button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;font-size:10px;color:${p.muted}">
+          <label for="sg-cp-click-bpm">BPM</label>
+          <input id="sg-cp-click-bpm" type="number" min="40" max="240" value="${Math.round(cue.clickBpm)}" style="width:58px;padding:3px 6px;border-radius:5px;border:1px solid ${p.divider};background:transparent;color:${p.text};font-variant-numeric:tabular-nums" />
+          <label for="sg-cp-click-gain" style="margin-left:auto">LVL</label>
+          <input id="sg-cp-click-gain" type="range" min="0" max="1" step="0.05" value="${Number(cue.clickGain).toFixed(2)}" style="width:92px" />
+          <span id="sg-cp-click-gain-val" style="width:32px;text-align:right;font-variant-numeric:tabular-nums">${Math.round(cue.clickGain * 100)}%</span>
+        </div>
+      </div>`;
+      })()}
+
       <div style="font-size:10px;color:${p.subtle};display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid ${p.divider}">
         <span id="sg-cp-banks">${t.loadedBanks ?? 0} cached / ${t.totalBanks ?? 342} .sgig banks</span>
         <span>${t.sampleRate ? Math.round(t.sampleRate / 1000) + " kHz" : "48 kHz"} · Zero JS Audio</span>
@@ -475,6 +502,43 @@ class NativeAudioCockpit {
 
     body.querySelector("#sg-cp-vel-curve")?.addEventListener("change", (e) => {
       setVelocityCurve(e.target.value || "linear");
+    });
+
+    const loadCue = () => {
+      let cue = { splitMonoCue: false, clickEnabled: false, clickBpm: 120, clickGain: 0.5 };
+      try {
+        const saved = JSON.parse(localStorage.getItem("soundgig_cue_routing") || "null");
+        if (saved && typeof saved === "object") cue = { ...cue, ...saved };
+      } catch {}
+      return cue;
+    };
+    const saveAndPushCue = (next) => {
+      try {
+        localStorage.setItem("soundgig_cue_routing", JSON.stringify(next));
+      } catch {}
+      rustBridge.setCueRouting(next);
+    };
+    body.querySelector("#sg-cp-split-mono")?.addEventListener("click", () => {
+      const c = loadCue();
+      saveAndPushCue({ ...c, splitMonoCue: !c.splitMonoCue });
+      this._renderHardwareSection();
+    });
+    body.querySelector("#sg-cp-click-toggle")?.addEventListener("click", () => {
+      const c = loadCue();
+      saveAndPushCue({ ...c, clickEnabled: !c.clickEnabled });
+      this._renderHardwareSection();
+    });
+    body.querySelector("#sg-cp-click-bpm")?.addEventListener("change", (e) => {
+      const c = loadCue();
+      const bpm = Math.max(40, Math.min(240, parseInt(e.target.value || "120", 10) || 120));
+      saveAndPushCue({ ...c, clickBpm: bpm });
+    });
+    body.querySelector("#sg-cp-click-gain")?.addEventListener("input", (e) => {
+      const c = loadCue();
+      const g = Math.max(0, Math.min(1, parseFloat(e.target.value) || 0));
+      const lbl = body.querySelector("#sg-cp-click-gain-val");
+      if (lbl) lbl.textContent = `${Math.round(g * 100)}%`;
+      saveAndPushCue({ ...c, clickGain: g });
     });
 
     body.querySelector("#sg-cp-rescan")?.addEventListener("click", async () => {

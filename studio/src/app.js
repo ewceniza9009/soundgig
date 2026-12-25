@@ -12,7 +12,7 @@ import { VirtualKeyboardUI } from "./components/virtual-keyboard.js";
 import { LicenseModalUI } from "./components/license-modal.js";
 import { licenseManager } from "./security/license-manager.js";
 import { TritonWorkstationUI } from "./components/triton-workstation-ui.js";
-import { multiLayerEngine } from "./audio/multi-layer-engine.js";
+import { multiLayerEngine, registerUserBank } from "./audio/multi-layer-engine.js";
 import { registerComponent } from "./components/component-registry.js";
 import { initMobileDevice } from "./mobile/device.js";
 import { batterySaver } from "./utils/battery-saver.js";
@@ -587,6 +587,11 @@ class MidiKeyEliteApp {
 
     if (rustBridge.enabled) {
       rustBridge.startTelemetryLoop(multiLayerEngine);
+      rustBridge.listUserBanks().then((banks) => {
+        if (Array.isArray(banks)) {
+          banks.forEach((b) => registerUserBank(b));
+        }
+      });
       rustBridge.syncPatchNow(multiLayerEngine);
       if (audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
       rustBridge.setMasterVolumePct(multiLayerEngine.settings?.masterVolumePct ?? 80);

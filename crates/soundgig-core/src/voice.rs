@@ -8,7 +8,7 @@
 //! - Studio Virtual Analog (VA) engine with 3-osc + 5-voice SuperSaw unison,
 //!   punchy analog filter envelope, hard sync, portamento glide, and voice LFO.
 
-use crate::dsp::{catmull_rom, AdsrEnv, EnvStage, SvfFilter};
+use crate::dsp::{catmull_rom, AdsrEnv, BiquadEq3, EnvStage, SvfFilter};
 use crate::sgig::DecodedSample;
 use std::f32::consts::TAU;
 use std::sync::Arc;
@@ -104,6 +104,9 @@ pub struct Voice {
     pub midi_note: u8,
     pub layer_idx: u8,
     pub fx_bypass: bool,
+    pub fx_send: f32,
+    pub expression_enabled: bool,
+    pub mod_wheel_enabled: bool,
     pub generation: u64,
     pub age_samples: u64,
     /// Optional automatic release time in samples (0 = disabled; used by one-shot SFX pads so looped SoundFont SFX never hang eternally)
@@ -150,6 +153,7 @@ pub struct Voice {
     pub hpf_prev_x_r: f32,
     pub hpf_prev_y_l: f32,
     pub hpf_prev_y_r: f32,
+    pub eq: BiquadEq3,
 
     // Click-free 2ms steal microfade
     pub steal_fade_l: f32,
@@ -170,6 +174,9 @@ impl Default for Voice {
             midi_note: 60,
             layer_idx: 0,
             fx_bypass: false,
+            fx_send: 1.0,
+            expression_enabled: true,
+            mod_wheel_enabled: true,
             generation: 0,
             age_samples: 0,
             auto_release_samples: 0,
@@ -209,6 +216,7 @@ impl Default for Voice {
             hpf_prev_x_r: 0.0,
             hpf_prev_y_l: 0.0,
             hpf_prev_y_r: 0.0,
+            eq: BiquadEq3::default(),
             steal_fade_l: 0.0,
             steal_fade_r: 0.0,
             steal_fade_step: 0.0,
@@ -518,6 +526,9 @@ impl Voice {
             self.hpf_prev_y_r = y_r;
             r = y_r;
         }
+
+        // Optional per-layer 3-band EQ (zero-alloc, exact identity bypass when flat)
+        (l, r) = self.eq.process(l, r);
 
         let amp = env_val * self.gain;
         l *= amp * self.pan_l;

@@ -493,6 +493,92 @@ impl BankCache {
         self.version.fetch_add(1, Ordering::Release);
         Ok((id, display_name))
     }
+
+    /// Scan an additional directory (e.g. persistent `user_banks/`) and register any `.sgig`
+    /// files found without touching bundled banks.
+    pub fn scan_extra_dir(&mut self, dir: &Path) {
+        let Ok(rd) = fs::read_dir(dir) else {
+            return;
+        };
+        let mut changed = false;
+        for item in rd.flatten() {
+            let p = item.path();
+            if p.extension().and_then(|s| s.to_str()) != Some("sgig") {
+                continue;
+            }
+            if self.register_sgig_file(&p, None).is_ok() {
+                changed = true;
+            }
+        }
+        if changed {
+            self.version.fetch_add(1, Ordering::Release);
+        }
+    }
+
+    /// Register a single `.sgig` file on disk in `BankCache` and evict any stale cached copy.
+    pub fn register_sgig_file(
+        &mut self,
+        path: &Path,
+        display_name: Option<&str>,
+    ) -> Result<BankEntry, String> {
+        let id = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .ok_or_else(|| format!("Invalid .sgig path: {}", path.display()))?
+            .to_string();
+        let name = display_name
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| s.trim().to_string())
+            .unwrap_or_else(|| {
+                load_sgig_file(path)
+                    .ok()
+                    .map(|b| b.meta.name)
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or_else(|| prettify_id(&id))
+            });
+        let entry = BankEntry {
+            id: id.clone(),
+            display_name: name,
+            category: BankCategory::Bank,
+            path: path.to_path_buf(),
+        };
+        if let Some(&idx) = self.entry_index.get(&id) {
+            self.entries[idx] = entry.clone();
+        } else {
+            let idx = self.entries.len();
+            self.entries.push(entry.clone());
+            self.entry_index.insert(id.clone(), idx);
+        }
+        if let Ok(mut map) = self.loaded.lock() {
+            if map.remove(&id).is_some() {
+                let total: usize = map.values().map(|v| v.bytes).sum();
+                self.total_bytes.store(total, Ordering::Relaxed);
+            }
+        }
+        self.version.fetch_add(1, Ordering::Release);
+        Ok(entry)
+    }
+
+    /// Remove a `user_*` bank from `BankCache` (evicting RAM cache + entry) and delete its `.sgig`
+    /// file inside `user_dir`. Refuses non-`user_` IDs and traversal attempts.
+    pub fn remove_user_bank(&mut self, user_dir: &Path, id: &str) -> Result<bool, String> {
+        let deleted = crate::sf2_import::delete_user_sgig_bank(user_dir, id)?;
+        if let Ok(mut map) = self.loaded.lock() {
+            if map.remove(id).is_some() {
+                let total: usize = map.values().map(|v| v.bytes).sum();
+                self.total_bytes.store(total, Ordering::Relaxed);
+            }
+        }
+        if let Some(pos) = self.entry_index.remove(id) {
+            self.entries.remove(pos);
+            self.entry_index.clear();
+            for (i, e) in self.entries.iter().enumerate() {
+                self.entry_index.insert(e.id.clone(), i);
+            }
+            self.version.fetch_add(1, Ordering::Release);
+        }
+        Ok(deleted)
+    }
 }
 
 pub fn prettify_id(id: &str) -> String {

@@ -22,6 +22,7 @@ import { HD_SOUNDBANKS } from "../audio/soundbanks.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
+import { userSoundImportModal } from "./user-sound-import-modal.js";
 
 export class TritonWorkstationUI {
   constructor(containerId, skipEngineBoot = false) {
@@ -471,6 +472,7 @@ export class TritonWorkstationUI {
               <span class="search-ico" aria-hidden="true">${sgIcon("search", 13)}</span>
               <span class="triton-search-trigger-label">Search patches…</span>
             </button>
+            <button type="button" class="triton-import-btn" id="triton-import-user-btn" aria-label="Import user SF2 or WAV sound" title="Import user .sf2 SoundFont or .wav sample">+ IMPORT</button>
           </div>
         </div>
 
@@ -488,6 +490,9 @@ export class TritonWorkstationUI {
     this.bindFastScroll();
     this.bindRealtimeKnobs();
     this.bindSearch();
+    this.container?.querySelector("#triton-import-user-btn")?.addEventListener("click", () => {
+      userSoundImportModal.open();
+    });
     this.bindIfxMfxControls();
     this.bindEasyEditControls();
     this.bindArpControls();

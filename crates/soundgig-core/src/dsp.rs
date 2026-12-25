@@ -1183,3 +1183,200 @@ impl StereoReverb {
         (l + wet_l * wet_g, r + wet_r * wet_g)
     }
 }
+
+/// Zero-allocation stereo biquad section (RBJ Audio EQ Cookbook, Direct Form II Transposed).
+#[derive(Debug, Clone, Copy)]
+struct StereoBiquad {
+    b0: f32,
+    b1: f32,
+    b2: f32,
+    a1: f32,
+    a2: f32,
+    z1_l: f32,
+    z2_l: f32,
+    z1_r: f32,
+    z2_r: f32,
+}
+
+impl Default for StereoBiquad {
+    fn default() -> Self {
+        Self {
+            b0: 1.0,
+            b1: 0.0,
+            b2: 0.0,
+            a1: 0.0,
+            a2: 0.0,
+            z1_l: 0.0,
+            z2_l: 0.0,
+            z1_r: 0.0,
+            z2_r: 0.0,
+        }
+    }
+}
+
+impl StereoBiquad {
+    #[inline]
+    fn reset(&mut self) {
+        self.z1_l = 0.0;
+        self.z2_l = 0.0;
+        self.z1_r = 0.0;
+        self.z2_r = 0.0;
+    }
+
+    fn set_low_shelf(&mut self, fc: f32, gain_db: f32, sample_rate: f32) {
+        let a = 10.0_f32.powf(gain_db / 40.0);
+        let w0 = TAU * fc.clamp(30.0, sample_rate * 0.45) / sample_rate;
+        let cosw = w0.cos();
+        let sinw = w0.sin();
+        let alpha = sinw / (2.0 * std::f32::consts::FRAC_1_SQRT_2);
+        let two_sqrt_a_alpha = 2.0 * a.sqrt() * alpha;
+        let a0 = (a + 1.0) + (a - 1.0) * cosw + two_sqrt_a_alpha;
+        let inv_a0 = 1.0 / a0;
+        self.b0 = a * ((a + 1.0) - (a - 1.0) * cosw + two_sqrt_a_alpha) * inv_a0;
+        self.b1 = 2.0 * a * ((a - 1.0) - (a + 1.0) * cosw) * inv_a0;
+        self.b2 = a * ((a + 1.0) - (a - 1.0) * cosw - two_sqrt_a_alpha) * inv_a0;
+        self.a1 = -2.0 * ((a - 1.0) + (a + 1.0) * cosw) * inv_a0;
+        self.a2 = ((a + 1.0) + (a - 1.0) * cosw - two_sqrt_a_alpha) * inv_a0;
+    }
+
+    fn set_peaking(&mut self, fc: f32, q: f32, gain_db: f32, sample_rate: f32) {
+        let a = 10.0_f32.powf(gain_db / 40.0);
+        let w0 = TAU * fc.clamp(60.0, sample_rate * 0.45) / sample_rate;
+        let cosw = w0.cos();
+        let sinw = w0.sin();
+        let alpha = sinw / (2.0 * q.max(0.2));
+        let a0 = 1.0 + alpha / a;
+        let inv_a0 = 1.0 / a0;
+        self.b0 = (1.0 + alpha * a) * inv_a0;
+        self.b1 = (-2.0 * cosw) * inv_a0;
+        self.b2 = (1.0 - alpha * a) * inv_a0;
+        self.a1 = (-2.0 * cosw) * inv_a0;
+        self.a2 = (1.0 - alpha / a) * inv_a0;
+    }
+
+    fn set_high_shelf(&mut self, fc: f32, gain_db: f32, sample_rate: f32) {
+        let a = 10.0_f32.powf(gain_db / 40.0);
+        let w0 = TAU * fc.clamp(120.0, sample_rate * 0.45) / sample_rate;
+        let cosw = w0.cos();
+        let sinw = w0.sin();
+        let alpha = sinw / (2.0 * std::f32::consts::FRAC_1_SQRT_2);
+        let two_sqrt_a_alpha = 2.0 * a.sqrt() * alpha;
+        let a0 = (a + 1.0) - (a - 1.0) * cosw + two_sqrt_a_alpha;
+        let inv_a0 = 1.0 / a0;
+        self.b0 = a * ((a + 1.0) + (a - 1.0) * cosw + two_sqrt_a_alpha) * inv_a0;
+        self.b1 = -2.0 * a * ((a - 1.0) + (a + 1.0) * cosw) * inv_a0;
+        self.b2 = a * ((a + 1.0) + (a - 1.0) * cosw - two_sqrt_a_alpha) * inv_a0;
+        self.a1 = 2.0 * ((a - 1.0) - (a + 1.0) * cosw) * inv_a0;
+        self.a2 = ((a + 1.0) - (a - 1.0) * cosw - two_sqrt_a_alpha) * inv_a0;
+    }
+
+    #[inline(always)]
+    fn process(&mut self, l: f32, r: f32) -> (f32, f32) {
+        let yl = self.b0 * l + self.z1_l;
+        self.z1_l = self.b1 * l - self.a1 * yl + self.z2_l;
+        self.z2_l = self.b2 * l - self.a2 * yl;
+        if self.z1_l.abs() < 1e-20 {
+            self.z1_l = 0.0;
+        }
+        if self.z2_l.abs() < 1e-20 {
+            self.z2_l = 0.0;
+        }
+
+        let yr = self.b0 * r + self.z1_r;
+        self.z1_r = self.b1 * r - self.a1 * yr + self.z2_r;
+        self.z2_r = self.b2 * r - self.a2 * yr;
+        if self.z1_r.abs() < 1e-20 {
+            self.z1_r = 0.0;
+        }
+        if self.z2_r.abs() < 1e-20 {
+            self.z2_r = 0.0;
+        }
+        (yl, yr)
+    }
+}
+
+/// RT-safe, zero-allocation per-voice 3-band EQ (Low 200 Hz shelf, Mid 1.5 kHz peak, High 6 kHz shelf).
+/// Exact identity bypass when all three bands are within 0.05 dB of flat.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct BiquadEq3 {
+    active: bool,
+    low_active: bool,
+    mid_active: bool,
+    high_active: bool,
+    low: StereoBiquad,
+    mid: StereoBiquad,
+    high: StereoBiquad,
+}
+
+impl BiquadEq3 {
+    #[inline]
+    pub fn reset(&mut self) {
+        self.low.reset();
+        self.mid.reset();
+        self.high.reset();
+    }
+
+    #[inline]
+    pub fn set_gains(&mut self, low_db: f32, mid_db: f32, high_db: f32, sample_rate: f32) {
+        self.reset();
+        let lo = finite_clamp(low_db, -12.0, 12.0, 0.0);
+        let mi = finite_clamp(mid_db, -12.0, 12.0, 0.0);
+        let hi = finite_clamp(high_db, -12.0, 12.0, 0.0);
+        self.low_active = lo.abs() > 0.05;
+        self.mid_active = mi.abs() > 0.05;
+        self.high_active = hi.abs() > 0.05;
+        self.active = self.low_active || self.mid_active || self.high_active;
+        if !self.active || sample_rate <= 8000.0 {
+            self.active = false;
+            return;
+        }
+        if self.low_active {
+            self.low.set_low_shelf(200.0, lo, sample_rate);
+        }
+        if self.mid_active {
+            self.mid.set_peaking(1500.0, 1.0, mi, sample_rate);
+        }
+        if self.high_active {
+            self.high.set_high_shelf(6000.0, hi, sample_rate);
+        }
+    }
+
+    #[inline(always)]
+    pub fn process(&mut self, mut l: f32, mut r: f32) -> (f32, f32) {
+        if !self.active {
+            return (l, r);
+        }
+        if self.low_active {
+            (l, r) = self.low.process(l, r);
+        }
+        if self.mid_active {
+            (l, r) = self.mid.process(l, r);
+        }
+        if self.high_active {
+            (l, r) = self.high.process(l, r);
+        }
+        (l, r)
+    }
+}
+
+#[cfg(test)]
+mod biquad_eq3_tests {
+    use super::*;
+
+    #[test]
+    fn eq3_flat_is_exact_identity_and_bands_stay_finite() {
+        let mut eq = BiquadEq3::default();
+        eq.set_gains(0.0, 0.0, 0.0, 48_000.0);
+        assert_eq!(eq.process(0.37, -0.41), (0.37, -0.41));
+
+        eq.set_gains(9.0, -6.0, 8.0, 48_000.0);
+        let mut energy = 0.0_f32;
+        for i in 0..512 {
+            let s = (i as f32 * 0.04).sin() * 0.25;
+            let (l, r) = eq.process(s, -s);
+            assert!(l.is_finite() && r.is_finite());
+            energy += l * l;
+        }
+        assert!(energy > 0.1);
+    }
+}

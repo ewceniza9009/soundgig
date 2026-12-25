@@ -82,16 +82,20 @@ class BridgeSecurityUnitTest {
 
     @Test
     fun commandAllowList_acceptsDocumentedCommandsAndRejectsUnknowns() {
-        assertEquals(32, MainActivity.ALLOWED_COMMANDS.size)
+        assertEquals(37, MainActivity.ALLOWED_COMMANDS.size)
         for (cmd in MainActivity.ALLOWED_COMMANDS) {
             assertTrue("Expected command to be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }
         assertTrue("Performance command must be allowed", MainActivity.isAllowedCommand("sg_set_performance"))
         assertTrue("Arp command must be allowed", MainActivity.isAllowedCommand("sg_set_arp"))
+        assertTrue("Cue routing command must be allowed", MainActivity.isAllowedCommand("sg_set_cue_routing"))
         assertTrue("Recorder toggle command must be allowed", MainActivity.isAllowedCommand("sg_recorder_toggle"))
         assertTrue("Share recording command must be allowed", MainActivity.isAllowedCommand("sg_share_recording"))
         assertTrue("Cache trim command must be allowed", MainActivity.isAllowedCommand("sg_trim_cache"))
         assertTrue("Media playback state command must be allowed", MainActivity.isAllowedCommand("sg_media_playback_state"))
+        for (cmd in listOf("sg_list_user_banks", "sg_pick_user_sound", "sg_import_user_sound", "sg_delete_user_bank")) {
+            assertTrue("User sound import command must be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
+        }
         for (cmd in listOf("get_machine_code", "get_entitlement", "import_license_code", "clear_license")) {
             assertTrue("Offline licensing command must be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }

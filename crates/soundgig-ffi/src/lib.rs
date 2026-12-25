@@ -11,6 +11,7 @@ use soundgig_core::{
     MAX_SUPPORTED_FRAMES as CORE_MAX_SUPPORTED_FRAMES, MIN_SAMPLE_RATE,
 };
 use soundgig_host::licensing as sg;
+use soundgig_host::sf2_import;
 use soundgig_host::triton_db::{
     build_va_config, instrument_trim_gain, resolve_bank_id, TritonDatabase,
 };
@@ -43,6 +44,7 @@ pub struct SgEngine {
     handle: EngineHandle,
     cache: Mutex<HashMap<String, CachedBank>>,
     available_banks: Mutex<Vec<String>>,
+    user_banks_dir: Mutex<Option<std::path::PathBuf>>,
     deferred_drops: Mutex<Vec<Arc<LoadedBank>>>,
     triton: TritonDatabase,
     fx: Mutex<FxConfig>,
@@ -68,11 +70,23 @@ struct FfiLayerSpec {
     volume: f32,
     pan: f32,
     sustain_enabled: bool,
+    #[serde(default = "d_true")]
+    expression_enabled: bool,
+    #[serde(default = "d_true")]
+    mod_wheel_enabled: bool,
     #[serde(default)]
     fx_bypass: bool,
+    #[serde(default = "d_one")]
+    fx_send: f32,
     cutoff_hz: f32,
     #[serde(default)]
     hpf_hz: f32,
+    #[serde(default)]
+    eq_low_db: f32,
+    #[serde(default)]
+    eq_mid_db: f32,
+    #[serde(default)]
+    eq_high_db: f32,
     attack_s: f32,
     release_s: f32,
 }
@@ -132,12 +146,24 @@ struct StudioLayerPayload {
     vel_high: u8,
     #[serde(default = "d_true")]
     sustain_enabled: bool,
+    #[serde(default = "d_true")]
+    expression_enabled: bool,
+    #[serde(default = "d_true")]
+    mod_wheel_enabled: bool,
     #[serde(default)]
     fx_bypass: bool,
+    #[serde(default = "d_one")]
+    fx_send: f32,
     #[serde(default = "d_cutoff")]
     cutoff_hz: f32,
     #[serde(default)]
     hpf_hz: f32,
+    #[serde(default)]
+    eq_low_db: f32,
+    #[serde(default)]
+    eq_mid_db: f32,
+    #[serde(default)]
+    eq_high_db: f32,
     #[serde(default = "d_attack")]
     attack_s: f32,
     #[serde(default = "d_release")]
@@ -153,6 +179,9 @@ struct StudioPatchPayload {
 
 fn d_true() -> bool {
     true
+}
+fn d_one() -> f32 {
+    1.0
 }
 fn d_gain() -> f32 {
     0.85
@@ -273,6 +302,7 @@ pub extern "C" fn soundgig_engine_create(sample_rate: f32) -> *mut SgEngine {
         handle,
         cache: Mutex::new(HashMap::new()),
         available_banks: Mutex::new(Vec::new()),
+        user_banks_dir: Mutex::new(None),
         deferred_drops: Mutex::new(Vec::new()),
         triton: TritonDatabase::load_embedded(),
         fx: Mutex::new(FxConfig {
@@ -588,6 +618,25 @@ pub unsafe extern "C" fn soundgig_set_arp(
     });
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_set_cue_routing(
+    ptr: *mut SgEngine,
+    split_mono_cue: bool,
+    click_enabled: bool,
+    click_bpm: f32,
+    click_gain: f32,
+) {
+    if ptr.is_null() {
+        return;
+    }
+    (*ptr).handle.set_cue_routing(
+        split_mono_cue,
+        click_enabled,
+        finite_clamp(click_bpm, 40.0, 240.0, 120.0),
+        finite_clamp(click_gain, 0.0, 1.0, 0.5),
+    );
+}
+
 fn get_available_bank_ids(sg: &SgEngine, dir_path: &Path) -> Vec<String> {
     if let Ok(list) = sg.available_banks.lock() {
         if !list.is_empty() {
@@ -828,9 +877,15 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
             volume: finite_clamp(lp.gain * trim, 0.0, MAX_MASTER_GAIN, 0.85),
             pan: finite_clamp(lp.pan, -1.0, 1.0, 0.0),
             sustain_enabled: lp.sustain_enabled,
+            expression_enabled: lp.expression_enabled,
+            mod_wheel_enabled: lp.mod_wheel_enabled,
             fx_bypass: lp.fx_bypass,
+            fx_send: finite_clamp(lp.fx_send, 0.0, 1.0, 1.0),
             cutoff_hz: cutoff,
             hpf_hz: finite_clamp(lp.hpf_hz, 0.0, 2000.0, 0.0),
+            eq_low_db: finite_clamp(lp.eq_low_db, -12.0, 12.0, 0.0),
+            eq_mid_db: finite_clamp(lp.eq_mid_db, -12.0, 12.0, 0.0),
+            eq_high_db: finite_clamp(lp.eq_high_db, -12.0, 12.0, 0.0),
             attack_s: attack,
             release_s: release,
         });
@@ -967,9 +1022,15 @@ pub unsafe extern "C" fn soundgig_swap_patch_json(
             volume: finite_clamp(l.volume, 0.0, 2.0, 1.0),
             pan: finite_clamp(l.pan, -1.0, 1.0, 0.0),
             sustain_enabled: l.sustain_enabled,
+            expression_enabled: l.expression_enabled,
+            mod_wheel_enabled: l.mod_wheel_enabled,
             fx_bypass: l.fx_bypass,
+            fx_send: finite_clamp(l.fx_send, 0.0, 1.0, 1.0),
             cutoff_hz: finite_clamp(l.cutoff_hz, 80.0, 20_000.0, 18_000.0),
             hpf_hz: finite_clamp(l.hpf_hz, 0.0, 2000.0, 0.0),
+            eq_low_db: finite_clamp(l.eq_low_db, -12.0, 12.0, 0.0),
+            eq_mid_db: finite_clamp(l.eq_mid_db, -12.0, 12.0, 0.0),
+            eq_high_db: finite_clamp(l.eq_high_db, -12.0, 12.0, 0.0),
             attack_s: finite_clamp(l.attack_s, 0.0005, 8.0, 0.005),
             release_s: finite_clamp(l.release_s, 0.01, 12.0, 0.35),
         });
@@ -1004,12 +1065,27 @@ fn load_or_cache_bank(
         }
     }
 
-    let file_path = dir_path.join(format!("{bank_id}.sgig"));
+    let is_user_bank = bank_id.starts_with("user_");
+    let user_file_path = if is_user_bank {
+        sg.user_banks_dir
+            .lock()
+            .ok()
+            .and_then(|g| g.clone())
+            .map(|d| d.join(format!("{bank_id}.sgig")))
+            .filter(|p| p.exists())
+    } else {
+        None
+    };
+    let file_path = user_file_path
+        .clone()
+        .unwrap_or_else(|| dir_path.join(format!("{bank_id}.sgig")));
     let loaded = match load_sgig_file(&file_path) {
         Ok(b) => b,
         Err(_) => {
-            // Auto-heal: remove any truncated/corrupt .sgig file on disk so Kotlin re-extracts a clean copy
-            let _ = std::fs::remove_file(&file_path);
+            // Auto-heal only bundled extracted cache files; never delete user-imported banks.
+            if user_file_path.is_none() {
+                let _ = std::fs::remove_file(&file_path);
+            }
             return None;
         }
     };
@@ -1058,6 +1134,208 @@ fn load_or_cache_bank(
 
 /// Trim oldest cold banks from cache down to `target_bytes` (called on Android `onTrimMemory`/`onStop`
 /// so MIUI/Android LMK never kills the system launcher).
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_register_user_banks_dir(ptr: *mut SgEngine, dir: *const c_char) {
+    if ptr.is_null() {
+        return;
+    }
+    let Some(s) = cstr_bounded(dir, 4096) else {
+        return;
+    };
+    let trimmed = s.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    let path = std::path::PathBuf::from(trimmed);
+    let _ = std::fs::create_dir_all(&path);
+    let sg = &*ptr;
+    let user_ids: Vec<String> = sf2_import::list_user_sgig_banks(&path)
+        .into_iter()
+        .map(|b| b.id)
+        .collect();
+    if let Ok(mut guard) = sg.user_banks_dir.lock() {
+        *guard = Some(path);
+    }
+    if let Ok(mut list) = sg.available_banks.lock() {
+        for id in user_ids {
+            if !list.iter().any(|x| x == &id) {
+                list.push(id);
+            }
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_list_user_banks(
+    ptr: *mut SgEngine,
+    out_buf: *mut u8,
+    out_cap: usize,
+) -> usize {
+    if ptr.is_null() || out_buf.is_null() || out_cap == 0 {
+        return 0;
+    }
+    let sg = &*ptr;
+    let banks = sg
+        .user_banks_dir
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+        .map(|dir| sf2_import::list_user_sgig_banks(&dir))
+        .unwrap_or_default();
+    let Ok(json) = serde_json::to_string(&banks) else {
+        return 0;
+    };
+    let bytes = json.as_bytes();
+    if bytes.len() >= out_cap {
+        return 0;
+    }
+    std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
+    *out_buf.add(bytes.len()) = 0;
+    bytes.len()
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_list_sf2_presets(
+    path: *const c_char,
+    out_buf: *mut u8,
+    out_cap: usize,
+) -> usize {
+    if path.is_null() || out_buf.is_null() || out_cap == 0 {
+        return 0;
+    }
+    let Some(path_str) = cstr_bounded(path, 4096) else {
+        return 0;
+    };
+    let result = std::fs::read(path_str)
+        .map_err(|e| e.to_string())
+        .and_then(|b| sf2_import::list_sf2_presets(&b));
+    let Ok(presets) = result else {
+        return 0;
+    };
+    let Ok(json) = serde_json::to_string(&presets) else {
+        return 0;
+    };
+    let bytes = json.as_bytes();
+    if bytes.len() >= out_cap {
+        return 0;
+    }
+    std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
+    *out_buf.add(bytes.len()) = 0;
+    bytes.len()
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_import_user_sound(
+    ptr: *mut SgEngine,
+    src_path: *const c_char,
+    kind: *const c_char,
+    bank: u16,
+    program: u16,
+    root_note: u8,
+    name: *const c_char,
+    out_buf: *mut u8,
+    out_cap: usize,
+) -> usize {
+    if ptr.is_null() || out_buf.is_null() || out_cap == 0 {
+        return 0;
+    }
+    let write_json = |val: serde_json::Value| -> usize {
+        let Ok(s) = serde_json::to_string(&val) else {
+            return 0;
+        };
+        let bytes = s.as_bytes();
+        if bytes.len() >= out_cap {
+            return 0;
+        }
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
+        *out_buf.add(bytes.len()) = 0;
+        bytes.len()
+    };
+    let sg = &*ptr;
+    let Some(src_str) = cstr_bounded(src_path, 4096) else {
+        return write_json(serde_json::json!({"ok": false, "error": "invalid_source_path"}));
+    };
+    let Some(kind_str) = cstr_bounded(kind, 16) else {
+        return write_json(serde_json::json!({"ok": false, "error": "invalid_kind"}));
+    };
+    let display_name = cstr_bounded(name, 128).unwrap_or("");
+    let Some(user_dir) = sg.user_banks_dir.lock().ok().and_then(|g| g.clone()) else {
+        return write_json(serde_json::json!({"ok": false, "error": "user_banks_dir_not_set"}));
+    };
+    let meta = match std::fs::metadata(src_str) {
+        Ok(m) if m.is_file() && m.len() <= sf2_import::MAX_IMPORT_BYTES as u64 => m,
+        Ok(_) => {
+            return write_json(
+                serde_json::json!({"ok": false, "error": "file_too_large_or_invalid"}),
+            );
+        }
+        Err(e) => {
+            return write_json(serde_json::json!({"ok": false, "error": e.to_string()}));
+        }
+    };
+    let _ = meta;
+    let bytes = match std::fs::read(src_str) {
+        Ok(b) => b,
+        Err(e) => {
+            return write_json(serde_json::json!({"ok": false, "error": e.to_string()}));
+        }
+    };
+    let res = match kind_str.to_ascii_lowercase().as_str() {
+        "sf2" => {
+            sf2_import::import_sf2_preset_to_sgig(&bytes, bank, program, display_name, &user_dir)
+        }
+        "wav" => sf2_import::import_wav_bytes_to_sgig(&bytes, display_name, root_note, &user_dir),
+        _ => Err("Unsupported import kind (expected sf2 or wav)".into()),
+    };
+    match res {
+        Ok((id, clean_name, _path)) => {
+            if let Ok(mut list) = sg.available_banks.lock() {
+                if !list.iter().any(|x| x == &id) {
+                    list.push(id.clone());
+                }
+            }
+            if let Ok(mut map) = sg.cache.lock() {
+                if let Some(removed) = map.remove(&id) {
+                    if let Ok(mut drops) = sg.deferred_drops.lock() {
+                        drops.push(removed.bank);
+                    }
+                }
+            }
+            write_json(serde_json::json!({"ok": true, "id": id, "name": clean_name}))
+        }
+        Err(err) => write_json(serde_json::json!({"ok": false, "error": err})),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn soundgig_delete_user_bank(ptr: *mut SgEngine, id: *const c_char) -> bool {
+    if ptr.is_null() {
+        return false;
+    }
+    let Some(id_str) = cstr_bounded(id, 128) else {
+        return false;
+    };
+    if !sf2_import::is_valid_user_bank_id(id_str) {
+        return false;
+    }
+    let sg = &*ptr;
+    let Some(user_dir) = sg.user_banks_dir.lock().ok().and_then(|g| g.clone()) else {
+        return false;
+    };
+    let deleted = sf2_import::delete_user_sgig_bank(&user_dir, id_str).unwrap_or(false);
+    if let Ok(mut list) = sg.available_banks.lock() {
+        list.retain(|x| x != id_str);
+    }
+    if let Ok(mut map) = sg.cache.lock() {
+        if let Some(removed) = map.remove(id_str) {
+            if let Ok(mut drops) = sg.deferred_drops.lock() {
+                drops.push(removed.bank);
+            }
+        }
+    }
+    deleted
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_trim_cache(ptr: *mut SgEngine, target_bytes: usize) {
     if ptr.is_null() {

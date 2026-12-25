@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
             "sg_set_drone",
             "sg_set_performance",
             "sg_set_arp",
+            "sg_set_cue_routing",
             "sg_recorder_toggle",
             "sg_share_recording",
             "sg_sync_fx",
@@ -71,6 +72,10 @@ class MainActivity : ComponentActivity() {
             "sg_set_midi_device",
             "sg_trim_cache",
             "sg_media_playback_state",
+            "sg_list_user_banks",
+            "sg_pick_user_sound",
+            "sg_import_user_sound",
+            "sg_delete_user_bank",
             "get_machine_code",
             "get_entitlement",
             "import_license_code",
@@ -192,6 +197,8 @@ class MainActivity : ComponentActivity() {
     private var webView: WebView? = null
     private var midiManager: MidiInputManager? = null
     private lateinit var banksDir: File
+    private lateinit var userBanksDir: File
+    private val allowedImportPaths = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val ioExec = Executors.newSingleThreadExecutor()
     private val sfxExec = Executors.newSingleThreadExecutor()
     private val midiDeviceName = AtomicReference("No MIDI Device")
@@ -233,6 +240,110 @@ class MainActivity : ComponentActivity() {
         cb.onReceiveValue(if (uris.isNotEmpty()) uris.toTypedArray() else null)
     }
 
+    // Native Android SAF picker for importing user .sf2 / .wav instruments
+    private val userSoundPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != RESULT_OK || result.data?.data == null) {
+            emitUserSoundPicked(JSONObject().put("ok", false).put("cancelled", true))
+            return@registerForActivityResult
+        }
+        val uri = result.data!!.data!!
+        if (!ioExec.isShutdown) {
+            ioExec.execute {
+                handlePickedUserSoundUri(uri)
+            }
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String {
+        return runCatching {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: uri.lastPathSegment?.substringAfterLast('/')
+            ?: "user_sound"
+    }
+
+    private fun handlePickedUserSoundUri(uri: Uri) {
+        val rawName = queryDisplayName(uri)
+        val ext = rawName.substringAfterLast('.', "").lowercase()
+        if (ext != "sf2" && ext != "wav") {
+            emitUserSoundPicked(
+                JSONObject()
+                    .put("ok", false)
+                    .put("error", "Please select a .sf2 SoundFont or .wav audio file.")
+            )
+            return
+        }
+        val maxBytes = 128L * 1024L * 1024L
+        val outFile = File(cacheDir, "sg_import_${System.currentTimeMillis()}.$ext")
+        val copied = runCatching {
+            contentResolver.openInputStream(uri)?.use { input ->
+                outFile.outputStream().use { output ->
+                    val buf = ByteArray(32 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        total += n
+                        if (total > maxBytes) {
+                            throw IllegalStateException("File exceeds 128 MB import limit")
+                        }
+                        output.write(buf, 0, n)
+                    }
+                    total
+                }
+            } ?: throw IllegalStateException("Could not open selected file")
+        }
+        if (copied.isFailure) {
+            runCatching { outFile.delete() }
+            emitUserSoundPicked(
+                JSONObject()
+                    .put("ok", false)
+                    .put("error", copied.exceptionOrNull()?.message ?: "Failed to read file")
+            )
+            return
+        }
+        val absPath = outFile.canonicalPath
+        allowedImportPaths.add(absPath)
+        val baseName = rawName.substringBeforeLast('.').take(64).ifBlank { "User Sound" }
+        val payload = JSONObject()
+            .put("ok", true)
+            .put("kind", ext)
+            .put("path", absPath)
+            .put("name", baseName)
+        if (ext == "sf2") {
+            val presetsJson = NativeAudio.listSf2PresetsJson(absPath)
+            val arr = runCatching { org.json.JSONArray(presetsJson) }.getOrNull()
+                ?: org.json.JSONArray()
+            if (arr.length() == 0) {
+                allowedImportPaths.remove(absPath)
+                runCatching { outFile.delete() }
+                emitUserSoundPicked(
+                    JSONObject()
+                        .put("ok", false)
+                        .put("error", "No valid presets found in this SF2 file.")
+                )
+                return
+            }
+            payload.put("presets", arr)
+        }
+        emitUserSoundPicked(payload)
+    }
+
+    private fun emitUserSoundPicked(payload: JSONObject) {
+        val json = payload.toString()
+        runOnUiThread {
+            webView?.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('sg-user-sound-picked',{detail:$json}));",
+                null
+            )
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -269,6 +380,8 @@ class MainActivity : ComponentActivity() {
             attemptStart(0)
         }
         banksDir = NativeAudio.initBanksLazy(this)
+        userBanksDir = File(filesDir, "user_banks").apply { if (!exists()) mkdirs() }
+        NativeAudio.registerUserBanksDir(userBanksDir.absolutePath)
 
         // Opt-in perf/battery harness: enabled only when launched with --ez perf_harness true.
         PerfSampler.startIfRequested(applicationContext, intent)
@@ -715,6 +828,14 @@ class MainActivity : ComponentActivity() {
                     NativeAudio.setArp(enabled, latch, patIdx, divIdx, bpm, octaves, gate)
                     "null"
                 }
+                "sg_set_cue_routing" -> {
+                    val splitMonoCue = args.optBoolean("splitMonoCue", false)
+                    val clickEnabled = args.optBoolean("clickEnabled", false)
+                    val clickBpm = clampFinite(args.optDouble("clickBpm", 120.0).toFloat(), 40f, 240f, 120f)
+                    val clickGain = clampFinite(args.optDouble("clickGain", 0.5).toFloat(), 0f, 1f, 0.5f)
+                    NativeAudio.setCueRouting(splitMonoCue, clickEnabled, clickBpm, clickGain)
+                    "null"
+                }
                 "sg_recorder_toggle" -> {
                     val existing = activeRecordingPath.get()
                     if (existing != null) {
@@ -929,6 +1050,56 @@ class MainActivity : ComponentActivity() {
                         MediaPlaybackService.stop(applicationContext)
                     }
                     """{"ok":true,"playing":$playing}"""
+                }
+                "sg_list_user_banks" -> {
+                    NativeAudio.registerUserBanksDir(userBanksDir.absolutePath)
+                    val json = NativeAudio.listUserBanksJson()
+                    if (json.isBlank()) "[]" else json
+                }
+                "sg_pick_user_sound" -> {
+                    runOnUiThread {
+                        val pickIntent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        }
+                        runCatching {
+                            userSoundPickerLauncher.launch(pickIntent)
+                        }.onFailure {
+                            emitUserSoundPicked(
+                                JSONObject()
+                                    .put("ok", false)
+                                    .put("error", "No file picker available on this device.")
+                            )
+                        }
+                    }
+                    """{"ok":true}"""
+                }
+                "sg_import_user_sound" -> {
+                    val rawPath = args.optString("path", "")
+                    val kind = args.optString("kind", "").lowercase()
+                    val bank = args.optInt("bank", 0).coerceIn(0, 65535)
+                    val program = args.optInt("program", 0).coerceIn(0, 65535)
+                    val rootNote = args.optInt("rootNote", 60).coerceIn(0, 127)
+                    val name = args.optString("name", "").take(64)
+                    val keepTmp = args.optBoolean("keepTemp", false)
+                    val canonical = runCatching { File(rawPath).canonicalPath }.getOrDefault("")
+                    val cachePrefix = runCatching { cacheDir.canonicalPath }.getOrDefault("")
+                    if (canonical.isEmpty() || !canonical.startsWith(cachePrefix) || canonical !in allowedImportPaths) {
+                        """{"ok":false,"error":"invalid_or_unpicked_file"}"""
+                    } else {
+                        NativeAudio.registerUserBanksDir(userBanksDir.absolutePath)
+                        val result = NativeAudio.importUserSoundJson(canonical, kind, bank, program, rootNote, name)
+                        if (!keepTmp) {
+                            allowedImportPaths.remove(canonical)
+                            runCatching { File(canonical).delete() }
+                        }
+                        if (result.isBlank()) """{"ok":false,"error":"import_failed"}""" else result
+                    }
+                }
+                "sg_delete_user_bank" -> {
+                    val id = args.optString("id", "").take(80)
+                    val ok = NativeAudio.deleteUserBank(id)
+                    """{"ok":$ok}"""
                 }
 
                 // Offline .sglic licensing: every decision is made by native Rust verification.

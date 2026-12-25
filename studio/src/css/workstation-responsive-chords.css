@@ -1359,7 +1359,7 @@
 .looper-tracks-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: minmax(84px, auto);
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 6px;
   flex: 1;
@@ -1387,6 +1387,18 @@
   }
 }
 
+@media (max-width: 1024px) {
+  .looper-tracks-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .workstation-middle-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 768px) {
   .looper-tracks-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1401,8 +1413,10 @@
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 7px 8px;
+  padding: 6px 7px;
   min-width: 0;
+  min-height: 74px;
+  overflow: hidden;
   box-sizing: border-box;
   transition: all 0.15s ease;
 }
@@ -1495,6 +1509,8 @@
 }
 
 .slot-visualizer {
+  flex: 0 0 5px;
+  min-height: 5px;
   height: 5px;
   background: #11141a;
   border-radius: var(--radius-full);
@@ -1510,27 +1526,38 @@
 }
 
 .slot-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 3px;
+  width: 100%;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .slot-btn {
-  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: none;
-  font-size: 0.56rem;
+  font-size: 0.62rem;
   font-weight: 800;
-  padding: 5px 2px;
+  line-height: 1;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
   background: #374151;
   color: #e5e7eb;
   min-width: 0;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .rec-btn:hover { background: var(--accent-red); }
 .play-btn:hover { background: var(--accent-green); color: #000; }
 .mute-btn {
-  flex: 0.45;
   background: #273042;
   color: #94a3b8;
 }
@@ -1539,6 +1566,29 @@
   background: rgba(245, 158, 11, 0.28);
   color: #fde68a;
 }
-.clear-btn { flex: 0.45; background: #262c36; color: var(--text-muted); }
+.quant-btn,
+.edit-btn {
+  background: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+}
+.quant-btn:hover,
+.edit-btn:hover {
+  background: rgba(14, 165, 233, 0.24);
+  color: #f0f9ff;
+}
+.clear-btn { background: #262c36; color: var(--text-muted); }
 .clear-btn:hover { background: #4b5563; color: #fff; }
+
+.bank-selector-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 12px;
+}
+
+.bank-selector-scroll::-webkit-scrollbar {
+  display: none;
+}
 

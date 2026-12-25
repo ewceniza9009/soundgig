@@ -58,9 +58,15 @@ pub struct LayerConfig {
     pub volume: f32,
     pub pan: f32,
     pub sustain_enabled: bool,
+    pub expression_enabled: bool,
+    pub mod_wheel_enabled: bool,
     pub fx_bypass: bool,
+    pub fx_send: f32,
     pub cutoff_hz: f32,
     pub hpf_hz: f32,
+    pub eq_low_db: f32,
+    pub eq_mid_db: f32,
+    pub eq_high_db: f32,
     pub attack_s: f32,
     pub release_s: f32,
 }
@@ -81,9 +87,15 @@ impl Default for LayerConfig {
             volume: 0.85,
             pan: 0.0,
             sustain_enabled: true,
+            expression_enabled: true,
+            mod_wheel_enabled: true,
             fx_bypass: false,
+            fx_send: 1.0,
             cutoff_hz: 18000.0,
             hpf_hz: 0.0,
+            eq_low_db: 0.0,
+            eq_mid_db: 0.0,
+            eq_high_db: 0.0,
             attack_s: 0.004,
             release_s: 0.32,
         }
@@ -177,6 +189,12 @@ pub enum EngineCommand {
         vel_curve: VelocityCurve,
     },
     SetArp(ArpConfig),
+    SetCueRouting {
+        split_mono_cue: bool,
+        click_enabled: bool,
+        click_bpm: f32,
+        click_gain: f32,
+    },
     LooperRecPlay,
     LooperStop,
     LooperClear,
@@ -475,6 +493,21 @@ impl EngineHandle {
         self.send(EngineCommand::SetArp(cfg));
     }
 
+    pub fn set_cue_routing(
+        &self,
+        split_mono_cue: bool,
+        click_enabled: bool,
+        click_bpm: f32,
+        click_gain: f32,
+    ) {
+        self.send(EngineCommand::SetCueRouting {
+            split_mono_cue,
+            click_enabled,
+            click_bpm,
+            click_gain,
+        });
+    }
+
     pub fn looper_rec_play(&self) {
         self.send(EngineCommand::LooperRecPlay);
     }
@@ -666,6 +699,15 @@ pub struct Engine {
     reverb_mix_smooth: f32,
     shimmer_mix_smooth: f32,
     poly_scale: f32,
+    split_mono_cue: bool,
+    click_enabled: bool,
+    click_bpm: f32,
+    click_gain: f32,
+    click_sample_counter: u64,
+    click_beat_idx: u8,
+    click_env: f32,
+    click_phase: f32,
+    click_freq_hz: f32,
 }
 
 impl Engine {
@@ -726,6 +768,15 @@ impl Engine {
             reverb_mix_smooth: FxConfig::default().reverb_mix,
             shimmer_mix_smooth: FxConfig::default().shimmer_mix,
             poly_scale: 0.78,
+            split_mono_cue: false,
+            click_enabled: false,
+            click_bpm: 120.0,
+            click_gain: 0.5,
+            click_sample_counter: 0,
+            click_beat_idx: 0,
+            click_env: 0.0,
+            click_phase: 0.0,
+            click_freq_hz: 1200.0,
         };
         let handle = EngineHandle {
             tx: Arc::new(std::sync::Mutex::new(tx)),
@@ -850,15 +901,28 @@ impl Engine {
 
             for v in &mut self.voices {
                 if v.active {
-                    let (vl, vr) = v.render_sample(pb_ratio, mod_vib_mul, fast_interp);
-                    let sl = vl * poly_g * expr_g;
-                    let sr = vr * poly_g * expr_g;
+                    let v_vib = if v.mod_wheel_enabled {
+                        mod_vib_mul
+                    } else {
+                        1.0
+                    };
+                    let v_expr = if v.expression_enabled { expr_g } else { 1.0 };
+                    let (vl, vr) = v.render_sample(pb_ratio, v_vib, fast_interp);
+                    let sl = vl * poly_g * v_expr;
+                    let sr = vr * poly_g * v_expr;
                     if v.fx_bypass {
                         dry_l += sl;
                         dry_r += sr;
-                    } else {
+                    } else if v.fx_send >= 0.999 {
                         sum_l += sl;
                         sum_r += sr;
+                    } else {
+                        let send = v.fx_send.clamp(0.0, 1.0);
+                        let dry = 1.0 - send;
+                        sum_l += sl * send;
+                        sum_r += sr * send;
+                        dry_l += sl * dry;
+                        dry_r += sr * dry;
                     }
                 }
             }
@@ -901,8 +965,48 @@ impl Engine {
             let out_l = soft_limit((rl + loop_l) * fx.master_gain + med_l);
             let out_r = soft_limit((rr + loop_r) * fx.master_gain + med_r);
 
-            frame[0] = out_l;
-            frame[1] = out_r;
+            let (final_l, final_r) = if !self.split_mono_cue && !self.click_enabled {
+                (out_l, out_r)
+            } else {
+                let click_s = if self.click_enabled {
+                    let spb = ((self.sample_rate * 60.0) / self.click_bpm.clamp(40.0, 240.0))
+                        .max(1.0) as u64;
+                    if self.click_sample_counter == 0 {
+                        self.click_env = 1.0;
+                        self.click_phase = 0.0;
+                        self.click_freq_hz = if self.click_beat_idx == 0 {
+                            1200.0
+                        } else {
+                            880.0
+                        };
+                        self.click_beat_idx = (self.click_beat_idx + 1) % 4;
+                    }
+                    self.click_sample_counter = (self.click_sample_counter + 1) % spb;
+                    if self.click_env > 0.0005 {
+                        let s = (self.click_phase * std::f32::consts::TAU).sin()
+                            * self.click_env
+                            * self.click_gain.clamp(0.0, 1.0)
+                            * 0.45;
+                        self.click_phase =
+                            (self.click_phase + self.click_freq_hz / self.sample_rate) % 1.0;
+                        self.click_env *= 0.996;
+                        s
+                    } else {
+                        0.0
+                    }
+                } else {
+                    0.0
+                };
+                if self.split_mono_cue {
+                    let mono = (out_l + out_r) * 0.5;
+                    (mono, soft_limit(mono * 0.75 + click_s))
+                } else {
+                    (soft_limit(out_l + click_s), soft_limit(out_r + click_s))
+                }
+            };
+
+            frame[0] = final_l;
+            frame[1] = final_r;
             self.recorder.push_stereo(out_l, out_r);
 
             peak_l = peak_l.max(out_l.abs());
@@ -1067,6 +1171,23 @@ impl Engine {
             EngineCommand::SetArp(cfg) => {
                 if let Some(off_note) = self.arp.set_config(cfg) {
                     self.trigger_note_off(off_note);
+                }
+            }
+            EngineCommand::SetCueRouting {
+                split_mono_cue,
+                click_enabled,
+                click_bpm,
+                click_gain,
+            } => {
+                let was_enabled = self.click_enabled;
+                self.split_mono_cue = split_mono_cue;
+                self.click_enabled = click_enabled;
+                self.click_bpm = crate::finite_clamp(click_bpm, 40.0, 240.0, 120.0);
+                self.click_gain = crate::finite_clamp(click_gain, 0.0, 1.0, 0.5);
+                if click_enabled && !was_enabled {
+                    self.click_sample_counter = 0;
+                    self.click_beat_idx = 0;
+                    self.click_env = 0.0;
                 }
             }
             EngineCommand::LooperRecPlay => self.looper.trigger_rec_play(),
@@ -1291,7 +1412,16 @@ impl Engine {
                             n_displaced += 1;
                         }
                         self.voices[v_idx].fx_bypass = layer.fx_bypass;
+                        self.voices[v_idx].fx_send = layer.fx_send.clamp(0.0, 1.0);
+                        self.voices[v_idx].expression_enabled = layer.expression_enabled;
+                        self.voices[v_idx].mod_wheel_enabled = layer.mod_wheel_enabled;
                         self.voices[v_idx].set_hpf(layer.hpf_hz, self.sample_rate);
+                        self.voices[v_idx].eq.set_gains(
+                            layer.eq_low_db,
+                            layer.eq_mid_db,
+                            layer.eq_high_db,
+                            self.sample_rate,
+                        );
                     }
                 }
                 LayerSource::Va(cfg) => {
@@ -1319,7 +1449,16 @@ impl Engine {
                         n_displaced += 1;
                     }
                     self.voices[v_idx].fx_bypass = layer.fx_bypass;
+                    self.voices[v_idx].fx_send = layer.fx_send.clamp(0.0, 1.0);
+                    self.voices[v_idx].expression_enabled = layer.expression_enabled;
+                    self.voices[v_idx].mod_wheel_enabled = layer.mod_wheel_enabled;
                     self.voices[v_idx].set_hpf(layer.hpf_hz, self.sample_rate);
+                    self.voices[v_idx].eq.set_gains(
+                        layer.eq_low_db,
+                        layer.eq_mid_db,
+                        layer.eq_high_db,
+                        self.sample_rate,
+                    );
                 }
             }
         }
@@ -1489,5 +1628,27 @@ mod tests {
         handle.clear_fx_tails();
         engine.render(&mut buf);
         assert!(buf.iter().all(|s| s.is_finite()));
+    }
+
+    #[test]
+    fn split_mono_cue_routes_click_only_to_right_channel() {
+        let (mut engine, handle) = Engine::new(48_000.0);
+        handle.set_cue_routing(true, true, 120.0, 0.8);
+        let mut buf = [0.0f32; 512 * 2];
+        engine.render(&mut buf);
+        let mut max_l = 0.0_f32;
+        let mut max_r = 0.0_f32;
+        for f in buf.as_chunks::<2>().0 {
+            max_l = max_l.max(f[0].abs());
+            max_r = max_r.max(f[1].abs());
+        }
+        assert!(
+            max_l < 1e-5,
+            "FOH Left channel must have zero click bleed, got {max_l}"
+        );
+        assert!(
+            max_r > 0.05,
+            "IEM Right cue channel must contain audible click, got {max_r}"
+        );
     }
 }

@@ -129,12 +129,17 @@ export const ALLOWED_NATIVE_COMMANDS = new Set([
   "sg_set_drone",
   "sg_set_performance",
   "sg_set_arp",
+  "sg_set_cue_routing",
   "sg_telemetry",
   "sg_list_devices",
   "sg_set_audio_device",
   "sg_set_midi_device",
   "sg_trim_cache",
   "sg_media_playback_state",
+  "sg_list_user_banks",
+  "sg_pick_user_sound",
+  "sg_import_user_sound",
+  "sg_delete_user_bank",
   "sg_recorder_toggle",
   "sg_share_recording",
   "pick_media",
@@ -637,9 +642,27 @@ class RustNativeBridge {
           velLow: Math.max(1, Math.min(127, Math.round(l.minVel ?? 1))),
           velHigh: Math.max(1, Math.min(127, Math.round(l.maxVel ?? 127))),
           sustainEnabled: l.sustain !== false,
+          expressionEnabled: l.expressionEnabled !== false,
+          modWheelEnabled: l.modWheelEnabled !== false,
           fxBypass: l.fx === "none" || l.fxBypass === true,
+          fxSend:
+            typeof l.fxSend === "number"
+              ? Math.max(0, Math.min(1, l.fxSend))
+              : 1.0,
           cutoffHz: typeof l.cutoffHz === "number" ? l.cutoffHz : 18000,
           hpfHz: typeof l.hpfHz === "number" ? l.hpfHz : 0,
+          eqLowDb:
+            typeof l.eqLowDb === "number"
+              ? Math.max(-12, Math.min(12, l.eqLowDb))
+              : 0,
+          eqMidDb:
+            typeof l.eqMidDb === "number"
+              ? Math.max(-12, Math.min(12, l.eqMidDb))
+              : 0,
+          eqHighDb:
+            typeof l.eqHighDb === "number"
+              ? Math.max(-12, Math.min(12, l.eqHighDb))
+              : 0,
           attackS:
             typeof l.attackS === "number" ? l.attackS : isPad ? 0.14 : 0.004,
           releaseS:
@@ -1292,6 +1315,87 @@ class RustNativeBridge {
     }
 
     tick();
+  }
+
+  async listUserBanks() {
+    if (!this.enabled) return [];
+    const res = await this._invoke("sg_list_user_banks");
+    if (Array.isArray(res)) return res;
+    return [];
+  }
+
+  async pickUserSound() {
+    if (!this.enabled) {
+      return { ok: false, error: "User SF2/WAV import requires the native app." };
+    }
+    if (getAndroidBridge()) {
+      return new Promise((resolve) => {
+        const handler = (ev) => {
+          window.removeEventListener("sg-user-sound-picked", handler);
+          resolve(ev?.detail || { ok: false, cancelled: true });
+        };
+        window.addEventListener("sg-user-sound-picked", handler);
+        this._invoke("sg_pick_user_sound").then((r) => {
+          if (r && r.ok === false) {
+            window.removeEventListener("sg-user-sound-picked", handler);
+            resolve(r);
+          }
+        });
+      });
+    }
+    const res = await this._invoke("sg_pick_user_sound");
+    return res || { ok: false, cancelled: true };
+  }
+
+  async importUserSound({
+    path,
+    kind,
+    bank = 0,
+    program = 0,
+    rootNote = 60,
+    name = "",
+    keepTemp = false,
+  }) {
+    if (!this.enabled) {
+      return { ok: false, error: "User SF2/WAV import requires the native app." };
+    }
+    const res = await this._invoke("sg_import_user_sound", {
+      path,
+      kind,
+      bank,
+      program,
+      rootNote,
+      name,
+      keepTemp,
+    });
+    return res || { ok: false, error: "import_failed" };
+  }
+
+  async setCueRouting({
+    splitMonoCue = false,
+    clickEnabled = false,
+    clickBpm = 120,
+    clickGain = 0.5,
+  } = {}) {
+    if (!this.enabled) return null;
+    const bpm = Number.isFinite(Number(clickBpm))
+      ? Math.max(40, Math.min(240, Number(clickBpm)))
+      : 120;
+    const gain = Number.isFinite(Number(clickGain))
+      ? Math.max(0, Math.min(1, Number(clickGain)))
+      : 0.5;
+    return this._invoke("sg_set_cue_routing", {
+      splitMonoCue: Boolean(splitMonoCue),
+      clickEnabled: Boolean(clickEnabled),
+      clickBpm: bpm,
+      clickGain: gain,
+    });
+  }
+
+  async deleteUserBank(id) {
+    if (!this.enabled || !id) return { ok: false };
+    const res = await this._invoke("sg_delete_user_bank", { id });
+    return res || { ok: false };
   }
 
   stopTelemetryLoop() {

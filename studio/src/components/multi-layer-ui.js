@@ -454,7 +454,7 @@ export class MultiLayerUI {
             `
                   : `
               <!-- Full EDIT Mode 4 Layer Channel Strips Rack -->
-              <div class="layer-strips-rack" style="display: grid; grid-template-columns: repeat(4, minmax(160px, 1fr)); gap: 8px; padding-bottom: 5px; flex-shrink: 0;">
+              <div class="layer-strips-rack">
               ${multiLayerEngine.layers
                 .map((layer, idx) => {
                   const hasSolo = multiLayerEngine.layers.some((l) => l.solo);
@@ -572,6 +572,31 @@ export class MultiLayerUI {
                     <span class="strip-zone-sep">–</span>
                     <input type="number" class="layer-vel-input layer-vel-max" data-layer="${idx}" min="1" max="127" value="${layer.maxVel ?? 127}" aria-label="Layer ${idx + 1} Max Velocity" />
                   </div>
+                  <div class="strip-expr-row" role="group" aria-label="Layer ${idx + 1} Pedal and Modulation Routing">
+                    <button type="button" class="strip-expr-btn ${layer.sustain !== false ? "active" : ""}" data-expr-layer="${idx}" data-expr-kind="sustain" aria-pressed="${layer.sustain !== false ? "true" : "false"}" title="Respond to Sustain Pedal (CC64)">SUS</button>
+                    <button type="button" class="strip-expr-btn ${layer.expressionEnabled !== false ? "active" : ""}" data-expr-layer="${idx}" data-expr-kind="expression" aria-pressed="${layer.expressionEnabled !== false ? "true" : "false"}" title="Respond to Expression Pedal (CC11)">EXP</button>
+                    <button type="button" class="strip-expr-btn ${layer.modWheelEnabled !== false ? "active" : ""}" data-expr-layer="${idx}" data-expr-kind="modwheel" aria-pressed="${layer.modWheelEnabled !== false ? "true" : "false"}" title="Respond to Mod Wheel (CC1) / Aftertouch">MOD</button>
+                  </div>
+                  <div class="strip-zone-row" title="FX Bus Send (0% Dry – 100% Master FX; double-click to reset)">
+                    <span class="strip-zone-lbl">SND</span>
+                    <input type="range" class="layer-send-slider" data-layer="${idx}" min="0" max="1" step="0.05" value="${Number(layer.fxSend ?? 1).toFixed(2)}" aria-label="Layer ${idx + 1} FX Send" />
+                    <span class="strip-zone-val" id="send-val-${idx}">${Math.round(Number(layer.fxSend ?? 1) * 100)}%</span>
+                  </div>
+                  ${[
+                    ["low", "LOW", layer.eqLowDb ?? 0],
+                    ["mid", "MID", layer.eqMidDb ?? 0],
+                    ["high", "HI", layer.eqHighDb ?? 0],
+                  ]
+                    .map(([band, lbl, val]) => {
+                      const n = Number(val) || 0;
+                      const txt = n === 0 ? "0dB" : `${n > 0 ? "+" : ""}${Math.round(n)}`;
+                      return `<div class="strip-zone-row" title="Layer ${lbl} EQ (-12 to +12 dB; double-click to flatten)">
+                        <span class="strip-zone-lbl">${lbl}</span>
+                        <input type="range" class="layer-eq-slider" data-layer="${idx}" data-eq-band="${band}" min="-12" max="12" step="1" value="${n}" aria-label="Layer ${idx + 1} ${lbl} EQ" />
+                        <span class="strip-zone-val" id="eq-${band}-val-${idx}">${txt}</span>
+                      </div>`;
+                    })
+                    .join("")}
                 </div>
 
                 <!-- Layer Meta Controls: Octave & Pan -->
@@ -1492,6 +1517,56 @@ export class MultiLayerUI {
         const lo = parseInt(strip?.querySelector(".layer-vel-min")?.value || "1", 10);
         const hi = parseInt(strip?.querySelector(".layer-vel-max")?.value || "127", 10);
         multiLayerEngine.setLayerVelRange(idx, lo, hi);
+      });
+    });
+
+    // Per-Layer Sustain / Expression / Mod Wheel toggles
+    this.container.querySelectorAll(".strip-expr-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = parseInt(btn.getAttribute("data-expr-layer") || "0", 10);
+        const kind = btn.getAttribute("data-expr-kind");
+        const next = !btn.classList.contains("active");
+        btn.classList.toggle("active", next);
+        btn.setAttribute("aria-pressed", next ? "true" : "false");
+        if (kind === "sustain") multiLayerEngine.setLayerSustain(idx, next);
+        else if (kind === "expression") multiLayerEngine.setLayerExpression(idx, next);
+        else if (kind === "modwheel") multiLayerEngine.setLayerModWheel(idx, next);
+      });
+    });
+
+    // Per-Layer FX Send (0–100%)
+    this.container.querySelectorAll(".layer-send-slider").forEach((slider) => {
+      const idx = parseInt(slider.getAttribute("data-layer") || "0", 10);
+      slider.addEventListener("input", (e) => {
+        const val = parseFloat(e.target.value);
+        multiLayerEngine.setLayerFxSend(idx, val);
+        const out = document.getElementById(`send-val-${idx}`);
+        if (out) out.textContent = `${Math.round((Number.isFinite(val) ? val : 1) * 100)}%`;
+      });
+      slider.addEventListener("dblclick", () => {
+        slider.value = "1.00";
+        multiLayerEngine.setLayerFxSend(idx, 1.0);
+        const out = document.getElementById(`send-val-${idx}`);
+        if (out) out.textContent = "100%";
+      });
+    });
+
+    // Per-Layer 3-Band EQ (-12..+12 dB)
+    this.container.querySelectorAll(".layer-eq-slider").forEach((slider) => {
+      const idx = parseInt(slider.getAttribute("data-layer") || "0", 10);
+      const band = slider.getAttribute("data-eq-band") || "mid";
+      const fmt = (n) => (n === 0 ? "0dB" : `${n > 0 ? "+" : ""}${Math.round(n)}`);
+      slider.addEventListener("input", (e) => {
+        const val = parseFloat(e.target.value) || 0;
+        multiLayerEngine.setLayerEqBand(idx, band, val);
+        const out = document.getElementById(`eq-${band}-val-${idx}`);
+        if (out) out.textContent = fmt(val);
+      });
+      slider.addEventListener("dblclick", () => {
+        slider.value = "0";
+        multiLayerEngine.setLayerEqBand(idx, band, 0);
+        const out = document.getElementById(`eq-${band}-val-${idx}`);
+        if (out) out.textContent = "0dB";
       });
     });
 

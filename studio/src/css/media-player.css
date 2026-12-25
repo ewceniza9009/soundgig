@@ -1391,6 +1391,30 @@ input[type="search"].media-pl-search,
   .media-pl-row { padding: 6px 8px; min-height: 40px; }
 }
 
+@media (pointer: coarse) {
+  .media-tbtn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
+
+@media (max-width: 820px) {
+  .media-body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .media-player-panel {
+    flex: none;
+    width: 100%;
+  }
+  .media-playlist {
+    flex: none;
+    width: 100%;
+    min-height: 180px;
+    max-width: none;
+  }
+}
+
 @media (max-width: 650px) and (orientation: portrait) {
   .media-body {
     flex-direction: column;

@@ -15,7 +15,7 @@ This document is the authoritative C-ABI audit table for `crates/soundgig-ffi/sr
 
 Every floating-point input entering `soundgig-ffi` or `soundgig-tauri` (directly or deserialized from JSON) passes through `soundgig_core::{finite_clamp, sanitize_fx}`. Raw `.clamp()` is never used on untrusted floats because Rust's `f32::NAN.clamp(lo, hi)` returns `NaN`.
 
-## Exported `extern "C"` Symbol Audit Table (41 Symbols)
+## Exported `extern "C"` Symbol Audit Table (47 Symbols)
 
 | # | Symbol | Pointer Invariants | Length / Integer Bounds | Float / JSON Sanitization | Concurrency / RT Safety |
 |---|---|---|---|---|---|
@@ -60,6 +60,12 @@ Every floating-point input entering `soundgig-ffi` or `soundgig-tauri` (directly
 | 39 | `soundgig_recorder_start` | Null `ptr` / `path` -> `false` | `cstr_bounded(..., 4096)`, empty path -> `false` | Valid UTF-8 path; stops any prior session before starting new `WavRecordingSession` | Control thread; audio callback pushes lock-free to `rtrb` tap |
 | 40 | `soundgig_recorder_stop` | Null `ptr` -> `false` | N/A | Returns `true` if an active session was stopped and flushed | Control thread; header flush & writer join run off-RT |
 | 41 | `soundgig_set_drone_profile` | `ptr == null` = no-op | `profile.min(11)` (12 Tonic Drone profiles) | N/A | Lock-free SPSC ring via `EngineHandle` |
+| 42 | `soundgig_register_user_banks_dir` | Null `ptr` / `dir` = no-op | `cstr_bounded(..., 4096)` | Creates dir if missing; scans `user_*.sgig` IDs | Control / IO thread |
+| 43 | `soundgig_list_user_banks` | Null `ptr` / `out_buf` -> `0` | `out_cap == 0` -> `0`; writes `<= out_cap - 1` + NUL | JSON array of validated `user_*` banks | Control / IO thread |
+| 44 | `soundgig_list_sf2_presets` | Null `path` / `out_buf` -> `0` | `path <= 4096`, file `<= 128 MiB`, `out_cap == 0` -> `0` | RIFF/sfbk header check; JSON array | Control / IO thread |
+| 45 | `soundgig_import_user_sound` | Null `ptr` / `out_buf` -> `0` | `src_path <= 4096`, `kind <= 16`, `name <= 128`, file `<= 128 MiB` | Strict slug + SF2/WAV validation; writes `user_*.sgig` | Control / IO thread; evicts old cache entry via `deferred_drops` |
+| 46 | `soundgig_delete_user_bank` | Null `ptr` / `id` -> `false` | `id <= 128`, strictly `user_[a-z0-9_]+` | Canonical path containment check inside `user_banks_dir` | Control / IO thread; evicts via `deferred_drops` |
+| 47 | `soundgig_set_cue_routing` | `ptr == null` = no-op | `bool` flags | `click_bpm` (`40..=240`, `120`), `click_gain` (`0..=1.0`, `0.5`) | Lock-free SPSC ring via `EngineHandle` |
 
 
 ## Panic & Unwind Policy

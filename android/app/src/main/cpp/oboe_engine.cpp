@@ -46,8 +46,20 @@ extern "C" {
         SgEngine* ptr, bool enabled, bool latch, uint8_t pattern_idx,
         uint8_t division_idx, float bpm, uint8_t octaves, float gate
     );
+    void soundgig_set_cue_routing(
+        SgEngine* ptr, bool split_mono_cue, bool click_enabled, float click_bpm, float click_gain
+    );
     bool soundgig_swap_patch_json(SgEngine* ptr, const char* patch_json, const char* banks_dir);
     void soundgig_register_available_banks(SgEngine* ptr, const char* csv);
+    void soundgig_register_user_banks_dir(SgEngine* ptr, const char* dir);
+    size_t soundgig_list_user_banks(SgEngine* ptr, uint8_t* out_buf, size_t out_cap);
+    size_t soundgig_list_sf2_presets(const char* path, uint8_t* out_buf, size_t out_cap);
+    size_t soundgig_import_user_sound(
+        SgEngine* ptr, const char* src_path, const char* kind,
+        uint16_t bank, uint16_t program, uint8_t root_note, const char* name,
+        uint8_t* out_buf, size_t out_cap
+    );
+    bool soundgig_delete_user_bank(SgEngine* ptr, const char* id);
     size_t soundgig_resolve_patch_banks(SgEngine* ptr, const char* payload_json, uint8_t* out_buf, size_t out_cap);
     size_t soundgig_resolve_bank_for_inst(SgEngine* ptr, const char* inst, uint8_t* out_buf, size_t out_cap);
     bool soundgig_sync_studio_patch(SgEngine* ptr, const char* payload_json, const char* banks_dir);
@@ -546,6 +558,18 @@ Java_com_soundgig_app_NativeAudio_setArp(
     }
 }
 
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_setCueRouting(
+    JNIEnv*, jobject, jboolean splitMonoCue, jboolean clickEnabled, jfloat clickBpm, jfloat clickGain
+) {
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        soundgig_set_cue_routing(
+            eng, splitMonoCue == JNI_TRUE, clickEnabled == JNI_TRUE, clickBpm, clickGain
+        );
+    }
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_soundgig_app_NativeAudio_swapPatchJson(
     JNIEnv* env, jobject, jstring patchJson, jstring banksDir
@@ -787,6 +811,81 @@ Java_com_soundgig_app_NativeAudio_licenseEntitlementJson(
     env->ReleaseStringUTFChars(vaultJson, vault);
     env->ReleaseStringUTFChars(machineCode, code);
     return env->NewStringUTF(buf);
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_registerUserBanksDir(JNIEnv* env, jobject, jstring dirPath) {
+    if (dirPath == nullptr) return;
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    if (auto* eng = gOboe.engine()) {
+        const char* p = env->GetStringUTFChars(dirPath, nullptr);
+        soundgig_register_user_banks_dir(eng, p);
+        env->ReleaseStringUTFChars(dirPath, p);
+    }
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_soundgig_app_NativeAudio_listUserBanksJson(JNIEnv* env, jobject) {
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    std::string out(65536, '\0');
+    if (auto* eng = gOboe.engine()) {
+        size_t n = soundgig_list_user_banks(eng, reinterpret_cast<uint8_t*>(out.data()), out.size());
+        out.resize(n);
+    } else {
+        out = "[]";
+    }
+    return env->NewStringUTF(out.c_str());
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_soundgig_app_NativeAudio_listSf2PresetsJson(JNIEnv* env, jobject, jstring path) {
+    if (path == nullptr) return env->NewStringUTF("[]");
+    std::string out(131072, '\0');
+    const char* p = env->GetStringUTFChars(path, nullptr);
+    size_t n = soundgig_list_sf2_presets(p, reinterpret_cast<uint8_t*>(out.data()), out.size());
+    env->ReleaseStringUTFChars(path, p);
+    out.resize(n);
+    return env->NewStringUTF(n > 0 ? out.c_str() : "[]");
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_soundgig_app_NativeAudio_importUserSoundJson(
+    JNIEnv* env, jobject, jstring srcPath, jstring kind,
+    jint bank, jint program, jint rootNote, jstring name
+) {
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    auto* eng = gOboe.engine();
+    if (!eng || srcPath == nullptr || kind == nullptr) {
+        return env->NewStringUTF("{\"ok\":false,\"error\":\"engine_not_ready\"}");
+    }
+    const char* sp = env->GetStringUTFChars(srcPath, nullptr);
+    const char* kp = env->GetStringUTFChars(kind, nullptr);
+    const char* np = name != nullptr ? env->GetStringUTFChars(name, nullptr) : "";
+    char buf[2048];
+    buf[0] = '\0';
+    size_t n = soundgig_import_user_sound(
+        eng, sp, kp,
+        static_cast<uint16_t>(bank < 0 ? 0 : (bank > 65535 ? 65535 : bank)),
+        static_cast<uint16_t>(program < 0 ? 0 : (program > 65535 ? 65535 : program)),
+        static_cast<uint8_t>(rootNote < 0 ? 0 : (rootNote > 127 ? 127 : rootNote)),
+        np, reinterpret_cast<uint8_t*>(buf), sizeof(buf)
+    );
+    env->ReleaseStringUTFChars(srcPath, sp);
+    env->ReleaseStringUTFChars(kind, kp);
+    if (name != nullptr) env->ReleaseStringUTFChars(name, np);
+    return env->NewStringUTF(n > 0 ? buf : "{\"ok\":false,\"error\":\"import_failed\"}");
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_soundgig_app_NativeAudio_deleteUserBank(JNIEnv* env, jobject, jstring id) {
+    if (id == nullptr) return JNI_FALSE;
+    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
+    auto* eng = gOboe.engine();
+    if (!eng) return JNI_FALSE;
+    const char* idp = env->GetStringUTFChars(id, nullptr);
+    bool ok = soundgig_delete_user_bank(eng, idp);
+    env->ReleaseStringUTFChars(id, idp);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 } // extern "C"

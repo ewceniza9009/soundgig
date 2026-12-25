@@ -45,6 +45,10 @@ export class ClipLooper {
     this.tracks = Array.from({ length: LOOPER_TRACK_COUNT }, (_, id) =>
       this._blankTrack(id),
     );
+    this.scenes = { A: null, B: null, C: null, D: null };
+    this.activeScene = null;
+    this.editingTrackId = null;
+    this.selectedNoteIndex = null;
 
     this.MAX_EVENTS_PER_TRACK = 2000;
 
@@ -141,6 +145,16 @@ export class ClipLooper {
           <button type="button" class="looper-ctrl-btn looper-ctrl-stop" id="looper-stop-all" title="Stop all recording and playback">■ STOP ALL</button>
           <button type="button" class="looper-ctrl-btn ${this.countInMode !== "off" ? "active" : ""}" id="looper-countin-btn" title="Cycle start mode: WAIT (start on first note, no click), OFF (instant record), 1B (1-bar metronome count-in)">COUNT: ${this._countInLabel()}</button>
           <button type="button" class="looper-ctrl-btn ${this.snapToBeats ? "active" : ""}" id="looper-snap-btn" title="Toggle beat-snapped loop length">SNAP: ${this.snapToBeats ? "BEAT" : "FREE"}</button>
+          <div class="looper-scenes-bar" role="group" aria-label="Song section scenes">
+            <span class="looper-scenes-lbl">SCENES</span>
+            ${["A", "B", "C", "D"]
+              .map(
+                (k) =>
+                  `<button type="button" class="looper-scene-btn${this.activeScene === k ? " active" : ""}${this.scenes[k] ? " has-data" : ""}" data-scene="${k}" title="Recall Scene ${k} (shift-click or press SAVE to overwrite)">${k}</button>`,
+              )
+              .join("")}
+            <button type="button" class="looper-ctrl-btn" id="looper-scene-save-btn" title="Save current mute/active pattern to active scene">SAVE</button>
+          </div>
         </div>
         <div class="chord-namer">
           <div class="chord-namer-head">
@@ -167,9 +181,11 @@ export class ClipLooper {
                 <div class="slot-progress-bar" id="slot-progress-${t.id}"></div>
               </div>
               <div class="slot-actions">
-                <button type="button" class="slot-btn rec-btn" data-track="${t.id}" data-action="rec" title="Record / Stop track ${t.id + 1}">● REC</button>
-                <button type="button" class="slot-btn play-btn" data-track="${t.id}" data-action="play" title="Play / Pause track ${t.id + 1}">▶ PLAY</button>
+                <button type="button" class="slot-btn rec-btn" data-track="${t.id}" data-action="rec" aria-label="Record or stop track ${t.id + 1}" title="Record / Stop track ${t.id + 1}">●</button>
+                <button type="button" class="slot-btn play-btn" data-track="${t.id}" data-action="play" aria-label="Play or pause track ${t.id + 1}" title="Play / Pause track ${t.id + 1}">▶</button>
                 <button type="button" class="slot-btn mute-btn" data-track="${t.id}" data-action="mute" aria-pressed="${t.muted}" title="Mute / Unmute track ${t.id + 1}">M</button>
+                <button type="button" class="slot-btn quant-btn" data-track="${t.id}" data-action="quant" title="Quantize track ${t.id + 1} to 1/16 grid">Q</button>
+                <button type="button" class="slot-btn edit-btn" data-track="${t.id}" data-action="edit" title="Open Piano-Roll editor for track ${t.id + 1}">✎</button>
                 <button type="button" class="slot-btn clear-btn" data-track="${t.id}" data-action="clear" title="Clear track ${t.id + 1}">✕</button>
               </div>
             </div>
@@ -345,6 +361,25 @@ export class ClipLooper {
       snapBtn.classList.toggle("active", this.snapToBeats);
     });
 
+    this.container.querySelectorAll(".looper-scene-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        const key = btn.getAttribute("data-scene");
+        if (!key) return;
+        if (e.shiftKey || !this.scenes[key]) {
+          this.saveScene(key);
+        } else {
+          this.recallScene(key);
+        }
+        this._paintScenesBar();
+      });
+    });
+
+    this.container.querySelector("#looper-scene-save-btn")?.addEventListener("click", () => {
+      const target = this.activeScene || "A";
+      this.saveScene(target);
+      this._paintScenesBar();
+    });
+
     this.container.querySelectorAll(".slot-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const trackId = parseInt(btn.getAttribute("data-track"), 10);
@@ -354,6 +389,8 @@ export class ClipLooper {
         if (action === "rec") this.toggleRecord(trackId);
         else if (action === "play") this.togglePlay(trackId);
         else if (action === "mute") this.toggleMute(trackId);
+        else if (action === "quant") this.quantizeTrack(trackId, "1/16");
+        else if (action === "edit") this.openPianoRoll(trackId);
         else if (action === "clear") {
           const st = track.state;
           if (st === "recording" || st === "counting" || st === "armed")
@@ -394,16 +431,16 @@ export class ClipLooper {
     if (recBtn) {
       recBtn.innerText =
         track.state === "recording"
-          ? "■ STOP"
+          ? "■"
           : track.state === "armed"
-            ? "■ CANCEL"
+            ? "■"
             : track.state === "counting"
-              ? "… WAIT"
-              : "● REC";
+              ? "…"
+              : "●";
     }
     const playBtn = card.querySelector(".play-btn");
     if (playBtn) {
-      playBtn.innerText = track.state === "playing" ? "❚❚ PAUSE" : "▶ PLAY";
+      playBtn.innerText = track.state === "playing" ? "❚❚" : "▶";
     }
     const muteBtn = card.querySelector(".mute-btn");
     if (muteBtn) {
@@ -1471,6 +1508,290 @@ export class ClipLooper {
     if (this._progressInterval) {
       clearInterval(this._progressInterval);
       this._progressInterval = null;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Phase 3 — Mini-DAW: MIDI Quantize, Piano-Roll API & Section Scene Chaining
+  // ---------------------------------------------------------------------------
+
+  _gridStepSec(division = "1/16") {
+    const beatSec = 60 / Math.max(40, Math.min(240, this.bpm || 120));
+    if (division === "1/8") return beatSec / 2;
+    if (division === "1/8T") return beatSec / 3;
+    return beatSec / 4;
+  }
+
+  _pairNoteIndices(events) {
+    const pairs = [];
+    const open = new Map();
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i];
+      if (ev.type === "on") {
+        const list = open.get(ev.note) || [];
+        list.push(i);
+        open.set(ev.note, list);
+      } else if (ev.type === "off") {
+        const list = open.get(ev.note);
+        if (list && list.length > 0) {
+          const onIdx = list.shift();
+          pairs.push({ onIdx, offIdx: i });
+        }
+      }
+    }
+    open.forEach((list) => {
+      for (const onIdx of list) pairs.push({ onIdx, offIdx: -1 });
+    });
+    pairs.sort((a, b) => a.onIdx - b.onIdx);
+    return pairs;
+  }
+
+  _rebuildTrackPlayback(track) {
+    track.events.sort((a, b) => a.time - b.time);
+    if (typeof this._resolvePlaybackEvents === "function" && track.loopLen > 0) {
+      track.resolvedEvents = this._resolvePlaybackEvents(
+        track.events,
+        track.loopLen,
+        track.initialSustain,
+      );
+    }
+  }
+
+  quantizeTrack(trackId, division = "1/16") {
+    const track = this.tracks[trackId];
+    if (!track || !Array.isArray(track.events) || !(track.loopLen > 0)) {
+      return { ok: false, count: 0, division };
+    }
+    const step = this._gridStepSec(division);
+    const maxStart = Math.max(0, track.loopLen - (this.seamGuardSec ?? 0.03));
+    const pairs = this._pairNoteIndices(track.events);
+    let count = 0;
+    for (const { onIdx, offIdx } of pairs) {
+      const onEv = track.events[onIdx];
+      const offEv = offIdx >= 0 ? track.events[offIdx] : null;
+      const dur = offEv ? Math.max(0.02, offEv.time - onEv.time) : 0.25;
+      const snapped = Math.max(0, Math.min(maxStart, Math.round(onEv.time / step) * step));
+      onEv.time = Math.round(snapped * 1000) / 1000;
+      if (offEv) {
+        offEv.time = Math.round(Math.min(track.loopLen, snapped + dur) * 1000) / 1000;
+      }
+      count++;
+    }
+    this._rebuildTrackPlayback(track);
+    if (this.editingTrackId === trackId) this._renderPianoRoll();
+    return { ok: true, count, division };
+  }
+
+  getTrackNotes(trackId) {
+    const track = this.tracks[trackId];
+    if (!track || !Array.isArray(track.events)) return [];
+    const pairs = this._pairNoteIndices(track.events);
+    const loopLen = track.loopLen || 1;
+    return pairs.map(({ onIdx, offIdx }) => {
+      const onEv = track.events[onIdx];
+      const offEv = offIdx >= 0 ? track.events[offIdx] : null;
+      const dur = offEv ? Math.max(0.02, offEv.time - onEv.time) : Math.min(0.25, loopLen);
+      return {
+        index: onIdx,
+        note: onEv.note,
+        velocity: Math.max(1, Math.min(127, Math.round(onEv.velocity ?? 100))),
+        startSec: onEv.time,
+        durationSec: Math.round(dur * 1000) / 1000,
+      };
+    });
+  }
+
+  deleteTrackNote(trackId, noteOnIndex) {
+    const track = this.tracks[trackId];
+    if (!track || !Array.isArray(track.events)) return false;
+    const pairs = this._pairNoteIndices(track.events);
+    const match = pairs.find((p) => p.onIdx === noteOnIndex);
+    if (!match) return false;
+    const removeSet = new Set([match.onIdx]);
+    if (match.offIdx >= 0) removeSet.add(match.offIdx);
+    track.events = track.events.filter((_, i) => !removeSet.has(i));
+    this._rebuildTrackPlayback(track);
+    if (this.editingTrackId === trackId) {
+      this.selectedNoteIndex = null;
+      this._renderPianoRoll();
+    }
+    this.updateTrackUi(trackId);
+    return true;
+  }
+
+  updateTrackNote(trackId, noteOnIndex, patch = {}) {
+    const track = this.tracks[trackId];
+    if (!track || !Array.isArray(track.events)) return false;
+    const pairs = this._pairNoteIndices(track.events);
+    const match = pairs.find((p) => p.onIdx === noteOnIndex);
+    if (!match) return false;
+    const onEv = track.events[match.onIdx];
+    const offEv = match.offIdx >= 0 ? track.events[match.offIdx] : null;
+    if (typeof patch.velocity === "number" && Number.isFinite(patch.velocity)) {
+      onEv.velocity = Math.max(1, Math.min(127, Math.round(patch.velocity)));
+    }
+    if (typeof patch.startSec === "number" && Number.isFinite(patch.startSec) && track.loopLen > 0) {
+      const dur = offEv ? Math.max(0.02, offEv.time - onEv.time) : 0.25;
+      const maxStart = Math.max(0, track.loopLen - (this.seamGuardSec ?? 0.03));
+      const nextStart = Math.max(0, Math.min(maxStart, patch.startSec));
+      onEv.time = Math.round(nextStart * 1000) / 1000;
+      if (offEv) {
+        offEv.time = Math.round(Math.min(track.loopLen, nextStart + dur) * 1000) / 1000;
+      }
+    }
+    this._rebuildTrackPlayback(track);
+    if (this.editingTrackId === trackId) this._renderPianoRoll();
+    return true;
+  }
+
+  saveScene(sceneKey) {
+    if (!["A", "B", "C", "D"].includes(sceneKey)) return false;
+    this.scenes[sceneKey] = this.tracks.map((t) => ({
+      muted: Boolean(t.muted),
+    }));
+    this.activeScene = sceneKey;
+    return true;
+  }
+
+  recallScene(sceneKey) {
+    const snap = this.scenes[sceneKey];
+    if (!Array.isArray(snap)) return false;
+    for (let i = 0; i < this.tracks.length && i < snap.length; i++) {
+      const track = this.tracks[i];
+      const nextMuted = Boolean(snap[i].muted);
+      if (track.muted !== nextMuted) {
+        track.muted = nextMuted;
+        if (nextMuted) this._releaseTrackVoices?.(i, track);
+        this.updateTrackUi(i);
+      }
+    }
+    this.activeScene = sceneKey;
+    return true;
+  }
+
+  _paintScenesBar() {
+    if (!this.container) return;
+    this.container.querySelectorAll(".looper-scene-btn").forEach((btn) => {
+      const key = btn.getAttribute("data-scene");
+      btn.classList.toggle("active", this.activeScene === key);
+      btn.classList.toggle("has-data", Boolean(key && this.scenes[key]));
+    });
+  }
+
+  openPianoRoll(trackId) {
+    if (typeof document === "undefined") return;
+    const track = this.tracks[trackId];
+    if (!track || !(track.loopLen > 0)) return;
+    this.editingTrackId = trackId;
+    const notes = this.getTrackNotes(trackId);
+    this.selectedNoteIndex = notes.length > 0 ? notes[0].index : null;
+    if (!this._prEl) {
+      const overlay = document.createElement("div");
+      overlay.id = "looper-piano-roll-overlay";
+      overlay.className = "looper-pr-overlay";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      overlay.setAttribute("aria-label", "Looper Piano-Roll Editor");
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) this.closePianoRoll();
+      });
+      document.body.appendChild(overlay);
+      this._prEl = overlay;
+    }
+    this._renderPianoRoll();
+    this._prEl.classList.add("open");
+  }
+
+  closePianoRoll() {
+    this.editingTrackId = null;
+    this.selectedNoteIndex = null;
+    if (this._prEl) this._prEl.classList.remove("open");
+  }
+
+  _renderPianoRoll() {
+    if (!this._prEl || this.editingTrackId === null) return;
+    const trackId = this.editingTrackId;
+    const track = this.tracks[trackId];
+    if (!track) return;
+    const notes = this.getTrackNotes(trackId);
+    const loopLen = Math.max(0.1, track.loopLen || 1);
+    const pitches = Array.from(new Set(notes.map((n) => n.note))).sort((a, b) => b - a);
+    const selected = notes.find((n) => n.index === this.selectedNoteIndex) || null;
+    const step16 = this._gridStepSec("1/16");
+
+    const rowsHtml = pitches.length
+      ? pitches
+          .map((pitch) => {
+            const laneNotes = notes.filter((n) => n.note === pitch);
+            return `<div class="looper-pr-row">
+              <span class="looper-pr-pitch">${escapeHtml(midiToNoteName(pitch))}</span>
+              <div class="looper-pr-lane">
+                ${laneNotes
+                  .map((n) => {
+                    const left = Math.min(98, Math.max(0, (n.startSec / loopLen) * 100));
+                    const width = Math.max(1.5, Math.min(100 - left, (n.durationSec / loopLen) * 100));
+                    const cls = selected && selected.index === n.index ? "looper-pr-note selected" : "looper-pr-note";
+                    return `<button type="button" class="${cls}" data-note-idx="${n.index}" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%" title="${escapeHtml(midiToNoteName(pitch))} vel ${n.velocity}"></button>`;
+                  })
+                  .join("")}
+              </div>
+            </div>`;
+          })
+          .join("")
+      : `<div class="sg-ui-bank-empty">No notes recorded on this track.</div>`;
+
+    const inspectorHtml = selected
+      ? `
+        <span><strong>${escapeHtml(midiToNoteName(selected.note))}</strong></span>
+        <button type="button" class="sg-ui-btn sg-ui-btn--sm" id="looper-pr-nudge-left">−1/16</button>
+        <button type="button" class="sg-ui-btn sg-ui-btn--sm" id="looper-pr-nudge-right">+1/16</button>
+        <label>VEL <input type="range" id="looper-pr-vel" min="1" max="127" value="${selected.velocity}" /> <span class="looper-pr-vel-val" id="looper-pr-vel-val">${selected.velocity}</span></label>
+        <button type="button" class="sg-ui-btn sg-ui-btn--sm sg-ui-btn--danger" id="looper-pr-del">DELETE</button>`
+      : `<span class="sg-ui-bank-empty">Select a note to nudge, change velocity, or delete.</span>`;
+
+    this._prEl.innerHTML = `
+      <div class="looper-pr-card">
+        <div class="looper-pr-head">
+          <span class="looper-pr-title">TRACK ${trackId + 1} PIANO ROLL (${notes.length} notes · ${loopLen.toFixed(2)}s)</span>
+          <div class="sg-ui-actions">
+            <button type="button" class="sg-ui-btn sg-ui-btn--sm" id="looper-pr-q16">Q 1/16</button>
+            <button type="button" class="sg-ui-btn sg-ui-btn--sm" id="looper-pr-q8">Q 1/8</button>
+            <button type="button" class="sg-ui-close" id="looper-pr-close" aria-label="Close">&times;</button>
+          </div>
+        </div>
+        <div class="looper-pr-grid">${rowsHtml}</div>
+        <div class="looper-pr-inspector">${inspectorHtml}</div>
+      </div>
+    `;
+
+    this._prEl.querySelector("#looper-pr-close")?.addEventListener("click", () => this.closePianoRoll());
+    this._prEl.querySelector("#looper-pr-q16")?.addEventListener("click", () => this.quantizeTrack(trackId, "1/16"));
+    this._prEl.querySelector("#looper-pr-q8")?.addEventListener("click", () => this.quantizeTrack(trackId, "1/8"));
+    this._prEl.querySelectorAll(".looper-pr-note").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.selectedNoteIndex = parseInt(btn.dataset.noteIdx || "0", 10);
+        this._renderPianoRoll();
+      });
+    });
+    if (selected) {
+      this._prEl.querySelector("#looper-pr-nudge-left")?.addEventListener("click", () => {
+        this.updateTrackNote(trackId, selected.index, { startSec: selected.startSec - step16 });
+      });
+      this._prEl.querySelector("#looper-pr-nudge-right")?.addEventListener("click", () => {
+        this.updateTrackNote(trackId, selected.index, { startSec: selected.startSec + step16 });
+      });
+      this._prEl.querySelector("#looper-pr-del")?.addEventListener("click", () => {
+        this.deleteTrackNote(trackId, selected.index);
+      });
+      const velEl = this._prEl.querySelector("#looper-pr-vel");
+      velEl?.addEventListener("input", (e) => {
+        const v = parseInt(e.target.value, 10) || 100;
+        const valOut = this._prEl?.querySelector("#looper-pr-vel-val");
+        if (valOut) valOut.textContent = String(v);
+        const ev = track.events[selected.index];
+        if (ev) ev.velocity = v;
+        this._rebuildTrackPlayback(track);
+      });
     }
   }
 }

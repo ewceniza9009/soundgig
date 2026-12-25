@@ -133,6 +133,57 @@ export function getTimbreDisplayName(instKey, fallbackName = "") {
   return fallbackName || instKey;
 }
 
+const USER_BANK_REGISTRY = new Map();
+
+export function getUserBanks() {
+  return Array.from(USER_BANK_REGISTRY.values());
+}
+
+export function registerUserBank(entry) {
+  if (!entry || typeof entry.id !== "string" || !entry.id.startsWith("user_")) {
+    return null;
+  }
+  const id = entry.id.trim();
+  const name = String(entry.name || id.replace(/^user_/, "").replace(/_/g, " ")).trim();
+  const category = "User Imported";
+  const record = { id, name, category };
+  USER_BANK_REGISTRY.set(id, record);
+  HD_SOUNDBANKS[id] = record;
+
+  const existingIdx = COMBI_TIMBRES.findIndex((t) => t.value === id);
+  const timbre = {
+    value: id,
+    name,
+    category,
+    bank: "USER",
+    kind: "pcm",
+    code: id,
+  };
+  if (existingIdx >= 0) {
+    COMBI_TIMBRES[existingIdx] = timbre;
+  } else {
+    COMBI_TIMBRES.unshift(timbre);
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sg-user-banks-changed", { detail: { banks: getUserBanks() } }));
+  }
+  return record;
+}
+
+export function unregisterUserBank(id) {
+  if (!id || !id.startsWith("user_")) return false;
+  const existed = USER_BANK_REGISTRY.delete(id);
+  delete HD_SOUNDBANKS[id];
+  const idx = COMBI_TIMBRES.findIndex((t) => t.value === id);
+  if (idx >= 0) {
+    COMBI_TIMBRES.splice(idx, 1);
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sg-user-banks-changed", { detail: { banks: getUserBanks() } }));
+  }
+  return existed || idx >= 0;
+}
+
 /**
  * Default master-chain FX preset per combi id — used when the combi object
  * has no fxPreset of its own. MEASURED FIX: 52 of 56 combis had no fxPreset,
@@ -6476,6 +6527,55 @@ export class MultiLayerEngine {
       }
       this.notifyLayerChange();
     }
+  }
+
+  setLayerSustain(layerIndex, enabled) {
+    if (this.layers[layerIndex]) {
+      this.layers[layerIndex].sustain = Boolean(enabled);
+      this.notifyLayerChange();
+    }
+  }
+
+  setLayerExpression(layerIndex, enabled) {
+    if (this.layers[layerIndex]) {
+      this.layers[layerIndex].expressionEnabled = Boolean(enabled);
+      this.notifyLayerChange();
+    }
+  }
+
+  setLayerModWheel(layerIndex, enabled) {
+    if (this.layers[layerIndex]) {
+      this.layers[layerIndex].modWheelEnabled = Boolean(enabled);
+      this.notifyLayerChange();
+    }
+  }
+
+  setLayerFxSend(layerIndex, send) {
+    if (this.layers[layerIndex]) {
+      const v = Number(send);
+      this.layers[layerIndex].fxSend = Number.isFinite(v)
+        ? Math.max(0, Math.min(1, v))
+        : 1.0;
+      this.notifyLayerChange();
+    }
+  }
+
+  setLayerEqBand(layerIndex, band, db) {
+    if (!this.layers[layerIndex]) return;
+    const key =
+      band === "low"
+        ? "eqLowDb"
+        : band === "mid"
+          ? "eqMidDb"
+          : band === "high"
+            ? "eqHighDb"
+            : null;
+    if (!key) return;
+    const v = Number(db);
+    this.layers[layerIndex][key] = Number.isFinite(v)
+      ? Math.max(-12, Math.min(12, v))
+      : 0;
+    this.notifyLayerChange();
   }
 
   toggleLayer(layerIndex, enabled) {
