@@ -752,8 +752,8 @@ html.sg-android-native .media-dropzone {
   background: linear-gradient(145deg, rgba(34, 211, 238, 0.4) 0%, rgba(6, 182, 212, 0.2) 50%, rgba(15, 23, 42, 0.9) 100%) !important;
   border-color: #22d3ee !important;
   color: #22d3ee !important;
-  box-shadow: 0 0 24px rgba(34, 211, 238, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.35) !important;
-  animation: media-play-glow 2s ease-in-out infinite;
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  animation: none;
 }
 
 @keyframes media-play-glow {

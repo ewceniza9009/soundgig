@@ -50,14 +50,14 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.26);
   --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.38);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.56);
-  --shadow-glow-amber: 0 0 18px rgba(255, 118, 77, 0.35);
-  --shadow-glow-cyan: 0 0 18px rgba(0, 229, 255, 0.35);
+  --shadow-glow-amber: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-glow-cyan: 0 1px 3px rgba(0, 0, 0, 0.35);
 
-  /* Hardware LED Glow Tokens */
-  --led-green-on: 0 0 10px rgba(0, 245, 155, 0.75), 0 0 2px #00f59b;
-  --led-amber-on: 0 0 10px rgba(255, 118, 77, 0.75), 0 0 2px #ff764d;
-  --led-cyan-on: 0 0 10px rgba(0, 229, 255, 0.75), 0 0 2px #00e5ff;
-  --led-red-on: 0 0 10px rgba(255, 51, 75, 0.75), 0 0 2px #ff334b;
+  /* Hardware LED Glow Tokens (tightened to real indicator dots only) */
+  --led-green-on: 0 0 4px rgba(0, 245, 155, 0.7);
+  --led-amber-on: 0 0 4px rgba(255, 118, 77, 0.7);
+  --led-cyan-on: 0 0 4px rgba(0, 229, 255, 0.7);
+  --led-red-on: 0 0 4px rgba(255, 51, 75, 0.7);
 
   /* Elite Hardware Chassis Materials (Nord / Kronos Obsidian & Carbon) */
   --chassis-obsidian: #0b0d13;
@@ -79,11 +79,11 @@
   --oled-border: 1px solid rgba(255, 255, 255, 0.08);
   --oled-inner-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.9), inset 0 0 1px rgba(0, 0, 0, 0.95);
   --oled-amber-text: #ff9800;
-  --oled-amber-glow: 0 0 8px rgba(255, 152, 0, 0.5), 0 0 2px rgba(255, 152, 0, 0.9);
+  --oled-amber-glow: none;
   --oled-cyan-text: #00e5ff;
-  --oled-cyan-glow: 0 0 8px rgba(0, 229, 255, 0.5), 0 0 2px rgba(0, 229, 255, 0.9);
+  --oled-cyan-glow: none;
   --oled-green-text: #00f59b;
-  --oled-green-glow: 0 0 8px rgba(0, 245, 155, 0.5), 0 0 2px rgba(0, 245, 155, 0.9);
+  --oled-green-glow: none;
 
   /* Dimensions & Radii */
   --radius-xs: 2px;
@@ -105,6 +105,30 @@
 
   /* Touch Target Standard (Minimum 44px on mobile) */
   --touch-target-min: 44px;
+
+  /* Standardized Button, Pill & Label Scale (Android / Material 3 Touch-Ready) */
+  --btn-h-xs: 24px;
+  --btn-h-sm: 28px;
+  --btn-h-md: 34px;
+  --btn-h-lg: 44px;
+  --btn-fs-xs: 10px;
+  --btn-fs-sm: 11px;
+  --btn-fs-md: 12px;
+  --btn-fs-lg: 13px;
+  --btn-pad-xs: 0 7px;
+  --btn-pad-sm: 0 10px;
+  --btn-pad-md: 0 14px;
+  --btn-pad-lg: 0 16px;
+  --btn-radius-sm: 4px;
+  --btn-radius-md: 6px;
+  --btn-radius-lg: 8px;
+  --pill-h: 22px;
+  --pill-fs: 10px;
+  --pill-pad: 0 8px;
+  --pill-radius: 5px;
+  --label-fs-xs: 10px;
+  --label-fs-sm: 11px;
+  --label-fs-title: 13px;
 
   /* B4 Stage HUD Design Tokens (Dark Studio Mode) */
   --hud-gap: 8px;
@@ -295,7 +319,7 @@ html[data-accent] .triton-mode-btn.active {
   background: var(--accent-amber) !important;
   border-color: var(--accent-amber) !important;
   color: #ffffff !important;
-  box-shadow: 0 2px 8px var(--accent-amber-glow) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 html[data-accent] .ws-tab-btn.active:not(.keys-toggle-btn) svg,
@@ -369,7 +393,7 @@ html[data-accent] .triton-prog-cell.active,
 html[data-accent] .triton-bank-card.active,
 html[data-accent] .hud-active-rig-chip {
   border-color: var(--accent-amber) !important;
-  box-shadow: inset 3px 0 0 var(--accent-amber), 0 2px 8px var(--accent-amber-glow) !important;
+  box-shadow: inset 3px 0 0 var(--accent-amber) !important;
 }
 
 html[data-accent] .prog-num,
@@ -400,7 +424,7 @@ html[data-accent] .piano-pan-ticks {
 html[data-accent] .piano-pan-thumb {
   background: rgba(255, 255, 255, 0.22) !important;
   border-color: rgba(255, 255, 255, 0.85) !important;
-  box-shadow: 0 0 8px var(--accent-amber-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 html[data-accent] .piano-pan-grip {
@@ -974,7 +998,7 @@ button:active {
   background: linear-gradient(180deg, #ff764d 0%, #ea580c 100%);
   border-color: #ff9d7f;
   color: #0b0d13;
-  box-shadow: 0 0 16px rgba(255, 118, 77, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .pad-silicone.pad-cyan.active,
@@ -982,7 +1006,7 @@ button:active {
   background: linear-gradient(180deg, #00e5ff 0%, #0284c7 100%);
   border-color: #67e8f9;
   color: #0b0d13;
-  box-shadow: 0 0 16px rgba(0, 229, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .pad-silicone.pad-emerald.active,
@@ -990,7 +1014,7 @@ button:active {
   background: linear-gradient(180deg, #00f59b 0%, #059669 100%);
   border-color: #6ee7b7;
   color: #0b0d13;
-  box-shadow: 0 0 16px rgba(0, 245, 155, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .pad-silicone.pad-crimson.active,
@@ -998,7 +1022,7 @@ button:active {
   background: linear-gradient(180deg, #ff334b 0%, #dc2626 100%);
   border-color: #fca5a5;
   color: #ffffff;
-  box-shadow: 0 0 16px rgba(255, 51, 75, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 /* Milled Hardware Separation Seam */

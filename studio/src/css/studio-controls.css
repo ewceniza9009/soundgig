@@ -1,0 +1,458 @@
+/*
+ * SoundGig Studio — Standardized Button, Pill, Label & De-Glow Layer
+ *
+ * Loaded after component stylesheets and before light-app.css so both
+ * Dark Studio and Sunlight Light themes share one disciplined hardware/DAW
+ * control scale, Material 3 / Android coarse-pointer touch targets, and
+ * restrained non-LED elevation (no gratuitous neon halos).
+ */
+
+/* ==========================================================================
+   1. SHARED BUTTON BASE & OPT-IN UTILITY CLASSES
+   ========================================================================== */
+
+button,
+[role="button"],
+[role="tab"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-sizing: border-box;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-family: var(--font-family-studio);
+  font-weight: 700;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.sg-btn svg {
+  flex-shrink: 0;
+}
+
+.sg-btn-xs {
+  height: var(--btn-h-xs);
+  padding: var(--btn-pad-xs);
+  font-size: var(--btn-fs-xs);
+  border-radius: var(--btn-radius-sm);
+  gap: 4px;
+}
+
+.sg-btn-sm {
+  height: var(--btn-h-sm);
+  padding: var(--btn-pad-sm);
+  font-size: var(--btn-fs-sm);
+  border-radius: var(--btn-radius-md);
+}
+
+.sg-btn-md {
+  height: var(--btn-h-md);
+  padding: var(--btn-pad-md);
+  font-size: var(--btn-fs-md);
+  border-radius: var(--btn-radius-md);
+}
+
+.sg-btn-lg {
+  height: var(--btn-h-lg);
+  padding: var(--btn-pad-lg);
+  font-size: var(--btn-fs-lg);
+  border-radius: var(--btn-radius-lg);
+}
+
+.sg-btn-icon {
+  padding: 0;
+}
+
+.sg-btn-icon.sg-btn-xs {
+  width: var(--btn-h-xs);
+}
+
+.sg-btn-icon.sg-btn-sm {
+  width: var(--btn-h-sm);
+}
+
+.sg-btn-icon.sg-btn-md {
+  width: var(--btn-h-md);
+}
+
+.sg-btn-icon.sg-btn-lg {
+  width: var(--btn-h-lg);
+}
+
+/* ==========================================================================
+   2. 4-TIER BUTTON SIZE STANDARDIZATION (DESKTOP & TABLET)
+   Preserves fixed widths on dynamic HUD readouts (AGENTS.md Rule 9).
+   ========================================================================== */
+
+/* Tier XS — 24px micro controls, steppers, M/S toggles, mini icons */
+.hud-btn,
+.fx-history-btn,
+.rotary-speed-toggle,
+.piano-lid-toggle,
+.patch-nav-btn,
+.patch-action-btn,
+.patch-del-btn,
+.stage-ms-btn,
+.stage-dsp-btn,
+.layer-power-btn,
+.layer-solo-btn,
+.split-oct-btn,
+.xy-mini-btn,
+.fav-nudge-btn,
+.key-width-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: var(--btn-h-xs);
+  font-size: var(--btn-fs-xs);
+  line-height: 1;
+  border-radius: var(--btn-radius-sm);
+  white-space: nowrap;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+/* Tier SM — 28px standard toolbar actions, chips, filters, HUD tools */
+.hud-tools-toggle,
+.layer-toggle-btn,
+.hud-active-rig-chip,
+.hud-panic-fallback,
+.hud-setlist-pill-btn,
+.hud-tools-license-pill,
+.triton-subtab,
+.triton-mode-btn,
+.triton-search-trigger,
+.triton-fav-arrange-btn,
+.view-mode-btn,
+.fx-memory-btn,
+.fx-filter-btn,
+.bank-btn,
+.genre-toggle-btn,
+.sfx-cat-btn,
+.drumkit-pill-btn,
+.perc-pill-btn,
+.groove-transport-btn,
+.demo-station-play-btn,
+.demo-station-practice-btn,
+.tutor-pill-btn,
+.media-btn,
+.media-chip,
+.save-btn,
+.drone-stop-btn,
+.latency-prof-btn,
+.buffer-profile-btn,
+.midi-clock-btn,
+.rig-bank-pill,
+.stage-mode-btn,
+.xy-btn,
+.perform-pad-btn,
+.timbre-cat-chip,
+.split-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: var(--btn-h-sm);
+  padding: var(--btn-pad-sm);
+  font-size: var(--btn-fs-sm);
+  line-height: 1;
+  border-radius: var(--btn-radius-md);
+  white-space: nowrap;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+/* Tier MD — 34px primary modal CTAs, workspace tabs, import actions */
+.ws-tab-btn,
+.custom-modal-btn,
+.license-modal-btn,
+.license-primary-btn,
+.license-secondary-btn,
+.triton-import-btn,
+.user-import-primary-btn,
+.user-import-secondary-btn,
+.dsp-modal-close,
+.timbre-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--btn-h-md);
+  padding: var(--btn-pad-md);
+  font-size: var(--btn-fs-md);
+  line-height: 1;
+  border-radius: var(--btn-radius-md);
+  white-space: nowrap;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+/* Keep top workspace nav tabs compact enough for crowded tablet rows */
+.ws-tabs-buttons .ws-tab-btn {
+  padding: 0 10px;
+}
+
+/* Tier LG — 44px primary stage/media play transport */
+.media-tbtn-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--btn-h-lg);
+  min-width: var(--btn-h-lg);
+  font-size: var(--btn-fs-lg);
+  line-height: 1;
+  border-radius: var(--btn-radius-lg);
+  box-sizing: border-box;
+  box-shadow: var(--shadow-sm);
+  text-shadow: none;
+}
+
+/* ==========================================================================
+   3. UNIFIED PILL, BADGE & LABEL SCALE (ZERO GLOW)
+   ========================================================================== */
+
+.combi-pill,
+.groove-header-badge,
+.rack-tag,
+.chord-station-card .station-badge,
+.demo-station-header .station-badge,
+.tutor-badge,
+.media-header-badge,
+.stage-pad-badge,
+.setlist-meta-pill,
+.floating-license-pill,
+.hud-drawer-version,
+.media-np-status,
+.accent-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: var(--pill-h);
+  padding: var(--pill-pad);
+  font-size: var(--pill-fs);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  border-radius: var(--pill-radius);
+  white-space: nowrap;
+  box-sizing: border-box;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.floating-license-pill,
+.hud-tools-license-pill,
+.media-np-status {
+  border-radius: 999px;
+}
+
+.floating-license-pill {
+  box-shadow: var(--shadow-sm);
+}
+
+/* Raise unreadable micro-labels to 10px floor with clean tracking */
+.rt-bay-label,
+.split-card-label,
+.strip-pad-label,
+.strip-role-tag,
+.knob-label,
+.macro-label,
+.xy-pad-title,
+.stage-fader-scale,
+.stage-fader-scale .scale-zero,
+.hud-section-label,
+.tutor-prompt-label {
+  font-size: var(--label-fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  text-shadow: none;
+}
+
+/* ==========================================================================
+   4. DE-GLOW PASS — PROFESSIONAL HARDWARE / DAW RESTRAINT
+   Replaces neon box-shadow & text-shadow halos on non-LED UI chrome with
+   clean borders and neutral surface elevation. True 5-6px LED dots, audio
+   meters, active piano/tutor keys, and Kaoss puck retain tight indicators.
+   ========================================================================== */
+
+.hud-tools-toggle.active,
+.hud-sound-cockpit,
+.hud-sound-cockpit:hover,
+.layer-toggle-btn.active,
+.layer-toggle-btn.is-pad.active,
+.hud-layer-sheet-pad-btn.active,
+.latency-prof-btn.active,
+.midi-clock-btn.active,
+.buffer-profile-btn.active,
+.ws-tab-btn.active,
+.patch-touch-card.active,
+.bank-btn.active,
+.groove-transport-btn,
+.groove-transport-btn.playing,
+.sfx-tab-toggle-btn:hover,
+.sfx-cat-btn.active,
+.drumkit-pill-btn.active,
+.perc-pill-btn.active,
+.triton-subtab.active,
+.triton-mode-btn.active,
+.triton-bank-card.active,
+.triton-bank-card.active .bank-thumb-preview,
+.triton-fav-arrange-btn.active,
+.stage-pad-key-btn.active,
+.stage-strip.is-soloed,
+.stage-strip-subrow .stage-dsp-btn.active,
+.stage-ms-btn.mute.active,
+.stage-ms-btn.solo.active,
+.stage-section-btn.playing,
+.stage-section-btn.up-next,
+.split-card-lower:hover,
+.split-card-upper:hover,
+.split-oct-btn:hover,
+.layer-channel-strip.is-soloed,
+.layer-power-btn.active,
+.layer-solo-btn.active,
+.strip-pad-browse-btn:hover,
+.strip-pad-quick-select:focus,
+.perform-pad-btn.active,
+.ableton-device-box:has(.dev-power-btn.active),
+.dev-power-btn.active,
+.rotary-speed-toggle:hover,
+.piano-lid-toggle:hover,
+.media-btn:hover,
+.media-btn-danger:hover,
+.media-np-status-playing,
+.media-np-status-error,
+.accent-badge,
+.stage-mode-btn:hover,
+.stage-mode-btn.active,
+.xy-mini-btn.active,
+.xy-btn.active {
+  box-shadow: none;
+}
+
+.sound-cockpit-text,
+.hud-layer-select.active,
+.chord-namer-current.namer-active,
+.lcd-main-title,
+.stage-pad-badge,
+.strip-pad-label.active-pad,
+.strip-role-tag.pad-tag-active,
+.media-drop-icon,
+.xy-pad-title {
+  text-shadow: none;
+}
+
+.hud-sound-cockpit,
+.hud-sound-cockpit:hover {
+  box-shadow: var(--oled-inner-shadow);
+}
+
+.triton-lcd-display {
+  box-shadow: var(--oled-inner-shadow);
+}
+
+.triton-silver-knob:hover,
+.triton-silver-knob.is-dragging,
+.rotary-knob:hover .knob-face,
+.rotary-knob.is-dragging .knob-face {
+  box-shadow: var(--shadow-sm);
+}
+
+/* Tighten subtle indicator LEDs & meters to crisp hardware glow */
+.stage-meter-fill,
+.media-meter-peak {
+  box-shadow: 0 0 4px rgba(16, 185, 129, 0.55);
+}
+
+/* ==========================================================================
+   5. ANDROID / MATERIAL DESIGN 3 TOUCH TARGETS & PHONE-LANDSCAPE COMPACTION
+   ========================================================================== */
+
+/* Expand tap targets via ::after on standalone toolbar buttons (skips
+   .hud-tools-toggle and .hud-tools-license-pill which already define ::after
+   in workstation-hud.css, and skips tight 1px-gap grids). */
+@media (pointer: coarse) {
+  .hud-setlist-pill-btn,
+  .triton-subtab,
+  .triton-mode-btn,
+  .fx-memory-btn,
+  .fx-history-btn,
+  .media-btn,
+  .demo-station-play-btn,
+  .demo-station-practice-btn,
+  .tutor-pill-btn,
+  .groove-transport-btn,
+  .layer-toggle-btn {
+    position: relative;
+  }
+
+  .hud-setlist-pill-btn::after,
+  .triton-subtab::after,
+  .triton-mode-btn::after,
+  .fx-memory-btn::after,
+  .fx-history-btn::after,
+  .media-btn::after,
+  .demo-station-play-btn::after,
+  .demo-station-practice-btn::after,
+  .tutor-pill-btn::after,
+  .groove-transport-btn::after,
+  .layer-toggle-btn::after {
+    content: "";
+    position: absolute;
+    inset: -7px -4px;
+    pointer-events: auto;
+  }
+
+  /* Comfortable modal/dialog CTAs on touchscreens */
+  .custom-modal-btn,
+  .license-modal-btn,
+  .license-primary-btn,
+  .license-secondary-btn,
+  .user-import-primary-btn,
+  .user-import-secondary-btn {
+    min-height: 40px;
+    padding: 0 16px;
+    font-size: 13px;
+  }
+}
+
+html.sg-android-native .custom-modal-btn,
+html.sg-android-native .license-modal-btn,
+html.sg-android-native .license-primary-btn,
+html.sg-android-native .license-secondary-btn,
+html.sg-android-native .user-import-primary-btn,
+html.sg-android-native .user-import-secondary-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+/* Re-assert compact heights on short 20:9 landscape smartphones */
+@media (max-height: 460px) and (orientation: landscape) {
+  .ws-tab-btn {
+    height: 28px !important;
+  }
+
+  .hud-tools-toggle,
+  .layer-toggle-btn,
+  .hud-setlist-pill-btn {
+    height: 24px;
+  }
+}

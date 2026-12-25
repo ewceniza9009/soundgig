@@ -698,7 +698,7 @@
   background: linear-gradient(180deg, var(--pad-active-bg) 0%, rgba(16, 20, 30, 0.96) 100%) !important;
   border-color: var(--pad-accent) !important;
   border-bottom-color: var(--pad-accent) !important;
-  box-shadow: 0 0 16px var(--pad-glow), inset 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45) !important;
   transform: translateY(1px) scale(0.975);
 }
 
@@ -1073,14 +1073,14 @@
   transform: scale(0.94);
   border-color: #6366f1 !important;
   background: #312e81 !important;
-  box-shadow: 0 0 16px rgba(99, 102, 241, 0.8), inset 0 0 8px #fff !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45) !important;
 }
 
 .sfx-pad-card.playing {
   border-color: #10b981 !important;
   background: linear-gradient(180deg, #064e3b 0%, #022c22 100%) !important;
-  box-shadow: 0 0 14px rgba(16, 185, 129, 0.6) !important;
-  animation: sfxPlayingPulse 1.2s infinite alternate ease-in-out;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45) !important;
+  animation: none;
 }
 
 @keyframes sfxPlayingPulse {
@@ -1306,7 +1306,7 @@ body.stage-sunlight-mode .text-secondary {
 .midi-learn-success {
   outline: 2px solid #00e676 !important;
   outline-offset: 2px !important;
-  box-shadow: 0 0 12px #00e676 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45) !important;
 }
 
 @keyframes midiLearnBreath {

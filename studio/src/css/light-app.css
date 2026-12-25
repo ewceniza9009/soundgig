@@ -2435,7 +2435,7 @@
   background: #0284c7 !important;
   border-color: #0284c7 !important;
   color: #ffffff !important;
-  box-shadow: 0 1px 3px rgba(2, 132, 199, 0.3) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 [data-theme="light"] .triton-bank-card,
 [data-theme="light"] .triton-prog-cell {
@@ -2453,7 +2453,7 @@
 [data-theme="light"] .triton-prog-cell.active {
   background: #fff7ed !important;
   border-color: #ea580c !important;
-  box-shadow: inset 3px 0 0 #ea580c, 0 2px 8px rgba(234, 88, 12, 0.14) !important;
+  box-shadow: inset 3px 0 0 #ea580c !important;
 }
 [data-theme="light"] .bank-thumb-preview {
   background: #f1f5f9 !important;
@@ -2695,7 +2695,7 @@
 [data-theme="light"] .ifx-slot-card.is-on,
 [data-theme="light"] .mfx-slot-card.is-on {
   border-color: #0284c7 !important;
-  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.14) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 [data-theme="light"] .easy-group-head {
   border-bottom-color: #e2e8f0 !important;

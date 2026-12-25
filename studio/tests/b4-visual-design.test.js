@@ -252,4 +252,42 @@ describe("B4 Visual Design Tokens, Contrast & Non-Overlap Guards", () => {
     expect(keyboardSrc).toContain("_openCurveEditor");
     expect(keyboardCss).toContain(".curve-editor-pop");
   });
+
+  it("V-10: enforces standardized button/pill/label tokens, Android coarse-pointer touch targets, and de-glowed chrome", () => {
+    const controlsCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/studio-controls.css"),
+      "utf8",
+    );
+    for (const token of [
+      "--btn-h-xs:",
+      "--btn-h-sm:",
+      "--btn-h-md:",
+      "--btn-h-lg:",
+      "--pill-h:",
+      "--label-fs-xs:",
+      "--label-fs-sm:",
+      "--label-fs-title:",
+    ]) {
+      expect(themeCss).toContain(token);
+    }
+
+    const controlsIdx = studioHtml.indexOf("/src/css/studio-controls.css");
+    const lightIdx = studioHtml.indexOf("/src/css/light-app.css");
+    expect(controlsIdx).toBeGreaterThan(-1);
+    expect(lightIdx).toBeGreaterThan(controlsIdx);
+
+    expect(controlsCss).toContain("touch-action: manipulation;");
+    expect(controlsCss).toContain("@media (pointer: coarse)");
+    expect(controlsCss).toContain(".ws-tab-btn.active");
+    expect(controlsCss).toContain(".triton-bank-card.active");
+    expect(controlsCss).toContain(".floating-license-pill");
+    expect(controlsCss).toContain("box-shadow: none;");
+    expect(controlsCss).toContain("text-shadow: none;");
+
+    const hudCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/workstation-hud.css"),
+      "utf8",
+    );
+    expect(hudCss).not.toMatch(/\.floating-license-pill\.(pro|trial|expired|demo)[^}]*0 0 10px/);
+  });
 });

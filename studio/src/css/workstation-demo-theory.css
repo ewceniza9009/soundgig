@@ -1623,7 +1623,7 @@
   border-color: #f59e0b !important;
   color: #fef08a !important;
   background: linear-gradient(135deg, #d97706 0%, #b45309 100%) !important;
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.6) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .penta-note-sub {

@@ -410,26 +410,26 @@ body.piano-collapsed .keyboard-controls-bar {
   height: 6px;
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 6px currentColor;
+  box-shadow: 0 0 4px currentColor;
 }
 
 .floating-license-pill.pro {
   color: #10b981 !important;
   border-color: rgba(16, 185, 129, 0.5) !important;
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.3) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .floating-license-pill.trial {
   color: #00d2ff !important;
   border-color: rgba(0, 210, 255, 0.5) !important;
-  box-shadow: 0 0 10px rgba(0, 210, 255, 0.3) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .floating-license-pill.expired,
 .floating-license-pill.demo {
   color: #f87171 !important;
   border-color: rgba(239, 68, 68, 0.5) !important;
-  box-shadow: 0 0 10px rgba(239, 68, 68, 0.3) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 /* Permanent License / System Controls pill in Stage Tools HUD (right of MIDI | Latency on all Android devices & phone landscape) */

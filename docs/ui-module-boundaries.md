@@ -49,7 +49,7 @@
 6. `triton-stage-console.css` — Stage Live Console, playable channel strips, hardware fader deck & LED meter, Android tablet/phone stage fader layout, song section rundown controller
 7. `triton-dsp-responsive.css` — Channel DSP modals (EQ & Compressor), 3-step typography scale, phone landscape responsive rules, professional browse controls & patch buttons
 
-Design tokens live in `studio/src/css/theme.css` (Dark Studio + Sunlight Light `[data-theme="light"]`), and light-mode overrides live in `studio/src/css/light-app.css`.
+Design tokens live in `studio/src/css/theme.css` (Dark Studio + Sunlight Light `[data-theme="light"]`), standardized button/pill/label scale and de-glow rules (plus Android coarse-pointer touch targets) live in `studio/src/css/studio-controls.css`, and light-mode overrides live in `studio/src/css/light-app.css`.
 
 ## 4. Cross-Host Master Gain-Cap Parity Contract (`M-6`)
 
