@@ -1639,3 +1639,298 @@
   background: #e2e8f0;
 }
 
+/* =========================================================================
+ * Per-Layer Advanced Mix / EQ / Routing / Zones Modal (STAGE → EDIT)
+ * ========================================================================= */
+.strip-adv-mix-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.strip-adv-mix-btn:hover {
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #f0f9ff;
+}
+
+.strip-adv-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.strip-adv-mix-btn.has-custom .strip-adv-dot {
+  background: #38bdf8;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.8);
+}
+
+.sg-layer-mix-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9450;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(5, 8, 15, 0.74);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+.sg-layer-mix-overlay:not(.open) * {
+  pointer-events: none !important;
+}
+
+.sg-layer-mix-overlay.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.sg-layer-mix-card {
+  width: min(560px, 100%);
+  max-height: min(86vh, 620px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #0f1623;
+  color: #e2e8f0;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.68);
+}
+
+.sg-lm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.sg-lm-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.sg-lm-sub {
+  font-size: 0.68rem;
+  color: #94a3b8;
+}
+
+.sg-lm-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.sg-lm-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #7dd3fc;
+}
+
+.sg-lm-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sg-lm-lbl {
+  flex: 0 0 76px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.sg-lm-slider {
+  flex: 1 1 auto;
+  min-width: 100px;
+}
+
+.sg-lm-val {
+  flex: 0 0 42px;
+  font-family: var(--font-family-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: #f8fafc;
+}
+
+.sg-lm-expr-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sg-lm-expr-row .strip-expr-btn {
+  height: 30px;
+  font-size: 10px;
+}
+
+.sg-lm-select,
+.sg-lm-num {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+:root[data-theme="light"] .strip-adv-mix-btn {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .strip-adv-mix-btn:hover {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+:root[data-theme="light"] .strip-adv-mix-btn.has-custom .strip-adv-dot {
+  background: #0284c7;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .sg-layer-mix-card {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .sg-lm-title,
+:root[data-theme="light"] .sg-lm-val {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .sg-lm-section {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+:root[data-theme="light"] .sg-lm-sec-head {
+  color: #0369a1;
+}
+
+:root[data-theme="light"] .sg-lm-lbl {
+  color: #334155;
+}
+
+/* =========================================================================
+ * Dynamic 4 → 8 Layer Controls (+ LAYER, L1-L4 / L5-L8 Pager, Remove ×)
+ * ========================================================================= */
+.stage-add-layer-btn {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(14, 165, 233, 0.16);
+  color: #7dd3fc;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stage-add-layer-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.stage-layer-page-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.72);
+  flex: 0 0 auto;
+}
+
+.stage-page-btn {
+  height: 22px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stage-page-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.layer-remove-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(248, 113, 113, 0.42);
+  background: rgba(220, 38, 38, 0.14);
+  color: #fecaca;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+:root[data-theme="light"] .stage-add-layer-btn {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+:root[data-theme="light"] .stage-layer-page-toggle {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+:root[data-theme="light"] .stage-page-btn {
+  color: #475569;
+}
+
+:root[data-theme="light"] .stage-page-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .layer-remove-btn {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+

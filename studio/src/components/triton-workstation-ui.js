@@ -16,7 +16,15 @@ import {
 import { resolveTritonProgram } from "../triton/combi-timbres.js";
 import { synthEngine } from "../audio/synth-engine.js";
 import { audioCore } from "../audio/audio-core.js";
-import { multiLayerEngine, COMBI_PRESETS } from "../audio/multi-layer-engine.js";
+import {
+  multiLayerEngine,
+  COMBI_PRESETS,
+  getTimbreDisplayName,
+  getUserBanks,
+} from "../audio/multi-layer-engine.js";
+import { rustBridge } from "../audio/rust-native-bridge.js";
+import { patchStorage } from "../storage/patch-storage-manager.js";
+import { splitPresetStore } from "../storage/split-preset-store.js";
 import { arpeggiator } from "../audio/arpeggiator.js";
 import { HD_SOUNDBANKS } from "../audio/soundbanks.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
@@ -52,12 +60,20 @@ export class TritonWorkstationUI {
       savedBank = LEGACY_BANK_MAP[savedBank];
     }
 
-    // Verify savedBank exists in TRITON_BANKS or is COMBI
-    if (savedBank !== "COMBI" && !TRITON_BANKS[savedBank]) {
+    // Verify savedBank exists in TRITON_BANKS or is COMBI / MY_USER
+    if (savedBank !== "COMBI" && savedBank !== "MY_USER" && !TRITON_BANKS[savedBank]) {
       savedBank = "USER_A";
     }
 
     this.activeBankId = savedBank;
+    this._userStagePatches = [];
+    if (typeof window !== "undefined") {
+      this._refreshMyUserHandler = () => this._refreshMyUserBank();
+      window.addEventListener("sg-user-patches-changed", this._refreshMyUserHandler);
+      window.addEventListener("sg-user-banks-changed", this._refreshMyUserHandler);
+      window.addEventListener("sg-split-presets-changed", this._refreshMyUserHandler);
+      this._refreshMyUserBank(false);
+    }
     this.activeSubTab = "BROWSER"; // 'BROWSER', 'EASY', 'IFX/MFX', 'ARP'
 
     let savedBrowseMode = "BANKS";
@@ -377,6 +393,9 @@ export class TritonWorkstationUI {
         p => p._instrumentCat === targetCat
       );
     }
+    if (this.activeBankId === "MY_USER") {
+      return this.getMyUserPrograms();
+    }
     if (this.isCombiBank()) {
       return Object.values(COMBI_PRESETS).map((c, i) => ({
         ...c,
@@ -385,6 +404,69 @@ export class TritonWorkstationUI {
     }
     const currentBank = TRITON_BANKS[this.activeBankId] || TRITON_BANKS.USER_A;
     return currentBank.programs || [];
+  }
+
+  async _refreshMyUserBank(rerenderIfActive = true) {
+    try {
+      const patches = await patchStorage.getAllPatches();
+      this._userStagePatches = Array.isArray(patches) ? patches : [];
+    } catch (_e) {
+      this._userStagePatches = [];
+    }
+    if (rerenderIfActive && this.activeBankId === "MY_USER" && this.container) {
+      this.render();
+    }
+  }
+
+  getMyUserPrograms() {
+    const out = [];
+    let idx = 1;
+    const nextNum = () => `U${String(idx++).padStart(2, "0")}`;
+
+    for (const p of this._userStagePatches || []) {
+      if (!p || !p.id) continue;
+      out.push({
+        id: `user_stage:${p.id}`,
+        num: nextNum(),
+        name: p.name || "Custom Combi",
+        category: "My Combi",
+        _sourceBankId: "MY_USER",
+        _sourceBankLabel: "MY COMBI",
+        _userKind: "stage_combi",
+        _payload: p,
+      });
+    }
+
+    const splits = splitPresetStore?.getAll?.() || [];
+    for (const s of splits) {
+      if (!s || !s.id) continue;
+      out.push({
+        id: `user_split:${s.id}`,
+        num: nextNum(),
+        name: s.name || "Saved Split",
+        category: "My Split",
+        _sourceBankId: "MY_USER",
+        _sourceBankLabel: "MY SPLIT",
+        _userKind: "split",
+        _payload: s,
+      });
+    }
+
+    const banks = getUserBanks?.() || [];
+    for (const b of banks) {
+      if (!b || !b.id) continue;
+      out.push({
+        id: `user_bank:${b.id}`,
+        num: nextNum(),
+        name: b.name || b.id,
+        category: "User Imported",
+        _sourceBankId: "MY_USER",
+        _sourceBankLabel: "SF2/WAV",
+        _userKind: "bank",
+        _payload: b,
+      });
+    }
+    return out;
   }
 
   render() {
@@ -624,6 +706,7 @@ export class TritonWorkstationUI {
 
     const BANK_ICONS = {
       USER_A: `<svg viewBox="0 0 24 24" class="bank-svg-icon icon-triton" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8v8M10 8v8M14 8v8M18 8v8"/><path d="M6 12h4M14 12h4"/></svg>`,
+      MY_USER: `<svg viewBox="0 0 24 24" class="bank-svg-icon icon-combi" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`,
       KORG_M1: `<svg viewBox="0 0 24 24" class="bank-svg-icon icon-m1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><path d="M7 15v-2M12 15v-3M17 15v-1"/></svg>`,
       Y_EOS: `<svg viewBox="0 0 24 24" class="bank-svg-icon icon-yeos" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
       EDM_CLUB: `<svg viewBox="0 0 24 24" class="bank-svg-icon icon-edm" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
@@ -656,13 +739,29 @@ export class TritonWorkstationUI {
           </button>
         `;
 
-    const bankRowOrder = ["USER_A", "KORG_M1", "Y_EOS", "EDM_CLUB", "COMBI", "PERCUSSION", "CINEMATIC_FX"];
+    const myUserCardHtml = () => {
+      const count = this.getMyUserPrograms().length;
+      return `
+          <button type="button" class="triton-bank-card ${this.activeBankId === "MY_USER" ? "active" : ""}" data-bank="MY_USER" aria-pressed="${this.activeBankId === "MY_USER" ? "true" : "false"}">
+            <div class="bank-thumb-preview">
+              ${BANK_ICONS.MY_USER}
+            </div>
+            <div class="bank-meta">
+              <span class="bank-card-title">MY USER</span>
+              <span class="bank-card-desc">${count} Saved Creations</span>
+            </div>
+          </button>
+        `;
+    };
+
+    const bankRowOrder = ["USER_A", "MY_USER", "KORG_M1", "Y_EOS", "EDM_CLUB", "COMBI", "PERCUSSION", "CINEMATIC_FX"];
 
     return `
       <div class="triton-banks-row">
         ${bankRowOrder
           .map(bankId => {
             if (bankId === "COMBI") return combiCardHtml();
+            if (bankId === "MY_USER") return myUserCardHtml();
             const b = TRITON_BANKS[bankId];
             return b ? bankCardHtml(b) : "";
           })
@@ -1875,6 +1974,40 @@ export class TritonWorkstationUI {
 
   applyTritonProgram(prog, _isUserExplicit = false) {
     if (!prog) return;
+
+    if (prog._userKind === "stage_combi" && prog._payload?.data?.layers) {
+      const p = prog._payload;
+      multiLayerEngine.layers = JSON.parse(JSON.stringify(p.data.layers)).map((l) => ({
+        ...l,
+        name: getTimbreDisplayName(l.inst, l.name),
+      }));
+      multiLayerEngine.isCombiMode = true;
+      multiLayerEngine.isDualLayerActive = false;
+      multiLayerEngine.isSplitMode = false;
+      multiLayerEngine.isTritonVaMode = false;
+      multiLayerEngine.activeTritonVaProg = null;
+      multiLayerEngine.isSynthMode = false;
+      multiLayerEngine.activeCombi = { id: p.id || "custom", name: p.name || "Custom Combi" };
+      if (typeof multiLayerEngine._resolveLayerVaProgs === "function") {
+        multiLayerEngine._resolveLayerVaProgs(multiLayerEngine.layers);
+      }
+      multiLayerEngine.syncLayerFx?.();
+      multiLayerEngine.syncPinnedInstruments?.();
+      multiLayerEngine.notifyLayerChange?.();
+      multiLayerEngine.notifySplitChange?.();
+      if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
+      return;
+    }
+    if (prog._userKind === "split" && prog._payload) {
+      splitPresetStore.applyToEngine(prog._payload, multiLayerEngine, "user");
+      if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
+      return;
+    }
+    if (prog._userKind === "bank" && prog._payload?.id) {
+      multiLayerEngine.setSingleInstrument?.(prog._payload.id);
+      if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
+      return;
+    }
 
     if (prog.m1Type) {
       this.applyM1Program(prog);

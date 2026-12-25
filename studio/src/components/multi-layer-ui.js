@@ -55,6 +55,7 @@ export class MultiLayerUI {
       savedViewMode = "stage";
     }
     this.viewMode = savedViewMode;
+    this.editLayerPage = 0;
     if (!multiLayerEngine.macros) {
       multiLayerEngine.macros = {
         swell: 0.35,
@@ -257,6 +258,19 @@ export class MultiLayerUI {
             <button class="view-mode-btn ${this.viewMode === "perform" ? "active" : ""}" data-view="perform">PERFORM</button>
             <button class="view-mode-btn ${this.viewMode === "edit" ? "active" : ""}" data-view="edit">EDIT</button>
           </div>
+          ${(() => {
+            const totalLayers = Array.isArray(multiLayerEngine.layers) ? multiLayerEngine.layers.length : 4;
+            if (totalLayers <= 4) this.editLayerPage = 0;
+            const pagerHtml =
+              this.viewMode === "edit" && totalLayers > 4
+                ? `<div class="stage-layer-page-toggle" role="group" aria-label="Layer bank page">
+                    <button type="button" class="stage-page-btn ${this.editLayerPage === 0 ? "active" : ""}" data-layer-page="0">L1–L4</button>
+                    <button type="button" class="stage-page-btn ${this.editLayerPage === 1 ? "active" : ""}" data-layer-page="1">L5–L8</button>
+                  </div>`
+                : "";
+            return `${pagerHtml}
+              <button type="button" class="stage-add-layer-btn" id="btn-add-combi-layer" ${totalLayers >= 8 ? "disabled" : ""} title="Add an extra layer (up to 8 layers)">+ LAYER ${totalLayers}/8</button>`;
+          })()}
 
           <div class="combi-selector-row">
             <button class="preset-arrow-btn" id="combi-prev-btn" title="Previous preset">◀</button>
@@ -453,10 +467,12 @@ export class MultiLayerUI {
               </div>
             `
                   : `
-              <!-- Full EDIT Mode 4 Layer Channel Strips Rack -->
+              <!-- Full EDIT Mode 4-Card Paged Layer Channel Strips Rack (supports L1-L4 / L5-L8) -->
               <div class="layer-strips-rack">
               ${multiLayerEngine.layers
-                .map((layer, idx) => {
+                .map((layer, idx) => ({ layer, idx }))
+                .slice((this.editLayerPage || 0) * 4, (this.editLayerPage || 0) * 4 + 4)
+                .map(({ layer, idx }) => {
                   const hasSolo = multiLayerEngine.layers.some((l) => l.solo);
                   const isDimmed = hasSolo && !layer.solo;
                   const isPad = isPadTimbre(layer.inst, layer.name);
@@ -474,6 +490,7 @@ export class MultiLayerUI {
                   <div style="display:flex;align-items:center;gap:6px;">
                     <span class="strip-sig-led" id="sig-led-${idx}" title="Audio Signal Activity"></span>
                     <span class="strip-num">L${idx + 1}</span>
+                    ${idx >= 4 ? `<button type="button" class="layer-remove-btn" data-remove-layer="${idx}" aria-label="Remove Layer ${idx + 1}" title="Remove Layer ${idx + 1}">&times;</button>` : ""}
                   </div>
                 </div>
                 <div class="strip-layer-name" data-layer="${idx}" title="${esc(getTimbreDisplayName(layer.inst, layer.name))}">${esc(getTimbreDisplayName(layer.inst, layer.name))}</div>
@@ -533,71 +550,26 @@ export class MultiLayerUI {
                   <div class="fader-readout" id="fader-val-${idx}">${Math.round(layer.gain * 100)}%</div>
                 </div>
 
-                <!-- Layer Zone & Expression Controls: Pan, Key Range, Velocity Range -->
-                <div class="strip-zone-controls">
-                  <div class="strip-zone-row" title="Stereo Pan (double-click to center)">
-                    <span class="strip-zone-lbl">PAN</span>
-                    <input type="range" class="layer-pan-slider" data-layer="${idx}" min="-1" max="1" step="0.05" value="${Number(layer.pan || 0).toFixed(2)}" aria-label="Layer ${idx + 1} Stereo Pan" />
-                    <span class="strip-zone-val" id="pan-val-${idx}">${Math.abs(Number(layer.pan || 0)) < 0.03 ? "C" : Number(layer.pan) < 0 ? `L${Math.round(Math.abs(Number(layer.pan)) * 100)}` : `R${Math.round(Number(layer.pan) * 100)}`}</span>
-                  </div>
-                  <div class="strip-zone-row" title="Key Zone Split (Low–High MIDI notes)">
-                    <span class="strip-zone-lbl">KEY</span>
-                    <select class="layer-key-select layer-key-low" data-layer="${idx}" aria-label="Layer ${idx + 1} Low Key">
-                      ${(() => {
-                        const lo = layer.minNote ?? 21;
-                        const opts = [21, 36, 48, 55, 57, 59, 60, 64, 72, 84, 96, 108];
-                        if (!opts.includes(lo)) opts.push(lo);
-                        return opts
-                          .sort((a, b) => a - b)
-                          .map((m) => `<option value="${escapeAttr(m)}" ${m === lo ? "selected" : ""}>${escapeHtml(midiName(m))}</option>`)
-                          .join("");
-                      })()}
-                    </select>
-                    <span class="strip-zone-sep">–</span>
-                    <select class="layer-key-select layer-key-high" data-layer="${idx}" aria-label="Layer ${idx + 1} High Key">
-                      ${(() => {
-                        const hi = layer.maxNote ?? 108;
-                        const opts = [21, 36, 48, 55, 57, 59, 60, 64, 72, 84, 96, 108];
-                        if (!opts.includes(hi)) opts.push(hi);
-                        return opts
-                          .sort((a, b) => a - b)
-                          .map((m) => `<option value="${escapeAttr(m)}" ${m === hi ? "selected" : ""}>${escapeHtml(midiName(m))}</option>`)
-                          .join("");
-                      })()}
-                    </select>
-                  </div>
-                  <div class="strip-zone-row" title="Velocity Split (trigger only within Min–Max velocity)">
-                    <span class="strip-zone-lbl">VEL</span>
-                    <input type="number" class="layer-vel-input layer-vel-min" data-layer="${idx}" min="1" max="127" value="${layer.minVel ?? 1}" aria-label="Layer ${idx + 1} Min Velocity" />
-                    <span class="strip-zone-sep">–</span>
-                    <input type="number" class="layer-vel-input layer-vel-max" data-layer="${idx}" min="1" max="127" value="${layer.maxVel ?? 127}" aria-label="Layer ${idx + 1} Max Velocity" />
-                  </div>
-                  <div class="strip-expr-row" role="group" aria-label="Layer ${idx + 1} Pedal and Modulation Routing">
-                    <button type="button" class="strip-expr-btn ${layer.sustain !== false ? "active" : ""}" data-expr-layer="${idx}" data-expr-kind="sustain" aria-pressed="${layer.sustain !== false ? "true" : "false"}" title="Respond to Sustain Pedal (CC64)">SUS</button>
-                    <button type="button" class="strip-expr-btn ${layer.expressionEnabled !== false ? "active" : ""}" data-expr-layer="${idx}" data-expr-kind="expression" aria-pressed="${layer.expressionEnabled !== false ? "true" : "false"}" title="Respond to Expression Pedal (CC11)">EXP</button>
-                    <button type="button" class="strip-expr-btn ${layer.modWheelEnabled !== false ? "active" : ""}" data-expr-layer="${idx}" data-expr-kind="modwheel" aria-pressed="${layer.modWheelEnabled !== false ? "true" : "false"}" title="Respond to Mod Wheel (CC1) / Aftertouch">MOD</button>
-                  </div>
-                  <div class="strip-zone-row" title="FX Bus Send (0% Dry – 100% Master FX; double-click to reset)">
-                    <span class="strip-zone-lbl">SND</span>
-                    <input type="range" class="layer-send-slider" data-layer="${idx}" min="0" max="1" step="0.05" value="${Number(layer.fxSend ?? 1).toFixed(2)}" aria-label="Layer ${idx + 1} FX Send" />
-                    <span class="strip-zone-val" id="send-val-${idx}">${Math.round(Number(layer.fxSend ?? 1) * 100)}%</span>
-                  </div>
-                  ${[
-                    ["low", "LOW", layer.eqLowDb ?? 0],
-                    ["mid", "MID", layer.eqMidDb ?? 0],
-                    ["high", "HI", layer.eqHighDb ?? 0],
-                  ]
-                    .map(([band, lbl, val]) => {
-                      const n = Number(val) || 0;
-                      const txt = n === 0 ? "0dB" : `${n > 0 ? "+" : ""}${Math.round(n)}`;
-                      return `<div class="strip-zone-row" title="Layer ${lbl} EQ (-12 to +12 dB; double-click to flatten)">
-                        <span class="strip-zone-lbl">${lbl}</span>
-                        <input type="range" class="layer-eq-slider" data-layer="${idx}" data-eq-band="${band}" min="-12" max="12" step="1" value="${n}" aria-label="Layer ${idx + 1} ${lbl} EQ" />
-                        <span class="strip-zone-val" id="eq-${band}-val-${idx}">${txt}</span>
-                      </div>`;
-                    })
-                    .join("")}
-                </div>
+                <!-- Compact Advanced Mix / Zones Trigger (opens wide touch-friendly modal) -->
+                ${(() => {
+                  const hasCustom =
+                    Math.abs(Number(layer.pan || 0)) >= 0.03 ||
+                    (layer.minNote ?? 21) > 21 ||
+                    (layer.maxNote ?? 108) < 108 ||
+                    (layer.minVel ?? 1) > 1 ||
+                    (layer.maxVel ?? 127) < 127 ||
+                    Number(layer.fxSend ?? 1) < 0.99 ||
+                    Number(layer.eqLowDb ?? 0) !== 0 ||
+                    Number(layer.eqMidDb ?? 0) !== 0 ||
+                    Number(layer.eqHighDb ?? 0) !== 0 ||
+                    layer.sustain === false ||
+                    layer.expressionEnabled === false ||
+                    layer.modWheelEnabled === false;
+                  return `<button type="button" class="strip-adv-mix-btn${hasCustom ? " has-custom" : ""}" data-adv-layer="${idx}" aria-label="Open advanced mix for Layer ${idx + 1}" title="Pan, Key/Velocity Split, Sustain/Expression/Mod, FX Send & 3-Band EQ">
+                    <span>MIX / ADV</span>
+                    <span class="strip-adv-dot" aria-hidden="true"></span>
+                  </button>`;
+                })()}
 
                 <!-- Layer Meta Controls: Octave & Pan -->
                 <div class="strip-footer-controls">
@@ -606,7 +578,7 @@ export class MultiLayerUI {
                     <span class="oct-mini-val" id="oct-val-${idx}">${layer.oct >= 0 ? "+" : ""}${layer.oct}</span>
                     <button class="oct-mini-btn" data-layer="${idx}" data-oct="1">+12</button>
                   </div>
-                  <span class="strip-role-tag ${isPad ? "pad-tag-active" : ""}">${isPad ? `${sgIcon("spark", 10)} PAD / BG` : idx === 0 ? "PRIMARY" : idx === 1 ? "ENSEMBLE" : idx === 2 ? "ACCENT" : "SUB/BASS"}</span>
+                  <span class="strip-role-tag ${isPad ? "pad-tag-active" : ""}">${isPad ? `${sgIcon("spark", 10)} PAD / BG` : idx === 0 ? "PRIMARY" : idx === 1 ? "ENSEMBLE" : idx === 2 ? "ACCENT" : idx === 3 ? "SUB/BASS" : "EXTRA"}</span>
                 </div>
               </div>
             `;
@@ -1481,6 +1453,41 @@ export class MultiLayerUI {
         });
       });
 
+    this.container.querySelector("#btn-add-combi-layer")?.addEventListener("click", () => {
+      const added = multiLayerEngine.addLayer();
+      if (added) {
+        if (multiLayerEngine.layers.length > 4) this.editLayerPage = 1;
+        this.render();
+        this.bindEvents();
+      }
+    });
+
+    this.container.querySelectorAll(".stage-page-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.editLayerPage = parseInt(btn.getAttribute("data-layer-page") || "0", 10) || 0;
+        this.render();
+        this.bindEvents();
+      });
+    });
+
+    this.container.querySelectorAll(".layer-remove-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = parseInt(btn.getAttribute("data-remove-layer") || "-1", 10);
+        if (multiLayerEngine.removeLayer(idx)) {
+          if (multiLayerEngine.layers.length <= 4) this.editLayerPage = 0;
+          this.render();
+          this.bindEvents();
+        }
+      });
+    });
+
+    this.container.querySelectorAll(".strip-adv-mix-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = parseInt(btn.getAttribute("data-adv-layer") || "0", 10);
+        this.openLayerMixModal(idx);
+      });
+    });
+
     // Per-Layer Stereo Pan, Key Zone (Low-High), and Velocity Range (Min-Max)
     this.container.querySelectorAll(".layer-pan-slider").forEach((slider) => {
       const idx = parseInt(slider.getAttribute("data-layer") || "0", 10);
@@ -2284,5 +2291,232 @@ export class MultiLayerUI {
         this._bindCombiChip(btn);
       });
     }
+  }
+
+  _layerHasCustomMix(layer) {
+    if (!layer) return false;
+    return (
+      Math.abs(Number(layer.pan || 0)) >= 0.03 ||
+      (layer.minNote ?? 21) > 21 ||
+      (layer.maxNote ?? 108) < 108 ||
+      (layer.minVel ?? 1) > 1 ||
+      (layer.maxVel ?? 127) < 127 ||
+      Number(layer.fxSend ?? 1) < 0.99 ||
+      Number(layer.eqLowDb ?? 0) !== 0 ||
+      Number(layer.eqMidDb ?? 0) !== 0 ||
+      Number(layer.eqHighDb ?? 0) !== 0 ||
+      layer.sustain === false ||
+      layer.expressionEnabled === false ||
+      layer.modWheelEnabled === false
+    );
+  }
+
+  _syncAdvMixDot(layerIdx) {
+    const btn = this.container?.querySelector(`.strip-adv-mix-btn[data-adv-layer="${layerIdx}"]`);
+    if (btn) {
+      btn.classList.toggle("has-custom", this._layerHasCustomMix(multiLayerEngine.layers[layerIdx]));
+    }
+  }
+
+  openLayerMixModal(layerIdx) {
+    if (typeof document === "undefined") return;
+    const layer = multiLayerEngine.layers[layerIdx];
+    if (!layer) return;
+    this._mixModalLayerIdx = layerIdx;
+    if (!this._mixModalEl) {
+      const overlay = document.createElement("div");
+      overlay.id = "sg-layer-mix-overlay";
+      overlay.className = "sg-layer-mix-overlay";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      overlay.setAttribute("aria-label", "Layer Advanced Mix Settings");
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) this.closeLayerMixModal();
+      });
+      document.body.appendChild(overlay);
+      this._mixModalEl = overlay;
+    }
+    this._renderLayerMixModal();
+    this._mixModalEl.classList.add("open");
+  }
+
+  closeLayerMixModal() {
+    this._mixModalLayerIdx = null;
+    if (this._mixModalEl) this._mixModalEl.classList.remove("open");
+  }
+
+  _renderLayerMixModal() {
+    if (!this._mixModalEl || this._mixModalLayerIdx === null) return;
+    const idx = this._mixModalLayerIdx;
+    const layer = multiLayerEngine.layers[idx];
+    if (!layer) return;
+
+    const fmtPan = (p) =>
+      Math.abs(p) < 0.03 ? "C" : p < 0 ? `L${Math.round(Math.abs(p) * 100)}` : `R${Math.round(p * 100)}`;
+    const fmtDb = (n) => (n === 0 ? "0dB" : `${n > 0 ? "+" : ""}${Math.round(n)}`);
+    const lo = layer.minNote ?? 21;
+    const hi = layer.maxNote ?? 108;
+    const noteOpts = [21, 36, 48, 55, 57, 59, 60, 64, 72, 84, 96, 108];
+    const buildNoteOpts = (sel) => {
+      const list = noteOpts.includes(sel) ? noteOpts : [...noteOpts, sel];
+      return list
+        .sort((a, b) => a - b)
+        .map((m) => `<option value="${escapeAttr(m)}" ${m === sel ? "selected" : ""}>${escapeHtml(midiName(m))}</option>`)
+        .join("");
+    };
+
+    this._mixModalEl.innerHTML = `
+      <div class="sg-layer-mix-card">
+        <div class="sg-lm-head">
+          <div>
+            <div class="sg-lm-title">L${idx + 1} · ${escapeHtml(getTimbreDisplayName(layer.inst, layer.name))}</div>
+            <div class="sg-lm-sub">Advanced Mix, 3-Band EQ, Routing &amp; Zones</div>
+          </div>
+          <button type="button" class="sg-ui-close" id="sg-lm-close" aria-label="Close">&times;</button>
+        </div>
+
+        <div class="sg-lm-section">
+          <div class="sg-lm-sec-head"><span>SPATIAL &amp; ROUTING</span></div>
+          <div class="sg-lm-row">
+            <span class="sg-lm-lbl">PAN</span>
+            <input type="range" class="sg-lm-slider" id="sg-lm-pan" min="-1" max="1" step="0.05" value="${Number(layer.pan || 0).toFixed(2)}" />
+            <span class="sg-lm-val" id="sg-lm-pan-val">${fmtPan(Number(layer.pan || 0))}</span>
+            <button type="button" class="sg-ui-btn sg-ui-btn--sm" id="sg-lm-pan-reset">C</button>
+          </div>
+          <div class="sg-lm-row">
+            <span class="sg-lm-lbl">FX SEND</span>
+            <input type="range" class="sg-lm-slider" id="sg-lm-send" min="0" max="1" step="0.05" value="${Number(layer.fxSend ?? 1).toFixed(2)}" />
+            <span class="sg-lm-val" id="sg-lm-send-val">${Math.round(Number(layer.fxSend ?? 1) * 100)}%</span>
+            <button type="button" class="sg-ui-btn sg-ui-btn--sm" id="sg-lm-send-reset">100%</button>
+          </div>
+          <div class="sg-lm-expr-row" role="group" aria-label="Layer Pedal and Modulation Routing">
+            <button type="button" class="strip-expr-btn ${layer.sustain !== false ? "active" : ""}" data-lm-expr="sustain" aria-pressed="${layer.sustain !== false ? "true" : "false"}">SUSTAIN (CC64)</button>
+            <button type="button" class="strip-expr-btn ${layer.expressionEnabled !== false ? "active" : ""}" data-lm-expr="expression" aria-pressed="${layer.expressionEnabled !== false ? "true" : "false"}">EXPRESSION (CC11)</button>
+            <button type="button" class="strip-expr-btn ${layer.modWheelEnabled !== false ? "active" : ""}" data-lm-expr="modwheel" aria-pressed="${layer.modWheelEnabled !== false ? "true" : "false"}">MOD WHEEL (CC1)</button>
+          </div>
+        </div>
+
+        <div class="sg-lm-section">
+          <div class="sg-lm-sec-head">
+            <span>3-BAND NATIVE EQ</span>
+            <button type="button" class="sg-ui-btn sg-ui-btn--sm" id="sg-lm-eq-flat">FLAT</button>
+          </div>
+          ${[
+            ["low", "LOW 200 Hz", layer.eqLowDb ?? 0],
+            ["mid", "MID 1.5 kHz", layer.eqMidDb ?? 0],
+            ["high", "HIGH 6 kHz", layer.eqHighDb ?? 0],
+          ]
+            .map(([band, lbl, val]) => {
+              const n = Number(val) || 0;
+              return `<div class="sg-lm-row">
+                <span class="sg-lm-lbl">${lbl}</span>
+                <input type="range" class="sg-lm-slider" data-lm-eq="${band}" min="-12" max="12" step="1" value="${n}" />
+                <span class="sg-lm-val" id="sg-lm-eq-${band}-val">${fmtDb(n)}</span>
+              </div>`;
+            })
+            .join("")}
+        </div>
+
+        <div class="sg-lm-section">
+          <div class="sg-lm-sec-head"><span>KEY &amp; VELOCITY ZONES</span></div>
+          <div class="sg-lm-row">
+            <span class="sg-lm-lbl">KEY ZONE</span>
+            <select class="sg-ui-input sg-lm-select" id="sg-lm-key-lo">${buildNoteOpts(lo)}</select>
+            <span class="strip-zone-sep">to</span>
+            <select class="sg-ui-input sg-lm-select" id="sg-lm-key-hi">${buildNoteOpts(hi)}</select>
+          </div>
+          <div class="sg-lm-row">
+            <span class="sg-lm-lbl">VEL RANGE</span>
+            <input type="number" class="sg-ui-input sg-lm-num" id="sg-lm-vel-lo" min="1" max="127" value="${layer.minVel ?? 1}" />
+            <span class="strip-zone-sep">to</span>
+            <input type="number" class="sg-ui-input sg-lm-num" id="sg-lm-vel-hi" min="1" max="127" value="${layer.maxVel ?? 127}" />
+          </div>
+        </div>
+      </div>
+    `;
+
+    this._mixModalEl.querySelector("#sg-lm-close")?.addEventListener("click", () => this.closeLayerMixModal());
+
+    const panEl = this._mixModalEl.querySelector("#sg-lm-pan");
+    const panOut = this._mixModalEl.querySelector("#sg-lm-pan-val");
+    panEl?.addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value) || 0;
+      multiLayerEngine.setLayerPan(idx, v);
+      if (panOut) panOut.textContent = fmtPan(v);
+      this._syncAdvMixDot(idx);
+    });
+    this._mixModalEl.querySelector("#sg-lm-pan-reset")?.addEventListener("click", () => {
+      if (panEl) panEl.value = "0";
+      multiLayerEngine.setLayerPan(idx, 0);
+      if (panOut) panOut.textContent = "C";
+      this._syncAdvMixDot(idx);
+    });
+
+    const sendEl = this._mixModalEl.querySelector("#sg-lm-send");
+    const sendOut = this._mixModalEl.querySelector("#sg-lm-send-val");
+    sendEl?.addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      multiLayerEngine.setLayerFxSend(idx, v);
+      if (sendOut) sendOut.textContent = `${Math.round((Number.isFinite(v) ? v : 1) * 100)}%`;
+      this._syncAdvMixDot(idx);
+    });
+    this._mixModalEl.querySelector("#sg-lm-send-reset")?.addEventListener("click", () => {
+      if (sendEl) sendEl.value = "1.00";
+      multiLayerEngine.setLayerFxSend(idx, 1.0);
+      if (sendOut) sendOut.textContent = "100%";
+      this._syncAdvMixDot(idx);
+    });
+
+    this._mixModalEl.querySelectorAll("[data-lm-expr]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const kind = btn.getAttribute("data-lm-expr");
+        const next = !btn.classList.contains("active");
+        btn.classList.toggle("active", next);
+        btn.setAttribute("aria-pressed", next ? "true" : "false");
+        if (kind === "sustain") multiLayerEngine.setLayerSustain(idx, next);
+        else if (kind === "expression") multiLayerEngine.setLayerExpression(idx, next);
+        else if (kind === "modwheel") multiLayerEngine.setLayerModWheel(idx, next);
+        this._syncAdvMixDot(idx);
+      });
+    });
+
+    this._mixModalEl.querySelectorAll("[data-lm-eq]").forEach((sl) => {
+      sl.addEventListener("input", (e) => {
+        const band = sl.getAttribute("data-lm-eq");
+        const v = parseFloat(e.target.value) || 0;
+        multiLayerEngine.setLayerEqBand(idx, band, v);
+        const out = this._mixModalEl?.querySelector(`#sg-lm-eq-${band}-val`);
+        if (out) out.textContent = fmtDb(v);
+        this._syncAdvMixDot(idx);
+      });
+    });
+    this._mixModalEl.querySelector("#sg-lm-eq-flat")?.addEventListener("click", () => {
+      for (const band of ["low", "mid", "high"]) {
+        multiLayerEngine.setLayerEqBand(idx, band, 0);
+        const sl = this._mixModalEl?.querySelector(`[data-lm-eq="${band}"]`);
+        const out = this._mixModalEl?.querySelector(`#sg-lm-eq-${band}-val`);
+        if (sl) sl.value = "0";
+        if (out) out.textContent = "0dB";
+      }
+      this._syncAdvMixDot(idx);
+    });
+
+    const syncKey = () => {
+      const klo = parseInt(this._mixModalEl?.querySelector("#sg-lm-key-lo")?.value || "21", 10);
+      const khi = parseInt(this._mixModalEl?.querySelector("#sg-lm-key-hi")?.value || "108", 10);
+      multiLayerEngine.setLayerKeyRange(idx, klo, khi);
+      this._syncAdvMixDot(idx);
+    };
+    this._mixModalEl.querySelector("#sg-lm-key-lo")?.addEventListener("change", syncKey);
+    this._mixModalEl.querySelector("#sg-lm-key-hi")?.addEventListener("change", syncKey);
+
+    const syncVel = () => {
+      const vlo = parseInt(this._mixModalEl?.querySelector("#sg-lm-vel-lo")?.value || "1", 10);
+      const vhi = parseInt(this._mixModalEl?.querySelector("#sg-lm-vel-hi")?.value || "127", 10);
+      multiLayerEngine.setLayerVelRange(idx, vlo, vhi);
+      this._syncAdvMixDot(idx);
+    };
+    this._mixModalEl.querySelector("#sg-lm-vel-lo")?.addEventListener("change", syncVel);
+    this._mixModalEl.querySelector("#sg-lm-vel-hi")?.addEventListener("change", syncVel);
   }
 }

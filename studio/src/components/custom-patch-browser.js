@@ -202,6 +202,9 @@ export class CustomPatchBrowserUI {
     try {
       this.patches = await patchStorage.getAllPatches();
       this.renderPatchList();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("sg-user-patches-changed"));
+      }
       const mle = this.appCore?.multiLayerEngine || multiLayerEngine;
       if (this.activePatchId && !mle.isDualLayerActive) {
         const activePatch = this.patches.find((p) => p.id === this.activePatchId);

@@ -31,6 +31,8 @@ import { rustBridge } from "./rust-native-bridge.js";
 
 export { HD_SOUNDBANKS, isPadSound };
 
+export const MAX_COMBI_LAYERS = 8;
+
 // Unified combi timbre catalog: HD workstation banks + every Triton tab bank
 // (M1/PCM programs resolve to a real PCM/SFX instrument, VA programs route to
 // their genuine Triton VA oscillator voice). Kept here so the engine and the
@@ -6576,6 +6578,51 @@ export class MultiLayerEngine {
       ? Math.max(-12, Math.min(12, v))
       : 0;
     this.notifyLayerChange();
+  }
+
+  addLayer(preset = {}) {
+    if (!Array.isArray(this.layers)) this.layers = [];
+    if (this.layers.length >= MAX_COMBI_LAYERS) return null;
+    const idx = this.layers.length;
+    const layer = {
+      id: idx,
+      name: `Layer ${idx + 1}`,
+      inst: "roland_sc55_warm_pad",
+      fx: "clean",
+      gain: 0.55,
+      pan: 0,
+      oct: 0,
+      minVel: 1,
+      maxVel: 127,
+      enabled: true,
+      sustain: true,
+      expressionEnabled: true,
+      modWheelEnabled: true,
+      fxSend: 1.0,
+      eqLowDb: 0,
+      eqMidDb: 0,
+      eqHighDb: 0,
+      ...preset,
+    };
+    layer.id = idx;
+    this.layers.push(layer);
+    this.isCombiMode = true;
+    this.isSynthMode = false;
+    this.syncPinnedInstruments?.();
+    this.notifyLayerChange?.();
+    return layer;
+  }
+
+  removeLayer(layerIndex) {
+    if (!Array.isArray(this.layers)) return false;
+    if (layerIndex < 4 || layerIndex >= this.layers.length) return false;
+    this.layers.splice(layerIndex, 1);
+    for (let i = 0; i < this.layers.length; i++) {
+      if (this.layers[i]) this.layers[i].id = i;
+    }
+    this.syncPinnedInstruments?.();
+    this.notifyLayerChange?.();
+    return true;
   }
 
   toggleLayer(layerIndex, enabled) {
