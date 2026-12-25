@@ -215,8 +215,6 @@ Live-gig workflow, tablet/phone Player polish, and sound catalog quality release
 
 </details>
 
-<details>
-
 ---
 
 ## 🌟 Master Feature Catalog
