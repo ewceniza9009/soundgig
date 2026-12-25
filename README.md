@@ -3,11 +3,11 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.1)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.1)
+[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.2)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.2)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.9.1](https://img.shields.io/badge/Version-v2.9.1-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.1)
+[![Version: v2.9.2](https://img.shields.io/badge/Version-v2.9.2-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.2)
 
 ---
 
@@ -41,13 +41,13 @@ The details below are there when you want them — you do not need to read the w
 
 ---
 
-## 🚀 Official Production Downloads (`v2.9.1`)
+## 🚀 Official Production Downloads (`v2.9.2`)
 
 | Package / Distribution                    | Target Platform                                |    Architecture     | Notes                                                                                                  |                                     Download                                      |
 | :---------------------------------------- | :--------------------------------------------- | :-----------------: | :----------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------: |
-| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.9.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.1) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.9.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.1) |
-| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.9.1 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.1) |
+| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.9.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.2) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.9.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.2) |
+| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.9.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.2) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 364 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -76,7 +76,30 @@ SoundGig Studio brings the browser-style workstation workflow to a compact, perf
 Expand a version to see what changed.
 
 <details open>
-<summary>🆕 v2.9.1 — current release</summary>
+<summary>🆕 v2.9.2 — current release</summary>
+
+Zero-dropout Android audio sync, click-free core DSP smoothing, automatic per-patch FX recall at boot, and Smart Auto-Re-Pedal Sustain stability patch on top of `v2.9.1` (Build 25, `2026-12-25`, Android `versionCode = 20902`). The shared `3.4` master-gain contract, `soft_limit` curve, and real-time zero-allocation audio/MIDI callback invariants remain preserved.
+
+### 🔊 Zero-Dropout Audio & Click-Free DSP
+
+- **Android Oboe Lock Separation & Telemetry Sampling:** Split `mCacheMutex` out of `mEngineLock` in `oboe_engine.cpp` so patch loads, FX syncs, and Master Volume drags take `shared_lock` instead of blocking `onAudioReady()` with zero-filled dropouts. Render timing `steady_clock` sampling now runs 1-in-16 callbacks to reduce RT callback overhead.
+- **Click-Free DSP Smoothers & Stale-Buffer Cleanup:** Added per-sample smoothing for `master_gain`, `poly_scale`, and Kaoss cutoff; smoothed continuous Drive onset, Rotary blend, Master EQ transitions, and fractional `delay_ms` interpolation; and cleared Lo-Fi, Rotary, Chorus, Delay, and Reverb buffers cleanly on bypass so re-enabling an effect never bursts stale audio.
+
+### 🎛️ Per-Patch FX Recall, Bridge Dedupe & Sustain Stability
+
+- **Boot & Patch-Switch FX Auto-Recall:** Extracted shared `fx-patch-memory-runtime.js` so saved per-patch FX apply automatically at boot and on all patch switches (including `MY USER` and re-selecting the current patch) without needing to open the `FX` tab first.
+- **FX Sync Microtask Deduplication:** Immediate `syncFxNow()` calls now cancel any queued `queueFxSync()` microtask to avoid redundant native FX syncs.
+- **Smart Auto-Re-Pedal Sustain Fix:** Guarded transient re-pedal transitions (`false → true`) so playing subsequent chords or notes keeps `AUTO SUS` latched instead of toggling it off.
+
+### 🥁 Groove SFX Soundboard Overhaul
+
+- **Cleaner Tabs & Default:** Removed the `GENUINE SAX` and `HUMAN VOX` tabs from `GROOVES → SFX Soundboard` (default tab is now `DRUM KITS`; playable Sax and Choir instruments remain available in `MAIN`).
+- **Real Concert Crowd & Studio 48 kHz One-Shots:** Replaced all 16 low-fi / oversized SFX `.sgig` banks with 6 real 48 kHz stereo Concert Crowd recordings and 14 crisp, studio-mastered 48 kHz stereo DJ & Sci-Fi one-shots, with single-active long-toggle management.
+
+</details>
+
+<details>
+<summary>v2.9.1</summary>
 
 Smart Auto-Re-Pedal Sustain, security/licensing hardening, and native stability patch on top of `v2.9.0` (Build 24, `2026-12-25`, Android `versionCode = 20901`). The shared `3.4` master-gain contract and real-time zero-allocation audio/MIDI callback invariants remain preserved; finite audio through `soft_limit` is bit-identical (with a non-finite `→ 0.0` speaker-safety guard).
 
