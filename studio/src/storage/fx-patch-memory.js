@@ -30,7 +30,9 @@ import {
  * @typedef {{
  *   label: string,
  *   updatedAt: number,
- *   history: FxHistoryEntry[]
+ *   history: FxHistoryEntry[],
+ *   workingSnapshot?: FxSnapshot | null,
+ *   selectedEntryId?: string | null
  * }} FxPatchRecord
  * @typedef {{
  *   version: number,
@@ -181,8 +183,8 @@ export class FxPatchMemoryStore {
           continue;
         }
 
-        if (!Array.isArray(entry.history)) continue;
-        const history = entry.history
+        const rawHistory = Array.isArray(entry.history) ? entry.history : [];
+        const history = rawHistory
           .filter((item) => item && typeof item === "object" && typeof item.id === "string")
           .map((item) => ({
             id: item.id.slice(0, 120),
@@ -193,12 +195,20 @@ export class FxPatchMemoryStore {
           }))
           .filter((item) => item.snapshot)
           .sort((a, b) => b.createdAt - a.createdAt);
-        if (history.length === 0) continue;
-        this._pruneHistoryEntries(history);
+        const workingSnapshot = normalizeFxSnapshot(entry.workingSnapshot);
+        const selectedEntryId =
+          typeof entry.selectedEntryId === "string" &&
+          history.some((item) => item.id === entry.selectedEntryId)
+            ? entry.selectedEntryId
+            : null;
+        if (history.length === 0 && !workingSnapshot) continue;
+        if (history.length > 0) this._pruneHistoryEntries(history);
         patches[key] = {
-          label: history[0].label || label,
-          updatedAt: Number.isFinite(updatedAt) ? updatedAt : history[0].createdAt,
+          label: history[0]?.label || label,
+          updatedAt: Number.isFinite(updatedAt) ? updatedAt : (history[0]?.createdAt || workingSnapshot?.capturedAt || 0),
           history,
+          workingSnapshot,
+          selectedEntryId,
         };
       }
       return { version: FX_HISTORY_VERSION, patches };
@@ -283,6 +293,103 @@ export class FxPatchMemoryStore {
    * @param {string} key
    * @returns {FxSnapshot | null}
    */
+  getWorkingSnapshot(key) {
+    const raw = key ? this._data.patches[key]?.workingSnapshot : null;
+    return raw ? normalizeFxSnapshot(raw) : null;
+  }
+
+  /**
+   * @param {string} key
+   * @returns {string | null}
+   */
+  getSelectedEntryId(key) {
+    const patch = key ? this._data.patches[key] : null;
+    if (!patch || typeof patch.selectedEntryId !== "string") return null;
+    return patch.history.some((item) => item.id === patch.selectedEntryId)
+      ? patch.selectedEntryId
+      : null;
+  }
+
+  /**
+   * @param {string} key
+   * @returns {boolean}
+   */
+  hasSavedOrWorking(key) {
+    return this.has(key) || this.getWorkingSnapshot(key) !== null;
+  }
+
+  /**
+   * Persist live working FX snapshot and/or selected history entry ID without mutating saved history.
+   * @param {string} key
+   * @param {string} label
+   * @param {{ workingSnapshot?: any, selectedEntryId?: string | null }} state
+   * @param {number} [now]
+   * @returns {boolean}
+   */
+  setWorkingState(key, label, state = {}, now = Date.now()) {
+    if (!key) return false;
+    const savedAt = Number.isFinite(now) ? now : 0;
+    const cleanLabel = typeof label === "string" && label.trim()
+      ? label.trim().slice(0, 120)
+      : key;
+    const nextData = this._cloneData();
+    const existing = nextData.patches[key];
+    const hasWorkingProp = Object.prototype.hasOwnProperty.call(state, "workingSnapshot");
+    const hasSelectedProp = Object.prototype.hasOwnProperty.call(state, "selectedEntryId");
+    const workingSnapshot = hasWorkingProp
+      ? (state.workingSnapshot ? normalizeFxSnapshot(state.workingSnapshot) : null)
+      : (existing?.workingSnapshot ? normalizeFxSnapshot(existing.workingSnapshot) : null);
+    const history = existing?.history || [];
+    const rawSelectedId = hasSelectedProp ? state.selectedEntryId : existing?.selectedEntryId;
+    const selectedEntryId =
+      typeof rawSelectedId === "string" && history.some((item) => item.id === rawSelectedId)
+        ? rawSelectedId
+        : null;
+
+    if (history.length === 0 && !workingSnapshot) {
+      if (!existing) return false;
+      delete nextData.patches[key];
+      this._persist(nextData);
+      return true;
+    }
+
+    nextData.patches[key] = {
+      label: existing?.label || cleanLabel,
+      updatedAt: savedAt,
+      history,
+      workingSnapshot,
+      selectedEntryId,
+    };
+    this._prunePatches(nextData, key);
+    this._persist(nextData);
+    return true;
+  }
+
+  /**
+   * Clear live working FX override and selected entry ID while keeping saved history intact.
+   * @param {string} key
+   * @returns {boolean}
+   */
+  clearWorkingSnapshot(key) {
+    const existing = key ? this._data.patches[key] : null;
+    if (!existing) return false;
+    if (!existing.workingSnapshot && !existing.selectedEntryId) return false;
+    const nextData = this._cloneData();
+    const patch = nextData.patches[key];
+    if (patch.history.length === 0) {
+      delete nextData.patches[key];
+    } else {
+      patch.workingSnapshot = null;
+      patch.selectedEntryId = null;
+    }
+    this._persist(nextData);
+    return true;
+  }
+
+  /**
+   * @param {string} key
+   * @returns {FxSnapshot | null}
+   */
   load(key) {
     return this.history(key)[0]?.snapshot || null;
   }
@@ -320,8 +427,9 @@ export class FxPatchMemoryStore {
       : key;
     const nextData = this._cloneData();
     const patch = nextData.patches[key] || { label: cleanLabel, updatedAt: 0, history: [] };
+    const savedId = createHistoryId(savedAt);
     patch.history.push({
-      id: createHistoryId(savedAt),
+      id: savedId,
       label: cleanLabel,
       createdAt: savedAt,
       snapshot: clean,
@@ -331,6 +439,8 @@ export class FxPatchMemoryStore {
     this._pruneHistoryEntries(patch.history);
     patch.label = cleanLabel;
     patch.updatedAt = savedAt;
+    patch.workingSnapshot = null;
+    patch.selectedEntryId = savedId;
     nextData.patches[key] = patch;
     this._prunePatches(nextData, key);
     this._persist(nextData);
@@ -360,6 +470,8 @@ export class FxPatchMemoryStore {
     patch.history.sort((a, b) => b.createdAt - a.createdAt);
     patch.label = patch.history[0].label;
     patch.updatedAt = patch.history[0].createdAt;
+    patch.workingSnapshot = null;
+    patch.selectedEntryId = id;
     this._persist(nextData);
     return true;
   }
@@ -418,12 +530,15 @@ export class FxPatchMemoryStore {
     const patch = nextData.patches[key];
     const remaining = patch.history.filter((item) => item.id !== id);
     if (remaining.length === patch.history.length) return false;
-    if (remaining.length === 0) {
+    if (remaining.length === 0 && !patch.workingSnapshot) {
       delete nextData.patches[key];
     } else {
       patch.history = remaining;
-      patch.label = remaining[0].label;
-      patch.updatedAt = remaining[0].createdAt;
+      patch.label = remaining[0]?.label || patch.label;
+      patch.updatedAt = remaining[0]?.createdAt || patch.updatedAt;
+      if (patch.selectedEntryId === id) {
+        patch.selectedEntryId = null;
+      }
     }
     this._persist(nextData);
     return true;
@@ -449,13 +564,21 @@ export class FxPatchMemoryController {
    *   fxRack: Record<string, any> | null | undefined,
    *   store?: FxPatchMemoryStore,
    *   getIdentity?: () => FxPatchIdentityState,
+   *   getFallbackKeys?: (primaryKey: string) => string[],
    *   now?: () => number
    * }} options
    */
-  constructor({ fxRack, store = new FxPatchMemoryStore(), getIdentity = () => ({}), now = Date.now }) {
+  constructor({
+    fxRack,
+    store = new FxPatchMemoryStore(),
+    getIdentity = () => ({}),
+    getFallbackKeys = () => [],
+    now = Date.now,
+  }) {
     this.fxRack = fxRack;
     this.store = store;
     this.getIdentity = getIdentity;
+    this.getFallbackKeys = getFallbackKeys;
     this.now = now;
     this.enabled = true;
     /** @type {FxSnapshot | null} */
@@ -486,7 +609,9 @@ export class FxPatchMemoryController {
   get chipText() {
     if (!this.enabled) return "PATCH FX: OFF";
     if (this.dirty && this.activeEntry) return "PATCH FX: MODIFIED";
-    return this.store.has(this.key) ? "PATCH FX: SAVED" : "PATCH FX: FACTORY";
+    if (this.store.has(this.key)) return "PATCH FX: SAVED";
+    if (this.store.getWorkingSnapshot(this.key)) return "PATCH FX: CUSTOM";
+    return "PATCH FX: FACTORY";
   }
 
   get history() {
@@ -501,10 +626,61 @@ export class FxPatchMemoryController {
   }
 
   /**
+   * Persist the live working FX knobs/toggles for the current patch so switching
+   * patches on MAIN or restarting the app never loses tweaks. Safe on storage failure.
+   * @param {string | null} [expectedKey]
+   * @returns {boolean}
+   */
+  persistLiveEdit(expectedKey = null) {
+    const currentKey = this.key;
+    if (expectedKey && expectedKey !== currentKey) return false;
+    if (!this.fxRack) return false;
+    this._lastPatchKey = currentKey;
+    const now = this.now();
+    const snapshot = this.enabled
+      ? captureFxSnapshot(this.fxRack, now)
+      : this._preOffSnapshot || captureFxSnapshot(this.fxRack, now);
+    if (!snapshot) return false;
+    try {
+      return this.store.setWorkingState(
+        currentKey,
+        this.label,
+        {
+          workingSnapshot: snapshot,
+          selectedEntryId: this.activeEntryId,
+        },
+        now,
+      );
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  /**
+   * @param {string} primaryKey
+   * @returns {string | null}
+   */
+  _findExistingKey(primaryKey) {
+    if (this.store.hasSavedOrWorking(primaryKey)) return primaryKey;
+    const fallbacks =
+      typeof this.getFallbackKeys === "function"
+        ? this.getFallbackKeys(primaryKey)
+        : [];
+    if (Array.isArray(fallbacks)) {
+      for (const candidate of fallbacks) {
+        if (candidate && candidate !== primaryKey && this.store.hasSavedOrWorking(candidate)) {
+          return candidate;
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
    * Synchronize controller state whenever the active patch changes (or on boot).
    * Resets stale OFF/pre-off/active-entry state from the previous patch and
-   * automatically recalls the latest saved FX setting for the newly selected patch
-   * if one exists. Never carries over entries or state from a previous patch.
+   * automatically recalls the working FX or selected/latest saved FX setting
+   * for the newly selected patch if one exists.
    *
    * @param {{ autoRecall?: boolean, forceRecall?: boolean }} [options]
    * @returns {{ changed: boolean, recalled: boolean, key: string }}
@@ -522,8 +698,8 @@ export class FxPatchMemoryController {
       this._preOffSnapshot = null;
       this.activeEntryId = null;
       this.dirty = false;
-      if (options.autoRecall !== false && this.store.has(currentKey)) {
-        const recalled = this.recall();
+      if (options.autoRecall !== false && this._findExistingKey(currentKey)) {
+        const recalled = this.recall({ preferWorking: true });
         return { changed: false, recalled, key: currentKey };
       }
       return { changed: false, recalled: false, key: currentKey };
@@ -533,8 +709,8 @@ export class FxPatchMemoryController {
     this._preOffSnapshot = null;
     this.activeEntryId = null;
     this.dirty = false;
-    if (options.autoRecall !== false && this.store.has(currentKey)) {
-      const recalled = this.recall();
+    if (options.autoRecall !== false && this._findExistingKey(currentKey)) {
+      const recalled = this.recall({ preferWorking: true });
       return { changed: true, recalled, key: currentKey };
     }
     return { changed: true, recalled: false, key: currentKey };
@@ -578,28 +754,78 @@ export class FxPatchMemoryController {
     return this.store.renameHistory(currentKey, id, nextLabel);
   }
 
-  recall() {
-    this._lastPatchKey = this.key;
-    const entries = this.store.history(this.key);
-    const latest = entries[0];
-    if (!latest?.snapshot) return false;
-    applyFxSnapshot(this.fxRack, latest.snapshot);
+  /**
+   * @param {{ preferWorking?: boolean }} [options]
+   * @returns {boolean}
+   */
+  recall(options = {}) {
+    const currentKey = this.key;
+    const sourceKey = this._findExistingKey(currentKey) || currentKey;
+    const isFallback = sourceKey !== currentKey;
+    const preferWorking = options.preferWorking === true;
+    this._lastPatchKey = currentKey;
+
+    if (preferWorking) {
+      const working = this.store.getWorkingSnapshot(sourceKey);
+      if (working) {
+        applyFxSnapshot(this.fxRack, working);
+        const selectedId = this.store.getSelectedEntryId(sourceKey);
+        const entries = this.store.history(sourceKey);
+        const validSelected =
+          !isFallback && selectedId && entries.some((entry) => entry.id === selectedId)
+            ? selectedId
+            : null;
+        this.enabled = true;
+        this._preOffSnapshot = null;
+        this.activeEntryId = validSelected;
+        this.dirty = Boolean(validSelected);
+        return true;
+      }
+    }
+
+    const entries = this.store.history(sourceKey);
+    const selectedId = this.store.getSelectedEntryId(sourceKey);
+    const chosen =
+      (preferWorking && selectedId
+        ? entries.find((item) => item.id === selectedId)
+        : null) || entries[0];
+    if (!chosen?.snapshot) return false;
+    applyFxSnapshot(this.fxRack, chosen.snapshot);
     this.enabled = true;
     this._preOffSnapshot = null;
-    this.activeEntryId = latest.id;
+    this.activeEntryId = isFallback ? null : chosen.id;
     this.dirty = false;
+    if (!preferWorking && !isFallback) {
+      try {
+        this.store.setWorkingState(
+          currentKey,
+          this.label,
+          { workingSnapshot: null, selectedEntryId: chosen.id },
+          this.now(),
+        );
+      } catch (_e) {}
+    }
     return true;
   }
 
   restoreHistory(id) {
-    this._lastPatchKey = this.key;
-    const entry = this.store.history(this.key).find((item) => item.id === id);
+    const currentKey = this.key;
+    this._lastPatchKey = currentKey;
+    const entry = this.store.history(currentKey).find((item) => item.id === id);
     if (!entry?.snapshot) return false;
     applyFxSnapshot(this.fxRack, entry.snapshot);
     this.enabled = true;
     this._preOffSnapshot = null;
     this.activeEntryId = entry.id;
     this.dirty = false;
+    try {
+      this.store.setWorkingState(
+        currentKey,
+        this.label,
+        { workingSnapshot: null, selectedEntryId: entry.id },
+        this.now(),
+      );
+    } catch (_e) {}
     return true;
   }
 
@@ -621,6 +847,9 @@ export class FxPatchMemoryController {
   }
 
   reset() {
+    try {
+      this.store.clearWorkingSnapshot(this.key);
+    } catch (_e) {}
     this._suppressNextPresetRecall = true;
     try {
       if (typeof this.fxRack?.beginProgramFxUpdate === "function") {

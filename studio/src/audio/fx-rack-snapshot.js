@@ -214,7 +214,6 @@ export function applyFxSnapshot(fxRack, snapshot, options = {}) {
         if (typeof effect.setBypass === "function") effect.setBypass(true);
         continue;
       }
-      if (typeof effect.setBypass === "function") effect.setBypass(!saved.enabled);
       for (const [prop, setter] of params) {
         const value = saved.params[prop];
         if (value !== undefined && typeof effect[setter] === "function") {
@@ -223,12 +222,12 @@ export function applyFxSnapshot(fxRack, snapshot, options = {}) {
           } catch (e) {}
         }
       }
+      if (typeof effect.setBypass === "function") effect.setBypass(!saved.enabled);
     }
 
     const eq = fxRack.masterEq;
     const savedEq = clean.effects.masterEq;
     if (eq && savedEq) {
-      if (typeof eq.setBypass === "function") eq.setBypass(!savedEq.enabled);
       for (const [prop, setter] of MASTER_EQ_PARAMS) {
         const value = savedEq.params[prop];
         if (value !== undefined && typeof eq[setter] === "function") {
@@ -237,6 +236,7 @@ export function applyFxSnapshot(fxRack, snapshot, options = {}) {
           } catch (e) {}
         }
       }
+      if (typeof eq.setBypass === "function") eq.setBypass(!savedEq.enabled);
     }
 
     if (typeof fxRack.setPresetTrim === "function") {

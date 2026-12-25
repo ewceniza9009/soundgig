@@ -13,9 +13,142 @@ import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { synthEngine } from "../audio/synth-engine.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import { getComponent } from "../components/component-registry.js";
+import { TRITON_BANKS } from "../triton/triton-soundbanks.js";
+import { resolveTritonProgram } from "../triton/combi-timbres.js";
 import { FxPatchMemoryController } from "./fx-patch-memory.js";
 
+/** @type {Map<string, { id: string, name: string, bank: string }> | null} */
+let _uniqueInstToTritonProg = null;
+/** @type {Map<string, string> | null} */
+let _tritonIdToUniqueInst = null;
+
+function ensureTritonInstMaps() {
+  if (_uniqueInstToTritonProg && _tritonIdToUniqueInst) return;
+  const progIdsByInst = new Map();
+  const sample = new Map();
+  for (const [bankId, bank] of Object.entries(TRITON_BANKS || {})) {
+    for (const prog of bank?.programs || []) {
+      if (!prog?.id) continue;
+      let instId = typeof prog.instId === "string" ? prog.instId.trim() : "";
+      if (!instId) {
+        const resolved = resolveTritonProgram(prog);
+        if (resolved?.type === "pcm" && typeof resolved.instKey === "string") {
+          instId = resolved.instKey.trim();
+        }
+      }
+      if (!instId) continue;
+      let ids = progIdsByInst.get(instId);
+      if (!ids) {
+        ids = new Set();
+        progIdsByInst.set(instId, ids);
+      }
+      ids.add(prog.id);
+      if (!sample.has(instId)) {
+        sample.set(instId, { id: prog.id, name: prog.name || prog.id, bank: bankId });
+      }
+    }
+  }
+  _uniqueInstToTritonProg = new Map();
+  _tritonIdToUniqueInst = new Map();
+  for (const [instId, ids] of progIdsByInst.entries()) {
+    if (ids.size !== 1) continue;
+    const prog = sample.get(instId);
+    if (!prog) continue;
+    _uniqueInstToTritonProg.set(instId, prog);
+    _tritonIdToUniqueInst.set(prog.id, instId);
+  }
+}
+
+/**
+ * Return legacy/alias FX memory keys so FX saved before canonicalization
+ * (e.g. under inst:* or stale synth:*) still recalls automatically.
+ *
+ * @param {string} primaryKey
+ * @returns {string[]}
+ */
+export function resolveFallbackFxPatchKeys(primaryKey) {
+  if (!primaryKey || typeof primaryKey !== "string") return [];
+  ensureTritonInstMaps();
+  if (primaryKey.startsWith("triton:")) {
+    const progId = primaryKey.slice(7);
+    const instId = _tritonIdToUniqueInst?.get(progId);
+    return instId ? [`inst:${instId}`, `synth:${instId}`] : [];
+  }
+  if (primaryKey.startsWith("inst:")) {
+    const instId = primaryKey.slice(5);
+    return instId ? [`synth:${instId}`] : [];
+  }
+  return [];
+}
+
 let _syncingRuntime = false;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let _liveEditTimer = null;
+/** @type {string | null} */
+let _pendingEditKey = null;
+let _lifecycleHooksBound = false;
+
+function cancelPendingLiveFxEdit() {
+  if (_liveEditTimer !== null) {
+    clearTimeout(_liveEditTimer);
+    _liveEditTimer = null;
+  }
+  _pendingEditKey = null;
+}
+
+/**
+ * Flush any pending debounced live FX edit immediately (only if the active patch
+ * key still matches the patch that triggered the edit).
+ */
+export function flushPendingLiveFxEdit() {
+  if (_liveEditTimer === null || !_pendingEditKey) return false;
+  const expectedKey = _pendingEditKey;
+  cancelPendingLiveFxEdit();
+  const controller = ensureBootFxPatchMemory();
+  if (!controller) return false;
+  return controller.persistLiveEdit(expectedKey);
+}
+
+/**
+ * Auto-persist live FX knob/toggle/preset edits for the active patch so
+ * switching patches on MAIN or restarting the app never forgets the user's mix.
+ *
+ * @param {{ immediate?: boolean }} [options]
+ */
+export function notifyLiveFxEdit(options = {}) {
+  const controller = ensureBootFxPatchMemory();
+  if (!controller) return false;
+  const targetKey = controller.key;
+  controller.markModified();
+  if (options.immediate) {
+    cancelPendingLiveFxEdit();
+    return controller.persistLiveEdit(targetKey);
+  }
+  cancelPendingLiveFxEdit();
+  _pendingEditKey = targetKey;
+  _liveEditTimer = setTimeout(() => {
+    const key = _pendingEditKey;
+    _liveEditTimer = null;
+    _pendingEditKey = null;
+    if (key) {
+      try {
+        ensureBootFxPatchMemory()?.persistLiveEdit(key);
+      } catch (_e) {}
+    }
+  }, 150);
+  return true;
+}
+
+function bindFlushLifecycleHooks() {
+  if (_lifecycleHooksBound || typeof window === "undefined") return;
+  _lifecycleHooksBound = true;
+  window.addEventListener("beforeunload", () => flushPendingLiveFxEdit());
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) flushPendingLiveFxEdit();
+    });
+  }
+}
 
 /**
  * Resolve the currently active patch identity for FX memory keying.
@@ -24,10 +157,11 @@ let _syncingRuntime = false;
 export function resolveCurrentFxPatchState() {
   const isCombi = !!(multiLayerEngine.isCombiMode && multiLayerEngine.activeCombi?.id);
   const isVa = !!multiLayerEngine.isTritonVaMode;
+  const isSynth = !!multiLayerEngine.isSynthMode;
   const triton = getComponent("tritonConsole");
   // Only use Triton program identity when NOT in Combi or VA mode — otherwise
   // a stale triton.activeProg hijacks every Combi's FX memory key.
-  const tritonProgram =
+  let tritonProgram =
     !isCombi && !isVa && triton?.activeProg
       ? {
           id: triton.activeProg.id,
@@ -43,6 +177,31 @@ export function resolveCurrentFxPatchState() {
     } catch (_e) {}
   }
 
+  // Canonicalize Rig/Setlist/HUD single instruments that map 1-to-1 to a unique
+  // Triton program (e.g. abletunes_upright <-> A044) so MAIN, RIG, and Setlist
+  // always share the exact same FX memory key.
+  if (
+    !tritonProgram &&
+    !isCombi &&
+    !isVa &&
+    !customPatchId &&
+    !isSynth &&
+    multiLayerEngine.activeSingleInst
+  ) {
+    ensureTritonInstMaps();
+    const mapped = _uniqueInstToTritonProg?.get(multiLayerEngine.activeSingleInst);
+    if (mapped) {
+      tritonProgram = mapped;
+    }
+  }
+
+  // Only pass synthPatchId when truly in Synth mode — otherwise a leftover
+  // synthEngine.activePatch hijacks every Rig/Setlist/HUD single instrument.
+  const synthPatchId =
+    isSynth && !isVa && !isCombi && !tritonProgram
+      ? synthEngine.activePatch?.id || null
+      : null;
+
   return {
     tritonProgram,
     isTritonVaMode: isVa,
@@ -50,7 +209,7 @@ export function resolveCurrentFxPatchState() {
     isCombiMode: isCombi,
     activeCombi: multiLayerEngine.activeCombi,
     activeSingleInst: multiLayerEngine.activeSingleInst,
-    synthPatchId: synthEngine.activePatch?.id || null,
+    synthPatchId,
     customPatchId,
   };
 }
@@ -70,10 +229,16 @@ export function ensureBootFxPatchMemory({ getIdentity = resolveCurrentFxPatchSta
     audioCore._sharedFxPatchMemory = new FxPatchMemoryController({
       fxRack: audioCore.fxRack,
       getIdentity,
+      getFallbackKeys: resolveFallbackFxPatchKeys,
       ...(store ? { store } : {}),
     });
-  } else if (audioCore._sharedFxPatchMemory.fxRack !== audioCore.fxRack) {
-    audioCore._sharedFxPatchMemory.fxRack = audioCore.fxRack;
+  } else {
+    if (audioCore._sharedFxPatchMemory.fxRack !== audioCore.fxRack) {
+      audioCore._sharedFxPatchMemory.fxRack = audioCore.fxRack;
+    }
+    if (typeof audioCore._sharedFxPatchMemory.getFallbackKeys !== "function") {
+      audioCore._sharedFxPatchMemory.getFallbackKeys = resolveFallbackFxPatchKeys;
+    }
   }
 
   if (!audioCore.fxRack._fxBootCallbackAttached) {
@@ -83,6 +248,7 @@ export function ensureBootFxPatchMemory({ getIdentity = resolveCurrentFxPatchSta
     };
   }
 
+  bindFlushLifecycleHooks();
   return audioCore._sharedFxPatchMemory;
 }
 
@@ -97,6 +263,7 @@ export function ensureBootFxPatchMemory({ getIdentity = resolveCurrentFxPatchSta
 export function syncActivePatchFxMemory(options = {}) {
   if (_syncingRuntime) return null;
   _syncingRuntime = true;
+  cancelPendingLiveFxEdit();
   try {
     const controller = ensureBootFxPatchMemory();
     if (!controller) return null;
@@ -110,6 +277,10 @@ export function syncActivePatchFxMemory(options = {}) {
     const ui = getComponent("fxRackUI");
     if (ui && typeof ui._renderAfterPatchMemorySync === "function") {
       ui._renderAfterPatchMemorySync(result);
+    }
+    const triton = getComponent("tritonConsole");
+    if (triton && triton.activeSubTab === "IFX/MFX" && typeof triton.syncFxPowerButtons === "function") {
+      triton.syncFxPowerButtons();
     }
     return result;
   } finally {

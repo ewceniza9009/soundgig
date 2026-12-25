@@ -587,7 +587,7 @@ export class CustomPatchBrowserUI {
     }
 
     try {
-      getComponent("fxRackUI")?.syncWithRack?.();
+      getComponent("fxRackUI")?.syncWithRack?.({ forceRecall: true });
     } catch (_e) {}
 
     // Restore Macros & Snapshots if available

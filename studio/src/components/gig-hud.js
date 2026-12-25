@@ -281,6 +281,10 @@ export class GigHudUI {
       const cid = multiLayerEngine.activeCombi.id;
       return COMBI_PRESETS[cid] ? `combi:${cid}` : `custom:${cid}`;
     }
+    const tritonProg = getComponent("tritonConsole")?.activeProg;
+    if (tritonProg?.id && !multiLayerEngine.isCombiMode) {
+      return `triton:${tritonProg.id}`;
+    }
     const id =
       multiLayerEngine.activeSingleInst ||
       synthEngine.activePatch?.id ||
@@ -1038,7 +1042,7 @@ export class GigHudUI {
       return triton;
     };
     const syncFx = () => {
-      try { getComponent("fxRackUI")?.syncWithRack?.(); } catch (_e) {}
+      try { getComponent("fxRackUI")?.syncWithRack?.({ forceRecall: true }); } catch (_e) {}
     };
 
     const COMBI_ID_ALIASES = {
@@ -1120,6 +1124,20 @@ export class GigHudUI {
       }
       this.syncSoundDisplay();
       getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
+      syncFx();
+      return;
+    }
+
+    if (selectedId.startsWith("triton:")) {
+      if (opts.fromSetlist && multiLayerEngine.isDualLayerActive) {
+        multiLayerEngine.setDualLayerEnabled(false);
+      }
+      const progId = selectedId.slice(7);
+      const triton = getComponent("tritonConsole");
+      if (triton?.selectProgramById) {
+        triton.selectProgramById(progId);
+      }
+      this.syncSoundDisplay();
       syncFx();
       return;
     }

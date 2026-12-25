@@ -495,6 +495,375 @@ describe("per-patch FX memory", () => {
       rustBridge.enabled = origBridgeEnabled;
     }
   });
+
+  it("auto-persists unsaved live FX edits across MAIN patch switches and app restart", async () => {
+    const { audioCore } = await import("../src/audio/audio-core.js");
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    const { ensureBootFxPatchMemory, notifyLiveFxEdit } = await import("../src/storage/fx-patch-memory-runtime.js");
+
+    const origFxRack = audioCore.fxRack;
+    const origShared = audioCore._sharedFxPatchMemory;
+    const origBridgeEnabled = rustBridge.enabled;
+    const syncSpy = vi.spyOn(rustBridge, "syncFxNow").mockImplementation(() => {});
+
+    try {
+      const storage = fakeStorage();
+      const rack = fakeRack();
+      let identity = { tritonProgram: { id: "A044", name: "Abletunes Upright Studio" } };
+      audioCore.fxRack = rack;
+      audioCore._sharedFxPatchMemory = null;
+      rustBridge.enabled = true;
+
+      const controller = ensureBootFxPatchMemory({
+        getIdentity: () => identity,
+        store: new FxPatchMemoryStore(storage),
+      });
+      // Initial sync on A044 (no saved history yet)
+      expect(controller.syncForCurrentPatch()).toEqual({
+        changed: true,
+        recalled: false,
+        key: "triton:A044",
+      });
+
+      // User tweaks FX knobs on A044 WITHOUT clicking SAVE NEW
+      rack.reverb.mix = 0.63;
+      rack.compressor.threshold = -22;
+      rack.masterEq.lowDb = 3.5;
+      notifyLiveFxEdit({ immediate: true });
+      expect(controller.chipText).toBe("PATCH FX: CUSTOM");
+
+      // Switch to Patch B on MAIN tab (wipes rack to B's factory FX)
+      identity = { tritonProgram: { id: "B002", name: "Stage EP" } };
+      rack.reverb.mix = 0.14;
+      rack.compressor.threshold = -6;
+      rack.masterEq.lowDb = 0;
+      audioCore.fxRack.onPresetChangeCallback();
+      expect(rack.reverb.mix).toBe(0.14);
+
+      // Switch back to A044 -> unsaved live FX auto-recalls and pushes to native Rust immediately
+      identity = { tritonProgram: { id: "A044", name: "Abletunes Upright Studio" } };
+      rack.reverb.mix = 0.12;
+      rack.compressor.threshold = -4;
+      rack.masterEq.lowDb = 0;
+      syncSpy.mockClear();
+      audioCore.fxRack.onPresetChangeCallback();
+      expect(rack.reverb.mix).toBe(0.63);
+      expect(rack.compressor.threshold).toBe(-22);
+      expect(rack.masterEq.lowDb).toBe(3.5);
+      expect(syncSpy).toHaveBeenCalledWith(rack);
+
+      // Restart simulation: fresh store & controller must still recall A044's working mix
+      const restartedRack = fakeRack();
+      restartedRack.reverb.mix = 0.1;
+      const restartedController = new FxPatchMemoryController({
+        fxRack: restartedRack,
+        store: new FxPatchMemoryStore(storage),
+        getIdentity: () => identity,
+      });
+      expect(restartedController.syncForCurrentPatch()).toEqual({
+        changed: true,
+        recalled: true,
+        key: "triton:A044",
+      });
+      expect(restartedRack.reverb.mix).toBe(0.63);
+      expect(restartedRack.compressor.threshold).toBe(-22);
+      expect(restartedRack.masterEq.lowDb).toBe(3.5);
+    } finally {
+      syncSpy.mockRestore();
+      audioCore.fxRack = origFxRack;
+      audioCore._sharedFxPatchMemory = origShared;
+      rustBridge.enabled = origBridgeEnabled;
+    }
+  });
+
+  it("remembers which saved history entry was loaded across patch switches, reverts on RECALL, and clears working override on reset", () => {
+    const storage = fakeStorage();
+    const store = new FxPatchMemoryStore(storage);
+    let identity = { tritonProgram: { id: "A044", name: "Abletunes Upright Studio" } };
+    const rack = fakeRack();
+    let tick = 1000;
+    const controller = new FxPatchMemoryController({
+      fxRack: rack,
+      store,
+      getIdentity: () => identity,
+      now: () => (tick += 1000),
+    });
+
+    rack.reverb.mix = 0.25;
+    controller.save("Warm Hall");
+    rack.reverb.mix = 0.55;
+    controller.save("Dry Stage");
+    const [newest, older] = controller.history;
+
+    // User explicitly loads the OLDER saved version
+    expect(controller.restoreHistory(older.id)).toBe(true);
+    expect(rack.reverb.mix).toBe(0.25);
+    expect(controller.activeEntryId).toBe(older.id);
+
+    // Switch away to Patch B, then back to A044 -> must restore "Warm Hall" (older), NOT "Dry Stage" (newest)
+    identity = { tritonProgram: { id: "B001", name: "Clean Grand" } };
+    rack.reverb.mix = 0.1;
+    controller.syncForCurrentPatch();
+
+    identity = { tritonProgram: { id: "A044", name: "Abletunes Upright Studio" } };
+    rack.reverb.mix = 0.12;
+    controller.syncForCurrentPatch();
+    expect(rack.reverb.mix).toBe(0.25);
+    expect(controller.activeEntryId).toBe(older.id);
+
+    // Live edit on top of older version persists across switch, while RECALL reverts to saved newest
+    rack.reverb.mix = 0.77;
+    controller.markModified();
+    controller.persistLiveEdit();
+    identity = { tritonProgram: { id: "B001", name: "Clean Grand" } };
+    controller.syncForCurrentPatch();
+    identity = { tritonProgram: { id: "A044", name: "Abletunes Upright Studio" } };
+    controller.syncForCurrentPatch();
+    expect(rack.reverb.mix).toBe(0.77);
+    expect(controller.chipText).toBe("PATCH FX: MODIFIED");
+
+    // Explicit RECALL (preferWorking: false) reverts back to saved version & clears working override
+    expect(controller.recall({ preferWorking: false })).toBe(true);
+    expect(rack.reverb.mix).toBe(0.55);
+    expect(controller.activeEntryId).toBe(newest.id);
+    expect(store.getWorkingSnapshot("triton:A044")).toBeNull();
+
+    // Tweak again then Factory Reset -> clears working override while preserving saved history
+    rack.reverb.mix = 0.81;
+    controller.persistLiveEdit();
+    controller.reset();
+    expect(store.getWorkingSnapshot("triton:A044")).toBeNull();
+    expect(controller.history).toHaveLength(2);
+  });
+
+  it("cancels stale debounced live-edit timer on patch switch so previous patch edits never leak", async () => {
+    vi.useFakeTimers();
+    const { audioCore } = await import("../src/audio/audio-core.js");
+    const { ensureBootFxPatchMemory, notifyLiveFxEdit, syncActivePatchFxMemory } =
+      await import("../src/storage/fx-patch-memory-runtime.js");
+
+    const origFxRack = audioCore.fxRack;
+    const origShared = audioCore._sharedFxPatchMemory;
+
+    try {
+      const store = new FxPatchMemoryStore(fakeStorage());
+      const rack = fakeRack();
+      let identity = { tritonProgram: { id: "A044", name: "Abletunes Upright Studio" } };
+      audioCore.fxRack = rack;
+      audioCore._sharedFxPatchMemory = null;
+      ensureBootFxPatchMemory({ getIdentity: () => identity, store });
+
+      rack.reverb.mix = 0.9;
+      notifyLiveFxEdit({ immediate: false }); // scheduled in 150ms for A044
+
+      // Switch immediately to B001 before timer fires
+      identity = { tritonProgram: { id: "B001", name: "Clean Grand" } };
+      rack.reverb.mix = 0.12;
+      syncActivePatchFxMemory({ forceRecall: true });
+
+      vi.advanceTimersByTime(300);
+      expect(store.getWorkingSnapshot("triton:B001")).toBeNull();
+      expect(store.getWorkingSnapshot("triton:A044")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+      audioCore.fxRack = origFxRack;
+      audioCore._sharedFxPatchMemory = origShared;
+    }
+  });
+
+  it("preserves StudioEqLimiter bypassed state and db values across snapshot round-trip", async () => {
+    const { StudioEqLimiter } = await import("../src/audio/effects/eq-limiter.js");
+    const { captureFxSnapshot, applyFxSnapshot } = await import("../src/audio/fx-rack-snapshot.js");
+
+    const makeParam = (value = 0) => ({
+      value,
+      setTargetAtTime: vi.fn((v) => {
+        paramObj.value = v;
+      }),
+    });
+    let paramObj;
+    const makeNode = () => {
+      paramObj = makeParam(0);
+      return {
+        type: "",
+        frequency: { value: 0 },
+        Q: { value: 1 },
+        gain: paramObj,
+        connect: vi.fn(),
+      };
+    };
+    const fakeCtx = {
+      state: "suspended",
+      currentTime: 0,
+      createGain: () => ({ gain: makeParam(1), connect: vi.fn() }),
+      createBiquadFilter: () => makeNode(),
+    };
+
+    const eq = new StudioEqLimiter(fakeCtx);
+    expect(eq.lowDb).toBe(0);
+    expect(eq.midDb).toBe(0);
+    expect(eq.highDb).toBe(0);
+
+    eq.setLowGain(4.0);
+    eq.setMidGain(-1.5);
+    eq.setHighGain(2.5);
+    eq.setBypass(true);
+    expect(eq.enabled).toBe(false);
+    expect(eq.lowShelf.gain.value).toBe(0);
+
+    const rack = {
+      presetTrimNode: { gain: { value: 1 } },
+      masterEq: eq,
+      _chainEffects: [],
+    };
+    const snap = captureFxSnapshot(rack, 1234);
+    expect(snap.effects.masterEq.enabled).toBe(false);
+    expect(snap.effects.masterEq.params).toEqual({
+      lowDb: 4.0,
+      midDb: -1.5,
+      highDb: 2.5,
+    });
+
+    // Apply onto a fresh enabled EQ: must stay bypassed AND preserve stored dB gains
+    const eq2 = new StudioEqLimiter(fakeCtx);
+    const rack2 = {
+      presetTrimNode: { gain: { value: 1 } },
+      masterEq: eq2,
+      _chainEffects: [],
+    };
+    expect(applyFxSnapshot(rack2, snap)).toBe(true);
+    expect(eq2.enabled).toBe(false);
+    expect(eq2.lowDb).toBe(4.0);
+    expect(eq2.midDb).toBe(-1.5);
+    expect(eq2.highDb).toBe(2.5);
+    expect(eq2.lowShelf.gain.value).toBe(0);
+
+    // Un-bypassing restores exact dB gains
+    eq2.setBypass(false);
+    expect(eq2.lowShelf.gain.value).toBe(4.0);
+    expect(eq2.midPeak.gain.value).toBe(-1.5);
+    expect(eq2.highShelf.gain.value).toBe(2.5);
+  });
+
+  it("does not overwrite a newly chosen FX preset when onPresetChangeCallback fires under suppression", async () => {
+    const { audioCore } = await import("../src/audio/audio-core.js");
+    const { ensureBootFxPatchMemory, notifyLiveFxEdit } =
+      await import("../src/storage/fx-patch-memory-runtime.js");
+
+    const origFxRack = audioCore.fxRack;
+    const origShared = audioCore._sharedFxPatchMemory;
+
+    try {
+      const store = new FxPatchMemoryStore(fakeStorage());
+      const rack = fakeRack();
+      const identity = { tritonProgram: { id: "A044", name: "Abletunes Upright Studio" } };
+      audioCore.fxRack = rack;
+      audioCore._sharedFxPatchMemory = null;
+
+      const controller = ensureBootFxPatchMemory({ getIdentity: () => identity, store });
+      rack.reverb.mix = 0.2;
+      controller.save("Old Saved Mix");
+
+      // Simulate #fx-preset-browser selecting a factory FX preset with suppression
+      controller._suppressNextPresetRecall = true;
+      try {
+        rack.reverb.mix = 0.72;
+        audioCore.fxRack.onPresetChangeCallback(); // must NOT revert to 0.2
+      } finally {
+        controller._suppressNextPresetRecall = false;
+      }
+      expect(rack.reverb.mix).toBe(0.72);
+      notifyLiveFxEdit({ immediate: true });
+
+      // Subsequent patch re-sync retains the newly chosen preset mix
+      rack.reverb.mix = 0.1;
+      audioCore.fxRack.onPresetChangeCallback();
+      expect(rack.reverb.mix).toBe(0.72);
+    } finally {
+      audioCore.fxRack = origFxRack;
+      audioCore._sharedFxPatchMemory = origShared;
+    }
+  });
+
+  it("canonicalizes Rig/Setlist 1-to-1 instruments, blocks stale synthPatchId hijack, and falls back to legacy keys", async () => {
+    const { multiLayerEngine } = await import("../src/audio/multi-layer-engine.js");
+    const { synthEngine } = await import("../src/audio/synth-engine.js");
+    const {
+      resolveCurrentFxPatchState,
+      resolveFallbackFxPatchKeys,
+    } = await import("../src/storage/fx-patch-memory-runtime.js");
+
+    const origIsCombi = multiLayerEngine.isCombiMode;
+    const origIsVa = multiLayerEngine.isTritonVaMode;
+    const origIsSynth = multiLayerEngine.isSynthMode;
+    const origSingle = multiLayerEngine.activeSingleInst;
+    const origActiveCombi = multiLayerEngine.activeCombi;
+    const origActivePatch = synthEngine.activePatch;
+
+    try {
+      // Simulate Rig B-1 / Setlist recall of Abletunes Upright Studio with stale synthEngine.activePatch
+      multiLayerEngine.isCombiMode = false;
+      multiLayerEngine.isTritonVaMode = false;
+      multiLayerEngine.isSynthMode = false;
+      multiLayerEngine.activeCombi = null;
+      multiLayerEngine.activeSingleInst = "abletunes_upright";
+      synthEngine.activePatch = { id: "stale_grand_patch" };
+
+      const rigState = resolveCurrentFxPatchState();
+      expect(rigState.synthPatchId).toBeNull();
+      expect(rigState.tritonProgram?.id).toBe("A044");
+      expect(resolveFxPatchKey(rigState)).toBe("triton:A044");
+      expect(resolveFallbackFxPatchKeys("triton:A044")).toEqual([
+        "inst:abletunes_upright",
+        "synth:abletunes_upright",
+      ]);
+
+      // Shared PCM bank (used by multiple Triton programs) must NOT collide onto one Triton ID
+      multiLayerEngine.activeSingleInst = "acoustic_grand_piano";
+      const sharedState = resolveCurrentFxPatchState();
+      expect(sharedState.synthPatchId).toBeNull();
+      expect(sharedState.tritonProgram).toBeNull();
+      expect(resolveFxPatchKey(sharedState)).toBe("inst:acoustic_grand_piano");
+      expect(resolveFallbackFxPatchKeys("inst:acoustic_grand_piano")).toEqual([
+        "synth:acoustic_grand_piano",
+      ]);
+
+      // Legacy FX saved under inst:abletunes_upright or synth:abletunes_upright still recalls
+      const store = new FxPatchMemoryStore(fakeStorage());
+      const rack = fakeRack();
+      rack.reverb.mix = 0.61;
+      store.save("inst:abletunes_upright", "Legacy Upright FX", captureSnapshot(rack), 1000);
+
+      const recalledRack = fakeRack();
+      recalledRack.reverb.mix = 0.1;
+      const controller = new FxPatchMemoryController({
+        fxRack: recalledRack,
+        store,
+        getIdentity: () => ({
+          tritonProgram: { id: "A044", name: "Abletunes Upright Studio" },
+        }),
+        getFallbackKeys: resolveFallbackFxPatchKeys,
+      });
+      expect(controller.syncForCurrentPatch()).toEqual({
+        changed: true,
+        recalled: true,
+        key: "triton:A044",
+      });
+      expect(recalledRack.reverb.mix).toBe(0.61);
+
+      // synthEngine.setPatch returns true only for known patches
+      const prevSynthFx = synthEngine.activePatch;
+      expect(synthEngine.setPatch("__nonexistent_patch_id__")).toBe(false);
+      synthEngine.activePatch = prevSynthFx;
+    } finally {
+      multiLayerEngine.isCombiMode = origIsCombi;
+      multiLayerEngine.isTritonVaMode = origIsVa;
+      multiLayerEngine.isSynthMode = origIsSynth;
+      multiLayerEngine.activeSingleInst = origSingle;
+      multiLayerEngine.activeCombi = origActiveCombi;
+      synthEngine.activePatch = origActivePatch;
+    }
+  });
 });
 
 function captureSnapshot(rack) {

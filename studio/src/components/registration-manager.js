@@ -150,7 +150,9 @@ export class RegistrationManager {
       type: isTritonVa ? "triton_va" : (isCombi ? "combi" : "single"),
       // Triton VA Program
       isTritonVaMode: isTritonVa,
-      tritonProgId: isTritonVa ? multiLayerEngine.activeTritonVaProg.id : null,
+      tritonProgId: isTritonVa
+        ? multiLayerEngine.activeTritonVaProg.id
+        : (!isCombi && !isSplit ? (getComponent("tritonConsole")?.activeProg?.id || null) : null),
       tritonProg: isTritonVa ? JSON.parse(JSON.stringify(multiLayerEngine.activeTritonVaProg)) : null,
       // Single Rompler
       activeSingleInst: multiLayerEngine.activeSingleInst || synthEngine.activePatch?.id || "acoustic_grand_piano",
@@ -223,7 +225,7 @@ export class RegistrationManager {
       try { multiLayerEngine.allNotesOff(); } catch (err) {}
 
       // 1. Triton VA Program (e.g. Brian's Sync A017, Smooth Sine A010)
-      if (item.type === "triton_va" || item.isTritonVaMode || item.tritonProgId || item.tritonProg) {
+      if (item.type === "triton_va" || item.isTritonVaMode || item.tritonProg) {
         const prog = item.tritonProg || getTritonProgramById(item.tritonProgId);
         if (prog) {
           multiLayerEngine.setTritonVaProgram(prog);
@@ -235,7 +237,8 @@ export class RegistrationManager {
         try { localStorage.removeItem("soundgig_active_patch_id"); } catch (_e) {}
         const triton = getComponent("tritonConsole");
         if (triton) triton.activeProg = null;
-        if (item.activeCombiId && COMBI_PRESETS[item.activeCombiId]) {
+        const isFactoryCombi = Boolean(item.activeCombiId && COMBI_PRESETS[item.activeCombiId]);
+        if (isFactoryCombi) {
           multiLayerEngine.setCombiPreset(item.activeCombiId);
         } else {
           multiLayerEngine.toggleCombiMode(true);
@@ -268,21 +271,34 @@ export class RegistrationManager {
           multiLayerEngine.syncLayerFx?.();
           multiLayerEngine.notifyLayerChange();
         }
+        if (!isFactoryCombi && audioCore.fxRack?.beginProgramFxUpdate) {
+          audioCore.fxRack.beginProgramFxUpdate();
+          audioCore.fxRack.endProgramFxUpdate?.();
+        }
       }
-      // 3. Single Rompler / Acoustic Instrument
+      // 3. Single Rompler / Acoustic Instrument (or PCM Triton program saved to a Rig slot)
       else {
-        try { localStorage.removeItem("soundgig_active_patch_id"); } catch (_e) {}
         const triton = getComponent("tritonConsole");
-        if (triton) triton.activeProg = null;
-        const instId = item.activeSingleInst || item.instId || item.synthPatchId || item.synth || "acoustic_grand_piano";
-        multiLayerEngine.setSingleInstrument(instId);
-        const hadSynthPatch = synthEngine.setPatch(instId);
-        if (!hadSynthPatch && audioCore.fxRack) {
-          if (typeof audioCore.fxRack.beginProgramFxUpdate === "function") {
-            audioCore.fxRack.beginProgramFxUpdate();
-            audioCore.fxRack.endProgramFxUpdate();
-          } else {
-            audioCore.fxRack.onPresetChangeCallback?.();
+        const savedTritonProg =
+          item.tritonProgId && !item.isSplitMode && !item.split
+            ? getTritonProgramById(item.tritonProgId)
+            : null;
+        if (savedTritonProg && triton?.selectProgramById) {
+          try { localStorage.removeItem("soundgig_active_patch_id"); } catch (_e) {}
+          triton.selectProgramById(savedTritonProg.id);
+        } else {
+          try { localStorage.removeItem("soundgig_active_patch_id"); } catch (_e) {}
+          if (triton) triton.activeProg = null;
+          const instId = item.activeSingleInst || item.instId || item.synthPatchId || item.synth || "acoustic_grand_piano";
+          multiLayerEngine.setSingleInstrument(instId);
+          const hadSynthPatch = synthEngine.setPatch(instId);
+          if (!hadSynthPatch && audioCore.fxRack) {
+            if (typeof audioCore.fxRack.beginProgramFxUpdate === "function") {
+              audioCore.fxRack.beginProgramFxUpdate();
+              audioCore.fxRack.endProgramFxUpdate();
+            } else {
+              audioCore.fxRack.onPresetChangeCallback?.();
+            }
           }
         }
       }
@@ -312,7 +328,7 @@ export class RegistrationManager {
 
       // 4c. Sync FX Rack active preset label, layer FX line, knobs & per-patch FX memory
       try {
-        getComponent("fxRackUI")?.syncWithRack?.();
+        getComponent("fxRackUI")?.syncWithRack?.({ forceRecall: true });
       } catch (_e) {}
 
       // 5. Toast Feedback

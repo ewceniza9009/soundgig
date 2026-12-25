@@ -9,6 +9,9 @@ export class StudioEqLimiter {
     this.input = ctx.createGain();
     this.output = ctx.createGain();
     this.enabled = true;
+    this.lowDb = 0;
+    this.midDb = 0;
+    this.highDb = 0;
     this._bypassRestore = null;
 
     this.buildNetwork();
@@ -48,37 +51,43 @@ export class StudioEqLimiter {
     this.masterTrim.connect(this.output);
   }
 
+  _applyGain(node, db) {
+    if (!node?.gain) return;
+    if (this.ctx?.state === "running") {
+      node.gain.setTargetAtTime(db, this.ctx.currentTime, 0.02);
+    } else {
+      node.gain.value = db;
+    }
+  }
+
   setLowGain(db) {
-    this.enabled = true;
     const v = Math.max(-12, Math.min(12, db));
     this.lowDb = v;
-    if (this.ctx?.state === "running") {
-      this.lowShelf.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
-    } else {
-      this.lowShelf.gain.value = v;
+    if (!this.enabled) {
+      this._bypassRestore = [this.lowDb, this.midDb, this.highDb];
+      return;
     }
+    this._applyGain(this.lowShelf, v);
   }
 
   setMidGain(db) {
-    this.enabled = true;
     const v = Math.max(-12, Math.min(12, db));
     this.midDb = v;
-    if (this.ctx?.state === "running") {
-      this.midPeak.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
-    } else {
-      this.midPeak.gain.value = v;
+    if (!this.enabled) {
+      this._bypassRestore = [this.lowDb, this.midDb, this.highDb];
+      return;
     }
+    this._applyGain(this.midPeak, v);
   }
 
   setHighGain(db) {
-    this.enabled = true;
     const v = Math.max(-12, Math.min(12, db));
     this.highDb = v;
-    if (this.ctx?.state === "running") {
-      this.highShelf.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
-    } else {
-      this.highShelf.gain.value = v;
+    if (!this.enabled) {
+      this._bypassRestore = [this.lowDb, this.midDb, this.highDb];
+      return;
     }
+    this._applyGain(this.highShelf, v);
   }
 
   setEq(lowDb = 0, midDb = 0, highDb = 0) {
@@ -103,19 +112,16 @@ export class StudioEqLimiter {
     this.enabled = !bypassed;
     if (bypassed) {
       if (this._bypassRestore === null) {
-        this._bypassRestore = [
-          this.lowShelf.gain.value,
-          this.midPeak.gain.value,
-          this.highShelf.gain.value,
-        ];
+        this._bypassRestore = [this.lowDb, this.midDb, this.highDb];
       }
-      this.lowShelf.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
-      this.midPeak.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
-      this.highShelf.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
-    } else if (this._bypassRestore) {
-      this.lowShelf.gain.setTargetAtTime(this._bypassRestore[0], this.ctx.currentTime, 0.02);
-      this.midPeak.gain.setTargetAtTime(this._bypassRestore[1], this.ctx.currentTime, 0.02);
-      this.highShelf.gain.setTargetAtTime(this._bypassRestore[2], this.ctx.currentTime, 0.02);
+      this._applyGain(this.lowShelf, 0);
+      this._applyGain(this.midPeak, 0);
+      this._applyGain(this.highShelf, 0);
+    } else {
+      const target = this._bypassRestore || [this.lowDb, this.midDb, this.highDb];
+      this._applyGain(this.lowShelf, target[0]);
+      this._applyGain(this.midPeak, target[1]);
+      this._applyGain(this.highShelf, target[2]);
       this._bypassRestore = null;
     }
   }

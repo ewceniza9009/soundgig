@@ -5,14 +5,15 @@
 
 import { audioCore } from "../audio/audio-core.js";
 import { multiLayerEngine, HD_SOUNDBANKS } from "../audio/multi-layer-engine.js";
-import { synthEngine } from "../audio/synth-engine.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
-import { getComponent } from "./component-registry.js";
 import { CustomModal } from "./custom-modal.js";
 import { FxPatchMemoryController } from "../storage/fx-patch-memory.js";
 import {
   ensureBootFxPatchMemory,
+  resolveCurrentFxPatchState,
   syncActivePatchFxMemory,
+  notifyLiveFxEdit,
+  flushPendingLiveFxEdit,
 } from "../storage/fx-patch-memory-runtime.js";
 import { applyFxSnapshot, captureFxSnapshot } from "../audio/fx-rack-snapshot.js";
 
@@ -152,37 +153,7 @@ export class FxRackUI {
   }
 
   _currentFxPatchState() {
-    const isCombi = !!(multiLayerEngine.isCombiMode && multiLayerEngine.activeCombi?.id);
-    const isVa = !!multiLayerEngine.isTritonVaMode;
-    const triton = getComponent("tritonConsole");
-    // Only use Triton program identity when NOT in Combi or VA mode — otherwise
-    // a stale triton.activeProg hijacks every Combi's FX memory key.
-    const tritonProgram =
-      !isCombi && !isVa && triton?.activeProg
-        ? {
-            id: triton.activeProg.id,
-            name: triton.activeProg.name,
-            bank: triton.activeBankId,
-          }
-        : null;
-
-    let customPatchId = null;
-    if (!tritonProgram && !isCombi && !isVa) {
-      try {
-        customPatchId = localStorage.getItem("soundgig_active_patch_id") || null;
-      } catch (e) {}
-    }
-
-    return {
-      tritonProgram,
-      isTritonVaMode: isVa,
-      activeTritonVaProg: multiLayerEngine.activeTritonVaProg,
-      isCombiMode: isCombi,
-      activeCombi: multiLayerEngine.activeCombi,
-      activeSingleInst: multiLayerEngine.activeSingleInst,
-      synthPatchId: synthEngine.activePatch?.id || null,
-      customPatchId,
-    };
+    return resolveCurrentFxPatchState();
   }
 
   _ensureFxPatchMemory() {
@@ -387,10 +358,12 @@ export class FxRackUI {
     const bindings = [
       ["fx-power-btn", (controller) => {
         controller.setEnabled(!controller.enabled);
+        if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
         return controller.enabled ? "FX restored" : "FX bypassed for this patch";
       }],
       ["fx-reset-btn", (controller) => {
         controller.reset();
+        if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
         return "FX reset to factory baseline (saved settings kept)";
       }],
       ["fx-save-btn", async (controller) => {
@@ -426,7 +399,11 @@ export class FxRackUI {
       }],
       ["fx-recall-btn", (controller) => {
         this._abLiveSnapshot = null;
-        return controller.recall()
+        const ok = controller.recall({ preferWorking: false });
+        if (ok && rustBridge.enabled && audioCore.fxRack) {
+          rustBridge.syncFxNow(audioCore.fxRack);
+        }
+        return ok
           ? `Loaded saved FX for ${controller.label}`
           : `No saved FX settings for ${controller.label}`;
       }],
@@ -437,6 +414,7 @@ export class FxRackUI {
           const live = this._abLiveSnapshot;
           this._abLiveSnapshot = null;
           applyFxSnapshot(rack, live);
+          if (rustBridge.enabled) rustBridge.syncFxNow(rack);
           return "A/B: Restored live FX edits";
         }
         const compareTarget =
@@ -450,6 +428,7 @@ export class FxRackUI {
         this._abPatchKey = controller.key;
         this._abLiveSnapshot = captureFxSnapshot(rack);
         applyFxSnapshot(rack, compareTarget);
+        if (rustBridge.enabled) rustBridge.syncFxNow(rack);
         return "A/B: Previewing saved/baseline FX";
       }],
       ["fx-bypass-all-btn", () => {
@@ -458,6 +437,8 @@ export class FxRackUI {
           return "All FX devices are already bypassed";
         }
         activeBtns.forEach((b) => b.click());
+        notifyLiveFxEdit({ immediate: true });
+        if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
         return `Bypassed ${activeBtns.length} active FX device${activeBtns.length === 1 ? "" : "s"}`;
       }],
     ];
@@ -501,10 +482,19 @@ export class FxRackUI {
       if (!audioCore.fxRack) audioCore.init();
       const rack = audioCore.fxRack;
       if (!rack) return;
+      const controller = this._ensureFxPatchMemory();
+      const prevSuppress = controller ? controller._suppressNextPresetRecall : false;
       try {
-        await rack.applyPreset(name);
+        if (controller) controller._suppressNextPresetRecall = true;
+        try {
+          await rack.applyPreset(name);
+        } finally {
+          if (controller) controller._suppressNextPresetRecall = prevSuppress;
+        }
+        notifyLiveFxEdit({ immediate: true });
+        if (rustBridge.enabled) rustBridge.syncFxNow(rack);
         this._syncFxPatchMemory();
-        this.syncWithRack();
+        this.syncWithRack({ skipPatchMemory: true });
         audioCore._diagToast?.(`FX preset loaded: ${label}`);
       } catch (error) {
         await CustomModal.alert(
@@ -530,7 +520,8 @@ export class FxRackUI {
         if (action === "restore") {
           const entry = controller.history.find((item) => item.id === id);
           if (!entry || !controller.restoreHistory(id)) return;
-          this.syncWithRack();
+          if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
+          this.syncWithRack({ skipPatchMemory: true });
           this._syncFxPatchMemory();
           audioCore._diagToast?.(`Loaded "${entry.label}"`);
           return;
@@ -1314,6 +1305,7 @@ export class FxRackUI {
           }
           if (!mine) return;
         }
+        const wasDragging = dragLocked;
         knobTouchId = null;
         isDragging = false;
         dragLocked = false;
@@ -1324,6 +1316,12 @@ export class FxRackUI {
         window.removeEventListener("touchmove", onPointerMove);
         window.removeEventListener("touchend", onPointerEnd);
         window.removeEventListener("touchcancel", onPointerEnd);
+        if (wasDragging) {
+          flushPendingLiveFxEdit();
+          if (rustBridge.enabled && audioCore.fxRack) {
+            rustBridge.syncFxNow(audioCore.fxRack);
+          }
+        }
       };
 
       const setAndEmit = (nextVal) => {
@@ -1332,6 +1330,7 @@ export class FxRackUI {
         knob.setAttribute("aria-valuenow", String(clamped));
         updateHint(clamped);
         this.dispatchParam(param, clamped);
+        flushPendingLiveFxEdit();
       };
 
       knob.addEventListener("mouseenter", () => updateHint(readCurrentVal()));
@@ -1541,8 +1540,9 @@ export class FxRackUI {
         break;
     }
 
-    if (this.fxPatchMemory && !this.fxPatchMemory.dirty) {
-      this.fxPatchMemory.markModified();
+    const wasDirty = Boolean(this.fxPatchMemory?.dirty);
+    notifyLiveFxEdit({ immediate: false });
+    if (this.fxPatchMemory && !wasDirty) {
       this._syncFxPatchMemory();
     }
 
@@ -1591,13 +1591,13 @@ export class FxRackUI {
           this.fxPatchMemory.enabled = true;
           this.fxPatchMemory._preOffSnapshot = null;
         }
+        notifyLiveFxEdit({ immediate: true });
         if (this.fxPatchMemory) {
-          this.fxPatchMemory.markModified();
           this._syncFxPatchMemory();
         }
         this._applyDeviceFilter();
         if (rustBridge.enabled) {
-          rustBridge.queueFxSync(fx);
+          rustBridge.syncFxNow(fx);
         }
       };
 
@@ -1612,6 +1612,10 @@ export class FxRackUI {
         const next = cur === "open" ? "half" : cur === "half" ? "closed" : "open";
         audioCore.fxRack.pianoAcoustics.setLidPosition(next);
         lidBtn.innerText = `LID: ${next.toUpperCase()}`;
+        notifyLiveFxEdit({ immediate: true });
+        if (rustBridge.enabled) {
+          rustBridge.syncFxNow(audioCore.fxRack);
+        }
       }
     };
     lidBtn?.addEventListener("click", handleLid);
@@ -1621,8 +1625,9 @@ export class FxRackUI {
       if (audioCore.fxRack) {
         audioCore.fxRack.rotary.toggleSpeed();
         rotaryBtn.innerText = `SPEED: ${audioCore.fxRack.rotary.speedMode.toUpperCase()}`;
+        notifyLiveFxEdit({ immediate: true });
         if (rustBridge.enabled) {
-          rustBridge.queueFxSync(audioCore.fxRack);
+          rustBridge.syncFxNow(audioCore.fxRack);
         }
       }
     };
@@ -1699,17 +1704,23 @@ export class FxRackUI {
     const devMap = {
       "piano-acoustics": fx.pianoAcoustics?.enabled,
       compressor: fx.compressor?.enabled,
+      "auto-wah": fx.autoWah?.enabled,
+      talkbox: fx.talkbox?.enabled,
       tube: fx.tube?.enabled,
       bitcrusher: fx.bitcrusher?.enabled,
+      "vinyl-lofi": fx.vinylLoFi?.enabled,
       "stereo-widener": fx.stereoWidener?.enabled,
       autopan: fx.autopan?.enabled,
       phaser: fx.phaser?.enabled,
+      flanger: fx.flanger?.enabled,
       chorus: fx.chorus?.enabled,
       rotary: fx.rotary?.enabled,
       tremolo: fx.tremolo?.enabled,
       slapback: fx.slapback?.enabled,
+      "dub-echo": fx.dubEcho?.enabled,
       delay: fx.delay?.enabled,
       "spring-reverb": fx.springReverb?.enabled,
+      "shimmer-reverb": fx.shimmerReverb?.enabled,
       "gated-reverb": fx.gatedReverb?.enabled,
       reverb: fx.reverb?.enabled,
       "tape-sat": fx.tapeSat?.enabled,

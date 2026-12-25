@@ -483,7 +483,9 @@ export class SynthEngine {
       if (audioCore.fxRack) {
         audioCore.fxRack.applyPreset(this.activePatch.fxPreset);
       }
+      return true;
     }
+    return false;
   }
 
   setLayerPatch(patchId) {

@@ -440,7 +440,7 @@ export class FxRackManager {
     this._bypassBatch = false;
     this._flushBypassBatch();
     if (rustBridge.enabled) rustBridge.queueFxSync(this);
-    if (this.onPresetChangeCallback) {
+    if (!this._deferPresetChangeCallback && this.onPresetChangeCallback) {
       try { this.onPresetChangeCallback(); } catch (e) {}
     }
     this._unmuteTimer = setTimeout(() => {

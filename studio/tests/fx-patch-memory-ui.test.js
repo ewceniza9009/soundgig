@@ -23,7 +23,8 @@ describe("FX patch memory UI wiring", () => {
     expect(ui).toContain('id="fx-save-btn"');
     expect(ui).toContain('id="fx-recall-btn"');
     expect(ui).toContain("FxPatchMemoryController");
-    expect(ui).toContain("getComponent(\"tritonConsole\")");
+    expect(ui).toContain("resolveCurrentFxPatchState");
+    expect(read("src/storage/fx-patch-memory-runtime.js")).toContain('getComponent("tritonConsole")');
   });
 
   it("exposes saved-version history without adding tags or favorites", () => {
@@ -89,8 +90,9 @@ describe("FX patch memory UI wiring", () => {
     // updateKnobVisual must persist data-val and bindKnobs must read fresh data-val on pointer start
     expect(ui).toContain('knob.setAttribute("data-val", String(clamped))');
     expect(ui).toContain("startVal = readCurrentVal()");
-    // Combi / VA mode must not be hijacked by stale triton.activeProg
-    expect(ui).toContain("!isCombi && !isVa && triton?.activeProg");
+    // Combi / VA mode must not be hijacked by stale triton.activeProg (single source of truth in runtime)
+    expect(read("src/storage/fx-patch-memory-runtime.js")).toContain("!isCombi && !isVa && triton?.activeProg");
+    expect(ui).toContain("resolveCurrentFxPatchState()");
   });
 
   it("runs CI gates on stacked pull requests", () => {
@@ -110,5 +112,31 @@ describe("FX patch memory UI wiring", () => {
     expect(app).toContain("syncActivePatchFxMemory");
     expect(app).toContain('registerComponent("fxRackUI", {');
     expect(app).toContain('registerComponent("fxRackUI", this.fxRack);');
+  });
+
+  it("prevents FX preset browser overwrites, persists live FX edits, and fixes EQ/IFX/MFX sync", () => {
+    const ui = read("src/components/fx-rack-ui.js");
+    const runtime = read("src/storage/fx-patch-memory-runtime.js");
+    const triton = read("src/components/triton-workstation-ui.js");
+    const eq = read("src/audio/effects/eq-limiter.js");
+
+    expect(ui).toContain("_suppressNextPresetRecall = true");
+    expect(ui).toContain("notifyLiveFxEdit({ immediate: true })");
+    expect(ui).toContain('"shimmer-reverb": fx.shimmerReverb?.enabled');
+    expect(ui).toContain('"dub-echo": fx.dubEcho?.enabled');
+    expect(ui).toContain('"auto-wah": fx.autoWah?.enabled');
+    expect(ui).toContain("talkbox: fx.talkbox?.enabled");
+    expect(ui).toContain('"vinyl-lofi": fx.vinylLoFi?.enabled');
+    expect(ui).toContain("flanger: fx.flanger?.enabled");
+
+    expect(runtime).toContain("cancelPendingLiveFxEdit()");
+    expect(runtime).toContain("flushPendingLiveFxEdit");
+
+    expect(triton).toContain("_deferPresetChangeCallback = true");
+    expect(triton).toContain("fx?.masterEq?.lowDb ?? fx?.masterEq?.lowShelf?.gain?.value");
+    expect(triton).toContain("notifyLiveFxEdit({ immediate: true })");
+
+    expect(eq).toContain("this.lowDb = 0;");
+    expect(eq).toContain("if (!this.enabled)");
   });
 });

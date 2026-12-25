@@ -32,6 +32,10 @@ import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
 import { userSoundImportModal } from "./user-sound-import-modal.js";
 import { getComponent } from "./component-registry.js";
+import {
+  notifyLiveFxEdit,
+  syncActivePatchFxMemory,
+} from "../storage/fx-patch-memory-runtime.js";
 
 export class TritonWorkstationUI {
   constructor(containerId, skipEngineBoot = false) {
@@ -841,9 +845,9 @@ export class TritonWorkstationUI {
     const rvMix = fx?.reverb?.mix ?? 0.25;
     const rvDecay = fx?.reverb?.decay ?? 2.2;
     const rvSize = fx?.reverb?.roomSize ?? 0.45;
-    const eqLow = fx?.masterEq?.lowGain ?? 1.5;
-    const eqMid = fx?.masterEq?.midGain ?? 0.0;
-    const eqHigh = fx?.masterEq?.highGain ?? 2.0;
+    const eqLow = fx?.masterEq?.lowDb ?? fx?.masterEq?.lowShelf?.gain?.value ?? 0.0;
+    const eqMid = fx?.masterEq?.midDb ?? fx?.masterEq?.midPeak?.gain?.value ?? 0.0;
+    const eqHigh = fx?.masterEq?.highDb ?? fx?.masterEq?.highShelf?.gain?.value ?? 0.0;
 
     return `
       <div class="ifx-mfx-workspace">
@@ -1963,8 +1967,13 @@ export class TritonWorkstationUI {
         } catch (_e) {}
       }
       this._persistSelection();
-      this.updateLcdAndGridHighlight(progId, cp.name, "BANK: COMBI", `CATEGORY: ${(cp.category || "COMBI").toUpperCase()}`);
-      multiLayerEngine.setCombiPreset(progId);
+      this._suppressAutoBankSwitch = true;
+      try {
+        this.updateLcdAndGridHighlight(progId, cp.name, "BANK: COMBI", `CATEGORY: ${(cp.category || "COMBI").toUpperCase()}`);
+        multiLayerEngine.setCombiPreset(progId);
+      } finally {
+        setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
+      }
       return;
     }
 
@@ -1974,13 +1983,18 @@ export class TritonWorkstationUI {
       this.activeBankId = "MY_USER";
       this.activeProg = userProg;
       this._persistSelection();
-      this.updateLcdAndGridHighlight(
-        userProg.id,
-        userProg.name,
-        `BANK: MY USER ${userProg.num || ""}`,
-        `CATEGORY: ${(userProg.category || "").toUpperCase()}`,
-      );
-      this.applyTritonProgram(userProg, true);
+      this._suppressAutoBankSwitch = true;
+      try {
+        this.updateLcdAndGridHighlight(
+          userProg.id,
+          userProg.name,
+          `BANK: MY USER ${userProg.num || ""}`,
+          `CATEGORY: ${(userProg.category || "").toUpperCase()}`,
+        );
+        this.applyTritonProgram(userProg, true);
+      } finally {
+        setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
+      }
       return;
     }
 
@@ -2002,8 +2016,13 @@ export class TritonWorkstationUI {
           } catch (_e) {}
         }
         this._persistSelection();
-        this.updateLcdAndGridHighlight(prog.id, prog.name, `BANK: ${this.activeBankId.replace("_", " ")} ${prog.num || ""}`, `CATEGORY: ${(prog.category || "").toUpperCase()}`);
-        this.applyTritonProgram(prog, true);
+        this._suppressAutoBankSwitch = true;
+        try {
+          this.updateLcdAndGridHighlight(prog.id, prog.name, `BANK: ${this.activeBankId.replace("_", " ")} ${prog.num || ""}`, `CATEGORY: ${(prog.category || "").toUpperCase()}`);
+          this.applyTritonProgram(prog, true);
+        } finally {
+          setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
+        }
         return;
       }
     }
@@ -2044,7 +2063,43 @@ export class TritonWorkstationUI {
       multiLayerEngine.notifyLayerChange?.();
       multiLayerEngine.notifySplitChange?.();
       if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
-      try { getComponent("fxRackUI")?.syncWithRack?.({ forceRecall: true }); } catch (_e) {}
+      if (audioCore.fxRack) {
+        if (typeof audioCore.fxRack.beginProgramFxUpdate === "function") {
+          audioCore.fxRack.beginProgramFxUpdate();
+          try {
+            const pfx = p.data.fx;
+            if (pfx) {
+              if (pfx.reverb !== undefined) {
+                audioCore.fxRack.reverb?.setBypass(pfx.reverb <= 0);
+                audioCore.fxRack.reverb?.setMix(pfx.reverb);
+              }
+              if (pfx.delay !== undefined) {
+                audioCore.fxRack.delay?.setBypass(pfx.delay <= 0);
+                audioCore.fxRack.delay?.setMix(pfx.delay);
+              }
+              if (pfx.chorus !== undefined) {
+                audioCore.fxRack.chorus?.setBypass(pfx.chorus <= 0);
+                audioCore.fxRack.chorus?.setMix(pfx.chorus);
+              }
+              if (pfx.phaser !== undefined) {
+                audioCore.fxRack.phaser?.setBypass(pfx.phaser <= 0);
+                audioCore.fxRack.phaser?.setMix(pfx.phaser);
+              }
+              if (pfx.tube !== undefined) {
+                audioCore.fxRack.tube?.setBypass(pfx.tube <= 0);
+                audioCore.fxRack.tube?.setMix(pfx.tube);
+              }
+              if (pfx.eq && audioCore.fxRack.masterEq) {
+                audioCore.fxRack.masterEq.setEq?.(pfx.eq.low ?? 0, pfx.eq.mid ?? 0, pfx.eq.high ?? 0);
+              }
+            }
+          } finally {
+            audioCore.fxRack.endProgramFxUpdate?.();
+          }
+        }
+      } else {
+        try { syncActivePatchFxMemory({ forceRecall: true }); } catch (_e) {}
+      }
       return;
     }
     if (prog._userKind === "split" && prog._payload) {
@@ -2053,7 +2108,12 @@ export class TritonWorkstationUI {
       } catch (_e) {}
       splitPresetStore.applyToEngine(prog._payload, multiLayerEngine, "user");
       if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
-      try { getComponent("fxRackUI")?.syncWithRack?.({ forceRecall: true }); } catch (_e) {}
+      if (audioCore.fxRack?.beginProgramFxUpdate) {
+        audioCore.fxRack.beginProgramFxUpdate();
+        audioCore.fxRack.endProgramFxUpdate?.();
+      } else {
+        try { syncActivePatchFxMemory({ forceRecall: true }); } catch (_e) {}
+      }
       return;
     }
     if (prog._userKind === "bank" && prog._payload?.id) {
@@ -2062,87 +2122,102 @@ export class TritonWorkstationUI {
       } catch (_e) {}
       multiLayerEngine.setSingleInstrument?.(prog._payload.id);
       if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
-      try { getComponent("fxRackUI")?.syncWithRack?.({ forceRecall: true }); } catch (_e) {}
+      if (audioCore.fxRack?.beginProgramFxUpdate) {
+        audioCore.fxRack.beginProgramFxUpdate();
+        audioCore.fxRack.endProgramFxUpdate?.();
+      } else {
+        try { syncActivePatchFxMemory({ forceRecall: true }); } catch (_e) {}
+      }
       return;
     }
 
-    if (prog.m1Type) {
-      this.applyM1Program(prog);
-    } else if (prog.eosType) {
-      this.applyYamahaEosProgram(prog);
-    } else if (prog.userType) {
-      this.applyUserBankProgram(prog);
-    } else {
-      const resolved = resolveTritonProgram(prog);
-      if (prog.instId === "sax_funk_stab") {
-        // Real Funk Horn Section: 88-key Alto Sax + Brass Section punch
-        multiLayerEngine.isCombiMode = true;
-        multiLayerEngine.activeCombi = null;
-        multiLayerEngine.isSynthMode = false;
-        multiLayerEngine.isTritonVaMode = false;
-        multiLayerEngine.layers = [
-          { id: 0, name: "Funk Lead Alto Sax", inst: "alto_sax", fx: "clean", gain: 0.95, pan: -0.06, oct: 0, minVel: 1, maxVel: 127, enabled: true },
-          { id: 1, name: "Tight Funk Brass", inst: "brass_section", fx: "clean", gain: 0.62, pan: 0.06, oct: 0, minVel: 1, maxVel: 127, enabled: true },
-          { id: 2, name: "Layer 3", inst: "tenor_sax", fx: "clean", gain: 0.45, pan: 0, oct: -1, minVel: 1, maxVel: 127, enabled: false },
-          { id: 3, name: "Layer 4", inst: "electric_piano_1", fx: "clean", gain: 0.35, pan: 0, oct: 0, minVel: 1, maxVel: 127, enabled: false },
-        ];
-        multiLayerEngine.init();
-        multiLayerEngine.syncLayerFx();
-        multiLayerEngine.notifyLayerChange();
-      } else if (resolved && resolved.type === "pcm") {
-        const hasEnvOpts =
-          typeof prog.attack === "number" ||
-          typeof prog.release === "number" ||
-          typeof prog.cutoff === "number";
-        multiLayerEngine.setSingleInstrument(
-          resolved.instKey,
-          hasEnvOpts
-            ? {
-                attackS: prog.attack,
-                releaseS: prog.release,
-                cutoffHz: prog.cutoff,
-              }
-            : null,
-        );
-      } else if (resolved && resolved.type === "va") {
-        multiLayerEngine.setTritonVaProgram(prog);
-      } else if (prog.osc1 || prog.osc2) {
-        multiLayerEngine.setTritonVaProgram(prog);
+    const fxRack = audioCore.fxRack;
+    const prevDefer = fxRack ? Boolean(fxRack._deferPresetChangeCallback) : false;
+    if (fxRack) fxRack._deferPresetChangeCallback = true;
+    try {
+      if (prog.m1Type) {
+        this.applyM1Program(prog);
+      } else if (prog.eosType) {
+        this.applyYamahaEosProgram(prog);
+      } else if (prog.userType) {
+        this.applyUserBankProgram(prog);
       } else {
-        multiLayerEngine.setSingleInstrument("acoustic_grand_piano");
+        const resolved = resolveTritonProgram(prog);
+        if (prog.instId === "sax_funk_stab") {
+          // Real Funk Horn Section: 88-key Alto Sax + Brass Section punch
+          multiLayerEngine.isCombiMode = true;
+          multiLayerEngine.activeCombi = null;
+          multiLayerEngine.isSynthMode = false;
+          multiLayerEngine.isTritonVaMode = false;
+          multiLayerEngine.layers = [
+            { id: 0, name: "Funk Lead Alto Sax", inst: "alto_sax", fx: "clean", gain: 0.95, pan: -0.06, oct: 0, minVel: 1, maxVel: 127, enabled: true },
+            { id: 1, name: "Tight Funk Brass", inst: "brass_section", fx: "clean", gain: 0.62, pan: 0.06, oct: 0, minVel: 1, maxVel: 127, enabled: true },
+            { id: 2, name: "Layer 3", inst: "tenor_sax", fx: "clean", gain: 0.45, pan: 0, oct: -1, minVel: 1, maxVel: 127, enabled: false },
+            { id: 3, name: "Layer 4", inst: "electric_piano_1", fx: "clean", gain: 0.35, pan: 0, oct: 0, minVel: 1, maxVel: 127, enabled: false },
+          ];
+          multiLayerEngine.init();
+          multiLayerEngine.syncLayerFx();
+          multiLayerEngine.notifyLayerChange();
+        } else if (resolved && resolved.type === "pcm") {
+          const hasEnvOpts =
+            typeof prog.attack === "number" ||
+            typeof prog.release === "number" ||
+            typeof prog.cutoff === "number";
+          multiLayerEngine.setSingleInstrument(
+            resolved.instKey,
+            hasEnvOpts
+              ? {
+                  attackS: prog.attack,
+                  releaseS: prog.release,
+                  cutoffHz: prog.cutoff,
+                }
+              : null,
+          );
+        } else if (resolved && resolved.type === "va") {
+          multiLayerEngine.setTritonVaProgram(prog);
+        } else if (prog.osc1 || prog.osc2) {
+          multiLayerEngine.setTritonVaProgram(prog);
+        } else {
+          multiLayerEngine.setSingleInstrument("acoustic_grand_piano");
+        }
+
+        // Configure matched KORG TRITON IFX & MFX Routing
+        if (audioCore.fxRack) {
+          this.applyIfxMfx(prog);
+        }
       }
 
-      // Configure matched KORG TRITON IFX & MFX Routing
-      if (audioCore.fxRack) {
-        this.applyIfxMfx(prog);
-      }
+      // Presets may declare a quiet sustained layer (e.g. shimmering strings
+      // under a lofi/jazz program). Applied last so it survives the FX reset
+      // above, and only ever removed if we were the ones who enabled it — a
+      // manual LAYER toggle in the GIG HUD must not be switched off silently.
+      this._applyPresetLayer(prog);
+
+      // Final loudness stage: equalize perceived output level across presets with
+      // a pure master volume trim that compensates each preset's FX staging
+      // (EQ boosts, compressor makeup, delay/reverb tails) — no tone changes.
+      this._applyPresetLevel(prog);
+    } finally {
+      if (fxRack) fxRack._deferPresetChangeCallback = prevDefer;
     }
 
-    // Presets may declare a quiet sustained layer (e.g. shimmering strings
-    // under a lofi/jazz program). Applied last so it survives the FX reset
-    // above, and only ever removed if we were the ones who enabled it — a
-    // manual LAYER toggle in the GIG HUD must not be switched off silently.
-    this._applyPresetLayer(prog);
-
-    // Final loudness stage: equalize perceived output level across presets with
-    // a pure master volume trim that compensates each preset's FX staging
-    // (EQ boosts, compressor makeup, delay/reverb tails) — no tone changes.
-    this._applyPresetLevel(prog);
+    // Recall any saved or working FX ONCE after factory FX + preset trim so
+    // recalled presetTrim is never overwritten and native Rust syncs once.
+    if (audioCore.fxRack && typeof audioCore.fxRack.onPresetChangeCallback === "function") {
+      audioCore.fxRack.onPresetChangeCallback();
+    } else {
+      try { syncActivePatchFxMemory({ forceRecall: true }); } catch (_e) {}
+    }
 
     // If user is currently looking at the IFX/MFX tab, update live display
-    // We do this at the end so it applies to ALL banks (User, M1, EOS, Combi)
+    // after recall so it reflects the active (factory or recalled) FX state.
     if (audioCore.fxRack && this.activeSubTab === "IFX/MFX") {
       const tv = this.container.querySelector(".touchview-screen");
       if (tv) {
         tv.innerHTML = this.renderIfxMfxMatrix();
         this.bindIfxMfxControls();
       }
-    }
-
-    // Force the FxRackUI (metal rack) to sync with these new settings
-    // so its knobs and "ACTIVE: [Preset]" label update for non-COMBI banks!
-    if (audioCore.fxRack && typeof audioCore.fxRack.onPresetChangeCallback === "function") {
-      audioCore.fxRack.onPresetChangeCallback();
+      this.syncFxPowerButtons();
     }
   }
 
@@ -2643,6 +2718,10 @@ export class TritonWorkstationUI {
           effectObj.setBypass(bypassed);
         }
 
+        notifyLiveFxEdit({ immediate: true });
+        if (rustBridge.enabled) {
+          rustBridge.queueFxSync(fx);
+        }
         this.syncFxPowerButtons();
         const card = btn.closest(".ifx-slot-card, .mfx-slot-card");
         if (card) card.classList.toggle("is-on", !bypassed);
@@ -2657,8 +2736,12 @@ export class TritonWorkstationUI {
         const param = slider.getAttribute("data-fx-param");
         const val = parseFloat(e.target.value);
         this.dispatchFxParam(param, val);
+        notifyLiveFxEdit({ immediate: false });
         const valEl = slider.parentElement?.querySelector(`[data-fx-val="${param}"]`);
         if (valEl) valEl.textContent = this.formatFxParamValue(param, val);
+      });
+      slider.addEventListener("change", () => {
+        notifyLiveFxEdit({ immediate: true });
       });
     });
 
@@ -2669,6 +2752,10 @@ export class TritonWorkstationUI {
         if (fx.rotary) {
           fx.rotary.toggleSpeed();
           rotaryBtn.innerText = fx.rotary.speedMode === "fast" ? "FAST (TREMOLO)" : "SLOW (CHORALE)";
+          notifyLiveFxEdit({ immediate: true });
+          if (rustBridge.enabled) {
+            rustBridge.queueFxSync(fx);
+          }
         }
       };
       rotaryBtn.addEventListener("click", toggleRotary);
