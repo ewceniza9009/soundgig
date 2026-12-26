@@ -55,7 +55,8 @@ const DRONE_PROFILE_MAP = {
  *   midiPill: HTMLElement | null,
  *   latVal: HTMLElement | null,
  *   latPill: HTMLElement | null,
- *   memPill: HTMLElement | null
+ *   memPill: HTMLElement | null,
+ *   soundCockpit: HTMLElement | null
  * }} HudRefs
  * @typedef {{
  *   heldNotesLo?: number,
@@ -206,7 +207,7 @@ class RustNativeBridge {
     this._lastActivityAt = 0;
     /** @type {HudRefs | null} */
     this._hudRefs = null;
-    /** @type {{ midiConnected: boolean | null, midiTitle: string | null, latText: string | null, latWarm: boolean | null, latHot: boolean | null, latTitle: string | null, memText: string | null, memState: string | null }} */
+    /** @type {{ midiConnected: boolean | null, midiTitle: string | null, latText: string | null, latWarm: boolean | null, latHot: boolean | null, latTitle: string | null, memText: string | null, memState: string | null, loading: boolean | null }} */
     this._lastHudState = {
       midiConnected: null,
       midiTitle: null,
@@ -216,6 +217,7 @@ class RustNativeBridge {
       latTitle: null,
       memText: null,
       memState: null,
+      loading: null,
     };
     /** @type {(() => void) | null} */
     this._visibilityHandler = null;
@@ -1103,6 +1105,7 @@ class RustNativeBridge {
         latVal: document.getElementById("hud-latency-val"),
         latPill: document.getElementById("hud-latency-pill"),
         memPill: nextMemPill,
+        soundCockpit: document.getElementById("hud-sound-cockpit"),
       };
       return this._hudRefs;
     }
@@ -1298,15 +1301,26 @@ class RustNativeBridge {
           last.latHot = hot;
           refs.latPill.classList.toggle("latency-hot", hot);
         }
-        const engineLabel = getAndroidBridge()
+        const isAndroid = Boolean(getAndroidBridge());
+        const engineLabel = isAndroid
           ? "Native Rust Oboe"
           : "Native Rust WASAPI";
-        const latTitle = `${engineLabel}: ${t.audioDevice} · ${ms}ms · DSP ${t.renderUs}µs · ${t.activeVoices}/64 voices (Click for Audio & MIDI Cockpit)`;
+        const btHint =
+          isAndroid && t.latencyMs > 35
+            ? " · High latency (check Bluetooth / use wired audio)"
+            : "";
+        const latTitle = `${engineLabel}: ${t.audioDevice} · ${ms}ms · DSP ${t.renderUs}µs · ${t.activeVoices}/64 voices${btHint} (Click for Audio & MIDI Cockpit)`;
         if (last.latTitle !== latTitle) {
           last.latTitle = latTitle;
           refs.latPill.title = latTitle;
         }
       }
+    }
+
+    const isLoading = Boolean(t.loading);
+    if (refs?.soundCockpit && last.loading !== isLoading) {
+      last.loading = isLoading;
+      refs.soundCockpit.classList.toggle("is-loading", isLoading);
     }
 
     this.syncMemoryPill(t);

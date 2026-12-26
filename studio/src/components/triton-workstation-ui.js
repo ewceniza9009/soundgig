@@ -174,6 +174,27 @@ export class TritonWorkstationUI {
     });
   }
 
+  _loadRecentProgs() {
+    try {
+      const raw = localStorage.getItem("soundgig_recent_progs_v1");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed)
+        ? parsed.filter((x) => x && typeof x.id === "string" && typeof x.name === "string").slice(0, 8)
+        : [];
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  _recordRecentProg(prog) {
+    if (!prog?.id || !prog?.name) return;
+    const prev = this._loadRecentProgs().filter((x) => x.id !== prog.id);
+    const next = [{ id: prog.id, name: prog.name }, ...prev].slice(0, 8);
+    try {
+      localStorage.setItem("soundgig_recent_progs_v1", JSON.stringify(next));
+    } catch (_e) {}
+  }
+
   _persistSelection() {
     try {
       if (this.activeBankId) {
@@ -2061,6 +2082,9 @@ export class TritonWorkstationUI {
 
   applyTritonProgram(prog, _isUserExplicit = false) {
     if (!prog) return;
+    if (_isUserExplicit && prog.id && prog.name) {
+      this._recordRecentProg(prog);
+    }
 
     if (prog._userKind === "stage_combi" && prog._payload?.data?.layers) {
       const p = prog._payload;
@@ -3230,17 +3254,35 @@ export class TritonWorkstationUI {
         return;
       }
       const activeId = this.activeProg?.id;
-      resultsEl.innerHTML = filtered
-        .map(
-          (p) => `
+      const recentHtml =
+        !sheetQuery.trim() && sheetCategory === "all"
+          ? (() => {
+              const recents = this._loadRecentProgs();
+              if (!recents.length) return "";
+              return `<div class="triton-sheet-cats" aria-label="Recent sounds" style="padding:4px 10px 6px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span style="font-size:10px;font-weight:700;letter-spacing:0.06em;opacity:0.65">RECENT</span>
+                ${recents
+                  .map(
+                    (r) =>
+                      `<button type="button" class="triton-sheet-cat triton-sheet-recent-btn ${r.id === activeId ? "active" : ""}" data-prog-id="${escapeAttr(r.id)}">${escapeHtml(r.name)}</button>`,
+                  )
+                  .join("")}
+              </div>`;
+            })()
+          : "";
+      resultsEl.innerHTML =
+        recentHtml +
+        filtered
+          .map(
+            (p) => `
           <button type="button" class="triton-sheet-item ${p.id === activeId ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}" role="option" aria-selected="${p.id === activeId ? "true" : "false"}">
             <span class="triton-sheet-bank">${escapeHtml(p.bankLabel)}</span>
             <span class="triton-sheet-name">${escapeHtml(p.name)}</span>
             <span class="triton-sheet-cat-tag">${escapeHtml(p.category)}</span>
           </button>
         `,
-        )
-        .join("");
+          )
+          .join("");
     };
 
     renderResults();
@@ -3292,7 +3334,7 @@ export class TritonWorkstationUI {
     });
 
     resultsEl?.addEventListener("click", (e) => {
-      const item = e.target.closest?.(".triton-sheet-item");
+      const item = e.target.closest?.(".triton-sheet-item, .triton-sheet-recent-btn");
       if (item) pickPatch(item.getAttribute("data-prog-id"));
     });
 

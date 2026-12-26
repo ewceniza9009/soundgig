@@ -1234,6 +1234,7 @@ export class FxRackUI {
       let startY = 0;
       let startVal = initVal;
       let knobTouchId = null;
+      let lastTapAt = 0;
 
       const onPointerStart = e => {
         if (!e.touches && e.button !== 0) return;
@@ -1294,7 +1295,9 @@ export class FxRackUI {
         }
 
         if (e.cancelable) e.preventDefault();
-        const travelPx = e.shiftKey ? 460 : 180;
+        const isFine = Boolean(e.shiftKey) || (isTouch && Math.abs(dx) > 48);
+        knob.classList.toggle("is-fine-tune", isFine);
+        const travelPx = isFine ? 460 : 180;
         const range = max - min;
         const nextVal = Math.max(min, Math.min(max, startVal + (dy / travelPx) * range));
         updateKnobUi(nextVal);
@@ -1313,10 +1316,11 @@ export class FxRackUI {
           if (!mine) return;
         }
         const wasDragging = dragLocked;
+        const wasTouch = isTouch;
         knobTouchId = null;
         isDragging = false;
         dragLocked = false;
-        knob.classList.remove("is-dragging");
+        knob.classList.remove("is-dragging", "is-fine-tune");
         document.body.classList.remove("sg-knob-dragging");
         window.removeEventListener("mousemove", onPointerMove);
         window.removeEventListener("mouseup", onPointerEnd);
@@ -1328,6 +1332,14 @@ export class FxRackUI {
           if (rustBridge.enabled && audioCore.fxRack) {
             rustBridge.syncFxNow(audioCore.fxRack);
           }
+        } else if (wasTouch && e?.type === "touchend") {
+          const now = Date.now();
+          if (now - lastTapAt < 320) {
+            lastTapAt = 0;
+            setAndEmit(Number.isFinite(defaultVal) ? defaultVal : min);
+          } else {
+            lastTapAt = now;
+          }
         }
       };
 
@@ -1338,6 +1350,9 @@ export class FxRackUI {
         updateHint(clamped);
         this.dispatchParam(param, clamped);
         flushPendingLiveFxEdit();
+        if (rustBridge.enabled && audioCore.fxRack) {
+          rustBridge.syncFxNow(audioCore.fxRack);
+        }
       };
 
       knob.addEventListener("mouseenter", () => updateHint(readCurrentVal()));

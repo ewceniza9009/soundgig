@@ -553,6 +553,11 @@ html.sg-android-native .hud-tools-license-pill {
   box-shadow: var(--oled-inner-shadow);
 }
 
+.hud-sound-cockpit.is-loading {
+  border-color: var(--stage-amber, #f59e0b);
+  box-shadow: var(--oled-inner-shadow), 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+
 .sound-cockpit-icon {
   font-size: 0.75rem;
   line-height: 1;

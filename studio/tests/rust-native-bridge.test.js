@@ -400,4 +400,37 @@ describe("RustNativeBridge", () => {
     );
     warnSpy.mockRestore();
   });
+
+  it("toggles .is-loading on #hud-sound-cockpit diff-only from telemetry.loading", async () => {
+    const soundCockpit = { isConnected: true, classList: { toggle: vi.fn() } };
+    globalThis.document.documentElement.classList.toggle = vi.fn();
+    globalThis.document.getElementById = (id) =>
+      id === "hud-sound-cockpit" ? soundCockpit : null;
+
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    rustBridge.applyTelemetrySnapshot({ loading: true });
+    rustBridge.applyTelemetrySnapshot({ loading: true });
+    rustBridge.applyTelemetrySnapshot({ loading: false });
+
+    expect(soundCockpit.classList.toggle).toHaveBeenCalledTimes(2);
+    expect(soundCockpit.classList.toggle).toHaveBeenNthCalledWith(1, "is-loading", true);
+    expect(soundCockpit.classList.toggle).toHaveBeenNthCalledWith(2, "is-loading", false);
+  });
+
+  it("adds Bluetooth/wired-audio hint to Android latency tooltip when latency exceeds 35ms", async () => {
+    const latVal = { isConnected: true, textContent: "" };
+    const latPill = { isConnected: true, title: "", classList: { toggle: vi.fn() } };
+    globalThis.document.documentElement.classList.toggle = vi.fn();
+    globalThis.document.getElementById = (id) =>
+      id === "hud-latency-val" ? latVal : id === "hud-latency-pill" ? latPill : null;
+
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    rustBridge.applyTelemetrySnapshot({
+      latencyMs: 62.5,
+      audioDevice: "Android Oboe AAudio (Low-Latency)",
+      renderUs: 140,
+      activeVoices: 4,
+    });
+    expect(latPill.title).toContain("High latency (check Bluetooth / use wired audio)");
+  });
 });
