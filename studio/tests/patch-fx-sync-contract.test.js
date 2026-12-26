@@ -156,4 +156,15 @@ describe("Patch & FX Sync Contract — permanent CI guardrails", () => {
     expect(triton).not.toContain("escapeHtml(this.activeProg.num)");
     expect(triton).not.toContain("escapeHtml(this.activeProg.name)");
   });
+
+  it("preserves active patch FX on PANIC while flushing tail buffers", () => {
+    const mle = readRepoFile("studio/src/audio/multi-layer-engine.js");
+    const panicIdx = mle.indexOf("  panic() {");
+    expect(panicIdx).toBeGreaterThan(-1);
+    const panicBody = mle.slice(panicIdx, panicIdx + 3200);
+    expect(panicBody).toContain("audioCore.fxRack.delay?.flush?.()");
+    expect(panicBody).toContain("audioCore.fxRack.dubEcho?.flush?.()");
+    expect(panicBody).not.toContain("resetAllEffects()");
+    expect(panicBody).not.toContain("fx.setBypass(true)");
+  });
 });

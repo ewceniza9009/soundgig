@@ -3003,18 +3003,14 @@ export class MultiLayerEngine {
       this._workletNode.allNotesOff();
     this._clearHeldNoteState();
 
-    // 5. Instantly kill all FX Rack tails, delays, reverbs, and feedback loops
+    // 5. Instantly kill FX Rack tails & feedback buffers WITHOUT stripping or
+    // resetting the active patch's FX settings (native EngineCommand::Panic also
+    // flushes chorus/delay/reverb buffers while preserving patch.fx).
     if (audioCore.fxRack) {
       try {
         audioCore.fxRack.muteOutput();
-        audioCore.fxRack.resetAllEffects();
-        if (audioCore.fxRack._chainEffects) {
-          audioCore.fxRack._chainEffects.forEach((fx) => {
-            try {
-              fx.setBypass(true);
-            } catch (e) {}
-          });
-        }
+        audioCore.fxRack.delay?.flush?.();
+        audioCore.fxRack.dubEcho?.flush?.();
         setTimeout(() => {
           try {
             audioCore.fxRack.unmuteOutput();
