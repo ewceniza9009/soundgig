@@ -487,7 +487,11 @@ export class DemoStationUI {
       multiLayerEngine.toggleCombiMode(true);
       multiLayerEngine.setCombiPreset(song.combi);
       if (audioCore.fxRack && song.fxPreset) {
-        audioCore.fxRack.applyPreset(song.fxPreset);
+        if (typeof audioCore.fxRack.applyPresetSync === "function") {
+          audioCore.fxRack.applyPresetSync(song.fxPreset);
+        } else {
+          audioCore.fxRack.applyPreset(song.fxPreset);
+        }
       }
     } catch (e) {
       console.warn("Practice audio preset setup:", e);
@@ -989,7 +993,11 @@ export class DemoStationUI {
         multiLayerEngine.toggleCombiMode(true);
         multiLayerEngine.setCombiPreset(song.combi);
         if (audioCore.fxRack && song.fxPreset) {
-          audioCore.fxRack.applyPreset(song.fxPreset);
+          if (typeof audioCore.fxRack.applyPresetSync === "function") {
+            audioCore.fxRack.applyPresetSync(song.fxPreset);
+          } else {
+            audioCore.fxRack.applyPreset(song.fxPreset);
+          }
         }
 
         const ready = async (promise) => {

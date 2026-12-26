@@ -162,6 +162,7 @@ pub enum EngineCommand {
         program: u8,
     },
     SwapPatch(Box<PatchState>),
+    SwapPatchPreserveFx(Box<PatchState>),
     SetFx(FxConfig),
     SetLayerVolume {
         layer_idx: usize,
@@ -469,6 +470,10 @@ impl EngineHandle {
 
     pub fn swap_patch(&self, patch: PatchState) {
         self.send(EngineCommand::SwapPatch(Box::new(patch)));
+    }
+
+    pub fn swap_patch_preserve_fx(&self, patch: PatchState) {
+        self.send(EngineCommand::SwapPatchPreserveFx(Box::new(patch)));
     }
 
     pub fn set_fx(&self, fx: FxConfig) {
@@ -800,6 +805,12 @@ impl Engine {
             telemetry,
         };
         (engine, handle)
+    }
+
+    /// Returns a copy of the currently active FX configuration (safe for off-RT diagnostics/tests).
+    #[inline]
+    pub fn current_fx(&self) -> FxConfig {
+        self.patch.fx
     }
 
     #[inline]
@@ -1151,6 +1162,15 @@ impl Engine {
                 // Patch Remain: increment generation, old held/pedal notes keep ringing
                 // until released, while new notes immediately use the new patch.
                 // Pointer swap only — zero heap allocation or free on the RT thread.
+                self.generation = self.generation.wrapping_add(1);
+                let old_patch = std::mem::replace(&mut self.patch, new_patch);
+                self.defer_drop(DeferredDrop::Patch(old_patch));
+            }
+            EngineCommand::SwapPatchPreserveFx(mut new_patch) => {
+                // Preserve live FX & master gain owned by SetFx so async/concurrent
+                // patch swaps can never clobber a newer SetFx or SetMasterVolume
+                // already applied on the RT thread.
+                new_patch.fx = self.patch.fx;
                 self.generation = self.generation.wrapping_add(1);
                 let old_patch = std::mem::replace(&mut self.patch, new_patch);
                 self.defer_drop(DeferredDrop::Patch(old_patch));
@@ -1862,5 +1882,52 @@ mod tests {
             max_after_reenable < 1e-4,
             "expected no stale audio burst after re-enabling bypassed FX, got {max_after_reenable}"
         );
+    }
+
+    #[test]
+    fn swap_patch_preserve_fx_keeps_live_fx_and_master_gain() {
+        let (mut engine, handle) = Engine::new(48_000.0);
+        let initial_gen = engine.generation;
+        let custom_fx = FxConfig {
+            reverb_mix: 0.67,
+            delay_mix: 0.41,
+            eq_low_db: 3.5,
+            eq_high_db: -2.0,
+            master_gain: 2.15,
+            ..FxConfig::default()
+        };
+        handle.set_fx(custom_fx);
+
+        let next_patch = PatchState {
+            name: "New Layer Patch".into(),
+            layers: vec![LayerConfig {
+                name: "Lead".into(),
+                enabled: true,
+                source: LayerSource::Va(VaPatchConfig::from_waveform(VaWaveform::Square)),
+                ..Default::default()
+            }],
+            fx: FxConfig {
+                reverb_mix: 0.0,
+                delay_mix: 0.0,
+                eq_low_db: 0.0,
+                eq_high_db: 0.0,
+                master_gain: 0.5,
+                ..FxConfig::default()
+            },
+        };
+        handle.swap_patch_preserve_fx(next_patch);
+
+        let mut buf = [0.0f32; 64];
+        engine.render(&mut buf);
+
+        assert_eq!(engine.patch.name, "New Layer Patch");
+        assert_eq!(engine.patch.layers[0].name, "Lead");
+        assert_eq!(engine.generation, initial_gen.wrapping_add(1));
+        assert!((engine.patch.fx.reverb_mix - 0.67).abs() < 1e-6);
+        assert!((engine.patch.fx.delay_mix - 0.41).abs() < 1e-6);
+        assert!((engine.patch.fx.eq_low_db - 3.5).abs() < 1e-6);
+        assert!((engine.patch.fx.eq_high_db + 2.0).abs() < 1e-6);
+        assert!((engine.patch.fx.master_gain - 2.15).abs() < 1e-6);
+        handle.drain_garbage();
     }
 }

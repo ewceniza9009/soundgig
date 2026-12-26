@@ -636,7 +636,7 @@ describe("per-patch FX memory", () => {
     expect(controller.history).toHaveLength(2);
   });
 
-  it("cancels stale debounced live-edit timer on patch switch so previous patch edits never leak", async () => {
+  it("flushes debounced live-edit snapshot to the previous patch on fast switch without leaking to the new patch", async () => {
     vi.useFakeTimers();
     const { audioCore } = await import("../src/audio/audio-core.js");
     const { ensureBootFxPatchMemory, notifyLiveFxEdit, syncActivePatchFxMemory } =
@@ -651,10 +651,10 @@ describe("per-patch FX memory", () => {
       let identity = { tritonProgram: { id: "A044", name: "Abletunes Upright Studio" } };
       audioCore.fxRack = rack;
       audioCore._sharedFxPatchMemory = null;
-      ensureBootFxPatchMemory({ getIdentity: () => identity, store });
+      const controller = ensureBootFxPatchMemory({ getIdentity: () => identity, store });
 
       rack.reverb.mix = 0.9;
-      notifyLiveFxEdit({ immediate: false }); // scheduled in 150ms for A044
+      notifyLiveFxEdit({ immediate: false }); // eagerly captured for A044, scheduled in 150ms
 
       // Switch immediately to B001 before timer fires
       identity = { tritonProgram: { id: "B001", name: "Clean Grand" } };
@@ -663,7 +663,14 @@ describe("per-patch FX memory", () => {
 
       vi.advanceTimersByTime(300);
       expect(store.getWorkingSnapshot("triton:B001")).toBeNull();
-      expect(store.getWorkingSnapshot("triton:A044")).toBeNull();
+      expect(store.getWorkingSnapshot("triton:A044")?.effects?.reverb?.params?.mix).toBeCloseTo(0.9, 3);
+
+      // Pending edit must be cancelled (never resurrected) when controller.reset() runs
+      rack.reverb.mix = 0.77;
+      notifyLiveFxEdit({ immediate: false });
+      controller.reset();
+      vi.advanceTimersByTime(300);
+      expect(store.getWorkingSnapshot("triton:B001")).toBeNull();
     } finally {
       vi.useRealTimers();
       audioCore.fxRack = origFxRack;
@@ -862,6 +869,108 @@ describe("per-patch FX memory", () => {
       multiLayerEngine.activeSingleInst = origSingle;
       multiLayerEngine.activeCombi = origActiveCombi;
       synthEngine.activePatch = origActivePatch;
+    }
+  });
+
+  it("isolates Split and Dual-Layer FX memory keys from Triton/single patches", () => {
+    expect(
+      resolveFxPatchKey({
+        isSplitMode: true,
+        splitPresetId: "factory:dub_roots",
+        splitLowerInst: "synth_bass_1",
+        splitUpperInst: "drawbar_organ",
+        tritonProgram: { id: "A025", name: "Phantom Of Tine" },
+      }),
+    ).toBe("split:factory:dub_roots");
+
+    expect(
+      resolveFxPatchKey({
+        isSplitMode: true,
+        splitPresetId: null,
+        splitLowerInst: "synth_bass_1",
+        splitUpperInst: "electric_piano_1",
+      }),
+    ).toBe("split:synth_bass_1+electric_piano_1");
+
+    expect(
+      resolveFxPatchKey({
+        isDualLayerActive: true,
+        dualLayerKey: "acoustic_grand_piano+string_ensemble_1",
+        activeSingleInst: "acoustic_grand_piano",
+      }),
+    ).toBe("dual:acoustic_grand_piano+string_ensemble_1");
+  });
+
+  it("restores 5-8 layer combis and Triton VA sessions in multiLayerEngine.restoreSession", async () => {
+    const { multiLayerEngine } = await import("../src/audio/multi-layer-engine.js");
+    const origLocalStorage = globalThis.localStorage;
+    const origLayers = multiLayerEngine.layers;
+    const origCombi = multiLayerEngine.isCombiMode;
+    const origVa = multiLayerEngine.isTritonVaMode;
+    const origVaProg = multiLayerEngine.activeTritonVaProg;
+    const origDual = multiLayerEngine.isDualLayerActive;
+    const origInit = multiLayerEngine.init;
+    const origSyncLayerFx = multiLayerEngine.syncLayerFx;
+    const origSyncSplitFx = multiLayerEngine.syncSplitFx;
+    const storeMap = new Map();
+
+    globalThis.localStorage = {
+      getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
+      setItem: (k, v) => storeMap.set(k, String(v)),
+      removeItem: (k) => storeMap.delete(k),
+    };
+    multiLayerEngine.init = vi.fn();
+    multiLayerEngine.syncLayerFx = vi.fn();
+    multiLayerEngine.syncSplitFx = vi.fn();
+
+    try {
+      const sixLayers = Array.from({ length: 6 }, (_, i) => ({
+        id: i,
+        name: `L${i + 1}`,
+        inst: "acoustic_grand_piano",
+        enabled: true,
+        gain: 0.7,
+        oct: 0,
+      }));
+      storeMap.set(
+        "soundgig_session_v1",
+        JSON.stringify({
+          layers: sixLayers,
+          isCombiMode: true,
+          activeCombiId: "six_layer_custom",
+          activeCombiName: "Six Layer Stack",
+          isDualLayerActive: false,
+          isTritonVaMode: false,
+        }),
+      );
+      const restoredCombi = multiLayerEngine.restoreSession();
+      expect(restoredCombi).not.toBeNull();
+      expect(multiLayerEngine.layers).toHaveLength(6);
+      expect(multiLayerEngine.activeCombi?.id).toBe("six_layer_custom");
+
+      storeMap.set(
+        "soundgig_session_v1",
+        JSON.stringify({
+          layers: sixLayers.slice(0, 4),
+          isCombiMode: false,
+          isTritonVaMode: true,
+          activeTritonVaProgId: "A017",
+        }),
+      );
+      const restoredVa = multiLayerEngine.restoreSession();
+      expect(restoredVa).not.toBeNull();
+      expect(multiLayerEngine.isTritonVaMode).toBe(true);
+      expect(multiLayerEngine.activeTritonVaProg?.id).toBe("A017");
+    } finally {
+      globalThis.localStorage = origLocalStorage;
+      multiLayerEngine.layers = origLayers;
+      multiLayerEngine.isCombiMode = origCombi;
+      multiLayerEngine.isTritonVaMode = origVa;
+      multiLayerEngine.activeTritonVaProg = origVaProg;
+      multiLayerEngine.isDualLayerActive = origDual;
+      multiLayerEngine.init = origInit;
+      multiLayerEngine.syncLayerFx = origSyncLayerFx;
+      multiLayerEngine.syncSplitFx = origSyncSplitFx;
     }
   });
 });

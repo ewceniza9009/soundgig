@@ -15,6 +15,8 @@ import { rustBridge } from "../audio/rust-native-bridge.js";
 import { getComponent } from "../components/component-registry.js";
 import { TRITON_BANKS } from "../triton/triton-soundbanks.js";
 import { resolveTritonProgram } from "../triton/combi-timbres.js";
+import { captureFxSnapshot } from "../audio/fx-rack-snapshot.js";
+import { splitPresetStore } from "./split-preset-store.js";
 import { FxPatchMemoryController } from "./fx-patch-memory.js";
 
 /** @type {Map<string, { id: string, name: string, bank: string }> | null} */
@@ -84,34 +86,48 @@ export function resolveFallbackFxPatchKeys(primaryKey) {
 let _syncingRuntime = false;
 /** @type {ReturnType<typeof setTimeout> | null} */
 let _liveEditTimer = null;
-/** @type {string | null} */
-let _pendingEditKey = null;
+/** @type {{ key: string, label: string, snapshot: any, activeEntryId: string | null, now: number } | null} */
+let _pendingEdit = null;
 let _lifecycleHooksBound = false;
 
-function cancelPendingLiveFxEdit() {
+export function cancelPendingLiveFxEdit() {
   if (_liveEditTimer !== null) {
     clearTimeout(_liveEditTimer);
     _liveEditTimer = null;
   }
-  _pendingEditKey = null;
+  _pendingEdit = null;
 }
 
 /**
- * Flush any pending debounced live FX edit immediately (only if the active patch
- * key still matches the patch that triggered the edit).
+ * Flush any pending debounced live FX edit immediately under the patch key
+ * that was active when the knob moved (safe even if a patch switch already started).
  */
 export function flushPendingLiveFxEdit() {
-  if (_liveEditTimer === null || !_pendingEditKey) return false;
-  const expectedKey = _pendingEditKey;
+  if (!_pendingEdit) return false;
+  const pending = _pendingEdit;
   cancelPendingLiveFxEdit();
   const controller = ensureBootFxPatchMemory();
-  if (!controller) return false;
-  return controller.persistLiveEdit(expectedKey);
+  if (!controller || !pending.snapshot) return false;
+  try {
+    return controller.store.setWorkingState(
+      pending.key,
+      pending.label,
+      {
+        workingSnapshot: pending.snapshot,
+        selectedEntryId: pending.activeEntryId,
+      },
+      pending.now,
+    );
+  } catch (_e) {
+    return false;
+  }
 }
 
 /**
  * Auto-persist live FX knob/toggle/preset edits for the active patch so
  * switching patches on MAIN or restarting the app never forgets the user's mix.
+ * Captures the live snapshot eagerly so fast (<150ms) patch switches preserve
+ * the user's last tweak under the previous patch key without bleeding into the new one.
  *
  * @param {{ immediate?: boolean }} [options]
  */
@@ -124,17 +140,21 @@ export function notifyLiveFxEdit(options = {}) {
     cancelPendingLiveFxEdit();
     return controller.persistLiveEdit(targetKey);
   }
+  const now = controller.now();
+  const snapshot = controller.enabled
+    ? captureFxSnapshot(controller.fxRack, now)
+    : controller._preOffSnapshot || captureFxSnapshot(controller.fxRack, now);
   cancelPendingLiveFxEdit();
-  _pendingEditKey = targetKey;
+  if (!snapshot) return false;
+  _pendingEdit = {
+    key: targetKey,
+    label: controller.label,
+    snapshot,
+    activeEntryId: controller.activeEntryId,
+    now,
+  };
   _liveEditTimer = setTimeout(() => {
-    const key = _pendingEditKey;
-    _liveEditTimer = null;
-    _pendingEditKey = null;
-    if (key) {
-      try {
-        ensureBootFxPatchMemory()?.persistLiveEdit(key);
-      } catch (_e) {}
-    }
+    flushPendingLiveFxEdit();
   }, 150);
   return true;
 }
@@ -155,14 +175,20 @@ function bindFlushLifecycleHooks() {
  * Matches `FxRackUI._currentFxPatchState()` exactly so boot and UI share one key.
  */
 export function resolveCurrentFxPatchState() {
-  const isCombi = !!(multiLayerEngine.isCombiMode && multiLayerEngine.activeCombi?.id);
-  const isVa = !!multiLayerEngine.isTritonVaMode;
-  const isSynth = !!multiLayerEngine.isSynthMode;
+  const isSplit = !!multiLayerEngine.isSplitMode;
+  const isCombi = !isSplit && !!(multiLayerEngine.isCombiMode && multiLayerEngine.activeCombi?.id);
+  const isVa = !isSplit && !!multiLayerEngine.isTritonVaMode;
+  const isDual =
+    !isSplit &&
+    !isCombi &&
+    !isVa &&
+    Boolean(multiLayerEngine.isDualLayerActive && multiLayerEngine.layers?.[1]?.enabled);
+  const isSynth = !isSplit && !isCombi && !isVa && !isDual && !!multiLayerEngine.isSynthMode;
   const triton = getComponent("tritonConsole");
-  // Only use Triton program identity when NOT in Combi or VA mode — otherwise
-  // a stale triton.activeProg hijacks every Combi's FX memory key.
+  // Only use Triton program identity when NOT in Split/Dual/Combi/VA mode — otherwise
+  // a stale triton.activeProg hijacks those patches' FX memory keys.
   let tritonProgram =
-    !isCombi && !isVa && triton?.activeProg
+    !isSplit && !isDual && !isCombi && !isVa && triton?.activeProg
       ? {
           id: triton.activeProg.id,
           name: triton.activeProg.name,
@@ -171,7 +197,7 @@ export function resolveCurrentFxPatchState() {
       : null;
 
   let customPatchId = null;
-  if (!tritonProgram && !isCombi && !isVa) {
+  if (!tritonProgram && !isSplit && !isDual && !isCombi && !isVa) {
     try {
       customPatchId = localStorage.getItem("soundgig_active_patch_id") || null;
     } catch (_e) {}
@@ -182,6 +208,8 @@ export function resolveCurrentFxPatchState() {
   // always share the exact same FX memory key.
   if (
     !tritonProgram &&
+    !isSplit &&
+    !isDual &&
     !isCombi &&
     !isVa &&
     !customPatchId &&
@@ -198,16 +226,42 @@ export function resolveCurrentFxPatchState() {
   // Only pass synthPatchId when truly in Synth mode — otherwise a leftover
   // synthEngine.activePatch hijacks every Rig/Setlist/HUD single instrument.
   const synthPatchId =
-    isSynth && !isVa && !isCombi && !tritonProgram
+    isSynth && !isSplit && !isDual && !isVa && !isCombi && !tritonProgram
       ? synthEngine.activePatch?.id || null
       : null;
 
+  const lowerZone = isSplit ? multiLayerEngine.splitZones?.lower : null;
+  const upperZone = isSplit ? multiLayerEngine.splitZones?.upper : null;
+  const splitPresetId = isSplit ? splitPresetStore?.activePresetId || null : null;
+  const splitLowerInst = isSplit ? lowerZone?.inst || "current_stack" : null;
+  const splitUpperInst = isSplit ? upperZone?.inst || "current_stack" : null;
+  const splitLabel = isSplit
+    ? `Split: ${lowerZone?.name || splitLowerInst} / ${upperZone?.name || splitUpperInst}`
+    : null;
+
+  const layer0Inst = isDual
+    ? multiLayerEngine.activeSingleInst || multiLayerEngine.layers?.[0]?.inst || "acoustic_grand_piano"
+    : null;
+  const layer1Inst = isDual ? multiLayerEngine.layers?.[1]?.inst || null : null;
+  const dualLayerKey = isDual && layer1Inst ? `${layer0Inst}+${layer1Inst}` : null;
+  const dualLayerLabel = isDual && layer1Inst
+    ? `Dual: ${multiLayerEngine.layers?.[0]?.name || layer0Inst} + ${multiLayerEngine.layers?.[1]?.name || layer1Inst}`
+    : null;
+
   return {
     tritonProgram,
+    isSplitMode: isSplit,
+    splitPresetId,
+    splitLowerInst,
+    splitUpperInst,
+    splitLabel,
     isTritonVaMode: isVa,
     activeTritonVaProg: multiLayerEngine.activeTritonVaProg,
     isCombiMode: isCombi,
     activeCombi: multiLayerEngine.activeCombi,
+    isDualLayerActive: isDual,
+    dualLayerKey,
+    dualLayerLabel,
     activeSingleInst: multiLayerEngine.activeSingleInst,
     synthPatchId,
     customPatchId,
@@ -248,6 +302,7 @@ export function ensureBootFxPatchMemory({ getIdentity = resolveCurrentFxPatchSta
     };
   }
 
+  audioCore._sharedFxPatchMemory._onCancelPendingLiveEdit = cancelPendingLiveFxEdit;
   bindFlushLifecycleHooks();
   return audioCore._sharedFxPatchMemory;
 }
@@ -263,10 +318,18 @@ export function ensureBootFxPatchMemory({ getIdentity = resolveCurrentFxPatchSta
 export function syncActivePatchFxMemory(options = {}) {
   if (_syncingRuntime) return null;
   _syncingRuntime = true;
-  cancelPendingLiveFxEdit();
   try {
     const controller = ensureBootFxPatchMemory();
     if (!controller) return null;
+    if (_pendingEdit) {
+      if (controller._suppressNextPresetRecall) {
+        cancelPendingLiveFxEdit();
+      } else if (_pendingEdit.key !== controller.key) {
+        flushPendingLiveFxEdit();
+      } else {
+        cancelPendingLiveFxEdit();
+      }
+    }
     const result = controller.syncForCurrentPatch({
       autoRecall: options.autoRecall !== false,
       forceRecall: Boolean(options.forceRecall),

@@ -310,4 +310,94 @@ describe("RustNativeBridge", () => {
     const fxCalls = mockAndroid.invoke.mock.calls.filter(([cmd]) => cmd === "sg_sync_fx");
     expect(fxCalls).toHaveLength(1);
   });
+
+  it("flushes a post-syncFxNow queueFxSync called in the same tick", async () => {
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    const rackA = { reverb: { enabled: true, mix: 0.2, decay: 2.0 } };
+    const rackB = { reverb: { enabled: true, mix: 0.85, decay: 3.0 } };
+
+    mockAndroid.invoke.mockClear();
+    rustBridge.queueFxSync(rackA);
+    rustBridge.syncFxNow(rackA);
+    rustBridge.queueFxSync(rackB);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const fxCalls = mockAndroid.invoke.mock.calls.filter(([cmd]) => cmd === "sg_sync_fx");
+    expect(fxCalls).toHaveLength(2);
+    expect(JSON.parse(fxCalls[0][1]).fx.reverb_mix).toBeCloseTo(0.2, 3);
+    expect(JSON.parse(fxCalls[1][1]).fx.reverb_mix).toBeCloseTo(0.85, 3);
+  });
+
+  it("dedupes queuePatchSync with syncPatchNow and flushes subsequent same-tick queuePatchSync", async () => {
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    const mleA = { activeSingleInst: "acoustic_grand_piano", resolveBankKey: (k) => k };
+    const mleB = { activeSingleInst: "electric_piano_1", resolveBankKey: (k) => k };
+
+    mockAndroid.invoke.mockClear();
+    rustBridge.queuePatchSync(mleA);
+    rustBridge.syncPatchNow(mleA);
+    rustBridge.queuePatchSync(mleB);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const patchCalls = mockAndroid.invoke.mock.calls.filter(([cmd]) => cmd === "sg_sync_patch");
+    expect(patchCalls).toHaveLength(2);
+    expect(JSON.parse(patchCalls[0][1]).payload.name).toBe("acoustic_grand_piano");
+    expect(JSON.parse(patchCalls[1][1]).payload.name).toBe("electric_piano_1");
+  });
+
+  it("emits sg_sync_patch rejection warnings/errors while silencing benign stale_*_seq drops", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const errors = [];
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    rustBridge.onError((evt) => errors.push(evt));
+
+    mockAndroid.invoke.mockImplementation((cmd) => {
+      if (cmd === "sg_sync_patch") return JSON.stringify({ ok: false, error: "entitlement_required" });
+      if (cmd === "sg_sync_fx") return JSON.stringify({ ok: false, error: "stale_fx_seq" });
+      return "null";
+    });
+    const mle = { activeSingleInst: "acoustic_grand_piano", resolveBankKey: (k) => k };
+    await rustBridge.syncPatchNow(mle);
+    await rustBridge.syncFxNow({ reverb: { enabled: true, mix: 0.2, decay: 2.0 } });
+
+    expect(errors).toEqual([{ cmd: "sg_sync_patch", error: "entitlement_required" }]);
+    expect(warnSpy).toHaveBeenCalledWith(
+      "[SoundGig Native Bridge] sg_sync_patch rejected:",
+      "entitlement_required",
+    );
+    expect(warnSpy).not.toHaveBeenCalledWith(
+      "[SoundGig Native Bridge] sg_sync_fx rejected:",
+      "stale_fx_seq",
+    );
+
+    mockAndroid.invoke.mockImplementation((cmd) => {
+      if (cmd === "sg_sync_patch") return JSON.stringify({ ok: false, error: "stale_patch_seq" });
+      return "null";
+    });
+    await rustBridge.syncPatchNow(mle);
+    expect(errors).toHaveLength(1);
+    warnSpy.mockRestore();
+  });
+
+  it("surfaces Android async ioExec patchLoadError telemetry once via onError and warning", async () => {
+    globalThis.document.documentElement.classList.toggle = vi.fn();
+    globalThis.document.getElementById = () => null;
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const errors = [];
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    rustBridge.onError((evt) => errors.push(evt));
+
+    rustBridge.applyTelemetrySnapshot({ patchLoadError: null });
+    expect(errors).toHaveLength(0);
+
+    rustBridge.applyTelemetrySnapshot({ patchLoadError: "async_patch_load_failed" });
+    expect(errors).toEqual([{ cmd: "sg_sync_patch", error: "async_patch_load_failed" }]);
+    expect(warnSpy).toHaveBeenCalledWith(
+      "[SoundGig Native Bridge] sg_sync_patch async load failed:",
+      "async_patch_load_failed",
+    );
+    warnSpy.mockRestore();
+  });
 });

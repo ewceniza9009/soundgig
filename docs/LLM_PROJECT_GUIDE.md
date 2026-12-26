@@ -131,6 +131,7 @@ Hard-won consequences:
 7. Never publish binary assets or bump versions without an explicit request.
 8. `untracked/` stays local: read it for direction, never delete it, never make clean-clone builds depend on it.
 9. One concern per PR. No unrelated cleanup, formatting, or refactors.
+10. **Patch & FX Sync Contract (critical live-stage invariant):** `EngineCommand::SetFx` is the sole owner of live `patch.fx` and `master_gain` on native note paths; studio/desktop/FFI patch swaps MUST call `swap_patch_preserve_fx(...)` (`SwapPatchPreserveFx`). FFI enforces lock order `master_gain -> fx` held across `handle.set_fx(...)`; Oboe enforces `mMutex -> mEngineLock -> mCacheMutex` with no `mCacheMutex` across FFI and zero `mMutex`/`mCacheMutex` in `onAudioReady()`. Both Windows Tauri and Android Kotlin enforce monotonic `seq` on `sg_sync_patch`/`sg_sync_fx` and gate Free-tier splits at `vel_low > 1` (never `vel_low > 0`). Bridge `syncFxNow`/`syncPatchNow` must bump their gen counter AND clear `_fxQueued`/`_patchQueued`. Synchronous patch switches must use `applyPresetSync(...)`. FX memory keys isolate `custom:`, `split:`, `triton:`, `va:`, `combi:`, `dual:`, `synth:`, and `inst:`; eager live-edit capture preserves `<150ms` tweaks on fast switches without leaking or resurrecting after reset. Oboe caches/replays `user_banks_dir` (before patch replay), `performance`, `arp`, `drone`, and `cue_routing`, and only caches valid JSON accepted by FFI.
 
 ---
 
@@ -138,13 +139,22 @@ Hard-won consequences:
 
 Full source evidence: `untracked/docs/261130_Android_FX_Static_Noise_Investigation.md` (local) and the skill's `references/audio-symptom-evidence.md` (committed).
 
-### 5.1 Patch and FX are separate commands
+### 5.1 Patch and FX are separate commands (hardened contract)
 
-- `sg_sync_patch` payload contains only patch `name` + `layers` — **no FX**. The native patch is built with whatever `FxConfig` is cached in `SgEngine.fx`.
-- FX must be synchronized separately via `sg_sync_fx` → `NativeAudio.setFxJson()` → `soundgig_set_fx_json()`.
-- Android patch loads are deferred/coalesced on `ioExec`; FX sync is direct JNI. There is no shared transaction or sequence number.
-- Android `sg_sync_fx` returns structured JSON (`{"ok":true}` or `{"ok":false,"error":"..."}`) and logs a warning in Kotlin and `rust-native-bridge.js` if `setFxJson()` or payload validation rejects an update. Other bridge exceptions still return `null` from `_invoke()`.
-- FFI caches the last FX JSON in C++ (`oboe_engine.cpp`) and re-applies it after engine/stream recreation. `soundgig_sync_studio_patch()` copies cached `sg.fx` into every new native patch.
+- `sg_sync_patch` payload contains only patch `name` + `layers` — **no FX**. `EngineCommand::SetFx` is the **sole owner** of live `patch.fx` and `master_gain` on the native engine.
+- Studio patch swaps on both Android (`soundgig_sync_studio_patch`) and Windows Tauri (`sg_sync_patch`, `apply_current_patch`, `EngineSnapshot::restore`) call `EngineHandle::swap_patch_preserve_fx(...)` (`EngineCommand::SwapPatchPreserveFx`), which copies `self.patch.fx` onto the incoming `PatchState` on the RT thread so async/concurrent patch loads can never clobber a newer `SetFx` or `SetMasterVolume`.
+- FX must be synchronized separately via `sg_sync_fx` → `NativeAudio.setFxJson()` → `soundgig_set_fx_json()` (Android) or Tauri `sg_sync_fx`. Both platforms enforce monotonic `seq` (accepting `None`/`0` only for legacy callers) and gate Free-tier split entitlement at `vel_low > 1` (because `velLow: 1` is full MIDI NoteOn range).
+- Android `sg_sync_fx` and `sg_sync_patch` return structured JSON (`{"ok":true}` or `{"ok":false,"error":"..."}`). `rust-native-bridge.js` warns and emits `onError` on real rejections while suppressing benign `stale_fx_seq` / `stale_patch_seq` coalesced drops.
+- In `soundgig-ffi`, lock order is strictly `master_gain -> fx`, held across `sg.handle.set_fx(...)` so concurrent master volume / FX JSON calls match the RT ring order.
+- In `oboe_engine.cpp`, lock order is `mMutex -> mEngineLock -> mCacheMutex` (never hold `mCacheMutex` across FFI; `onAudioReady()` never locks `mMutex`/`mCacheMutex`). `startLocked()` replays `available_banks`, `user_banks_dir` (before patch replay), patch JSON, FX JSON, `master_gain`, `performance`, `arp`, `drone`, and `cue_routing`. `syncStudioPatchAndCache()` and `setFxJsonAndCache()` only update cached JSON after FFI accepts it.
+- **Mandatory caution checklist for anyone modifying patch, FX, Rig, Split, Setlist, User Bank, IPC, JNI, or Oboe code:**
+  1. Never call `handle.swap_patch(...)` on studio/host patch sync paths where FX is owned separately — use `swap_patch_preserve_fx(...)`.
+  2. Never check `vel_low > 0` for split-zone gating — MIDI NoteOn floor is `1`, so use `vel_low > 1`.
+  3. Never bump `_fxSyncGen` / `_patchSyncGen` in `rust-native-bridge.js` without clearing `_fxQueued` / `_patchQueued` (otherwise same-tick follow-up edits are permanently dropped).
+  4. Never invoke fire-and-forget async `fxRack.applyPreset(...)` inside synchronous patch/combi/rig switches — use `fxRack.applyPresetSync(...)`.
+  5. Keep `resolveCurrentFxPatchState()` / `resolveFxPatchKey()` isolating Split (`split:`), Dual (`dual:`), Combi (`combi:`), VA (`va:`), Triton (`triton:`), Custom (`custom:`), Synth (`synth:`), and Single (`inst:`) modes; always reconcile `triton.activeProg` on restored boot sessions and clear stale identity on user-bank loads.
+  6. Always flush/cancel `_pendingEdit` properly on fast switches and explicit `reset`/`save`/`update`/`recall`/`restore`.
+  7. Add/update regression tests in `soundgig-core`, `soundgig-ffi`, `soundgig-tauri`, `BridgeSecurityUnitTest.kt`, `rust-native-bridge.test.js`, `fx-preset-switch-cleanup.test.js`, and `fx-patch-memory.test.js` whenever touching this boundary.
 
 ### 5.2 Native FX state survives switches
 
@@ -296,8 +306,8 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 - WebView content is trusted only from `https://appassets.androidplatform.net/assets/studio/`; `..`, `\`, and NUL in URLs are rejected.
 - Every bridge call must pass: trusted origin **and** bridge active **and** command in `ALLOWED_COMMANDS` (37 commands) **and** args size cap.
 - Payload caps: patch JSON `262_144` chars, bridge args `+1_024`, FX JSON `65_536`, instrument name `128`. `clampFinite()` mirrors the Rust `finite_clamp` rule (non-finite → fallback).
-- Patch loads run on a single-thread `ioExec` with latest-wins coalescing (`pendingPatchJson`); FX sync is a separate direct JNI path with no shared transaction.
-- Entitlement features gate patch capabilities: `Combi4Timbre` for >1 layer, `SplitZones` for split bounds, `CustomBankImport` for custom instruments.
+- Patch loads run on a single-thread `ioExec` with latest-wins coalescing (`pendingPatchJson`); FX sync is a separate direct JNI path. Both return structured `{"ok":true}` / `{"ok":false,"error":"..."}` JSON, reject stale/duplicate monotonic `seq`, and check `velLow > 1` via `hasLayerSplitBounds(...)`. Async `ioExec` patch-load failures after forced bank re-extract retry are surfaced once via `sg_telemetry`'s `patchLoadError` field to `rustBridge.onError`.
+- Entitlement features gate patch capabilities: `Combi4Timbre` for >1 layer, `SplitZones` for split bounds (`keyLow > 0 || keyHigh < 127 || velLow > 1 || velHigh < 127`), `CustomBankImport` for custom instruments.
 - **Parity status:** `sg_set_performance`, `sg_set_arp`, `sg_recorder_toggle`, and `sg_share_recording` are now allow-listed on Android (`MainActivity.ALLOWED_COMMANDS`, 37 commands) alongside monotonic `seq` stale-update rejection on `sg_sync_patch` / `sg_sync_fx`.
 
 ### JS↔native command surface (`studio/src/audio/rust-native-bridge.js`)
@@ -311,11 +321,11 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 - Jobs: Studio Biome lint + `tsc --noEmit` typecheck + Vitest + Vite build (Node 22); Rust fmt/clippy/tests for `soundgig-core`, `soundgig-ffi`, `soundgig-packer` on Ubuntu; a security job (npm audit high, RustSec audit, `Cargo.lock` must be tracked, forbids keystores/`untracked/` in the git index and private-key text outside `SECURITY.md`/the workflow itself); and a Windows full-workspace job that builds `studio` first, then fmt/clippy/tests.
 - `release-windows.yml` triggers on `v*` tags and `workflow_dispatch`; it always runs a companion Android APK job, so tagging runs Android CI even for a Windows-only release. `nightly.yml` exists for scheduled heavy runs.
 
-### Studio test inventory (`studio/tests/`, 46 files)
+### Studio test inventory (`studio/tests/`, 47 files)
 
 | Group | Tests |
 |---|---|
-| FX / patch state | `fx-rack-snapshot`, `fx-preset-switch-cleanup`, `fx-patch-memory`, `fx-patch-memory-ui`, `patch-and-combi-quality` |
+| FX / patch state | `fx-rack-snapshot`, `fx-preset-switch-cleanup`, `fx-patch-memory`, `fx-patch-memory-ui`, `patch-and-combi-quality`, `patch-fx-sync-contract` |
 | Regression fixes | `demo-visual-timer-cleanup`, `master-volume`, `looper-sustain-and-replay`, `arpeggiator` |
 | Engines & MIDI | `media-player-engine`, `groove-sfx-native`, `rust-native-bridge`, `midi-smart-learn` |
 | UI / workflow / maintainability | `b3-hud-workflow`, `b4-visual-design`, `b5-maintainability-char` |

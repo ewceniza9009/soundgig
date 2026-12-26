@@ -516,6 +516,9 @@ export class MultiLayerEngine {
           activeCombiId: this.activeCombi?.id || null,
           activeCombiName: this.activeCombi?.name || null,
           activeSingleInst: this.activeSingleInst,
+          isTritonVaMode: !!this.isTritonVaMode,
+          activeTritonVaProgId: this.activeTritonVaProg?.id || null,
+          isDualLayerActive: !!this.isDualLayerActive,
           masterPct: this._masterPct ?? this.settings.masterVolumePct ?? 80,
           split: {
             enabled: this.isSplitMode,
@@ -536,20 +539,42 @@ export class MultiLayerEngine {
       const raw = localStorage.getItem("soundgig_session_v1");
       if (!raw) return null;
       const s = JSON.parse(raw);
-      if (!s || !Array.isArray(s.layers) || s.layers.length !== 4) return null;
+      if (
+        !s ||
+        !Array.isArray(s.layers) ||
+        s.layers.length < 4 ||
+        s.layers.length > 8
+      )
+        return null;
       if (!s.layers.every((l) => l && typeof l.inst === "string")) return null;
       this.layers = s.layers;
       this._resolveLayerVaProgs(this.layers);
-      this.isCombiMode = s.isCombiMode !== false;
-      this.isSynthMode = false;
-      if (this.isCombiMode && s.activeCombiId) {
-        this.activeCombi = COMBI_PRESETS[s.activeCombiId] || {
-          id: s.activeCombiId,
-          name: s.activeCombiName || "Restored Stack",
-          layers: this.layers,
-        };
-      } else if (!this.isCombiMode && s.activeSingleInst) {
-        this.activeSingleInst = s.activeSingleInst;
+      this.isDualLayerActive = !!s.isDualLayerActive;
+      this.isTritonVaMode = false;
+      this.activeTritonVaProg = null;
+      if (s.isTritonVaMode && s.activeTritonVaProgId) {
+        const vaProg = getTritonProgramById(s.activeTritonVaProgId);
+        if (vaProg) {
+          this.isTritonVaMode = true;
+          this.isCombiMode = false;
+          this.isSynthMode = true;
+          this.activeTritonVaProg = vaProg;
+          tritonVaEngine.setProgram(vaProg);
+          this._syncWorkletParams(vaProg);
+        }
+      }
+      if (!this.isTritonVaMode) {
+        this.isCombiMode = s.isCombiMode !== false;
+        this.isSynthMode = false;
+        if (this.isCombiMode && s.activeCombiId) {
+          this.activeCombi = COMBI_PRESETS[s.activeCombiId] || {
+            id: s.activeCombiId,
+            name: s.activeCombiName || "Restored Stack",
+            layers: this.layers,
+          };
+        } else if (!this.isCombiMode && s.activeSingleInst) {
+          this.activeSingleInst = s.activeSingleInst;
+        }
       }
       if (typeof s.masterPct === "number") {
         this._masterPct = Math.max(0, Math.min(100, Math.round(s.masterPct)));
@@ -1223,7 +1248,11 @@ export class MultiLayerEngine {
     tritonVaEngine.setProgram(prog);
     this._syncWorkletParams(prog);
     if ((prog.id === "A045" || prog.ifx === "Talkbox") && audioCore.fxRack) {
-      audioCore.fxRack.applyPreset("talkbox_vocal");
+      if (typeof audioCore.fxRack.applyPresetSync === "function") {
+        audioCore.fxRack.applyPresetSync("talkbox_vocal");
+      } else {
+        audioCore.fxRack.applyPreset("talkbox_vocal");
+      }
     }
     this.init();
     this.notifyLayerChange();
@@ -1481,13 +1510,18 @@ export class MultiLayerEngine {
     // Only sync layer FX
     this.syncLayerFx();
 
-    // Always apply FX preset when switching combi presets
+    // Always apply FX preset synchronously when switching combi presets so
+    // patch sync and per-patch FX memory recall never observe a transient dry rack.
     if (audioCore.fxRack) {
       const fxPreset =
         this.activeCombi.fxPreset ||
         DEFAULT_COMBI_FX_PRESETS[this.activeCombi.id] ||
         null;
-      audioCore.fxRack.applyPreset(fxPreset);
+      if (typeof audioCore.fxRack.applyPresetSync === "function") {
+        audioCore.fxRack.applyPresetSync(fxPreset);
+      } else {
+        audioCore.fxRack.applyPreset(fxPreset);
+      }
     }
 
     if (INSTRUMENT_PATCHES[presetId]) {

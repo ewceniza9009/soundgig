@@ -74,7 +74,8 @@ const DRONE_PROFILE_MAP = {
  *   audioDevice?: string,
  *   renderUs?: number,
  *   ramMb?: number,
- *   ramBudgetMb?: number
+ *   ramBudgetMb?: number,
+ *   patchLoadError?: string | null
  * }} TelemetrySnapshot
  */
 
@@ -190,6 +191,7 @@ class RustNativeBridge {
     /** @type {TelemetrySnapshot | null} */
     this.telemetry = null;
     this._patchQueued = false;
+    this._patchSyncGen = 0;
     this._fxQueued = false;
     this._fxSyncGen = 0;
     /** @type {Set<ReturnType<typeof setTimeout>>} */
@@ -300,7 +302,13 @@ class RustNativeBridge {
       try {
         return Promise.resolve(tauriFn(cmd, args))
           .then((res) => {
-            if (res && typeof res === "object" && res.ok === false) {
+            if (
+              res &&
+              typeof res === "object" &&
+              res.ok === false &&
+              res.error !== "stale_fx_seq" &&
+              res.error !== "stale_patch_seq"
+            ) {
               this._emitControlError(cmd, res.error || "command_rejected");
             }
             return res;
@@ -322,7 +330,13 @@ class RustNativeBridge {
         const raw = android.invoke(cmd, args ? JSON.stringify(args) : "");
         if (!raw || raw === "null") return Promise.resolve(noResult());
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object" && parsed.ok === false) {
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          parsed.ok === false &&
+          parsed.error !== "stale_fx_seq" &&
+          parsed.error !== "stale_patch_seq"
+        ) {
           this._emitControlError(cmd, parsed.error || "command_rejected");
         }
         return Promise.resolve(parsed);
@@ -705,14 +719,18 @@ class RustNativeBridge {
     this._engineRef = mle;
     if (this._patchQueued) return;
     this._patchQueued = true;
+    const gen = this._patchSyncGen;
     queueMicrotask(() => {
+      if (gen !== this._patchSyncGen) return;
       this._patchQueued = false;
-      this.syncPatchNow(mle);
+      this.syncPatchNow(this._engineRef);
     });
   }
 
   syncPatchNow(mle) {
     if (!this.enabled || !mle) return;
+    this._patchSyncGen += 1;
+    this._patchQueued = false;
     this._engineRef = mle;
     let layers = [];
     let name = mle.activeCombi?.name || mle.activeTritonVaProg?.name || mle.activeSingleInst || "SoundGig";
@@ -791,13 +809,24 @@ class RustNativeBridge {
     }
 
     this._syncSeq = (this._syncSeq || 0) + 1;
-    return this._invoke("sg_sync_patch", {
+    const resPromise = this._invoke("sg_sync_patch", {
       seq: this._syncSeq,
       payload: {
         name: String(name),
         layers: layers.slice(0, 8),
       },
     });
+    resPromise.then((res) => {
+      if (
+        res &&
+        typeof res === "object" &&
+        res.ok === false &&
+        res.error !== "stale_patch_seq"
+      ) {
+        console.warn("[SoundGig Native Bridge] sg_sync_patch rejected:", res.error || "unknown");
+      }
+    });
+    return resPromise;
   }
 
   queueFxSync(fxRack) {
@@ -807,15 +836,16 @@ class RustNativeBridge {
     this._fxQueued = true;
     const gen = this._fxSyncGen;
     queueMicrotask(() => {
-      this._fxQueued = false;
       if (gen !== this._fxSyncGen) return;
-      this.syncFxNow(fxRack);
+      this._fxQueued = false;
+      this.syncFxNow(this._fxRackRef);
     });
   }
 
   syncFxNow(fxRack) {
     if (!this.enabled || !fxRack) return;
     this._fxSyncGen += 1;
+    this._fxQueued = false;
     this._fxRackRef = fxRack;
 
     const num = (v, fallback) =>
@@ -986,7 +1016,12 @@ class RustNativeBridge {
       fx: fxPayload,
     });
     resPromise.then((res) => {
-      if (res && typeof res === "object" && res.ok === false) {
+      if (
+        res &&
+        typeof res === "object" &&
+        res.ok === false &&
+        res.error !== "stale_fx_seq"
+      ) {
         console.warn("[SoundGig Native Bridge] sg_sync_fx rejected:", res.error || "unknown");
       }
     });
@@ -1115,6 +1150,14 @@ class RustNativeBridge {
   applyTelemetrySnapshot(t) {
     if (!t) return;
     this.telemetry = t;
+
+    if (typeof t.patchLoadError === "string" && t.patchLoadError.length > 0) {
+      console.warn(
+        "[SoundGig Native Bridge] sg_sync_patch async load failed:",
+        t.patchLoadError,
+      );
+      this._emitControlError("sg_sync_patch", t.patchLoadError);
+    }
 
     // 1. Diff hardware MIDI / engine held-note bitmask -> light up 88-key visual keyboard & Piano Tutor
     const cur = [

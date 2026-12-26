@@ -297,6 +297,11 @@ pub extern "C" fn soundgig_engine_create(sample_rate: f32) -> *mut SgEngine {
         48_000.0,
     );
     let (engine, handle) = Engine::new(safe_sr);
+    let initial_fx = FxConfig {
+        master_gain: 2.85056,
+        ..FxConfig::default()
+    };
+    handle.set_fx(initial_fx);
     let boxed = Box::new(SgEngine {
         engine: std::cell::UnsafeCell::new(engine),
         handle,
@@ -305,10 +310,7 @@ pub extern "C" fn soundgig_engine_create(sample_rate: f32) -> *mut SgEngine {
         user_banks_dir: Mutex::new(None),
         deferred_drops: Mutex::new(Vec::new()),
         triton: TritonDatabase::load_embedded(),
-        fx: Mutex::new(FxConfig {
-            master_gain: 2.85056,
-            ..FxConfig::default()
-        }),
+        fx: Mutex::new(initial_fx),
         master_gain: Mutex::new(2.85056),
         tick: Mutex::new(1),
         ram_bytes: AtomicUsize::new(0),
@@ -505,13 +507,15 @@ pub unsafe extern "C" fn soundgig_set_fx(
         ..FxConfig::default()
     };
     sanitize_fx(&mut cfg);
-    if let Ok(mut mg) = (*ptr).master_gain.lock() {
+    let sg = &*ptr;
+    // Lock order invariant: master_gain -> fx (held across handle.set_fx so ordering matches RT ring).
+    if let Ok(mut mg) = sg.master_gain.lock() {
         *mg = cfg.master_gain;
+        if let Ok(mut fx) = sg.fx.lock() {
+            *fx = cfg;
+            sg.handle.set_fx(cfg);
+        }
     }
-    if let Ok(mut fx) = (*ptr).fx.lock() {
-        *fx = cfg;
-    }
-    (*ptr).handle.set_fx(cfg);
 }
 
 #[no_mangle]
@@ -526,14 +530,15 @@ pub unsafe extern "C" fn soundgig_set_fx_json(ptr: *mut SgEngine, fx_json: *cons
         return false;
     };
     let sg = &*ptr;
+    // Lock order invariant: master_gain -> fx (held across handle.set_fx so ordering matches RT ring).
     if let Ok(mg) = sg.master_gain.lock() {
         cfg.master_gain = *mg;
+        sanitize_fx(&mut cfg);
+        if let Ok(mut fx) = sg.fx.lock() {
+            *fx = cfg;
+            sg.handle.set_fx(cfg);
+        }
     }
-    sanitize_fx(&mut cfg);
-    if let Ok(mut fx) = sg.fx.lock() {
-        *fx = cfg;
-    }
-    sg.handle.set_fx(cfg);
     true
 }
 
@@ -896,7 +901,7 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
         fx.master_gain = *mg;
     }
     sanitize_fx(&mut fx);
-    sg.handle.swap_patch(PatchState {
+    sg.handle.swap_patch_preserve_fx(PatchState {
         name: payload.name,
         layers,
         fx,
@@ -2358,5 +2363,83 @@ mod tests {
             "Path traversal bank_id must never delete files outside banks_dir"
         );
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn sync_studio_patch_preserves_concurrent_fx_and_master_gain() {
+        let eng = soundgig_engine_create(48_000.0);
+        assert!(!eng.is_null());
+        let fx_json = CString::new(
+            r#"{"reverb_mix":0.73,"delay_mix":0.38,"eq_low_db":4.0,"eq_mid_db":-1.5,"eq_high_db":2.5}"#,
+        )
+        .unwrap();
+        let patch_json = CString::new(
+            r#"{"name":"VaPatch","layers":[{"name":"L1","vaProgId":"A017","enabled":true,"gain":0.9,"keyLow":0,"keyHigh":127,"velLow":1,"velHigh":127}]}"#,
+        )
+        .unwrap();
+        let empty_dir = CString::new("").unwrap();
+
+        unsafe {
+            // Confirm initial master_gain on RT matches SgEngine's 2.85056 contract
+            let mut buf = [0.0f32; 128];
+            soundgig_engine_render(eng, buf.as_mut_ptr(), 64);
+            assert!(((*(*eng).engine.get()).current_fx().master_gain - 2.85056).abs() < 1e-4);
+
+            // Set custom master volume + FX, then run studio patch sync
+            soundgig_set_master_volume(eng, 1.95);
+            assert!(soundgig_set_fx_json(eng, fx_json.as_ptr()));
+            let _ = soundgig_sync_studio_patch(eng, patch_json.as_ptr(), empty_dir.as_ptr());
+
+            soundgig_engine_render(eng, buf.as_mut_ptr(), 64);
+            assert!(buf.iter().all(|s| s.is_finite()));
+            let rt_fx = (*(*eng).engine.get()).current_fx();
+            assert!((rt_fx.master_gain - 1.95).abs() < 1e-4);
+            assert!((rt_fx.reverb_mix - 0.73).abs() < 1e-4);
+            assert!((rt_fx.delay_mix - 0.38).abs() < 1e-4);
+            assert!((rt_fx.eq_low_db - 4.0).abs() < 1e-4);
+            assert!((rt_fx.eq_mid_db + 1.5).abs() < 1e-4);
+            assert!((rt_fx.eq_high_db - 2.5).abs() < 1e-4);
+        }
+
+        // Concurrent FX + patch sync stress test: no deadlock, final FX stays coherent & finite
+        let eng_addr = eng as usize;
+        let t_fx = std::thread::spawn(move || {
+            let fx = CString::new(r#"{"reverb_mix":0.61,"delay_mix":0.22}"#).unwrap();
+            for _ in 0..40 {
+                unsafe {
+                    soundgig_set_master_volume(eng_addr as *mut SgEngine, 2.25);
+                    let _ = soundgig_set_fx_json(eng_addr as *mut SgEngine, fx.as_ptr());
+                }
+            }
+        });
+        let t_patch = std::thread::spawn(move || {
+            let p = CString::new(
+                r#"{"name":"Stress","layers":[{"name":"L1","vaProgId":"A017","enabled":true,"gain":0.8,"keyLow":0,"keyHigh":127,"velLow":1,"velHigh":127}]}"#,
+            )
+            .unwrap();
+            let d = CString::new("").unwrap();
+            for _ in 0..40 {
+                unsafe {
+                    let _ = soundgig_sync_studio_patch(
+                        eng_addr as *mut SgEngine,
+                        p.as_ptr(),
+                        d.as_ptr(),
+                    );
+                }
+            }
+        });
+        t_fx.join().unwrap();
+        t_patch.join().unwrap();
+
+        unsafe {
+            let mut buf = [0.0f32; 256];
+            soundgig_engine_render(eng, buf.as_mut_ptr(), 128);
+            assert!(buf.iter().all(|s| s.is_finite()));
+            let rt_fx = (*(*eng).engine.get()).current_fx();
+            assert!((rt_fx.master_gain - 2.25).abs() < 1e-4);
+            assert!((rt_fx.reverb_mix - 0.61).abs() < 1e-4);
+            assert!((rt_fx.delay_mix - 0.22).abs() < 1e-4);
+            soundgig_engine_destroy(eng);
+        }
     }
 }

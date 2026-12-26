@@ -155,6 +155,24 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        internal fun hasLayerSplitBounds(keyLow: Int, keyHigh: Int, velLow: Int, velHigh: Int): Boolean =
+            keyLow > 0 || keyHigh < 127 || velLow > 1 || velHigh < 127
+
+        internal fun formatSyncPatchResult(ok: Boolean, error: String? = null): String {
+            return if (ok) {
+                """{"ok":true}"""
+            } else {
+                val safeError = (error ?: "patch_sync_rejected").replace("\"", "")
+                """{"ok":false,"error":"$safeError"}"""
+            }
+        }
+
+        internal fun shouldPauseAudioOnBackground(
+            hasFilePicker: Boolean,
+            mediaPlaying: Boolean,
+            recordingActive: Boolean
+        ): Boolean = !hasFilePicker && !mediaPlaying && !recordingActive
+
         internal fun clampNote(n: Int): Int = n.coerceIn(0, 127)
 
         internal fun clampVelocity(v: Int): Int = v.coerceIn(0, 127)
@@ -230,6 +248,7 @@ class MainActivity : ComponentActivity() {
 
     // Latest-wins patch coalescing: rapid taps through presets skip stale intermediate loads
     private val pendingPatchJson = AtomicReference<String?>(null)
+    private val lastPatchLoadError = AtomicReference<String?>(null)
     private val lastFxSeq = java.util.concurrent.atomic.AtomicLong(0L)
     private val lastPatchSeq = java.util.concurrent.atomic.AtomicLong(0L)
     private val activeRecordingPath = AtomicReference<String?>(null)
@@ -532,8 +551,13 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         PerfSampler.setForeground(false)
-        // Keep audio alive while picking files or while Media Player background playback is active.
-        if (pendingFileCallback == null && !mediaPlayingActive.get()) {
+        // Keep audio alive while picking files, playing background Media Player, or recording WAV.
+        if (shouldPauseAudioOnBackground(
+                pendingFileCallback != null,
+                mediaPlayingActive.get(),
+                activeRecordingPath.get() != null
+            )
+        ) {
             NativeAudio.panic()
             NativeAudio.pause()
         }
@@ -547,8 +571,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // Keep audio alive during file picker or active Media Player background playback.
-        if (pendingFileCallback == null && !mediaPlayingActive.get()) {
+        // Keep audio alive during file picker, active Media Player, or active WAV recording.
+        if (shouldPauseAudioOnBackground(
+                pendingFileCallback != null,
+                mediaPlayingActive.get(),
+                activeRecordingPath.get() != null
+            )
+        ) {
             // Release cold sample banks when backgrounded so MIUI / Android LMK never kills the launcher
             NativeAudio.panic()
             NativeAudio.pause()
@@ -568,8 +597,10 @@ class MainActivity : ComponentActivity() {
         bridgeActive.set(false)
         trustedOriginActive.set(false)
         pendingPatchJson.set(null)
-        if (activeRecordingPath.getAndSet(null) != null) {
+        val finishedRecPath = activeRecordingPath.getAndSet(null)
+        if (finishedRecPath != null) {
             runCatching { NativeAudio.recorderStop() }
+            runCatching { saveRecordingToMediaStore(finishedRecPath) }
         }
         midiManager?.stop()
         PerfSampler.stop()
@@ -689,16 +720,22 @@ class MainActivity : ComponentActivity() {
                             NativeAudio.ensureBankExtracted(applicationContext, banksDir, bankId, force = false)
                         }
                         if (pendingPatchJson.get() == null) {
-                            val ok = NativeAudio.syncStudioPatch(next, banksDir.absolutePath)
+                            var loaded = NativeAudio.syncStudioPatch(next, banksDir.absolutePath)
                             // Self-heal: if any bank was corrupt/missing on disk, force re-extract and retry once
-                            if (!ok && pendingPatchJson.get() == null && neededList.isNotEmpty()) {
+                            if (!loaded && pendingPatchJson.get() == null && neededList.isNotEmpty()) {
                                 for (bankId in neededList) {
                                     if (pendingPatchJson.get() != null) break
                                     NativeAudio.ensureBankExtracted(applicationContext, banksDir, bankId, force = true)
                                 }
                                 if (pendingPatchJson.get() == null) {
-                                    NativeAudio.syncStudioPatch(next, banksDir.absolutePath)
+                                    loaded = NativeAudio.syncStudioPatch(next, banksDir.absolutePath)
                                 }
+                            }
+                            if (loaded) {
+                                lastPatchLoadError.set(null)
+                            } else if (pendingPatchJson.get() == null) {
+                                Log.w("SoundGig", "sg_sync_patch async load failed after retry")
+                                lastPatchLoadError.set("async_patch_load_failed")
                             }
                         }
                     }
@@ -944,38 +981,42 @@ class MainActivity : ComponentActivity() {
                 "sg_sync_patch" -> {
                     val payloadObj = args.optJSONObject("payload")
                     val payload = payloadObj?.toString()
-                    if (payloadObj != null && isPatchPayloadSizeAllowed(payload)) {
-                        val layers = payloadObj.optJSONArray("layers")
-                        val layerCount = layers?.length() ?: 0
-                        var hasSplitBounds = false
-                        var hasCustomInst = false
-                        if (layers != null) {
-                            for (i in 0 until layers.length()) {
-                                val layer = layers.optJSONObject(i) ?: continue
-                                val keyLow = layer.optInt("key_low", layer.optInt("keyLow", 0))
-                                val keyHigh = layer.optInt("key_high", layer.optInt("keyHigh", 127))
-                                val velLow = layer.optInt("vel_low", layer.optInt("velLow", 0))
-                                val velHigh = layer.optInt("vel_high", layer.optInt("velHigh", 127))
-                                if (keyLow > 0 || keyHigh < 127 || velLow > 0 || velHigh < 127) {
-                                    hasSplitBounds = true
-                                }
-                                val inst = layer.optString("inst", "")
-                                if (isCustomOrUserInstrument(inst)) {
-                                    hasCustomInst = true
-                                }
+                    if (payloadObj == null || !isPatchPayloadSizeAllowed(payload)) {
+                        Log.w("SoundGig", "sg_sync_patch rejected invalid/oversized payload (len=${payload?.length ?: 0})")
+                        return formatSyncPatchResult(false, "invalid_or_oversized_patch_payload")
+                    }
+                    val layers = payloadObj.optJSONArray("layers")
+                    val layerCount = layers?.length() ?: 0
+                    var hasSplitBounds = false
+                    var hasCustomInst = false
+                    if (layers != null) {
+                        for (i in 0 until layers.length()) {
+                            val layer = layers.optJSONObject(i) ?: continue
+                            val keyLow = layer.optInt("key_low", layer.optInt("keyLow", 0))
+                            val keyHigh = layer.optInt("key_high", layer.optInt("keyHigh", 127))
+                            val velLow = layer.optInt("vel_low", layer.optInt("velLow", 1))
+                            val velHigh = layer.optInt("vel_high", layer.optInt("velHigh", 127))
+                            if (hasLayerSplitBounds(keyLow, keyHigh, velLow, velHigh)) {
+                                hasSplitBounds = true
                             }
-                        }
-                        val entJson = LicenseVault.entitlementJson(applicationContext)
-                        if (isPatchAllowedByEntitlement(layerCount, hasSplitBounds, hasCustomInst, entJson)) {
-                            val seq = args.optLong("seq", 0L)
-                            if (!isMonotonicSeqUpdate(seq, lastPatchSeq)) {
-                                Log.w("SoundGig", "sg_sync_patch dropped stale/duplicate seq=$seq <= ${lastPatchSeq.get()}")
-                                return "null"
+                            val inst = layer.optString("inst", "")
+                            if (isCustomOrUserInstrument(inst)) {
+                                hasCustomInst = true
                             }
-                            scheduleLatestPatchLoad(payload!!)
                         }
                     }
-                    "null"
+                    val entJson = LicenseVault.entitlementJson(applicationContext)
+                    if (!isPatchAllowedByEntitlement(layerCount, hasSplitBounds, hasCustomInst, entJson)) {
+                        Log.w("SoundGig", "sg_sync_patch rejected by entitlement (layers=$layerCount, split=$hasSplitBounds, custom=$hasCustomInst)")
+                        return formatSyncPatchResult(false, "entitlement_required")
+                    }
+                    val seq = args.optLong("seq", 0L)
+                    if (!isMonotonicSeqUpdate(seq, lastPatchSeq)) {
+                        Log.w("SoundGig", "sg_sync_patch dropped stale/duplicate seq=$seq <= ${lastPatchSeq.get()}")
+                        return formatSyncPatchResult(false, "stale_patch_seq")
+                    }
+                    scheduleLatestPatchLoad(payload!!)
+                    formatSyncPatchResult(true)
                 }
                 "sg_play_bank_note" -> {
                     val inst = sanitizeInstName(args.optString("inst", ""))
@@ -1033,7 +1074,8 @@ class MainActivity : ComponentActivity() {
                     base.put("programChange", fb?.takeProgramChange() ?: -1)
                     base.put("ccEvents", ccArr)
                     base.put("loading", patchWorkerScheduled.get())
-                    base.put("recording", false)
+                    base.put("patchLoadError", lastPatchLoadError.getAndSet(null) ?: JSONObject.NULL)
+                    base.put("recording", activeRecordingPath.get() != null)
                     base.toString()
                 }
                 "sg_list_devices" -> {

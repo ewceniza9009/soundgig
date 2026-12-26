@@ -170,7 +170,7 @@ class MidiKeyEliteApp {
         }
         if (this.fxRack) {
           try { this.fxRack.syncWithRack({ forceRecall: true }); } catch (_e) {}
-        } else {
+        } else if (this.tritonConsole) {
           try { syncActivePatchFxMemory({ forceRecall: true }); } catch (_e) {}
         }
         const splash = document.getElementById("audio-unlock-overlay");

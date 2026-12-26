@@ -3,6 +3,7 @@
  * Hydrates and manages user-imported `.sgig` banks inside MAIN, STAGE, and SPLIT.
  */
 
+import { audioCore } from "../audio/audio-core.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import {
   multiLayerEngine,
@@ -10,6 +11,8 @@ import {
   registerUserBank,
   unregisterUserBank,
 } from "../audio/multi-layer-engine.js";
+import { getComponent } from "./component-registry.js";
+import { syncActivePatchFxMemory } from "../storage/fx-patch-memory-runtime.js";
 import { escapeHtml } from "../utils/escape-html.js";
 
 const MODAL_ID = "sg-user-import-modal";
@@ -140,7 +143,7 @@ export class UserSoundImportModal {
       }
       const registered = registerUserBank({ id: res.id, name: res.name });
       if (registered) {
-        multiLayerEngine.setSingleInstrument?.(registered.id);
+        this._activateUserBankWithFxReset(registered.id);
       }
       this._setStatus(
         `Imported "${res.name}" — now loaded and ready to play (also in STAGE & SPLIT).`,
@@ -152,12 +155,29 @@ export class UserSoundImportModal {
     }
   }
 
-  async _handlePlayUserBank(id) {
-    if (!id) return;
+  _activateUserBankWithFxReset(id) {
+    try {
+      localStorage.removeItem("soundgig_active_patch_id");
+    } catch (_e) {}
+    const triton = getComponent("tritonConsole");
+    if (triton) triton.activeProg = null;
     multiLayerEngine.setSingleInstrument?.(id);
     if (rustBridge.enabled) {
       rustBridge.syncPatchNow(multiLayerEngine);
     }
+    if (audioCore.fxRack?.beginProgramFxUpdate) {
+      audioCore.fxRack.beginProgramFxUpdate();
+      audioCore.fxRack.endProgramFxUpdate?.();
+    } else {
+      try {
+        syncActivePatchFxMemory({ forceRecall: true });
+      } catch (_e) {}
+    }
+  }
+
+  async _handlePlayUserBank(id) {
+    if (!id) return;
+    this._activateUserBankWithFxReset(id);
     this._setStatus(`Loaded "${id.replace(/^user_/, "").replace(/_/g, " ")}" on keyboard.`, "ok");
   }
 

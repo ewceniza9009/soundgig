@@ -16,10 +16,14 @@ function fakeAudioParam() {
 }
 
 function fakeEffect() {
+  const cache = new Map();
   return new Proxy(
     {},
     {
-      get: () => vi.fn(),
+      get: (_, prop) => {
+        if (!cache.has(prop)) cache.set(prop, vi.fn());
+        return cache.get(prop);
+      },
     },
   );
 }
@@ -141,5 +145,31 @@ describe("FX preset switching — stale state cannot bleed into programs", () =>
     expect(src).toContain("beginProgramFxUpdate()");
     expect(src).toContain("endProgramFxUpdate()");
     expect(src).toContain('eosType === "deeproads"');
+  });
+
+  it("applies factory presets synchronously via applyPresetSync and invalidates in-flight async switches", async () => {
+    rack._applyPresetSettings = FxRackManager.prototype._applyPresetSettings;
+    rack.beginProgramFxUpdate = FxRackManager.prototype.beginProgramFxUpdate;
+    rack._deferPresetChangeCallback = false;
+
+    // Kick off a slow async applyPreset first
+    const pendingAsync = FxRackManager.prototype.applyPreset.call(rack, "dub_space_echo");
+
+    // Synchronously override with shimmer_ethereal
+    FxRackManager.prototype.applyPresetSync.call(rack, "shimmer_ethereal");
+    expect(rack._currentPreset).toBe("shimmer_ethereal");
+    expect(rack._bootstrapping).toBe(false);
+    expect(rack._bypassBatch).toBe(false);
+    expect(rack.shimmerReverb.setBypass).toHaveBeenCalledWith(false);
+    expect(rack.onPresetChangeCallback).toHaveBeenCalledTimes(1);
+
+    // Let the stale async preset resume — it must NOT overwrite shimmer_ethereal
+    await vi.advanceTimersByTimeAsync(0);
+    await pendingAsync;
+    expect(rack._currentPreset).toBe("shimmer_ethereal");
+    expect(rack.onPresetChangeCallback).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(25);
+    expect(rack.unmuteOutput).toHaveBeenCalledTimes(1);
   });
 });

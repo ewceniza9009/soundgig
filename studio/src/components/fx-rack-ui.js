@@ -14,6 +14,7 @@ import {
   syncActivePatchFxMemory,
   notifyLiveFxEdit,
   flushPendingLiveFxEdit,
+  cancelPendingLiveFxEdit,
 } from "../storage/fx-patch-memory-runtime.js";
 import { applyFxSnapshot, captureFxSnapshot } from "../audio/fx-rack-snapshot.js";
 
@@ -362,6 +363,7 @@ export class FxRackUI {
         return controller.enabled ? "FX restored" : "FX bypassed for this patch";
       }],
       ["fx-reset-btn", (controller) => {
+        cancelPendingLiveFxEdit();
         controller.reset();
         if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
         return "FX reset to factory baseline (saved settings kept)";
@@ -383,6 +385,7 @@ export class FxRackUI {
         if (controller.key !== targetKey) {
           return "Patch changed while modal was open — save cancelled";
         }
+        cancelPendingLiveFxEdit();
         if (!controller.save(label, targetKey)) {
           throw new Error("The current FX settings could not be saved.");
         }
@@ -392,6 +395,7 @@ export class FxRackUI {
         const targetKey = controller.key;
         const active = controller.activeEntry;
         if (!active) return "Load or save an FX setting first";
+        cancelPendingLiveFxEdit();
         if (!controller.updateHistory(active.id, targetKey)) {
           throw new Error("Could not update the active FX setting.");
         }
@@ -399,6 +403,7 @@ export class FxRackUI {
       }],
       ["fx-recall-btn", (controller) => {
         this._abLiveSnapshot = null;
+        cancelPendingLiveFxEdit();
         const ok = controller.recall({ preferWorking: false });
         if (ok && rustBridge.enabled && audioCore.fxRack) {
           rustBridge.syncFxNow(audioCore.fxRack);
@@ -519,7 +524,9 @@ export class FxRackUI {
       try {
         if (action === "restore") {
           const entry = controller.history.find((item) => item.id === id);
-          if (!entry || !controller.restoreHistory(id)) return;
+          if (!entry) return;
+          cancelPendingLiveFxEdit();
+          if (!controller.restoreHistory(id)) return;
           if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
           this.syncWithRack({ skipPatchMemory: true });
           this._syncFxPatchMemory();

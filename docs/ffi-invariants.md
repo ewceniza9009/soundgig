@@ -33,16 +33,16 @@ Every floating-point input entering `soundgig-ffi` or `soundgig-tauri` (directly
 | 12 | `soundgig_filter_cutoff_scale` | `ptr == null` = no-op | N/A | `finite_clamp(0.05..=4.0, 1.0)` | Control / MIDI thread |
 | 13 | `soundgig_pitch_bend` | `ptr == null` = no-op | N/A | `finite_clamp(-24.0..=24.0, 0.0)` | Control / MIDI thread |
 | 14 | `soundgig_panic` | `ptr == null` = no-op | N/A | N/A | Control thread |
-| 15 | `soundgig_set_master_volume` | `ptr == null` = no-op | N/A | `finite_clamp(0.0..=MAX_MASTER_GAIN, 2.85056)` (`MAX_MASTER_GAIN = 3.4`) | Control thread (`master_gain` + `fx` mutexes) |
-| 16 | `soundgig_set_fx` | `ptr == null` = no-op | N/A | All 11 floats passed through `sanitize_fx`; syncs `master_gain` | Control thread |
-| 17 | `soundgig_set_fx_json` | Null `ptr`/`fx_json` -> `false` | `cstr_bounded(..., MAX_FFI_JSON_BYTES)`, UTF-8 validated | Malformed JSON -> `false`; valid JSON sanitized via `sanitize_fx` | Control thread |
+| 15 | `soundgig_set_master_volume` | `ptr == null` = no-op | N/A | `finite_clamp(0.0..=MAX_MASTER_GAIN, 2.85056)` (`MAX_MASTER_GAIN = 3.4`) | Control thread (`master_gain -> fx` lock order held across `handle.set_fx`) |
+| 16 | `soundgig_set_fx` | `ptr == null` = no-op | N/A | All 11 floats passed through `sanitize_fx`; syncs `master_gain` | Control thread (`master_gain -> fx` lock order held across `handle.set_fx`) |
+| 17 | `soundgig_set_fx_json` | Null `ptr`/`fx_json` -> `false` | `cstr_bounded(..., MAX_FFI_JSON_BYTES)`, UTF-8 validated | Malformed JSON -> `false`; valid JSON sanitized via `sanitize_fx` | Control thread (`master_gain -> fx` lock order held across `handle.set_fx`) |
 | 18 | `soundgig_set_drone` | `ptr == null` = no-op | `root_note.min(127)` | `volume` (`0..=1.5`, `0.45`), `brightness_hz` (`120..=18000`, `950`) | Control thread |
 | 19 | `soundgig_set_performance` | `ptr == null` = no-op | `scale_root % 12`; indices bounds-checked with fallback defaults | N/A | Control thread |
 | 20 | `soundgig_set_arp` | `ptr == null` = no-op | `octaves.clamp(1, 4)`; pattern/division bounds-checked | `bpm` (`30..=300`, `120`), `gate` (`0.1..=1.0`, `0.75`) | Control thread |
 | 21 | `soundgig_register_available_banks` | Null `ptr`/`csv` = no-op | `cstr_bounded(..., MAX_FFI_JSON_BYTES)`, UTF-8 validated | Trimmed non-empty bank IDs | Control / IO thread |
 | 22 | `soundgig_resolve_patch_banks` | Null `ptr`/`payload_json`/`out_buf` -> `0` | `out_cap == 0` -> `0`; writes `<= out_cap - 1` bytes + NUL; max 8 layers | `cstr_bounded(..., MAX_FFI_JSON_BYTES)`, strict JSON parse | Control / IO thread |
 | 23 | `soundgig_resolve_bank_for_inst` | Null `ptr`/`inst`/`out_buf` -> `0` | `out_cap == 0` -> `0`; `inst <= 4096` bytes; writes `<= out_cap - 1` + NUL | Strict bank resolver (`resolve_bank_id`) | Control / IO thread |
-| 24 | `soundgig_sync_studio_patch` | Null `ptr`/`payload_json`/`banks_dir` -> `false` | `payload_json <= 512 KiB`, `banks_dir <= 4096`, `layers.take(MAX_LAYERS)`, `key/vel` clamped `0..=127`/`1..=127`, `oct` clamped `-4..=4` | All layer & `vaSpec` floats via `finite_clamp`; `fx` via `sanitize_fx` | IO thread; frees prior `deferred_drops` off-RT |
+| 24 | `soundgig_sync_studio_patch` | Null `ptr`/`payload_json`/`banks_dir` -> `false` | `payload_json <= 512 KiB`, `banks_dir <= 4096`, `layers.take(MAX_LAYERS)`, `key/vel` clamped `0..=127`/`1..=127`, `oct` clamped `-4..=4` | All layer & `vaSpec` floats via `finite_clamp`; `fx` via `sanitize_fx` | IO thread; calls `swap_patch_preserve_fx` so live FX/master gain owned by `SetFx` is never clobbered; frees prior `deferred_drops` off-RT |
 | 25 | `soundgig_play_bank_note` | Null `ptr`/`inst`/`banks_dir` -> `false` | `inst`/`banks_dir <= 4096`, `note.min(127)`, `velocity.clamp(1, 127)` | `gain * trim` via `finite_clamp(0.05..=MAX_MASTER_GAIN, 0.85)` | IO thread |
 | 26 | `soundgig_stop_bank_note` | `ptr == null` = no-op | `note.min(127)` | N/A | Control thread |
 | 27 | `soundgig_stop_one_shots` | `ptr == null` = no-op | N/A | N/A | Control thread |
@@ -60,13 +60,19 @@ Every floating-point input entering `soundgig-ffi` or `soundgig-tauri` (directly
 | 39 | `soundgig_recorder_start` | Null `ptr` / `path` -> `false` | `cstr_bounded(..., 4096)`, empty path -> `false` | Valid UTF-8 path; stops any prior session before starting new `WavRecordingSession` | Control thread; audio callback pushes lock-free to `rtrb` tap |
 | 40 | `soundgig_recorder_stop` | Null `ptr` -> `false` | N/A | Returns `true` if an active session was stopped and flushed | Control thread; header flush & writer join run off-RT |
 | 41 | `soundgig_set_drone_profile` | `ptr == null` = no-op | `profile.min(11)` (12 Tonic Drone profiles) | N/A | Lock-free SPSC ring via `EngineHandle` |
-| 42 | `soundgig_register_user_banks_dir` | Null `ptr` / `dir` = no-op | `cstr_bounded(..., 4096)` | Creates dir if missing; scans `user_*.sgig` IDs | Control / IO thread |
+| 42 | `soundgig_register_user_banks_dir` | Null `ptr` / `dir` = no-op | `cstr_bounded(..., 4096)` | Creates dir if missing; scans `user_*.sgig` IDs | Control / IO thread; cached & replayed before patch replay on Oboe recreation |
 | 43 | `soundgig_list_user_banks` | Null `ptr` / `out_buf` -> `0` | `out_cap == 0` -> `0`; writes `<= out_cap - 1` + NUL | JSON array of validated `user_*` banks | Control / IO thread |
 | 44 | `soundgig_list_sf2_presets` | Null `path` / `out_buf` -> `0` | `path <= 4096`, file `<= 128 MiB`, `out_cap == 0` -> `0` | RIFF/sfbk header check; JSON array | Control / IO thread |
 | 45 | `soundgig_import_user_sound` | Null `ptr` / `out_buf` -> `0` | `src_path <= 4096`, `kind <= 16`, `name <= 128`, file `<= 128 MiB` | Strict slug + SF2/WAV validation; writes `user_*.sgig` | Control / IO thread; evicts old cache entry via `deferred_drops` |
 | 46 | `soundgig_delete_user_bank` | Null `ptr` / `id` -> `false` | `id <= 128`, strictly `user_[a-z0-9_]+` | Canonical path containment check inside `user_banks_dir` | Control / IO thread; evicts via `deferred_drops` |
 | 47 | `soundgig_set_cue_routing` | `ptr == null` = no-op | `bool` flags | `click_bpm` (`40..=240`, `120`), `click_gain` (`0..=1.0`, `0.5`) | Lock-free SPSC ring via `EngineHandle` |
 
+
+## Patch & FX Concurrency Contract
+
+- `EngineCommand::SetFx` is the sole owner of live `patch.fx` and `master_gain` on the native audio path. `soundgig_sync_studio_patch` (Android) and `sg_sync_patch` / `apply_current_patch` / `EngineSnapshot::restore` (Windows Tauri) call `EngineHandle::swap_patch_preserve_fx(...)` (`EngineCommand::SwapPatchPreserveFx`) so asynchronous patch loads cannot revert a newer `SetFx` or `SetMasterVolume` already applied on the RT thread.
+- Every FFI setter modifying `master_gain` or `fx` acquires mutexes in strict order **`master_gain -> fx`** and holds `fx` across `sg.handle.set_fx(...)` so the cached state and SPSC ring order cannot diverge.
+- `android/app/src/main/cpp/oboe_engine.cpp` enforces lock order **`mMutex -> mEngineLock -> mCacheMutex`**, never holds `mCacheMutex` across Rust FFI calls, and never acquires `mMutex` or `mCacheMutex` in `onAudioReady()`. Stream recreation replays `available_banks`, `user_banks_dir` (before patch replay), patch JSON, FX JSON, `master_gain`, `performance`, `arp`, `drone`, and `cue_routing`. Malformed patch/FX JSON rejected by FFI never overwrites the cached strings.
 
 ## Panic & Unwind Policy
 

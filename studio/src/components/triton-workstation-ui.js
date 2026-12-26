@@ -129,8 +129,39 @@ export class TritonWorkstationUI {
     this._persistSelection();
     this.searchQuery = "";
 
+    // When booting from a restored session, reconcile activeProg with the engine
+    // so a stale localStorage triton prog id never hijacks the restored Rig/Split/Combi FX key.
+    if (skipEngineBoot) {
+      if (multiLayerEngine.isSplitMode) {
+        this.activeProg = null;
+      } else if (multiLayerEngine.isCombiMode && multiLayerEngine.activeCombi) {
+        this.activeProg = multiLayerEngine.activeCombi;
+      } else if (multiLayerEngine.isTritonVaMode && multiLayerEngine.activeTritonVaProg) {
+        this.activeProg = multiLayerEngine.activeTritonVaProg;
+      } else if (!multiLayerEngine.isCombiMode && multiLayerEngine.activeSingleInst && initialProg) {
+        const resolvedInit = resolveTritonProgram(initialProg);
+        const initInstKey =
+          (resolvedInit?.type === "pcm" ? resolvedInit.instKey : null) ||
+          initialProg.instId ||
+          null;
+        const canonicalInit =
+          initInstKey && typeof multiLayerEngine.resolveBankKey === "function"
+            ? multiLayerEngine.resolveBankKey(initInstKey)
+            : initInstKey;
+        const canonicalActive =
+          typeof multiLayerEngine.resolveBankKey === "function"
+            ? multiLayerEngine.resolveBankKey(multiLayerEngine.activeSingleInst)
+            : multiLayerEngine.activeSingleInst;
+        if (!canonicalInit || canonicalInit !== canonicalActive) {
+          this.activeProg = null;
+        }
+      }
+    }
+
     this.render();
-    if (!skipEngineBoot) {
+    if (skipEngineBoot && !this.activeProg) {
+      this.syncLcdFromRigSelection();
+    } else if (!skipEngineBoot) {
       if (this.isCombiBank() && this.activeProg) {
         multiLayerEngine.setCombiPreset(this.activeProg.id);
       } else if (this.activeProg) {
@@ -543,10 +574,10 @@ export class TritonWorkstationUI {
             <div class="lcd-meta-row">
               <span class="lcd-badge">PROG</span>
               <span class="lcd-arp-indicator">● SYNC (ARP)</span>
-              <span class="lcd-bank-cat" id="triton-lcd-bank-cat">BANK: ${escapeHtml(this.activeBankId.replace("_", " "))} ${escapeHtml(this.activeProg.num)}</span>
-              <span class="lcd-cat-label" id="triton-lcd-category">CATEGORY: ${escapeHtml(String(this.activeProg.category || "").toUpperCase())}</span>
+              <span class="lcd-bank-cat" id="triton-lcd-bank-cat">BANK: ${escapeHtml(this.activeBankId.replace("_", " "))} ${escapeHtml(this.activeProg?.num || "")}</span>
+              <span class="lcd-cat-label" id="triton-lcd-category">CATEGORY: ${escapeHtml(String(this.activeProg?.category || "").toUpperCase())}</span>
             </div>
-            <div class="lcd-main-title" id="triton-lcd-title">${escapeHtml(this.activeProg.name)}</div>
+            <div class="lcd-main-title" id="triton-lcd-title">${escapeHtml(this.activeProg?.name || multiLayerEngine.activeCombi?.name || (multiLayerEngine.isSplitMode ? "SPLIT MODE" : (HD_SOUNDBANKS[multiLayerEngine.activeSingleInst]?.name || multiLayerEngine.activeSingleInst || "SoundGig Studio")))}</div>
           </div>
 
           <!-- Triton Logo & Workstation Branding -->

@@ -474,14 +474,22 @@ export class SynthEngine {
       // to free the audio render thread; the Triton VA pool is untouched.
       this.voicePool.voices.forEach(v => v.stopOscillators());
     }
-    audioCore.fxRack.applyPreset(this.activePatch.fxPreset);
+    if (typeof audioCore.fxRack.applyPresetSync === "function") {
+      audioCore.fxRack.applyPresetSync(this.activePatch.fxPreset);
+    } else {
+      audioCore.fxRack.applyPreset(this.activePatch.fxPreset);
+    }
   }
 
   setPatch(patchId) {
     if (INSTRUMENT_PATCHES[patchId]) {
       this.activePatch = INSTRUMENT_PATCHES[patchId];
       if (audioCore.fxRack) {
-        audioCore.fxRack.applyPreset(this.activePatch.fxPreset);
+        if (typeof audioCore.fxRack.applyPresetSync === "function") {
+          audioCore.fxRack.applyPresetSync(this.activePatch.fxPreset);
+        } else {
+          audioCore.fxRack.applyPreset(this.activePatch.fxPreset);
+        }
       }
       return true;
     }

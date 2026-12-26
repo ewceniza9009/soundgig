@@ -22,7 +22,7 @@ Use this skill at the start of every implementation task in this repository, inc
 | Class | Typical files | Rules |
 |---|---|---|
 | **RT / DSP / FFI** | `crates/soundgig-core/src/**`, `crates/soundgig-ffi/src/**`, `android/app/src/main/cpp/oboe_engine.cpp`, WASAPI callback | Zero heap allocation, zero locks, no logging on the audio/MIDI callback. Preserve SPSC rings, `finite_clamp` / `sanitize_fx`, `MAX_SUPPORTED_FRAMES = 16_384`, `MAX_LAYERS = 8`, deferred-drop reclamation, and the 47-symbol C-ABI. Run the RT/FFI gates in section 3. |
-| **Control plane / state sync** | `studio/src/audio/rust-native-bridge.js`, `studio/src/audio/fx-rack-manager.js`, `android/.../MainActivity.kt`, `NativeAudio.kt`, `crates/soundgig-tauri/src/**` | JS is the control plane; packaged audio is rendered natively. Keep patch and FX commands explicit, sequenced, and observable. Never ignore native boolean results or silently swallowed bridge errors. Add regression tests for ordering/state transitions. |
+| **Control plane / state sync** | `studio/src/audio/rust-native-bridge.js`, `studio/src/audio/fx-rack-manager.js`, `studio/src/storage/fx-patch-memory*.js`, `android/.../MainActivity.kt`, `oboe_engine.cpp`, `crates/soundgig-tauri/src/**` | JS is the control plane; packaged audio is rendered natively. Enforce the **Patch & FX Sync Contract** (`AGENTS.md` #10, `docs/LLM_PROJECT_GUIDE.md` §5.1): use `swap_patch_preserve_fx`, FFI lock order `master_gain -> fx` held across `set_fx`, Oboe `mMutex -> mEngineLock -> mCacheMutex` with full state replay (`user_banks_dir` before patch), monotonic `seq` on both Windows & Android, Free-tier `vel_low > 1` split check, `_fxQueued`/`_patchQueued` reset with gen bump, `applyPresetSync` on synchronous switches, isolated Split/Dual/Combi/VA/Triton/Custom/Synth/Single FX keys, and eager pending live-edit capture/cancel. Never ignore native rejection results. Add regression tests for every ordering/state-transition fix. |
 | **UI / workflow / accessibility** | `studio/src/components/**`, `studio/src/css/**`, `studio/tests/**` | Follow the selected direction: **A + B-lite — Stage HUD with active-rig chip**; secondary controls stay in the drawer. Preserve keyboard/touch parity, NVDA/TalkBack labels, and `pf1-hud-perf` invariants. |
 | **Docs / release / infra** | `docs/**`, `.github/workflows/**`, `build-*.ps1`, `README.md` | Docs are source evidence, not claims. Update all six version sources together. Never commit keystores, `.env`, or signing values. Do not publish assets without an explicit owner request. |
 
@@ -122,7 +122,7 @@ Current status: investigation remains read-only. The owner reports low/multi-key
 ## 7. Definition of done
 
 - [ ] Orientation performed; `docs/LLM_PROJECT_GUIDE.md`, `AGENTS.md`, and relevant skills/docs read.
-- [ ] Change classified and applicable hard rules respected.
+- [ ] Change classified and applicable hard rules (including Patch & FX Sync Contract if touching patch/FX/Rig/Split/Setlist/User Bank/IPC/JNI/Oboe) respected.
 - [ ] Regression test added/updated for behavior changes.
 - [ ] All applicable gates from section 3 run and reported with exact commands.
 - [ ] Version consistency maintained if version files were touched.

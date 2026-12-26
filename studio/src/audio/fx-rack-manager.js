@@ -472,6 +472,31 @@ export class FxRackManager {
     }, 25);
   }
 
+  /**
+   * Synchronous factory FX preset staging for patch/combi/rig switches.
+   * Eliminates the setTimeout(0) window where patch sync or FX memory recall
+   * could observe a transient all-bypassed rack.
+   */
+  applyPresetSync(presetName) {
+    this.beginProgramFxUpdate();
+    try {
+      this._applyPresetSettings(presetName);
+    } finally {
+      this._currentPreset = presetName;
+      this._bootstrapping = false;
+      this._bypassBatch = false;
+      this._flushBypassBatch();
+      if (rustBridge.enabled) rustBridge.queueFxSync(this);
+      this._unmuteTimer = setTimeout(() => {
+        this._unmuteTimer = null;
+        this.unmuteOutput();
+      }, 25);
+    }
+    if (!this._deferPresetChangeCallback && this.onPresetChangeCallback) {
+      try { this.onPresetChangeCallback(); } catch (e) {}
+    }
+  }
+
   async applyPreset(presetName) {
     const requestId = ++this._presetRequestId;
     // Smooth quick dip to clear old FX tails before building new preset
@@ -492,6 +517,30 @@ export class FxRackManager {
       await new Promise(r => setTimeout(r, 0));
       if (requestId !== this._presetRequestId) return;
 
+      this._applyPresetSettings(presetName);
+    } finally {
+      // A newer program/preset selection owns the rack now. Leave its flags and
+      // unmute schedule alone so a stale switch cannot undo it.
+      if (requestId === this._presetRequestId) {
+        this._currentPreset = presetName;
+        this._bootstrapping = false;
+        this._bypassBatch = false;
+        this._flushBypassBatch();
+        // Hold dip for 25ms so old FX tails clear cleanly before returning gain
+        this._unmuteTimer = setTimeout(() => {
+          this._unmuteTimer = null;
+          this.unmuteOutput();
+        }, 25);
+      }
+    }
+
+    if (requestId !== this._presetRequestId) return;
+    if (this.onPresetChangeCallback) {
+      try { this.onPresetChangeCallback(); } catch (e) {}
+    }
+  }
+
+  _applyPresetSettings(presetName) {
       switch (presetName) {
         case "dub_space_echo":
         case "reggae_dub":
@@ -850,25 +899,5 @@ export class FxRackManager {
           this.masterEq.setHighGain(1.8);
           break;
       }
-    } finally {
-      // A newer program/preset selection owns the rack now. Leave its flags and
-      // unmute schedule alone so a stale switch cannot undo it.
-      if (requestId === this._presetRequestId) {
-        this._currentPreset = presetName;
-        this._bootstrapping = false;
-        this._bypassBatch = false;
-        this._flushBypassBatch();
-        // Hold dip for 25ms so old FX tails clear cleanly before returning gain
-        this._unmuteTimer = setTimeout(() => {
-          this._unmuteTimer = null;
-          this.unmuteOutput();
-        }, 25);
-      }
-    }
-
-    if (requestId !== this._presetRequestId) return;
-    if (this.onPresetChangeCallback) {
-      try { this.onPresetChangeCallback(); } catch (e) {}
-    }
   }
 }

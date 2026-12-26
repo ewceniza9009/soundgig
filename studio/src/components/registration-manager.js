@@ -50,8 +50,10 @@ export class RegistrationManager {
   saveBanks() {
     try {
       localStorage.setItem(this.storageKey, JSON.stringify(this.banks));
+      return true;
     } catch (e) {
       console.warn("Could not save registration banks:", e);
+      return false;
     }
   }
 
@@ -195,8 +197,15 @@ export class RegistrationManager {
     snapshot.name = customName || snapshot.name || existingName;
     snapshot.slot = slotNumber;
 
+    const prevSlot = this.banks[bank][slotIdx];
     this.banks[bank][slotIdx] = snapshot;
-    this.saveBanks();
+    if (!this.saveBanks()) {
+      this.banks[bank][slotIdx] = prevSlot;
+      if (audioCore && typeof audioCore._diagToast === "function") {
+        audioCore._diagToast("Could not save Rig — storage may be full or unavailable");
+      }
+      return null;
+    }
 
     if (audioCore && typeof audioCore._diagToast === "function") {
       audioCore._diagToast(`Saved Rig ${bank}-${slotNumber}: "${snapshot.name}"`);

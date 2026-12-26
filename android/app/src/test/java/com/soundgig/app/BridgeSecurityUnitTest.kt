@@ -305,4 +305,32 @@ class BridgeSecurityUnitTest {
         assertTrue(MainActivity.isMonotonicSeqUpdate(6L, last))
         assertEquals(6L, last.get())
     }
+
+    @Test
+    fun patchSplitBounds_allowsFullRangeWithVelLowOne_andFormatsStructuredResults() {
+        assertFalse(MainActivity.hasLayerSplitBounds(0, 127, 1, 127))
+        assertFalse(MainActivity.hasLayerSplitBounds(0, 127, 0, 127))
+        assertTrue(MainActivity.hasLayerSplitBounds(0, 127, 2, 127))
+        assertTrue(MainActivity.hasLayerSplitBounds(0, 127, 1, 120))
+        assertTrue(MainActivity.hasLayerSplitBounds(1, 127, 1, 127))
+        assertTrue(MainActivity.hasLayerSplitBounds(0, 126, 1, 127))
+
+        assertEquals("""{"ok":true}""", MainActivity.formatSyncPatchResult(true))
+        assertEquals(
+            """{"ok":false,"error":"entitlement_required"}""",
+            MainActivity.formatSyncPatchResult(false, "entitlement_required")
+        )
+        assertEquals(
+            """{"ok":false,"error":"baderror"}""",
+            MainActivity.formatSyncPatchResult(false, "bad\"error")
+        )
+    }
+
+    @Test
+    fun backgroundAudioPause_preservesActiveRecordingMediaAndFilePicker() {
+        assertTrue(MainActivity.shouldPauseAudioOnBackground(false, false, false))
+        assertFalse(MainActivity.shouldPauseAudioOnBackground(true, false, false))
+        assertFalse(MainActivity.shouldPauseAudioOnBackground(false, true, false))
+        assertFalse(MainActivity.shouldPauseAudioOnBackground(false, false, true))
+    }
 }

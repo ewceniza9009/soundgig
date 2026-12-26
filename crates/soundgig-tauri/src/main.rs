@@ -240,6 +240,25 @@ impl Default for LooperSnapshot {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct CueRoutingSnapshot {
+    split_mono_cue: bool,
+    click_enabled: bool,
+    click_bpm: f32,
+    click_gain: f32,
+}
+
+impl Default for CueRoutingSnapshot {
+    fn default() -> Self {
+        Self {
+            split_mono_cue: false,
+            click_enabled: false,
+            click_bpm: 120.0,
+            click_gain: 0.5,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 struct MediaDeckSnapshot {
     pcm: Option<Arc<Vec<f32>>>,
@@ -277,6 +296,7 @@ struct EngineSnapshot {
     drone: DroneSnapshot,
     performance: PerformanceSnapshot,
     arp: ArpConfig,
+    cue_routing: CueRoutingSnapshot,
     looper: LooperSnapshot,
     media: MediaDeckSnapshot,
     recorder_active: bool,
@@ -296,6 +316,7 @@ impl Default for EngineSnapshot {
             drone: DroneSnapshot::default(),
             performance: PerformanceSnapshot::default(),
             arp: ArpConfig::default(),
+            cue_routing: CueRoutingSnapshot::default(),
             looper: LooperSnapshot::default(),
             media: MediaDeckSnapshot::default(),
             recorder_active: false,
@@ -318,6 +339,7 @@ impl EngineSnapshot {
             drone: backend.drone_state,
             performance: backend.perf_state,
             arp: backend.arp_state,
+            cue_routing: backend.cue_routing_state,
             looper: backend.looper_state,
             media,
             recorder_active: backend.recorder.is_some(),
@@ -340,7 +362,7 @@ impl EngineSnapshot {
                         .clamp(-48, 48);
                 }
             }
-            handle.swap_patch(patch);
+            handle.swap_patch_preserve_fx(patch);
         }
         if let Some(bank_cache) = cache {
             if let Some(ref bank_id) = self.current_bank {
@@ -371,6 +393,12 @@ impl EngineSnapshot {
             self.performance.vel_curve,
         );
         handle.set_arp(self.arp);
+        handle.set_cue_routing(
+            self.cue_routing.split_mono_cue,
+            self.cue_routing.click_enabled,
+            finite_clamp(self.cue_routing.click_bpm, 40.0, 240.0, 120.0),
+            finite_clamp(self.cue_routing.click_gain, 0.0, 1.0, 0.5),
+        );
         handle.looper_volume(finite_clamp(self.looper.volume, 0.0, 1.5, 0.9));
         if let Some(ref pcm) = self.media.pcm {
             handle.media_load(
@@ -409,12 +437,15 @@ struct AppBackend {
     drone_state: DroneSnapshot,
     perf_state: PerformanceSnapshot,
     arp_state: ArpConfig,
+    cue_routing_state: CueRoutingSnapshot,
     looper_state: LooperSnapshot,
     media_state: MediaDeckSnapshot,
     last_patch: Option<SyncPatchPayload>,
     current_bank: Option<String>,
     one_shot_banks: Vec<String>,
     last_cache_version: u64,
+    last_patch_seq: u64,
+    last_fx_seq: u64,
     recorder: Option<(WavRecordingSession, PathBuf)>,
     sample_rate: u32,
     buffer_frames: u32,
@@ -800,7 +831,7 @@ impl AppBackend {
     fn apply_current_patch(&mut self, handle: &EngineHandle) {
         if let Some(payload) = self.last_patch.clone() {
             let patch = self.build_patch_from_payload(&payload);
-            handle.swap_patch(patch);
+            handle.swap_patch_preserve_fx(patch);
         }
     }
 }
@@ -945,9 +976,30 @@ fn sg_stop_one_shots(eng: State<'_, EngineState>) {
 // Patch, FX, Drone, Performance & Device Management Commands
 // ---------------------------------------------------------------------------
 
+#[inline]
+fn layer_has_split_bounds(layer: &SyncLayerPayload) -> bool {
+    layer.key_low > 0 || layer.key_high < 127 || layer.vel_low > 1 || layer.vel_high < 127
+}
+
+#[inline]
+fn is_monotonic_seq(seq: Option<u64>, last_seq: &mut u64) -> bool {
+    let Some(s) = seq else {
+        return true;
+    };
+    if s == 0 {
+        return true;
+    }
+    if s <= *last_seq {
+        return false;
+    }
+    *last_seq = s;
+    true
+}
+
 #[tauri::command]
 fn sg_sync_patch(
     payload: SyncPatchPayload,
+    seq: Option<u64>,
     eng: State<'_, EngineState>,
     backend: State<'_, Mutex<AppBackend>>,
     licensing: State<'_, licensing::DesktopLicensing>,
@@ -958,9 +1010,8 @@ fn sg_sync_patch(
     {
         return Err("4-timbre combis require a Pro license".to_string());
     }
-    if payload.layers.iter().any(|layer| {
-        layer.key_low > 0 || layer.key_high < 127 || layer.vel_low > 0 || layer.vel_high < 127
-    }) && !sg::feature_allowed(&entitlements.features, sg::FEATURE_SPLIT_ZONES)
+    if payload.layers.iter().any(layer_has_split_bounds)
+        && !sg::feature_allowed(&entitlements.features, sg::FEATURE_SPLIT_ZONES)
     {
         return Err("Split keyboard zones require a Pro license".to_string());
     }
@@ -974,25 +1025,34 @@ fn sg_sync_patch(
     }
 
     let mut b = backend.lock().map_err(|e| e.to_string())?;
+    if !is_monotonic_seq(seq, &mut b.last_patch_seq) {
+        log::debug!("sg_sync_patch dropped stale/duplicate seq={seq:?}");
+        return Ok(());
+    }
     let prev_bank = b.current_bank.clone();
     let patch = b.build_patch_from_payload(&payload);
     if b.current_bank != prev_bank {
-        // S-4: Revoke stale disk-read media grants when active bank changes
+        // S-4: Revoke disk-read media grants when active bank changes
         revoke_all_media_files();
     }
     b.last_patch = Some(payload);
     b.last_cache_version = b.cache.version();
-    eng.handle().swap_patch(patch);
+    eng.handle().swap_patch_preserve_fx(patch);
     Ok(())
 }
 
 #[tauri::command]
 fn sg_sync_fx(
     mut fx: FxConfig,
+    seq: Option<u64>,
     eng: State<'_, EngineState>,
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<(), String> {
     let mut b = backend.lock().map_err(|e| e.to_string())?;
+    if !is_monotonic_seq(seq, &mut b.last_fx_seq) {
+        log::debug!("sg_sync_fx dropped stale/duplicate seq={seq:?}");
+        return Ok(());
+    }
     sanitize_fx(&mut fx);
     fx.master_gain = clamp_master_gain(b.master_gain);
     b.fx = fx;
@@ -1080,13 +1140,19 @@ fn sg_set_cue_routing(
     click_bpm: f32,
     click_gain: f32,
     eng: State<'_, EngineState>,
+    backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<(), String> {
-    eng.handle().set_cue_routing(
+    let bpm = finite_clamp(click_bpm, 40.0, 240.0, 120.0);
+    let gain = finite_clamp(click_gain, 0.0, 1.0, 0.5);
+    let mut b = backend.lock().map_err(|e| e.to_string())?;
+    b.cue_routing_state = CueRoutingSnapshot {
         split_mono_cue,
         click_enabled,
-        finite_clamp(click_bpm, 40.0, 240.0, 120.0),
-        finite_clamp(click_gain, 0.0, 1.0, 0.5),
-    );
+        click_bpm: bpm,
+        click_gain: gain,
+    };
+    eng.handle()
+        .set_cue_routing(split_mono_cue, click_enabled, bpm, gain);
     Ok(())
 }
 
@@ -1811,7 +1877,12 @@ fn main() {
 
     let midi = MidiManager::connect(settings.selected_midi.as_deref(), handle.clone());
     let buffer_frames = settings.buffer_frames;
-    let fx = FxConfig::default();
+    let initial_master_gain = 0.92;
+    let fx = FxConfig {
+        master_gain: clamp_master_gain(initial_master_gain),
+        ..FxConfig::default()
+    };
+    handle.set_fx(fx);
 
     let engine_state = EngineState {
         handle: RwLock::new(handle),
@@ -1825,16 +1896,19 @@ fn main() {
         triton,
         settings,
         fx,
-        master_gain: 0.92,
+        master_gain: initial_master_gain,
         drone_state: DroneSnapshot::default(),
         perf_state: PerformanceSnapshot::default(),
         arp_state: ArpConfig::default(),
+        cue_routing_state: CueRoutingSnapshot::default(),
         looper_state: LooperSnapshot::default(),
         media_state: MediaDeckSnapshot::default(),
         last_patch: None,
         current_bank: None,
         one_shot_banks: Vec::new(),
         last_cache_version: 0,
+        last_patch_seq: 0,
+        last_fx_seq: 0,
         recorder: None,
         sample_rate,
         buffer_frames,
@@ -2162,6 +2236,12 @@ mod security_tests {
                 octaves: 2,
                 ..ArpConfig::default()
             },
+            cue_routing: CueRoutingSnapshot {
+                split_mono_cue: true,
+                click_enabled: false,
+                click_bpm: 128.0,
+                click_gain: 0.6,
+            },
             looper: LooperSnapshot { volume: 0.75 },
             media: MediaDeckSnapshot {
                 pcm: Some(Arc::clone(&media_pcm)),
@@ -2414,5 +2494,77 @@ mod security_tests {
             "Found banned thread sleep call(s) in Rust tests (T-6):\n{}",
             violations.join("\n")
         );
+    }
+
+    #[test]
+    fn layer_has_split_bounds_allows_full_midi_range_with_vel_low_1() {
+        let base_layer = SyncLayerPayload {
+            name: "Piano".into(),
+            inst: Some("acoustic_grand_piano".into()),
+            va_prog_id: None,
+            va_spec: None,
+            enabled: true,
+            mute: false,
+            solo: false,
+            gain: 0.95,
+            pan: 0.0,
+            oct: 0,
+            key_low: 0,
+            key_high: 127,
+            vel_low: 1,
+            vel_high: 127,
+            sustain_enabled: true,
+            expression_enabled: true,
+            mod_wheel_enabled: true,
+            fx_bypass: false,
+            fx_send: 1.0,
+            cutoff_hz: 18000.0,
+            hpf_hz: 0.0,
+            eq_low_db: 0.0,
+            eq_mid_db: 0.0,
+            eq_high_db: 0.0,
+            attack_s: 0.004,
+            release_s: 0.32,
+        };
+        assert!(!layer_has_split_bounds(&base_layer));
+        assert!(!layer_has_split_bounds(&SyncLayerPayload {
+            vel_low: 0,
+            ..base_layer.clone()
+        }));
+        assert!(layer_has_split_bounds(&SyncLayerPayload {
+            vel_low: 2,
+            ..base_layer.clone()
+        }));
+        assert!(layer_has_split_bounds(&SyncLayerPayload {
+            vel_high: 120,
+            ..base_layer.clone()
+        }));
+        assert!(layer_has_split_bounds(&SyncLayerPayload {
+            key_low: 1,
+            ..base_layer.clone()
+        }));
+        assert!(layer_has_split_bounds(&SyncLayerPayload {
+            key_high: 126,
+            ..base_layer
+        }));
+    }
+
+    #[test]
+    fn is_monotonic_seq_accepts_legacy_and_increasing_rejects_stale_or_duplicate() {
+        let mut last = 0u64;
+        assert!(is_monotonic_seq(None, &mut last));
+        assert!(is_monotonic_seq(Some(0), &mut last));
+        assert_eq!(last, 0);
+
+        assert!(is_monotonic_seq(Some(5), &mut last));
+        assert_eq!(last, 5);
+        assert!(!is_monotonic_seq(Some(5), &mut last));
+        assert!(!is_monotonic_seq(Some(4), &mut last));
+        assert_eq!(last, 5);
+
+        assert!(is_monotonic_seq(Some(6), &mut last));
+        assert_eq!(last, 6);
+        assert!(is_monotonic_seq(None, &mut last));
+        assert_eq!(last, 6);
     }
 }

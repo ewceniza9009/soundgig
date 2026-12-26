@@ -199,20 +199,58 @@ private:
                 mEngine = soundgig_engine_create(static_cast<float>(newSampleRate));
                 if (mEngine) {
                     std::string banksCsv;
+                    std::string userBanksDir;
                     std::string patchJson;
                     std::string banksDir;
                     std::string fxJson;
                     float masterGain = 2.85056f;
+                    bool hasPerf = false;
+                    uint8_t scaleIdx = 0, scaleRoot = 0, velCurveIdx = 0;
+                    bool hasArp = false, arpEnabled = false, arpLatch = false;
+                    uint8_t arpPat = 0, arpDiv = 1, arpOct = 1;
+                    float arpBpm = 120.0f, arpGate = 0.75f;
+                    bool hasDrone = false, droneEnabled = false;
+                    uint8_t droneRoot = 36, droneProfile = 0;
+                    float droneVol = 0.45f, droneBright = 950.0f;
+                    bool hasCue = false, splitMonoCue = false, clickEnabled = false;
+                    float clickBpm = 120.0f, clickGain = 0.5f;
                     {
                         std::lock_guard<std::mutex> clk(mCacheMutex);
                         banksCsv = mAvailableBanksCsv;
+                        userBanksDir = mUserBanksDir;
                         patchJson = mLastPatchJson;
                         banksDir = mLastBanksDir;
                         fxJson = mLastFxJson;
                         masterGain = mLastMasterGain;
+                        hasPerf = mHasPerf;
+                        scaleIdx = mScaleIdx;
+                        scaleRoot = mScaleRoot;
+                        velCurveIdx = mVelCurveIdx;
+                        hasArp = mHasArp;
+                        arpEnabled = mArpEnabled;
+                        arpLatch = mArpLatch;
+                        arpPat = mArpPat;
+                        arpDiv = mArpDiv;
+                        arpOct = mArpOct;
+                        arpBpm = mArpBpm;
+                        arpGate = mArpGate;
+                        hasDrone = mHasDrone;
+                        droneEnabled = mDroneEnabled;
+                        droneRoot = mDroneRoot;
+                        droneProfile = mDroneProfile;
+                        droneVol = mDroneVol;
+                        droneBright = mDroneBright;
+                        hasCue = mHasCue;
+                        splitMonoCue = mSplitMonoCue;
+                        clickEnabled = mClickEnabled;
+                        clickBpm = mClickBpm;
+                        clickGain = mClickGain;
                     }
                     if (!banksCsv.empty()) {
                         soundgig_register_available_banks(mEngine, banksCsv.c_str());
+                    }
+                    if (!userBanksDir.empty()) {
+                        soundgig_register_user_banks_dir(mEngine, userBanksDir.c_str());
                     }
                     if (!patchJson.empty() && !banksDir.empty()) {
                         soundgig_sync_studio_patch(mEngine, patchJson.c_str(), banksDir.c_str());
@@ -221,6 +259,19 @@ private:
                         soundgig_set_fx_json(mEngine, fxJson.c_str());
                     }
                     soundgig_set_master_volume(mEngine, masterGain);
+                    if (hasPerf) {
+                        soundgig_set_performance(mEngine, scaleIdx, scaleRoot, velCurveIdx);
+                    }
+                    if (hasArp) {
+                        soundgig_set_arp(mEngine, arpEnabled, arpLatch, arpPat, arpDiv, arpBpm, arpOct, arpGate);
+                    }
+                    if (hasDrone) {
+                        soundgig_set_drone_profile(mEngine, droneProfile);
+                        soundgig_set_drone(mEngine, droneEnabled, droneRoot, droneVol, droneBright);
+                    }
+                    if (hasCue) {
+                        soundgig_set_cue_routing(mEngine, splitMonoCue, clickEnabled, clickBpm, clickGain);
+                    }
                 }
             }
         }
@@ -372,25 +423,133 @@ public:
         }
     }
 
-    bool syncStudioPatchAndCache(const char* payloadJson, const char* banksDir) {
+    static bool looksLikeJsonObject(const char* s) {
+        if (!s) return false;
+        while (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') ++s;
+        return *s == '{';
+    }
+
+    void registerUserBanksDirAndCache(const char* dir) {
+        if (!dir || dir[0] == '\0') return;
+        std::string dirCopy(dir);
         {
+            std::lock_guard<std::mutex> clk(mCacheMutex);
+            mUserBanksDir = dirCopy;
+        }
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
+        if (mEngine) {
+            soundgig_register_user_banks_dir(mEngine, dirCopy.c_str());
+        }
+    }
+
+    void setPerformanceAndCache(uint8_t scaleIdx, uint8_t scaleRoot, uint8_t velCurveIdx) {
+        {
+            std::lock_guard<std::mutex> clk(mCacheMutex);
+            mHasPerf = true;
+            mScaleIdx = scaleIdx;
+            mScaleRoot = scaleRoot;
+            mVelCurveIdx = velCurveIdx;
+        }
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
+        if (mEngine) {
+            soundgig_set_performance(mEngine, scaleIdx, scaleRoot, velCurveIdx);
+        }
+    }
+
+    void setArpAndCache(bool enabled, bool latch, uint8_t patIdx, uint8_t divIdx, float bpm, uint8_t octaves, float gate) {
+        {
+            std::lock_guard<std::mutex> clk(mCacheMutex);
+            mHasArp = true;
+            mArpEnabled = enabled;
+            mArpLatch = latch;
+            mArpPat = patIdx;
+            mArpDiv = divIdx;
+            mArpBpm = bpm;
+            mArpOct = octaves;
+            mArpGate = gate;
+        }
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
+        if (mEngine) {
+            soundgig_set_arp(mEngine, enabled, latch, patIdx, divIdx, bpm, octaves, gate);
+        }
+    }
+
+    void setDroneAndCache(bool enabled, uint8_t root, float vol, float brightness) {
+        {
+            std::lock_guard<std::mutex> clk(mCacheMutex);
+            mHasDrone = true;
+            mDroneEnabled = enabled;
+            mDroneRoot = root;
+            mDroneVol = vol;
+            mDroneBright = brightness;
+        }
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
+        if (mEngine) {
+            soundgig_set_drone(mEngine, enabled, root, vol, brightness);
+        }
+    }
+
+    void setDroneProfileAndCache(uint8_t profile) {
+        {
+            std::lock_guard<std::mutex> clk(mCacheMutex);
+            mHasDrone = true;
+            mDroneProfile = profile;
+        }
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
+        if (mEngine) {
+            soundgig_set_drone_profile(mEngine, profile);
+        }
+    }
+
+    void setCueRoutingAndCache(bool splitMonoCue, bool clickEnabled, float clickBpm, float clickGain) {
+        {
+            std::lock_guard<std::mutex> clk(mCacheMutex);
+            mHasCue = true;
+            mSplitMonoCue = splitMonoCue;
+            mClickEnabled = clickEnabled;
+            mClickBpm = clickBpm;
+            mClickGain = clickGain;
+        }
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
+        if (mEngine) {
+            soundgig_set_cue_routing(mEngine, splitMonoCue, clickEnabled, clickBpm, clickGain);
+        }
+    }
+
+    bool syncStudioPatchAndCache(const char* payloadJson, const char* banksDir) {
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
+        if (!mEngine) {
+            if (looksLikeJsonObject(payloadJson) && banksDir && banksDir[0] != '\0') {
+                std::lock_guard<std::mutex> clk(mCacheMutex);
+                mLastPatchJson = payloadJson;
+                mLastBanksDir = banksDir;
+            }
+            return false;
+        }
+        bool ok = soundgig_sync_studio_patch(mEngine, payloadJson, banksDir);
+        if (ok) {
             std::lock_guard<std::mutex> clk(mCacheMutex);
             if (payloadJson) mLastPatchJson = payloadJson;
             if (banksDir) mLastBanksDir = banksDir;
         }
-        std::shared_lock<std::shared_mutex> elock(mEngineLock);
-        if (!mEngine) return false;
-        return soundgig_sync_studio_patch(mEngine, payloadJson, banksDir);
+        return ok;
     }
 
     bool setFxJsonAndCache(const char* fxJson) {
-        {
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
+        if (!mEngine) {
+            if (looksLikeJsonObject(fxJson)) {
+                std::lock_guard<std::mutex> clk(mCacheMutex);
+                mLastFxJson = fxJson;
+            }
+            return false;
+        }
+        bool ok = soundgig_set_fx_json(mEngine, fxJson);
+        if (ok) {
             std::lock_guard<std::mutex> clk(mCacheMutex);
             if (fxJson) mLastFxJson = fxJson;
         }
-        std::shared_lock<std::shared_mutex> elock(mEngineLock);
-        if (!mEngine) return false;
-        return soundgig_set_fx_json(mEngine, fxJson);
+        return ok;
     }
 
     void setMasterVolumeAndCache(float gain) {
@@ -422,10 +581,34 @@ private:
     std::shared_ptr<oboe::AudioStream> mStream;
     SgEngine* mEngine = nullptr;
     std::string mAvailableBanksCsv;
+    std::string mUserBanksDir;
     std::string mLastPatchJson;
     std::string mLastBanksDir;
     std::string mLastFxJson;
     float mLastMasterGain = 2.85056f;
+    bool mHasPerf = false;
+    uint8_t mScaleIdx = 0;
+    uint8_t mScaleRoot = 0;
+    uint8_t mVelCurveIdx = 0;
+    bool mHasArp = false;
+    bool mArpEnabled = false;
+    bool mArpLatch = false;
+    uint8_t mArpPat = 0;
+    uint8_t mArpDiv = 1;
+    uint8_t mArpOct = 1;
+    float mArpBpm = 120.0f;
+    float mArpGate = 0.75f;
+    bool mHasDrone = false;
+    bool mDroneEnabled = false;
+    uint8_t mDroneRoot = 36;
+    uint8_t mDroneProfile = 0;
+    float mDroneVol = 0.45f;
+    float mDroneBright = 950.0f;
+    bool mHasCue = false;
+    bool mSplitMonoCue = false;
+    bool mClickEnabled = false;
+    float mClickBpm = 120.0f;
+    float mClickGain = 0.5f;
     std::atomic<int32_t> mSampleRate{48000};
     std::atomic<int32_t> mBufferFrames{192};
     std::atomic<uint32_t> mMaxSupportedFrames{16384};
@@ -591,35 +774,25 @@ JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_setDrone(
     JNIEnv*, jobject, jboolean enabled, jint root, jfloat vol, jfloat brightness
 ) {
-    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
-    if (auto* eng = gOboe.engine()) {
-        soundgig_set_drone(eng, enabled == JNI_TRUE, clampU8(root, 0, 127), vol, brightness);
-    }
+    gOboe.setDroneAndCache(enabled == JNI_TRUE, clampU8(root, 0, 127), vol, brightness);
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_setDroneProfile(
     JNIEnv*, jobject, jint profile
 ) {
-    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
-    if (auto* eng = gOboe.engine()) {
-        soundgig_set_drone_profile(eng, clampU8(profile, 0, 11));
-    }
+    gOboe.setDroneProfileAndCache(clampU8(profile, 0, 11));
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_setPerformance(
     JNIEnv*, jobject, jint scaleIdx, jint scaleRoot, jint velCurveIdx
 ) {
-    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
-    if (auto* eng = gOboe.engine()) {
-        soundgig_set_performance(
-            eng,
-            clampU8(scaleIdx, 0, 255),
-            clampU8(scaleRoot, 0, 11),
-            clampU8(velCurveIdx, 0, 255)
-        );
-    }
+    gOboe.setPerformanceAndCache(
+        clampU8(scaleIdx, 0, 255),
+        clampU8(scaleRoot, 0, 11),
+        clampU8(velCurveIdx, 0, 255)
+    );
 }
 
 JNIEXPORT void JNICALL
@@ -627,26 +800,20 @@ Java_com_soundgig_app_NativeAudio_setArp(
     JNIEnv*, jobject, jboolean enabled, jboolean latch, jint patIdx,
     jint divIdx, jfloat bpm, jint octaves, jfloat gate
 ) {
-    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
-    if (auto* eng = gOboe.engine()) {
-        soundgig_set_arp(
-            eng, enabled == JNI_TRUE, latch == JNI_TRUE,
-            clampU8(patIdx, 0, 3), clampU8(divIdx, 0, 3),
-            bpm, clampU8(octaves, 1, 4), gate
-        );
-    }
+    gOboe.setArpAndCache(
+        enabled == JNI_TRUE, latch == JNI_TRUE,
+        clampU8(patIdx, 0, 3), clampU8(divIdx, 0, 3),
+        bpm, clampU8(octaves, 1, 4), gate
+    );
 }
 
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_setCueRouting(
     JNIEnv*, jobject, jboolean splitMonoCue, jboolean clickEnabled, jfloat clickBpm, jfloat clickGain
 ) {
-    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
-    if (auto* eng = gOboe.engine()) {
-        soundgig_set_cue_routing(
-            eng, splitMonoCue == JNI_TRUE, clickEnabled == JNI_TRUE, clickBpm, clickGain
-        );
-    }
+    gOboe.setCueRoutingAndCache(
+        splitMonoCue == JNI_TRUE, clickEnabled == JNI_TRUE, clickBpm, clickGain
+    );
 }
 
 JNIEXPORT jboolean JNICALL
@@ -895,10 +1062,7 @@ Java_com_soundgig_app_NativeAudio_registerUserBanksDir(JNIEnv* env, jobject, jst
     if (dirPath == nullptr) return;
     JniUtfChars p(env, dirPath);
     if (!p) return;
-    std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
-    if (auto* eng = gOboe.engine()) {
-        soundgig_register_user_banks_dir(eng, p.get());
-    }
+    gOboe.registerUserBanksDirAndCache(p.get());
 }
 
 JNIEXPORT jstring JNICALL

@@ -488,7 +488,16 @@ class NativeAudioCockpit {
     };
 
     body.querySelector("#sg-cp-audio")?.addEventListener("change", applyAudio);
-    body.querySelector("#sg-cp-buf")?.addEventListener("change", applyAudio);
+    const bufSelect = body.querySelector("#sg-cp-buf");
+    if (
+      bufSelect &&
+      typeof document !== "undefined" &&
+      document.documentElement.classList.contains("sg-android-native")
+    ) {
+      bufSelect.disabled = true;
+      bufSelect.title = "Buffer size is auto-managed by Android Oboe/AAudio";
+    }
+    bufSelect?.addEventListener("change", applyAudio);
 
     body.querySelector("#sg-cp-midi")?.addEventListener("change", async (e) => {
       const port = e.target.value || null;

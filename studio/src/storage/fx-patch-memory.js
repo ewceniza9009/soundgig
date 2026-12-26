@@ -12,11 +12,19 @@ import {
  * @typedef {import("../audio/fx-rack-snapshot.js").FxSnapshot} FxSnapshot
  * @typedef {{
  *   customPatchId?: string | null,
+ *   isSplitMode?: boolean,
+ *   splitPresetId?: string | null,
+ *   splitLowerInst?: string | null,
+ *   splitUpperInst?: string | null,
+ *   splitLabel?: string | null,
  *   tritonProgram?: { id?: string, name?: string } | null,
  *   isTritonVaMode?: boolean,
  *   activeTritonVaProg?: { id?: string, name?: string } | null,
  *   isCombiMode?: boolean,
  *   activeCombi?: { id?: string, name?: string } | null,
+ *   isDualLayerActive?: boolean,
+ *   dualLayerKey?: string | null,
+ *   dualLayerLabel?: string | null,
  *   synthPatchId?: string | null,
  *   activeSingleInst?: string | null
  * }} FxPatchIdentityState
@@ -91,6 +99,13 @@ function defaultStorage() {
 export function resolveFxPatchKey(state = {}) {
   if (state.customPatchId) return `custom:${state.customPatchId}`;
 
+  if (state.isSplitMode) {
+    if (state.splitPresetId) return `split:${state.splitPresetId}`;
+    const lower = state.splitLowerInst || "current_stack";
+    const upper = state.splitUpperInst || "current_stack";
+    return `split:${lower}+${upper}`;
+  }
+
   const prog = state.tritonProgram;
   if (prog?.id) return `triton:${prog.id}`;
 
@@ -100,6 +115,10 @@ export function resolveFxPatchKey(state = {}) {
 
   if (state.isCombiMode && state.activeCombi?.id) {
     return `combi:${state.activeCombi.id}`;
+  }
+
+  if (state.isDualLayerActive && state.dualLayerKey) {
+    return `dual:${state.dualLayerKey}`;
   }
 
   if (state.synthPatchId) return `synth:${state.synthPatchId}`;
@@ -113,12 +132,19 @@ export function resolveFxPatchKey(state = {}) {
  * @returns {string}
  */
 export function describeFxPatchIdentity(state = {}) {
+  if (state.isSplitMode) {
+    if (state.splitLabel) return state.splitLabel;
+    return `Split: ${state.splitLowerInst || "Lower"} / ${state.splitUpperInst || "Upper"}`;
+  }
   const prog = state.tritonProgram;
   if (prog?.name) return prog.name;
   if (state.isTritonVaMode && state.activeTritonVaProg?.name) {
     return state.activeTritonVaProg.name;
   }
   if (state.isCombiMode && state.activeCombi?.name) return state.activeCombi.name;
+  if (state.isDualLayerActive) {
+    return state.dualLayerLabel || `Dual: ${state.dualLayerKey || "Layer"}`;
+  }
   if (state.activeSingleInst) return state.activeSingleInst;
   return resolveFxPatchKey(state);
 }
@@ -591,6 +617,8 @@ export class FxPatchMemoryController {
     this.dirty = false;
     /** @type {boolean} */
     this._suppressNextPresetRecall = false;
+    /** @type {(() => void) | null} */
+    this._onCancelPendingLiveEdit = null;
   }
 
   get key() {
@@ -719,6 +747,7 @@ export class FxPatchMemoryController {
   save(label = this.label, expectedKey = null) {
     const currentKey = this.key;
     if (expectedKey && expectedKey !== currentKey) return false;
+    this._onCancelPendingLiveEdit?.();
     this._lastPatchKey = currentKey;
     const now = this.now();
     const snapshot = this.enabled
@@ -735,6 +764,7 @@ export class FxPatchMemoryController {
   updateHistory(id, expectedKey = null) {
     const currentKey = this.key;
     if (expectedKey && expectedKey !== currentKey) return false;
+    this._onCancelPendingLiveEdit?.();
     this._lastPatchKey = currentKey;
     const now = this.now();
     const snapshot = this.enabled
@@ -760,6 +790,7 @@ export class FxPatchMemoryController {
    */
   recall(options = {}) {
     const currentKey = this.key;
+    this._onCancelPendingLiveEdit?.();
     const sourceKey = this._findExistingKey(currentKey) || currentKey;
     const isFallback = sourceKey !== currentKey;
     const preferWorking = options.preferWorking === true;
@@ -810,6 +841,7 @@ export class FxPatchMemoryController {
 
   restoreHistory(id) {
     const currentKey = this.key;
+    this._onCancelPendingLiveEdit?.();
     this._lastPatchKey = currentKey;
     const entry = this.store.history(currentKey).find((item) => item.id === id);
     if (!entry?.snapshot) return false;
@@ -847,6 +879,7 @@ export class FxPatchMemoryController {
   }
 
   reset() {
+    this._onCancelPendingLiveEdit?.();
     try {
       this.store.clearWorkingSnapshot(this.key);
     } catch (_e) {}
