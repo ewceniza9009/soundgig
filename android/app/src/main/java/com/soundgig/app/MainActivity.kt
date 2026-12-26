@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
             "sg_set_midi_device",
             "sg_trim_cache",
             "sg_media_playback_state",
+            "sg_set_orientation_mode",
             "sg_list_user_banks",
             "sg_pick_user_sound",
             "sg_import_user_sound",
@@ -157,6 +158,14 @@ class MainActivity : ComponentActivity() {
 
         internal fun hasLayerSplitBounds(keyLow: Int, keyHigh: Int, velLow: Int, velHigh: Int): Boolean =
             keyLow > 0 || keyHigh < 127 || velLow > 1 || velHigh < 127
+
+        internal fun parseOrientationMode(mode: String?): Int =
+            when (mode?.lowercase()?.trim()) {
+                "auto", "portrait_allowed", "full_user" ->
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                else ->
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
 
         internal fun formatSyncPatchResult(ok: Boolean, error: String? = null): String {
             return if (ok) {
@@ -976,6 +985,15 @@ class MainActivity : ComponentActivity() {
                     "null"
                 }
                 "sg_show_window" -> "null"
+                "sg_set_orientation_mode" -> {
+                    val targetOrientation = parseOrientationMode(args.optString("mode", "landscape"))
+                    runOnUiThread {
+                        if (requestedOrientation != targetOrientation) {
+                            requestedOrientation = targetOrientation
+                        }
+                    }
+                    """{"ok":true}"""
+                }
 
                 // Coalesced lazy on-demand patch switching (never stalls WebView UI thread)
                 "sg_sync_patch" -> {

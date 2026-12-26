@@ -109,18 +109,63 @@ async function saveMediaFile(id, fileOrBlob, meta = {}) {
   });
 }
 
-async function getAllMediaBlobs() {
+async function getAllMediaKeys() {
   const db = await openMediaDB();
-  if (!db) return [];
+  if (!db) return new Set();
   return new Promise((resolve) => {
     try {
       const tx = db.transaction([IDB_MEDIA_STORE], "readonly");
       const store = tx.objectStore(IDB_MEDIA_STORE);
-      const req = store.getAll();
-      req.onsuccess = () => resolve(req.result || []);
-      req.onerror = () => resolve([]);
+      const req = store.getAllKeys();
+      req.onsuccess = () => resolve(new Set(req.result || []));
+      req.onerror = () => resolve(new Set());
     } catch {
-      resolve([]);
+      resolve(new Set());
+    }
+  });
+}
+
+async function getMediaBlobById(id, name) {
+  const db = await openMediaDB();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction([IDB_MEDIA_STORE], "readonly");
+      const store = tx.objectStore(IDB_MEDIA_STORE);
+      if (id) {
+        const req = store.get(id);
+        req.onsuccess = () => {
+          if (req.result) {
+            resolve(req.result);
+            return;
+          }
+          if (!name) {
+            resolve(null);
+            return;
+          }
+          const normName = name.trim().toLowerCase();
+          const curReq = store.openCursor();
+          curReq.onsuccess = (e) => {
+            const cursor = e.target.result;
+            if (!cursor) {
+              resolve(null);
+              return;
+            }
+            const val = cursor.value;
+            if (val?.name && val.name.trim().toLowerCase() === normName) {
+              resolve(val);
+              return;
+            }
+            cursor.continue();
+          };
+          curReq.onerror = () => resolve(null);
+        };
+        req.onerror = () => resolve(null);
+      } else {
+        resolve(null);
+      }
+    } catch {
+      resolve(null);
     }
   });
 }
@@ -675,12 +720,9 @@ export class MediaPlayerEngine {
       }
       this.playlist = [];
 
-      // Query stored audio records from IndexedDB
-      const storedRecords = await getAllMediaBlobs();
-      const recordMap = new Map();
-      storedRecords.forEach((b) => {
-        if (b.id) recordMap.set(b.id, b);
-      });
+      // Query only stored keys from IndexedDB (instant, zero binary bytes read).
+      // Individual track binaries are loaded lazily on-demand in play().
+      const storedKeySet = await getAllMediaKeys();
 
       const seenIds = new Set();
       const seenNames = new Set();
@@ -710,31 +752,18 @@ export class MediaPlayerEngine {
           size: item.size || 0,
           duration: item.duration || 0,
           url: null,
+          idbLazy: false,
           missing: false,
           placeholder: false,
           source: item.source || (scopedKey ? "disk" : "blob"),
         };
 
-        // 1. Try to restore from IndexedDB (Android / PWA / Web storage)
-        const record =
-          recordMap.get(trackId) ||
-          storedRecords.find(
-            (b) => b.name && b.name.trim().toLowerCase() === normName
-          );
-        const resolvedBlob = record ? recordToBlob(record, track.mime) : null;
-
-        if (resolvedBlob) {
-          try {
-            track.url = URL.createObjectURL(resolvedBlob);
-            track.missing = false;
-            track.placeholder = false;
-            track.source = "blob";
-            if (record.size && !track.size) track.size = record.size;
-            if (record.duration && !track.duration) track.duration = record.duration;
-          } catch {
-            track.missing = true;
-            track.placeholder = true;
-          }
+        // 1. Lazy IndexedDB reference (Android / PWA / Web storage) — no binary read yet
+        if (storedKeySet.has(trackId) || (track.source === "blob" && storedKeySet.size > 0)) {
+          track.idbLazy = true;
+          track.missing = false;
+          track.placeholder = false;
+          track.source = "blob";
         } else if (this.isTauri && resolvedPath) {
           try {
             const buf = await this._invoke("read_media", { path: resolvedPath });
@@ -857,6 +886,36 @@ export class MediaPlayerEngine {
     this._onState();
   }
 
+  async _ensureTrackUrl(track) {
+    if (!track) return false;
+    if (track.url) return true;
+    if (!track.idbLazy) return false;
+    try {
+      const record = await getMediaBlobById(track.id, track.name);
+      const resolvedBlob = record ? recordToBlob(record, track.mime) : null;
+      if (!resolvedBlob) {
+        track.idbLazy = false;
+        track.missing = true;
+        track.placeholder = true;
+        this._onState();
+        return false;
+      }
+      track.url = URL.createObjectURL(resolvedBlob);
+      track.idbLazy = false;
+      track.missing = false;
+      track.placeholder = false;
+      if (record.size && !track.size) track.size = record.size;
+      if (record.duration && !track.duration) track.duration = record.duration;
+      return true;
+    } catch {
+      track.idbLazy = false;
+      track.missing = true;
+      track.placeholder = true;
+      this._onState();
+      return false;
+    }
+  }
+
   async play(id) {
     this.init();
     if (id !== undefined && id !== null) {
@@ -871,6 +930,9 @@ export class MediaPlayerEngine {
         return this.play();
       }
       return;
+    }
+    if (!track.url && track.idbLazy) {
+      await this._ensureTrackUrl(track);
     }
     if (track.missing || !track.url) return;
 

@@ -138,6 +138,7 @@ export const ALLOWED_NATIVE_COMMANDS = new Set([
   "sg_set_midi_device",
   "sg_trim_cache",
   "sg_media_playback_state",
+  "sg_set_orientation_mode",
   "sg_list_user_banks",
   "sg_pick_user_sound",
   "sg_import_user_sound",
@@ -1469,6 +1470,12 @@ class RustNativeBridge {
       clickBpm: bpm,
       clickGain: gain,
     });
+  }
+
+  async setOrientationMode(mode = "landscape") {
+    if (!getAndroidBridge()) return null;
+    const normalized = mode === "auto" ? "auto" : "landscape";
+    return this._invoke("sg_set_orientation_mode", { mode: normalized });
   }
 
   async deleteUserBank(id) {

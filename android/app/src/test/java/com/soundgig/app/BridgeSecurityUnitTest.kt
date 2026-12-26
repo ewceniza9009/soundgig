@@ -82,7 +82,7 @@ class BridgeSecurityUnitTest {
 
     @Test
     fun commandAllowList_acceptsDocumentedCommandsAndRejectsUnknowns() {
-        assertEquals(37, MainActivity.ALLOWED_COMMANDS.size)
+        assertEquals(38, MainActivity.ALLOWED_COMMANDS.size)
         for (cmd in MainActivity.ALLOWED_COMMANDS) {
             assertTrue("Expected command to be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }
@@ -93,6 +93,7 @@ class BridgeSecurityUnitTest {
         assertTrue("Share recording command must be allowed", MainActivity.isAllowedCommand("sg_share_recording"))
         assertTrue("Cache trim command must be allowed", MainActivity.isAllowedCommand("sg_trim_cache"))
         assertTrue("Media playback state command must be allowed", MainActivity.isAllowedCommand("sg_media_playback_state"))
+        assertTrue("Orientation mode command must be allowed", MainActivity.isAllowedCommand("sg_set_orientation_mode"))
         for (cmd in listOf("sg_list_user_banks", "sg_pick_user_sound", "sg_import_user_sound", "sg_delete_user_bank")) {
             assertTrue("User sound import command must be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }

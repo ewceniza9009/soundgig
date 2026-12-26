@@ -473,6 +473,16 @@ class MidiKeyEliteApp {
     // 9. Non-blocking Web MIDI API Background Connect
     midiManager.init().catch(err => console.warn("MIDI init:", err));
 
+    // 9b. Idle-prefetch the Media Player chunk so switching to PLAYER is instant
+    const prefetchPlayerChunk = () => {
+      import("./components/media-player-ui.js").catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(prefetchPlayerChunk, { timeout: 2500 });
+    } else {
+      setTimeout(prefetchPlayerChunk, 1500);
+    }
+
     // 10. Apply saved theme
     document.documentElement.setAttribute("data-theme", multiLayerEngine.settings.theme);
 
@@ -557,6 +567,10 @@ class MidiKeyEliteApp {
         stageDeck.scrollIntoView({ behavior: "smooth" });
       }
 
+      // Allow portrait orientation only on the PLAYER tab (Android native);
+      // lock all performance/editing tabs back to sensorLandscape.
+      rustBridge.setOrientationMode(view === "player" ? "auto" : "landscape");
+
       // Remember last tab for restore
       multiLayerEngine.updateSetting("lastTab", view);
     };
@@ -606,6 +620,7 @@ class MidiKeyEliteApp {
     // 14. Mobile Orientation & Resize Adaptation
     window.addEventListener("orientationchange", () => {
       setTimeout(() => {
+        window.dispatchEvent(new Event("resize"));
         const rollContainer = document.getElementById("piano-roll-container");
         if (rollContainer) {
           const middleC = document.getElementById("key-midi-60");

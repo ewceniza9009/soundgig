@@ -1575,6 +1575,240 @@ input[type="search"].media-pl-search,
   }
 }
 
+/* ==========================================================================
+   PORTRAIT PLAYER MODE (Android Tablet & Phone — scoped strictly to view-player)
+   Playlist takes top 60-70% with smooth scrolling; compact mini-player docks at bottom.
+   ========================================================================== */
+@media (orientation: portrait) {
+  #app-root.view-player #studio-keyboard-deck {
+    display: none !important;
+  }
+
+  #app-root.view-player #studio-workstation-bay {
+    height: 100% !important;
+    flex: 1 1 100% !important;
+    min-height: 0 !important;
+  }
+
+  #app-root.view-player .media-console {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  #app-root.view-player .media-header {
+    padding-bottom: 4px;
+    min-height: 28px;
+  }
+
+  #app-root.view-player .media-header-badge {
+    display: none;
+  }
+
+  #app-root.view-player .media-body {
+    flex-direction: column-reverse;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  /* Top: full scrollable playlist */
+  #app-root.view-player .media-playlist {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  #app-root.view-player .media-pl-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #app-root.view-player .media-pl-row {
+    min-height: 46px;
+    padding: 8px 10px;
+  }
+
+  /* Bottom: compact docked mini-player */
+  #app-root.view-player .media-player-panel {
+    flex: 0 0 auto;
+    width: 100%;
+    max-height: 42%;
+    overflow: visible;
+    gap: 6px;
+  }
+
+  #app-root.view-player .media-nowplaying {
+    flex: 0 0 auto;
+    padding: 8px 10px;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  #app-root.view-player .media-oled-stage {
+    flex: 0 0 48px;
+    min-height: 44px;
+    max-height: 52px;
+  }
+
+  #app-root.view-player .media-transport {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  #app-root.view-player .media-tbtn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    max-width: 40px;
+    min-height: 40px;
+    max-height: 40px;
+    flex: 0 0 40px;
+  }
+
+  #app-root.view-player .media-tbtn-play {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    max-width: 48px;
+    min-height: 48px;
+    max-height: 48px;
+    flex: 0 0 48px;
+  }
+}
+
+/* Portrait Top HUD (Tablets & Smartphones — scoped strictly to view-player)
+   Declutters the top bar in portrait PLAYER mode so nothing is cramped or clipped. */
+@media (orientation: portrait) {
+  #app-root.view-player .hud-tools-drawer {
+    display: none !important;
+  }
+
+  #app-root.view-player .gig-hud-bar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding: 4px 10px !important;
+    min-height: 44px !important;
+  }
+
+  #app-root.view-player .hud-left-group,
+  #app-root.view-player .brand-logo,
+  #app-root.view-player #hud-sound-cockpit,
+  #app-root.view-player #hud-active-rig-chip,
+  #app-root.view-player #hud-modifier-chips,
+  #app-root.view-player #btn-hud-toggle-keys,
+  #app-root.view-player #btn-hud-toggle-tools,
+  #app-root.view-player #btn-toggle-fullscreen,
+  #app-root.view-player .shortcuts-help-btn {
+    display: none !important;
+  }
+
+  #app-root.view-player .hud-center-group {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+
+  #app-root.view-player .ws-tabs-bar {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  #app-root.view-player .ws-tabs-buttons {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    gap: 4px !important;
+    max-width: 100% !important;
+  }
+
+  #app-root.view-player .ws-tabs-buttons::-webkit-scrollbar {
+    display: none;
+  }
+
+  #app-root.view-player .ws-tab-btn {
+    flex: 0 0 auto !important;
+    padding: 0 8px !important;
+    height: 32px !important;
+  }
+
+  #app-root.view-player .hud-right-group {
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 8px !important;
+  }
+
+  #app-root.view-player .hud-volume-unit {
+    flex: 0 1 148px !important;
+    min-width: 108px !important;
+    max-width: 156px !important;
+    gap: 4px !important;
+  }
+
+  #app-root.view-player .hud-vol-slider {
+    flex: 1 1 56px !important;
+    min-width: 48px !important;
+    width: 100% !important;
+  }
+
+  #app-root.view-player .hud-vol-readout {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    font-size: 0.68rem !important;
+  }
+
+  #app-root.view-player .hud-panic-fallback {
+    flex: 0 0 auto !important;
+    height: 32px !important;
+    padding: 0 10px !important;
+    font-size: 0.68rem !important;
+  }
+}
+
+/* Narrow smartphones (<= 600px portrait): use compact View Dropdown instead of tab strip */
+@media (max-width: 600px) and (orientation: portrait) {
+  #app-root.view-player .ws-tabs-buttons {
+    display: none !important;
+  }
+
+  #app-root.view-player .hud-center-group {
+    flex: 0 0 auto !important;
+  }
+
+  #app-root.view-player .ws-tabs-dropdown {
+    display: inline-flex !important;
+    height: 34px !important;
+    min-width: 112px !important;
+    padding: 0 26px 0 10px !important;
+    font-size: 0.75rem !important;
+    font-weight: 800 !important;
+  }
+
+  #app-root.view-player .hud-right-group {
+    flex: 1 1 auto !important;
+    gap: 6px !important;
+  }
+
+  #app-root.view-player .hud-volume-unit {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: 150px !important;
+  }
+}
+
 /* Container-width guard: guarantees volume slider never clips/overlaps on 11" tablets or 6.67"–6.9" phones */
 @container media-panel (max-width: 740px) {
   .media-transport,
