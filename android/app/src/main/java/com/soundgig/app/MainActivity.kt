@@ -83,15 +83,24 @@ class MainActivity : ComponentActivity() {
             "clear_license"
         )
 
+        private fun hasUnsafeUrlTraversal(url: String): Boolean {
+            if (url.contains("..") || url.contains('\\') || url.contains('\u0000')) return true
+            val lower = url.lowercase()
+            return lower.contains("%2e") ||
+                lower.contains("%2f") ||
+                lower.contains("%5c") ||
+                lower.contains("%00")
+        }
+
         internal fun isTrustedStudioOrigin(url: String?): Boolean {
             if (url.isNullOrBlank()) return false
-            if (url.contains("..") || url.contains('\\') || url.contains('\u0000')) return false
+            if (hasUnsafeUrlTraversal(url)) return false
             return url.startsWith(TRUSTED_STUDIO_PREFIX)
         }
 
         internal fun isTrustedAssetUrl(url: String?): Boolean {
             if (url.isNullOrBlank()) return false
-            if (url.contains("..") || url.contains('\\') || url.contains('\u0000')) return false
+            if (hasUnsafeUrlTraversal(url)) return false
             return url.startsWith(TRUSTED_ASSETS_PREFIX)
         }
 

@@ -2,6 +2,20 @@
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 
+# Silently load local signing env when present (never print secrets)
+$localEnv = Join-Path $root "untracked\.env"
+if (Test-Path $localEnv) {
+    Get-Content $localEnv | ForEach-Object {
+        if ($_ -match '^\s*([^#][^=]+)=(.*)$') {
+            $k = $matches[1].Trim()
+            $v = $matches[2].Trim().Trim('"')
+            if (-not [Environment]::GetEnvironmentVariable($k, "Process")) {
+                [Environment]::SetEnvironmentVariable($k, $v, "Process")
+            }
+        }
+    }
+}
+
 function Resolve-AndroidNdkHome {
     foreach ($candidate in @($env:ANDROID_NDK_HOME, $env:ANDROID_NDK_ROOT)) {
         if ($candidate -and (Test-Path $candidate)) {
@@ -86,8 +100,20 @@ Push-Location $androidDir
 if ($LASTEXITCODE -ne 0) { throw "Gradle assembleRelease failed" }
 Pop-Location
 
+$pkgJson = Get-Content (Join-Path $root "studio\package.json") -Raw | ConvertFrom-Json
+$appVersion = if ($pkgJson.version) { $pkgJson.version } else { "dev" }
 $distApkDir = Join-Path $root "dist-apk-test"
-$outputApk = Join-Path $distApkDir "SoundGig-Studio-release.apk"
+$outputApk = Join-Path $distApkDir "SoundGig-Studio-v$appVersion-release-test.apk"
 New-Item -ItemType Directory -Force -Path $distApkDir | Out-Null
 Copy-Item (Join-Path $androidDir "app\build\outputs\apk\release\app-release.apk") $outputApk -Force
+
+$sdkRoot = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "Android\Sdk" } else { $null }
+if ($sdkRoot -and (Test-Path (Join-Path $sdkRoot "build-tools"))) {
+    $apksigner = Get-ChildItem (Join-Path $sdkRoot "build-tools") -Recurse -Filter "apksigner.bat" -ErrorAction SilentlyContinue |
+        Sort-Object FullName -Descending | Select-Object -First 1
+    if ($apksigner) {
+        & $apksigner.FullName verify --print-certs $outputApk
+        if ($LASTEXITCODE -ne 0) { throw "apksigner verification failed for $outputApk" }
+    }
+}
 Write-Host "Done! Release APK ready at: $outputApk" -ForegroundColor Green

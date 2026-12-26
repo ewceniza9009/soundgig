@@ -143,7 +143,7 @@ jobs:
         run: .\build-windows.ps1
 
       - name: Download Release Android APK
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: release-android-apk
           path: release-staging
@@ -171,7 +171,7 @@ jobs:
             throw "B-4 GATE FAILED: Missing staged portable binary at $portableSrc\SoundGig.exe"
           }
           $tagLabel = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "dev" }
-          $portableArchive = Join-Path $staging "SoundGig-Studio-$tagLabel-windows-x64-portable.7z"
+          $portableArchive = Join-Path $staging "SoundGig-Studio-$tagLabel-win64-portable.7z"
           if (Test-Path $portableArchive) { Remove-Item $portableArchive -Force }
           7z a -t7z -mx=5 $portableArchive "$portableSrc\*"
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $portableArchive)) {
