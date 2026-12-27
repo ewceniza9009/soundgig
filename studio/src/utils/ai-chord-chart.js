@@ -181,14 +181,17 @@ export async function generateChordChart({
   }
 
   const userInstructions = String(prompt || "").trim()
-    || "Generate a clean live-stage chord chart with section headers ([Intro], [Verse], [Chorus], [Bridge]) and concise chord-over-lyric cues.";
+    || "Generate an accurate live-stage chord chart for this exact song with section headers ([Intro], [Verse 1], [Pre-Chorus], [Chorus], [Bridge], [Outro]), exact chord progressions per bar, tempo/feel cues, and short 3-5 word vocal entry cues for each section.";
 
   const fullPrompt = [
-    `You are a live keyboardist's stage chart assistant.`,
-    `Song: "${cleanTitle}"`,
+    `You are a professional live keyboardist's stage chart assistant.`,
+    `Song Title / Artist: "${cleanTitle}"`,
     `Preferred Key: ${cleanKey}`,
-    `Request: ${userInstructions}`,
-    `Format cleanly with plain text section headers like [Intro], [Verse 1], [Chorus], [Bridge], [Outro] and chord symbols aligned clearly above or inline with bars/cues. Keep it compact and stage-readable (no markdown fences or commentary).`,
+    `User Request: ${userInstructions}`,
+    `IMPORTANT RULES:`,
+    `1. Base the chord progression, structure, key changes/modulations, and cues STRICTLY on the real song "${cleanTitle}".`,
+    `2. NEVER invent fake or random lyrics. If full lyrics cannot be recited verbatim, provide accurate bar-by-bar chords with brief section entry cues (e.g. "(Vocal cue: ...)" or instrumental/dynamic cues like "Soft EP Rhodes", "Strings swell", "Key change +1").`,
+    `3. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
   ].join("\n");
 
   const tryModel = async (modelId) => {
@@ -236,8 +239,9 @@ export async function generateChordChart({
     try {
       aiText = await tryModel(primaryModel);
     } catch (firstErr) {
-      if (primaryModel !== "gemini-2.5-flash" && String(firstErr?.message || "").includes("404")) {
-        usedModel = "gemini-2.5-flash";
+      const msg = String(firstErr?.message || "");
+      if (primaryModel !== "gemini-2.5-flash-lite" && (msg.includes("503") || msg.includes("429") || msg.includes("404"))) {
+        usedModel = "gemini-2.5-flash-lite";
         aiText = await tryModel(usedModel);
       } else {
         throw firstErr;
