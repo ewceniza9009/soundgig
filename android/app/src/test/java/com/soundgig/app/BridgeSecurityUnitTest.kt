@@ -86,10 +86,20 @@ class BridgeSecurityUnitTest {
 
     @Test
     fun commandAllowList_acceptsDocumentedCommandsAndRejectsUnknowns() {
-        assertEquals(38, MainActivity.ALLOWED_COMMANDS.size)
+        assertEquals(40, MainActivity.ALLOWED_COMMANDS.size)
         for (cmd in MainActivity.ALLOWED_COMMANDS) {
             assertTrue("Expected command to be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }
+        assertTrue("Soundbank status command must be allowed", MainActivity.isAllowedCommand("sg_soundbank_status"))
+        assertTrue("Soundbank download command must be allowed", MainActivity.isAllowedCommand("sg_download_soundbank_pack"))
+        assertTrue(
+            "Official soundbank release URL must be allowed",
+            MainActivity.isAllowedSoundbankUrl("https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/manifest.json")
+        )
+        assertFalse(
+            "Untrusted soundbank URL must be rejected",
+            MainActivity.isAllowedSoundbankUrl("https://evil.com/soundbanks.zip")
+        )
         assertTrue("Performance command must be allowed", MainActivity.isAllowedCommand("sg_set_performance"))
         assertTrue("Arp command must be allowed", MainActivity.isAllowedCommand("sg_set_arp"))
         assertTrue("Cue routing command must be allowed", MainActivity.isAllowedCommand("sg_set_cue_routing"))

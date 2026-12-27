@@ -73,6 +73,8 @@ class MainActivity : ComponentActivity() {
             "sg_trim_cache",
             "sg_media_playback_state",
             "sg_set_orientation_mode",
+            "sg_soundbank_status",
+            "sg_download_soundbank_pack",
             "sg_list_user_banks",
             "sg_pick_user_sound",
             "sg_import_user_sound",
@@ -108,6 +110,14 @@ class MainActivity : ComponentActivity() {
             if (url.isNullOrBlank()) return false
             if (hasUnsafeUrlTraversal(url)) return false
             return url.startsWith("https://generativelanguage.googleapis.com/v1beta/models/")
+        }
+
+        internal fun isAllowedSoundbankUrl(url: String?): Boolean {
+            if (url.isNullOrBlank()) return false
+            if (hasUnsafeUrlTraversal(url)) return false
+            return url.startsWith("https://github.com/ewceniza9009/soundgig/releases/download/") ||
+                url.startsWith("https://objects.githubusercontent.com/") ||
+                url.startsWith("https://release-assets.githubusercontent.com/")
         }
 
         internal fun isAllowedCommand(cmd: String?): Boolean =
@@ -277,6 +287,10 @@ class MainActivity : ComponentActivity() {
     private val lastPatchSeq = java.util.concurrent.atomic.AtomicLong(0L)
     private val activeRecordingPath = AtomicReference<String?>(null)
     private val patchWorkerScheduled = AtomicBoolean(false)
+    private val soundbankDownloading = AtomicBoolean(false)
+    private val soundbankProgressPct = java.util.concurrent.atomic.AtomicInteger(0)
+    private val soundbankActivePackId = AtomicReference<String>("")
+    private val soundbankLastError = AtomicReference<String>("")
 
     // Native Android file picker bridge for WebView <input type="file"> (Media Player audio/video & .mkgig)
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
@@ -537,7 +551,7 @@ class MainActivity : ComponentActivity() {
                     request: WebResourceRequest
                 ): WebResourceResponse? {
                     val url = request.url.toString()
-                    if (isAllowedGeminiApiUrl(url)) {
+                    if (isAllowedGeminiApiUrl(url) || isAllowedSoundbankUrl(url)) {
                         return null
                     }
                     if (!isTrustedAssetUrl(url)) {
@@ -548,7 +562,7 @@ class MainActivity : ComponentActivity() {
 
                 @Deprecated("Deprecated in Java")
                 override fun shouldInterceptRequest(view: WebView, url: String): WebResourceResponse? {
-                    if (isAllowedGeminiApiUrl(url)) {
+                    if (isAllowedGeminiApiUrl(url) || isAllowedSoundbankUrl(url)) {
                         return null
                     }
                     if (!isTrustedAssetUrl(url)) {
@@ -1015,6 +1029,37 @@ class MainActivity : ComponentActivity() {
                     }
                     """{"ok":true}"""
                 }
+                "sg_soundbank_status" -> {
+                    val banksDir = File(filesDir, "banks_v3")
+                    val installed = banksDir.listFiles { f -> f.isFile && f.name.endsWith(".sgig") }?.size ?: 0
+                    val freeMb = (filesDir.usableSpace / (1024L * 1024L)).toInt()
+                    JSONObject().apply {
+                        put("installedCount", installed)
+                        put("freeSpaceMb", freeMb)
+                        put("downloading", soundbankDownloading.get())
+                        put("progressPct", soundbankProgressPct.get())
+                        put("activePackId", soundbankActivePackId.get() ?: "")
+                        put("lastError", soundbankLastError.get() ?: "")
+                    }.toString()
+                }
+                "sg_download_soundbank_pack" -> {
+                    val packId = args.optString("packId", "").trim()
+                    val url = args.optString("url", "").trim()
+                    val expectedSha = args.optString("sha256", "").trim().lowercase()
+                    if (!isAllowedSoundbankUrl(url)) {
+                        """{"ok":false,"error":"untrusted_soundbank_url"}"""
+                    } else if (!soundbankDownloading.compareAndSet(false, true)) {
+                        """{"ok":false,"error":"download_already_in_progress"}"""
+                    } else {
+                        soundbankActivePackId.set(packId)
+                        soundbankProgressPct.set(0)
+                        soundbankLastError.set("")
+                        ioExec.execute {
+                            downloadAndExtractSoundbankPack(url, expectedSha)
+                        }
+                        """{"ok":true,"started":true}"""
+                    }
+                }
 
                 // Coalesced lazy on-demand patch switching (never stalls WebView UI thread)
                 "sg_sync_patch" -> {
@@ -1278,6 +1323,92 @@ class MainActivity : ComponentActivity() {
                 }
                 else -> "null"
             }
+        }
+    }
+
+    private fun downloadAndExtractSoundbankPack(url: String, expectedSha256: String) {
+        val banksDir = File(filesDir, "banks_v3")
+        if (!banksDir.exists()) banksDir.mkdirs()
+        val tmpZip = File(banksDir, ".pack_download_tmp.zip")
+        try {
+            val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                instanceFollowRedirects = true
+                connectTimeout = 15000
+                readTimeout = 30000
+                requestMethod = "GET"
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("HTTP $code")
+            }
+            val totalBytes = conn.contentLengthLong
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            var downloaded = 0L
+            conn.inputStream.use { input ->
+                tmpZip.outputStream().use { out ->
+                    val buf = ByteArray(65536)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        out.write(buf, 0, n)
+                        digest.update(buf, 0, n)
+                        downloaded += n
+                        if (totalBytes > 0L) {
+                            val pct = ((downloaded * 90L) / totalBytes).toInt().coerceIn(0, 90)
+                            soundbankProgressPct.set(pct)
+                        }
+                    }
+                }
+            }
+            conn.disconnect()
+
+            if (expectedSha256.isNotEmpty()) {
+                val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+                if (!actualSha.equals(expectedSha256, ignoreCase = true)) {
+                    throw SecurityException("SHA-256 checksum mismatch")
+                }
+            }
+
+            java.util.zip.ZipInputStream(tmpZip.inputStream().buffered()).use { zis ->
+                while (true) {
+                    val entry = zis.nextEntry ?: break
+                    val name = entry.name
+                    if (!entry.isDirectory &&
+                        name.endsWith(".sgig") &&
+                        !name.contains("..") &&
+                        !name.contains('/') &&
+                        !name.contains('\\')
+                    ) {
+                        val target = File(banksDir, name)
+                        // Never overwrite an already-installed bank so existing setups stay untouched
+                        if (!target.exists() || target.length() == 0L) {
+                            val part = File(banksDir, "$name.tmp")
+                            part.outputStream().use { fos ->
+                                zis.copyTo(fos, 65536)
+                            }
+                            part.renameTo(target)
+                        }
+                    }
+                    zis.closeEntry()
+                }
+            }
+
+            // Refresh available banks CSV on native engine immediately
+            val csv = banksDir.listFiles { f -> f.isFile && f.name.endsWith(".sgig") }
+                ?.map { it.name.removeSuffix(".sgig") }
+                ?.sorted()
+                ?.joinToString(",")
+                ?: ""
+            if (csv.isNotEmpty()) {
+                NativeAudio.registerAvailableBanks(csv)
+            }
+            soundbankProgressPct.set(100)
+        } catch (t: Throwable) {
+            Log.e("SoundGig", "Soundbank pack download failed", t)
+            soundbankLastError.set(t.message ?: t.javaClass.simpleName)
+        } finally {
+            runCatching { if (tmpZip.exists()) tmpZip.delete() }
+            soundbankDownloading.set(false)
         }
     }
 }

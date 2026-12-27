@@ -139,6 +139,8 @@ export const ALLOWED_NATIVE_COMMANDS = new Set([
   "sg_trim_cache",
   "sg_media_playback_state",
   "sg_set_orientation_mode",
+  "sg_soundbank_status",
+  "sg_download_soundbank_pack",
   "sg_list_user_banks",
   "sg_pick_user_sound",
   "sg_import_user_sound",
@@ -1476,6 +1478,18 @@ class RustNativeBridge {
     if (!getAndroidBridge()) return null;
     const normalized = mode === "auto" ? "auto" : "landscape";
     return this._invoke("sg_set_orientation_mode", { mode: normalized });
+  }
+
+  async getSoundbankStatus() {
+    if (!getAndroidBridge()) return null;
+    return this._invoke("sg_soundbank_status");
+  }
+
+  async downloadSoundbankPack({ packId, url, sha256 = "" }) {
+    if (!getAndroidBridge()) {
+      return { ok: false, error: "android_only" };
+    }
+    return this._invoke("sg_download_soundbank_pack", { packId, url, sha256 });
   }
 
   async deleteUserBank(id) {

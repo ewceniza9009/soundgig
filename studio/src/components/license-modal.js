@@ -250,6 +250,14 @@ export class LicenseModalUI {
                 </div>
                 <div class="key-help-hint" id="license-backup-status">Save or restore your entire gig setup between Windows PC and Android tablet.</div>
               </div>
+              <div class="form-group" style="margin-top: 10px;">
+                <label>SOUNDBANK LIBRARY MANAGER (THIN INSTALLER PACKS)</label>
+                <div class="key-input-row" style="align-items:center;gap:6px;">
+                  <button type="button" class="activate-submit-btn" id="license-sb-check-btn" style="width:auto;height:34px;padding:0 12px;">CHECK PACKS</button>
+                  <span class="key-help-hint" id="license-sb-summary" style="margin:0;flex:1 1 auto;">Download optional .sgig packs on demand (existing banks stay untouched).</span>
+                </div>
+                <div id="license-sb-list" style="display:flex;flex-direction:column;gap:6px;margin-top:6px;"></div>
+              </div>
             </div>
 
             ${
@@ -313,6 +321,81 @@ export class LicenseModalUI {
     const backupImportBtn = document.getElementById("license-backup-import-btn");
     const backupFileInput = document.getElementById("license-backup-file-input");
     const backupStatus = document.getElementById("license-backup-status");
+    const sbCheckBtn = document.getElementById("license-sb-check-btn");
+    const sbSummary = document.getElementById("license-sb-summary");
+    const sbList = document.getElementById("license-sb-list");
+
+    const SOUNDBANK_MANIFEST_URL =
+      "https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/manifest.json";
+
+    sbCheckBtn?.addEventListener("click", async () => {
+      if (!sbSummary || !sbList) return;
+      sbCheckBtn.disabled = true;
+      sbSummary.textContent = "Checking installed banks & manifest...";
+      try {
+        const status = await rustBridge.getSoundbankStatus?.();
+        const res = await fetch(SOUNDBANK_MANIFEST_URL);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const manifest = await res.json();
+        const packs = Array.isArray(manifest?.packs) ? manifest.packs : [];
+        const installedText = status
+          ? `${status.installedCount} banks installed · ${status.freeSpaceMb} MB free`
+          : `${manifest?.totalBanks || 364} banks in library`;
+        sbSummary.textContent = installedText;
+        sbList.innerHTML = packs
+          .map(
+            (p) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);">
+                <div style="min-width:0;">
+                  <div style="font-size:12px;font-weight:700;">${esc(p.label)} (${p.bankCount} banks · ${(p.sizeBytes / 1048576).toFixed(0)} MB)</div>
+                  <div style="font-size:10px;opacity:0.75;">${esc(p.description || "")}</div>
+                </div>
+                <button type="button" class="activate-submit-btn sb-dl-btn" data-pack-id="${esc(p.id)}" data-url="${esc(p.url)}" data-sha="${esc(p.sha256 || "")}" style="width:auto;height:30px;padding:0 10px;flex:0 0 auto;">DOWNLOAD</button>
+              </div>
+            `,
+          )
+          .join("");
+        sbList.querySelectorAll(".sb-dl-btn").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const packId = btn.getAttribute("data-pack-id") || "";
+            const url = btn.getAttribute("data-url") || "";
+            const sha256 = btn.getAttribute("data-sha") || "";
+            btn.disabled = true;
+            btn.textContent = "STARTING...";
+            const r = await rustBridge.downloadSoundbankPack?.({ packId, url, sha256 });
+            if (!r?.ok) {
+              btn.textContent = r?.error === "android_only" ? "ANDROID ONLY" : "FAILED";
+              btn.disabled = false;
+              return;
+            }
+            const poll = setInterval(async () => {
+              const st = await rustBridge.getSoundbankStatus?.();
+              if (!st) {
+                clearInterval(poll);
+                return;
+              }
+              if (st.downloading) {
+                btn.textContent = `${st.progressPct}%`;
+              } else {
+                clearInterval(poll);
+                if (st.lastError) {
+                  btn.textContent = "RETRY";
+                  btn.disabled = false;
+                  sbSummary.textContent = `Download error: ${st.lastError}`;
+                } else {
+                  btn.textContent = "INSTALLED";
+                  sbSummary.textContent = `${st.installedCount} banks installed · ${st.freeSpaceMb} MB free`;
+                }
+              }
+            }, 800);
+          });
+        });
+      } catch (err) {
+        sbSummary.textContent = `Manifest not published yet (${err?.message || "offline"}).`;
+      } finally {
+        sbCheckBtn.disabled = false;
+      }
+    });
 
     geminiSaveBtn?.addEventListener("click", () => {
       const val = geminiInput?.value?.trim() || "";

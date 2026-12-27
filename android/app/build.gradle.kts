@@ -72,6 +72,27 @@ android {
 
     androidResources {
         noCompress += listOf("flac", "woff2")
+        // Optional Phase B Thin APK mode (-PthinApk=true): exclude all bundled .sgig banks except
+        // 5 core starter sounds so fresh installs are ~40 MB and play immediately out of the box.
+        if (providers.gradleProperty("thinApk").orNull == "true") {
+            val coreStarterBanks = setOf(
+                "acoustic_grand_piano.sgig",
+                "electric_piano_1.sgig",
+                "warm_pad.sgig",
+                "string_ensemble_1.sgig",
+                "rock_organ.sgig"
+            )
+            val banksDir = file("src/main/assets/banks")
+            if (banksDir.isDirectory) {
+                val ignored = banksDir.listFiles()
+                    ?.filter { it.isFile && it.name.endsWith(".sgig") && it.name !in coreStarterBanks }
+                    ?.map { "!${it.name}" }
+                    ?: emptyList()
+                if (ignored.isNotEmpty()) {
+                    ignoreAssetsPattern = ignored.joinToString(":")
+                }
+            }
+        }
     }
 }
 

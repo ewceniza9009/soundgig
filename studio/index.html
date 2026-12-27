@@ -7,7 +7,7 @@
   <!-- CSP (S-1): blob: is disallowed in script-src and connect-src; retained strictly in img-src and media-src for local MediaPlayerEngine audio/video Blob URLs -->
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'self' https://appassets.androidplatform.net; connect-src 'self' https://appassets.androidplatform.net https://generativelanguage.googleapis.com ipc: http://ipc.localhost; script-src 'self' https://appassets.androidplatform.net; style-src 'self' https://appassets.androidplatform.net; style-src-attr 'unsafe-inline'; font-src 'self' https://appassets.androidplatform.net data:; img-src 'self' https://appassets.androidplatform.net data: blob:; media-src 'self' https://appassets.androidplatform.net blob: data:; object-src 'none'; base-uri 'none'"
+    content="default-src 'self' https://appassets.androidplatform.net; connect-src 'self' https://appassets.androidplatform.net https://generativelanguage.googleapis.com https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com ipc: http://ipc.localhost; script-src 'self' https://appassets.androidplatform.net; style-src 'self' https://appassets.androidplatform.net; style-src-attr 'unsafe-inline'; font-src 'self' https://appassets.androidplatform.net data:; img-src 'self' https://appassets.androidplatform.net data: blob:; media-src 'self' https://appassets.androidplatform.net blob: data:; object-src 'none'; base-uri 'none'"
   />
   
   <!-- PWA & Mobile Capabilities -->
