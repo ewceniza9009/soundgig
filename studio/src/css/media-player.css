@@ -1577,9 +1577,26 @@ input[type="search"].media-pl-search,
 
 /* ==========================================================================
    PORTRAIT PLAYER MODE (Android Tablet & Phone — scoped strictly to view-player)
-   Playlist takes top 60-70% with smooth scrolling; compact mini-player docks at bottom.
+   Hard-locked viewport: ONLY .media-pl-list scrolls.
+   Playlist takes top area; pro docked mini-player card sits cleanly at bottom.
    ========================================================================== */
 @media (orientation: portrait) {
+  #app-root.view-player {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  #app-root.view-player .studio-main-viewport {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    padding: 6px !important;
+    gap: 0 !important;
+  }
+
   #app-root.view-player #studio-keyboard-deck {
     display: none !important;
   }
@@ -1588,95 +1605,235 @@ input[type="search"].media-pl-search,
     height: 100% !important;
     flex: 1 1 100% !important;
     min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  #app-root.view-player #media-player-mount {
+    flex: 1 1 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
   }
 
   #app-root.view-player .media-console {
-    padding: 8px 10px;
-    gap: 6px;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    padding: 8px 10px !important;
+    gap: 8px !important;
   }
 
   #app-root.view-player .media-header {
-    padding-bottom: 4px;
-    min-height: 28px;
+    flex: 0 0 auto !important;
+    padding-bottom: 6px !important;
+    min-height: 30px !important;
   }
 
   #app-root.view-player .media-header-badge {
-    display: none;
+    display: none !important;
   }
 
   #app-root.view-player .media-body {
-    flex-direction: column-reverse;
-    gap: 8px;
-    overflow: hidden;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    flex-direction: column-reverse !important;
+    gap: 8px !important;
+    overflow: hidden !important;
   }
 
-  /* Top: full scrollable playlist */
+  /* Top: full scrollable playlist — THE ONLY SCROLLABLE AREA */
   #app-root.view-player .media-playlist {
-    flex: 1 1 auto;
-    width: 100%;
-    max-width: none;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    border-radius: 12px !important;
+    padding: 8px 10px !important;
+  }
+
+  #app-root.view-player .media-pl-header,
+  #app-root.view-player .media-pl-search-wrap {
+    flex: 0 0 auto !important;
   }
 
   #app-root.view-player .media-pl-list {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding-right: 2px !important;
   }
 
   #app-root.view-player .media-pl-row {
-    min-height: 46px;
-    padding: 8px 10px;
+    min-height: 50px !important;
+    padding: 8px 10px !important;
+    border-radius: 8px !important;
   }
 
-  /* Bottom: compact docked mini-player */
+  /* Bottom: pro docked mini-player card (fixed, non-scrolling) */
   #app-root.view-player .media-player-panel {
-    flex: 0 0 auto;
-    width: 100%;
-    max-height: 42%;
-    overflow: visible;
-    gap: 6px;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    overflow: hidden !important;
+    gap: 0 !important;
+  }
+
+  #app-root.view-player .media-dropzone,
+  #app-root.view-player .media-meters {
+    display: none !important;
   }
 
   #app-root.view-player .media-nowplaying {
-    flex: 0 0 auto;
-    padding: 8px 10px;
-    gap: 6px;
-    overflow: hidden;
+    flex: 0 0 auto !important;
+    overflow: hidden !important;
+    padding: 10px 12px 12px !important;
+    gap: 8px !important;
+    border-radius: 14px !important;
+    background: linear-gradient(180deg, #171c2b 0%, #0c0f17 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-top: 1px solid rgba(245, 158, 11, 0.35) !important;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.55) !important;
+  }
+
+  #app-root.view-player .media-np-top {
+    gap: 8px !important;
+  }
+
+  #app-root.view-player .media-np-title {
+    font-size: 0.92rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.01em !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  #app-root.view-player .media-np-sub {
+    font-size: 0.68rem !important;
+    opacity: 0.72 !important;
   }
 
   #app-root.view-player .media-oled-stage {
-    flex: 0 0 48px;
-    min-height: 44px;
-    max-height: 52px;
+    flex: 0 0 54px !important;
+    min-height: 54px !important;
+    max-height: 54px !important;
+    border-radius: 8px !important;
   }
 
-  #app-root.view-player .media-transport {
-    padding: 6px 8px;
-    gap: 6px;
+  #app-root.view-player .media-oled-tag {
+    display: none !important;
+  }
+
+  #app-root.view-player .media-oled-bar {
+    justify-content: flex-end !important;
+    padding: 2px 4px !important;
+  }
+
+  #app-root.view-player .media-viz-btn {
+    padding: 1px 5px !important;
+    font-size: 0.56rem !important;
+    height: 16px !important;
+  }
+
+  #app-root.view-player .media-seek-row {
+    gap: 8px !important;
+    padding: 2px 0 !important;
+  }
+
+  #app-root.view-player .media-time {
+    font-variant-numeric: tabular-nums !important;
+    font-size: 0.7rem !important;
+    min-width: 34px !important;
+  }
+
+  /* Two-row pro transport inside the dock: centered hero controls + utility strip */
+  #app-root.view-player .media-transport,
+  #app-root.view-player:not(.piano-collapsed) .media-transport {
+    display: flex !important;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    padding: 4px 0 0 !important;
+    margin: 0 !important;
+    gap: 8px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  #app-root.view-player .media-transport-left {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 14px !important;
+    width: 100% !important;
+    margin: 0 !important;
   }
 
   #app-root.view-player .media-tbtn {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    max-width: 40px;
-    min-height: 40px;
-    max-height: 40px;
-    flex: 0 0 40px;
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    max-width: 40px !important;
+    min-height: 40px !important;
+    max-height: 40px !important;
+    flex: 0 0 40px !important;
+    border-radius: 999px !important;
   }
 
   #app-root.view-player .media-tbtn-play {
-    width: 48px;
-    height: 48px;
-    min-width: 48px;
-    max-width: 48px;
-    min-height: 48px;
-    max-height: 48px;
-    flex: 0 0 48px;
+    width: 50px !important;
+    height: 50px !important;
+    min-width: 50px !important;
+    max-width: 50px !important;
+    min-height: 50px !important;
+    max-height: 50px !important;
+    flex: 0 0 50px !important;
+    border-radius: 999px !important;
+    box-shadow: 0 0 18px rgba(245, 158, 11, 0.35) !important;
+  }
+
+  #app-root.view-player .media-transport-right,
+  #app-root.view-player:not(.piano-collapsed) .media-transport-right {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding-top: 8px !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+
+  #app-root.view-player .media-chip,
+  #app-root.view-player .media-select {
+    flex: 0 0 auto !important;
+    height: 30px !important;
+  }
+
+  #app-root.view-player .media-vol-wrap {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 30px !important;
+  }
+
+  #app-root.view-player input[type="range"].media-volume {
+    flex: 1 1 60px !important;
+    min-width: 48px !important;
   }
 }
 
