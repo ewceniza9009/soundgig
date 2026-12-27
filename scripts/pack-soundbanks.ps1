@@ -70,6 +70,7 @@ foreach ($f in $allFiles) {
     [void]$groups[$packKey].Add($f)
 }
 
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $baseUrl = "https://github.com/$Repo/releases/download/$Tag"
 $manifestPacks = @()
