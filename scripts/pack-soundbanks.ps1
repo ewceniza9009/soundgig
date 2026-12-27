@@ -66,8 +66,8 @@ $packMeta = [ordered]@{
 $groups = @{}
 foreach ($k in $packMeta.Keys) { $groups[$k] = New-Object System.Collections.ArrayList }
 foreach ($f in $allFiles) {
-    $pid = Get-PackId $f.BaseName
-    [void]$groups[$pid].Add($f)
+    $packKey = Get-PackId $f.BaseName
+    [void]$groups[$packKey].Add($f)
 }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
