@@ -2602,20 +2602,8 @@ export class TritonWorkstationUI {
       fx.tremolo?.setMix(0.40);
     }
 
-    // 6. DELAYS & ECHOES
-    if (has("delay") || has("echo") || has("ping-pong")) {
-      const isDistOrFeedbackGuitar = prog.id === "A037" || prog.id === "A042" || name.includes("feedback guitar") || name.includes("distortionguitar");
-      fx.delay?.setBypass(false);
-      fx.delay?.setMix(isDistOrFeedbackGuitar ? 0.20 : 0.32);
-      fx.delay?.setFeedback(isDistOrFeedbackGuitar ? 0.18 : 0.38);
-      if (has("dotted") || has("dub") || has("ping-pong")) {
-        fx.delay?.setDivision(0.375);
-      }
-    }
-    if (has("slapback")) {
-      fx.slapback?.setBypass(false);
-      fx.slapback?.setMix(0.38);
-    }
+    // 6. DELAYS & ECHOES — intentionally kept bypassed on factory patch loads so
+    // performers never get unexpected repeating echoes; users can enable Delay in the FX tab.
 
     // 7. REVERBS
     if (has("spring")) {

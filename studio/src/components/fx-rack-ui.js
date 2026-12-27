@@ -1674,10 +1674,9 @@ export class FxRackUI {
     if (!options.skipPatchMemory && !this._syncingPatchMemory) {
       this._syncingPatchMemory = true;
       try {
-        const result = syncActivePatchFxMemory({
+        syncActivePatchFxMemory({
           forceRecall: Boolean(options.forceRecall),
         });
-        if (result !== null) return;
       } finally {
         this._syncingPatchMemory = false;
       }

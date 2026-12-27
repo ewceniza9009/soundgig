@@ -1801,7 +1801,7 @@ input[type="search"].media-pl-search,
     max-height: 50px !important;
     flex: 0 0 50px !important;
     border-radius: 999px !important;
-    box-shadow: 0 0 18px rgba(245, 158, 11, 0.35) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45) !important;
   }
 
   #app-root.view-player .media-transport-right,

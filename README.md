@@ -3,11 +3,11 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.2)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.2)
+[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.3)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.3)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.9.2](https://img.shields.io/badge/Version-v2.9.2-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.2)
+[![Version: v2.9.3](https://img.shields.io/badge/Version-v2.9.3-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.3)
 
 ---
 
@@ -41,13 +41,13 @@ The details below are there when you want them — you do not need to read the w
 
 ---
 
-## 🚀 Official Production Downloads (`v2.9.2`)
+## 🚀 Official Production Downloads (`v2.9.3`)
 
 | Package / Distribution                    | Target Platform                                |    Architecture     | Notes                                                                                                  |                                     Download                                      |
 | :---------------------------------------- | :--------------------------------------------- | :-----------------: | :----------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------: |
-| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.9.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.2) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.9.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.2) |
-| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.9.2 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.2) |
+| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.9.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.3) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.9.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.3) |
+| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.9.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.3) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 364 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -57,17 +57,17 @@ The details below are there when you want them — you do not need to read the w
 
 SoundGig Studio brings the browser-style workstation workflow to a compact, performance-ready live interface.
 
-|                                                     Screen                                                      | Description                                                                                                                                                      |
-| :-------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|     <img src="docs/screenshots/main-triton-sound-library.jpg" alt="MAIN Triton sound library" width="560">      | **MAIN — Triton Sound Library**<br>Browse Triton/M1/DX7/User programs, Instrument Categories, Favorites, and 364 lossless instrument banks with the compact Android Tools HUD and live virtual keyboard.     |
-|       <img src="docs/screenshots/stage-4-timbre-combi.jpg" alt="STAGE 4-timbre Combi mixer" width="560">        | **STAGE — 4-Timbre Combi Mixer**<br>Stack and balance four live layers with vertical touch faders, Bus A/B sends, the 12-profile native Tonic Drone Pad bar, and Setlist Stage Mode section highlights. |
-|   <img src="docs/screenshots/dual-zone-split-console.jpg" alt="Dual-zone split keyboard console" width="560">   | **SPLIT — Dual-Zone Console**<br>Divide the 88-key keyboard into lower and upper zones with separate instruments, insert effects, octave offsets, volumes, and live split-point visualization.           |
-|             <img src="docs/screenshots/studio-fx-rack.jpg" alt="Studio master FX rack" width="560">             | **FX — Studio Master Rack**<br>Shape the full rig with zero-buffer insert/master effects, per-patch FX memory (`SAVE NEW`, `UPDATE SAVED`, `A/B`), and calibrated rotary knobs.                          |
-|   <img src="docs/screenshots/chord-harmony-looper.jpg" alt="Chord Harmony pads and 12-track looper" width="560"> | **CHORDS — Harmony Pads & 12-Track Looper**<br>Trigger chord voicings from the 24-pad grid while building ideas with the 12-track session clip looper (`WAIT` auto-start and beat snap).                |
-| <img src="docs/screenshots/grooves-sfx-soundboard.jpg" alt="Groove player and live SFX soundboard" width="560"> | **GROOVES — MPC Drum Kits & SFX Soundboard**<br>Play synchronized backing grooves, 16 live drum kits on tactile 4×4 MPC pads, and categorized SFX cues with a collapsible Samples rail.                 |
-|  <img src="docs/screenshots/demo-song-library.jpg" alt="DEMO song library and custom MIDI import" width="560">  | **DEMO — Song Clips, Custom MIDI Import & Theory**<br>Browse built-in practice songs, import full-length custom `.mid` files, or open the Theory & Pro Crash Course directly from Demo Station.         |
+|                                                     Screen                                                      | Description                                                                                                                                                                                                                    |
+| :-------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|     <img src="docs/screenshots/main-triton-sound-library.jpg" alt="MAIN Triton sound library" width="560">      | **MAIN — Triton Sound Library**<br>Browse Triton/M1/DX7/User programs, Instrument Categories, Favorites, and 364 lossless instrument banks with the compact Android Tools HUD and live virtual keyboard.                       |
+|       <img src="docs/screenshots/stage-4-timbre-combi.jpg" alt="STAGE 4-timbre Combi mixer" width="560">        | **STAGE — 4-Timbre Combi Mixer**<br>Stack and balance four live layers with vertical touch faders, Bus A/B sends, the 12-profile native Tonic Drone Pad bar, and Setlist Stage Mode section highlights.                        |
+|   <img src="docs/screenshots/dual-zone-split-console.jpg" alt="Dual-zone split keyboard console" width="560">   | **SPLIT — Dual-Zone Console**<br>Divide the 88-key keyboard into lower and upper zones with separate instruments, insert effects, octave offsets, volumes, and live split-point visualization.                                 |
+|             <img src="docs/screenshots/studio-fx-rack.jpg" alt="Studio master FX rack" width="560">             | **FX — Studio Master Rack**<br>Shape the full rig with zero-buffer insert/master effects, per-patch FX memory (`SAVE NEW`, `UPDATE SAVED`, `A/B`), and calibrated rotary knobs.                                                |
+| <img src="docs/screenshots/chord-harmony-looper.jpg" alt="Chord Harmony pads and 12-track looper" width="560">  | **CHORDS — Harmony Pads & 12-Track Looper**<br>Trigger chord voicings from the 24-pad grid while building ideas with the 12-track session clip looper (`WAIT` auto-start and beat snap).                                       |
+| <img src="docs/screenshots/grooves-sfx-soundboard.jpg" alt="Groove player and live SFX soundboard" width="560"> | **GROOVES — MPC Drum Kits & SFX Soundboard**<br>Play synchronized backing grooves, 16 live drum kits on tactile 4×4 MPC pads, and categorized SFX cues with a collapsible Samples rail.                                        |
+|  <img src="docs/screenshots/demo-song-library.jpg" alt="DEMO song library and custom MIDI import" width="560">  | **DEMO — Song Clips, Custom MIDI Import & Theory**<br>Browse built-in practice songs, import full-length custom `.mid` files, or open the Theory & Pro Crash Course directly from Demo Station.                                |
 |       <img src="docs/screenshots/interactive-piano-tutor.jpg" alt="Interactive piano tutor" width="560">        | **DEMO — Interactive Piano Tutor**<br>Follow falling-note key rolls with `WAIT FOR KEY` / `PLAY ALONG`, tempo controls, keyboard range detection (`49/61/76/88` keys + `AUTO-PLAY OOR`), hand guidance, and accuracy feedback. |
-|          <img src="docs/screenshots/media-deck.jpg" alt="Media Deck backing track player" width="560">          | **PLAYER — Media Deck**<br>Load and play audio or video backing tracks with live Oscilloscope/RTA/Mirror visuals, stereo VU meters, playlist management, and speed/volume controls.                     |
+|          <img src="docs/screenshots/media-deck.jpg" alt="Media Deck backing track player" width="560">          | **PLAYER — Media Deck**<br>Load and play audio or video backing tracks with live Oscilloscope/RTA/Mirror visuals, stereo VU meters, playlist management, and speed/volume controls.                                            |
 
 ---
 
@@ -76,7 +76,27 @@ SoundGig Studio brings the browser-style workstation workflow to a compact, perf
 Expand a version to see what changed.
 
 <details open>
-<summary>🆕 v2.9.2 — current release</summary>
+<summary>🆕 v2.9.3 — current release</summary>
+
+Portrait Player mode, instant lazy-loaded Media Deck, Patch & FX Sync Contract hardening, non-destructive `PANIC`, FX Rack UI sync fix, and live-stage UX polish on top of `v2.9.2` (Build 26, `2026-12-27`, Android `versionCode = 20903`). The shared `3.4` master-gain contract, `soft_limit` curve, and real-time zero-allocation audio/MIDI callback invariants remain preserved.
+
+### 📱 Portrait Player Mode & Instant Media Deck
+
+- **Auto-Rotating Portrait Player:** Entering the `PLAYER` tab unlocks portrait orientation on Android (`sg_set_orientation_mode`) without reloading the WebView or interrupting audio, and locks back to `sensorLandscape` on all performance tabs.
+- **Locked-Viewport Portrait Layout:** Only the playlist scrolls (`100dvh` locked viewport), with a pro docked bottom mini-player card, compact OLED visualizer, centered circular transport, hairline-divided `Loop / Speed / Volume` strip, and decluttered single-row portrait HUD for both tablets and 6.5"–6.9" smartphones.
+- **Instant Media Deck Switching:** Replaced bulk IndexedDB `store.getAll()` with `store.getAllKeys()` (0 bytes of audio binary read on tab open) plus on-demand track loading on Play and idle chunk prefetching.
+
+### 🎛️ Patch & FX Sync Hardening, Non-Destructive PANIC & Stage UX
+
+- **Patch & FX Sync Contract:** End-to-end `SwapPatchPreserveFx` ownership, strict FFI/Oboe lock ordering, monotonic `seq` enforcement, synchronous `applyPresetSync`, and permanent CI contract guardrails (`patch-fx-sync-contract.test.js`).
+- **Non-Destructive `PANIC`:** Flushes stuck notes and ringing FX bleed tails while preserving the active patch's synced FX.
+- **FX Rack UI Sync & Clean Factory Delay:** Fixed `syncWithRack()` early return so the FX tab always reflects active effects accurately, and stopped `applyIfxMfx()` from auto-enabling repeating Delay echoes on factory patches by default.
+- **Stage UX Polish:** Active Sound amber loading pulse, FX touch-knob double-tap reset & fine-tune, Android Bluetooth high-latency tooltip hint, Recent Sounds strip in Patch Search Sheet, and percent-encoded origin traversal hardening on Android.
+
+</details>
+
+<details>
+<summary>v2.9.2</summary>
 
 Zero-dropout Android audio sync, click-free core DSP smoothing, automatic per-patch FX recall at boot, and Smart Auto-Re-Pedal Sustain stability patch on top of `v2.9.1` (Build 25, `2026-12-25`, Android `versionCode = 20902`). The shared `3.4` master-gain contract, `soft_limit` curve, and real-time zero-allocation audio/MIDI callback invariants remain preserved.
 
@@ -337,7 +357,7 @@ summarized in the [audio-path matrix](docs/audio-path-matrix.md).
 |   MAIN (Triton) | STAGE (4-Timbre Combi) | SPLIT | FX RACK | CHORDS | GROOVES | DEMO  |
 |                88-Key Multi-Touch Keyboard + Kaoss X/Y + Pitch/Mod Wheels             |
 +---------------------------------------------------------------------------------------+
-|                THIN IPC / JNI BRIDGE (native packaged builds)                        |
+|                THIN IPC / JNI BRIDGE (native packaged builds)                         |
 |   Windows: Tauri v2 IPC (Lock-Free EngineHandle)  |  Android: @JavascriptInterface    |
 +---------------------------------------------------------------------------------------+
 |                     NATIVE RUST AUDIO CORE (`crates/soundgig-core`)                   |
