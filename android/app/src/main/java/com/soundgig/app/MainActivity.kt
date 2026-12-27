@@ -104,6 +104,12 @@ class MainActivity : ComponentActivity() {
             return url.startsWith(TRUSTED_ASSETS_PREFIX)
         }
 
+        internal fun isAllowedGeminiApiUrl(url: String?): Boolean {
+            if (url.isNullOrBlank()) return false
+            if (hasUnsafeUrlTraversal(url)) return false
+            return url.startsWith("https://generativelanguage.googleapis.com/v1beta/models/")
+        }
+
         internal fun isAllowedCommand(cmd: String?): Boolean =
             cmd != null && cmd in ALLOWED_COMMANDS
 
@@ -531,6 +537,9 @@ class MainActivity : ComponentActivity() {
                     request: WebResourceRequest
                 ): WebResourceResponse? {
                     val url = request.url.toString()
+                    if (isAllowedGeminiApiUrl(url)) {
+                        return null
+                    }
                     if (!isTrustedAssetUrl(url)) {
                         return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), null)
                     }
@@ -539,6 +548,9 @@ class MainActivity : ComponentActivity() {
 
                 @Deprecated("Deprecated in Java")
                 override fun shouldInterceptRequest(view: WebView, url: String): WebResourceResponse? {
+                    if (isAllowedGeminiApiUrl(url)) {
+                        return null
+                    }
                     if (!isTrustedAssetUrl(url)) {
                         return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), null)
                     }

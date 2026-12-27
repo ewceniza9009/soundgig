@@ -13,6 +13,15 @@ import { ACCENT_PRESETS, getAccent, setAccent } from "../utils/accent-theme.js";
 import { getComponent } from "./component-registry.js";
 import { CustomModal } from "./custom-modal.js";
 import { APP_VERSION, BUILD_NUMBER, getFullVersionString } from "../version.js";
+import {
+  GEMINI_MODELS,
+  clearGeminiApiKey,
+  getGeminiApiKey,
+  getGeminiModel,
+  setGeminiApiKey,
+  setGeminiModel,
+} from "../utils/ai-chord-chart.js";
+import { exportFullGigBackup, importFullGigBackup } from "../storage/full-gig-backup.js";
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (m) => ({
@@ -195,19 +204,51 @@ export class LicenseModalUI {
                 <div class="tier-col tier-standard">
                   <div class="tier-badge standard-badge">✓ Free Forever</div>
                   <ul class="tier-feature-list">
-                    <li><span class="chk-icon">✓</span> MAIN + MIDI + on-screen keyboard</li>
-                    <li><span class="chk-icon">✓</span> DEMO + basic FX rack</li>
-                    <li><span class="chk-icon">✓</span> GROOVES + SFX soundboard</li>
+                    <li><span class="chk-icon">✓</span> MAIN Workstation (364 lossless banks) + USB MIDI</li>
+                    <li><span class="chk-icon">✓</span> Studio FX Rack + Per-Patch FX Auto-Recall</li>
+                    <li><span class="chk-icon">✓</span> Smart Auto-Re-Pedal Sustain + DEMO Tutor</li>
+                    <li><span class="chk-icon">✓</span> GROOVES MPC Drum Kits + SFX Soundboard</li>
                   </ul>
                 </div>
                 <div class="tier-col tier-pro">
                   <div class="tier-badge pro-badge">★ Pro / Trial</div>
                   <ul class="tier-feature-list">
-                    <li><span class="star-icon">★</span> Combi4Timbre · SplitZones · RigPersistence</li>
-                    <li><span class="star-icon">★</span> WavRecorder · MediaPlayer</li>
-                    <li><span class="star-icon">★</span> CustomBankImport</li>
+                    <li><span class="star-icon">★</span> 8-Layer Combis, Per-Layer EQ/Mix &amp; Dual Splits</li>
+                    <li><span class="star-icon">★</span> Live Rigs (A–D × 8), Setlist + AI Chord Charts &amp; Full Backup</li>
+                    <li><span class="star-icon">★</span> 12-Track Looper Mini-DAW &amp; Split-Mono Click/Cue</li>
+                    <li><span class="star-icon">★</span> Portrait/Landscape Media Deck (Folders) &amp; WAV Recorder</li>
+                    <li><span class="star-icon">★</span> Custom .sf2 / .wav Sound Import (MY USER Bank)</li>
                   </ul>
                 </div>
+              </div>
+            </div>
+
+            <div class="activation-form" style="margin-top: 12px;">
+              <div class="form-group">
+                <label for="license-gemini-key-input">GEMINI AI STUDIO API KEY (OPTIONAL — SETLIST CHORD &amp; LYRIC GENERATOR)</label>
+                <div class="key-input-row" style="align-items:center;gap:6px;">
+                  <input type="password" id="license-gemini-key-input" style="flex:1 1 auto;min-width:0;height:34px;box-sizing:border-box;" value="${esc(getGeminiApiKey())}" spellcheck="false" autocomplete="off" placeholder="AIza... (stored locally on this device only)" />
+                  <button type="button" class="activate-submit-btn" id="license-gemini-save-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">SAVE</button>
+                  <button type="button" class="deactivate-btn" id="license-gemini-clear-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">CLEAR</button>
+                </div>
+                <div class="key-input-row" style="margin-top:6px;align-items:center;gap:6px;">
+                  <label for="license-gemini-model-select" style="margin:0;flex:0 0 auto;font-size:10px;opacity:0.8;">MODEL</label>
+                  <select id="license-gemini-model-select" style="flex:1 1 auto;min-width:0;height:32px;border-radius:6px;padding:0 8px;">
+                    ${GEMINI_MODELS.map(
+                      (m) => `<option value="${esc(m.id)}" ${getGeminiModel() === m.id ? "selected" : ""}>${esc(m.label)}</option>`,
+                    ).join("")}
+                  </select>
+                </div>
+                <div class="key-help-hint" id="license-gemini-status">${getGeminiApiKey() ? `Gemini AI key saved locally (${esc(getGeminiModel())}) — Setlist ✨ AI Generate is armed.` : "No API key set — Setlist will automatically use the 100% offline Smart Chord Chart generator."}</div>
+              </div>
+              <div class="form-group" style="margin-top: 10px;">
+                <label>FULL GIG BACKUP (RIGS · SETLISTS · SAVED FX · PLAYLIST)</label>
+                <div class="key-input-row">
+                  <button type="button" class="activate-submit-btn" id="license-backup-export-btn">EXPORT BACKUP (.sgbackup.json)</button>
+                  <button type="button" class="activate-submit-btn" id="license-backup-import-btn">IMPORT BACKUP</button>
+                  <input type="file" id="license-backup-file-input" accept=".json,.sgbackup.json,application/json" style="display:none;" />
+                </div>
+                <div class="key-help-hint" id="license-backup-status">Save or restore your entire gig setup between Windows PC and Android tablet.</div>
               </div>
             </div>
 
@@ -254,6 +295,91 @@ export class LicenseModalUI {
     const themeBtn = document.getElementById("license-theme-toggle-btn");
     const ecoBtn = document.getElementById("license-battery-saver-btn");
     const memBtn = document.getElementById("hud-mem-logger");
+    const geminiInput = document.getElementById("license-gemini-key-input");
+    const geminiModelSelect = document.getElementById("license-gemini-model-select");
+    const geminiSaveBtn = document.getElementById("license-gemini-save-btn");
+    const geminiClearBtn = document.getElementById("license-gemini-clear-btn");
+    const geminiStatus = document.getElementById("license-gemini-status");
+
+    geminiModelSelect?.addEventListener("change", () => {
+      const m = geminiModelSelect.value;
+      setGeminiModel(m);
+      if (geminiStatus && getGeminiApiKey()) {
+        geminiStatus.textContent = `Gemini AI key saved locally (${m}) — Setlist ✨ AI Generate is armed.`;
+      }
+      announceStatus(`Gemini model set to ${m}`);
+    });
+    const backupExportBtn = document.getElementById("license-backup-export-btn");
+    const backupImportBtn = document.getElementById("license-backup-import-btn");
+    const backupFileInput = document.getElementById("license-backup-file-input");
+    const backupStatus = document.getElementById("license-backup-status");
+
+    geminiSaveBtn?.addEventListener("click", () => {
+      const val = geminiInput?.value?.trim() || "";
+      setGeminiApiKey(val);
+      if (geminiStatus) {
+        geminiStatus.textContent = val
+          ? "Gemini AI key saved locally — Setlist ✨ AI Generate is armed."
+          : "API key cleared — Setlist will use offline Smart Chord Chart generator.";
+      }
+      announceStatus(val ? "Gemini AI Studio API key saved" : "Gemini AI Studio API key cleared");
+    });
+
+    geminiClearBtn?.addEventListener("click", () => {
+      clearGeminiApiKey();
+      if (geminiInput) geminiInput.value = "";
+      if (geminiStatus) {
+        geminiStatus.textContent = "API key cleared — Setlist will use offline Smart Chord Chart generator.";
+      }
+      announceStatus("Gemini AI Studio API key cleared");
+    });
+
+    backupExportBtn?.addEventListener("click", () => {
+      try {
+        const bundle = exportFullGigBackup();
+        const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const stamp = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `SoundGig-GigBackup-${stamp}.sgbackup.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        if (backupStatus) {
+          backupStatus.textContent = `Exported ${bundle.keyCount} gig data sections to SoundGig-GigBackup-${stamp}.sgbackup.json`;
+        }
+        announceStatus("Full gig backup exported");
+      } catch (err) {
+        if (backupStatus) backupStatus.textContent = `Backup export failed: ${err?.message || "error"}`;
+      }
+    });
+
+    backupImportBtn?.addEventListener("click", () => {
+      backupFileInput?.click();
+    });
+
+    backupFileInput?.addEventListener("change", async (e) => {
+      const file = e.target?.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const res = importFullGigBackup(text);
+        if (!res.ok) {
+          if (backupStatus) backupStatus.textContent = `Import rejected: ${res.error}`;
+          return;
+        }
+        if (backupStatus) {
+          backupStatus.textContent = `Restored ${res.restoredCount} gig sections! Reload the app to refresh all views.`;
+        }
+        announceStatus(`Restored ${res.restoredCount} gig backup sections`);
+      } catch (err) {
+        if (backupStatus) backupStatus.textContent = `Import failed: ${err?.message || "error"}`;
+      } finally {
+        e.target.value = "";
+      }
+    });
 
     memBtn?.addEventListener("click", () => {
       const hud = getComponent("gigHud");

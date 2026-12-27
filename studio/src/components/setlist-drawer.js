@@ -10,6 +10,8 @@
  */
 
 import { formatSetlistNotesHtml, setlistStore } from "../storage/setlist-store.js";
+import { mediaPlayer } from "../audio/media-player-engine.js";
+import { generateChordChart, getKeyChordChips, getGeminiApiKey } from "../utils/ai-chord-chart.js";
 import { splitPresetStore } from "../storage/split-preset-store.js";
 import { registrationManager } from "./registration-manager.js";
 import { getComponent } from "./component-registry.js";
@@ -44,6 +46,7 @@ export class SetlistDrawer {
     this._lastMovedSongId = null;
     this._suppressNextRowClick = false;
     this._notesFontPx = this._loadFontPx();
+    this._editSubTab = "chart";
 
     this._onKeyDown = (e) => {
       if (!this.isOpen) return;
@@ -187,6 +190,14 @@ export class SetlistDrawer {
       vk?.setTranspose?.(song.transpose || 0);
     } catch {
       // Ignore if keyboard not mounted
+    }
+
+    if (song.backingTrackId) {
+      try {
+        mediaPlayer.select(song.backingTrackId);
+      } catch {
+        // Ignore if media player not initialized yet
+      }
     }
 
     this.onRecall?.(song);
@@ -409,60 +420,109 @@ export class SetlistDrawer {
                   ${
                     !this._stageMode && active
                       ? `
-                        <div class="setlist-meta-editor">
+                        <div class="setlist-meta-editor setlist-pro-header">
                           <div class="setlist-meta-row">
                             <input type="text" id="setlist-edit-title" class="setlist-input setlist-input-title" value="${escapeAttr(active.title)}" maxlength="120" placeholder="Song title..." aria-label="Song title" />
                             <input type="text" id="setlist-edit-key" class="setlist-input setlist-input-key" value="${escapeAttr(active.key || "")}" maxlength="12" placeholder="Key" title="Musical key (e.g. G, Eb, F#m)" aria-label="Musical key" />
                             <input type="number" id="setlist-edit-bpm" class="setlist-input setlist-input-bpm" value="${active.bpm ?? ""}" min="40" max="240" placeholder="BPM" title="Tempo BPM (40-240)" aria-label="Tempo BPM" />
+                            <div class="setlist-subtabs" role="tablist" aria-label="Song editor sections">
+                              <button type="button" class="setlist-subtab-btn ${this._editSubTab === "chart" ? "active" : ""}" data-edit-subtab="chart" role="tab" aria-selected="${this._editSubTab === "chart"}">CHORD CHART</button>
+                              <button type="button" class="setlist-subtab-btn ${this._editSubTab === "rig" ? "active" : ""}" data-edit-subtab="rig" role="tab" aria-selected="${this._editSubTab === "rig"}">RIG &amp; TRACK</button>
+                            </div>
                           </div>
-                          <div class="setlist-meta-row setlist-meta-row-compact">
-                            <label class="setlist-inline-field">
-                              <span>RIG</span>
-                              <select id="setlist-edit-bank" class="setlist-select" aria-label="Rig bank"></select>
-                              <select id="setlist-edit-slot" class="setlist-select" aria-label="Rig slot"></select>
-                            </label>
-                            <label class="setlist-inline-field">
-                              <span>TR</span>
-                              <select id="setlist-edit-transpose" class="setlist-select" aria-label="Transpose semitones"></select>
-                            </label>
-                            <button type="button" class="setlist-btn setlist-btn-subtle" id="btn-setlist-sync-rig" title="Update this song's Rig Bank/Slot and Transpose to your current live sound">
-                              ${sgIcon("refresh", 11)} <span>USE LIVE RIG</span>
-                            </button>
-                          </div>
-                          <div class="setlist-meta-row setlist-meta-row-patch">
-                            <label class="setlist-inline-field setlist-patch-field">
-                              <span>PATCH</span>
-                              <select id="setlist-edit-patch" class="setlist-select setlist-select-patch" aria-label="Assigned sound patch"></select>
-                            </label>
-                            <button type="button" class="setlist-btn setlist-btn-subtle" id="btn-setlist-use-live-patch" title="Assign your currently loaded sound directly to this song">
-                              ${sgIcon("music", 11)} <span>USE LIVE PATCH</span>
-                            </button>
+                        </div>
+
+                        ${
+                          this._editSubTab === "rig"
+                            ? `
+                              <div class="setlist-meta-editor setlist-rig-panel">
+                                <div class="setlist-meta-row setlist-meta-row-compact">
+                                  <label class="setlist-inline-field">
+                                    <span>RIG</span>
+                                    <select id="setlist-edit-bank" class="setlist-select" aria-label="Rig bank"></select>
+                                    <select id="setlist-edit-slot" class="setlist-select" aria-label="Rig slot"></select>
+                                  </label>
+                                  <label class="setlist-inline-field">
+                                    <span>TR</span>
+                                    <select id="setlist-edit-transpose" class="setlist-select" aria-label="Transpose semitones"></select>
+                                  </label>
+                                  <button type="button" class="setlist-btn setlist-btn-subtle" id="btn-setlist-sync-rig" title="Update this song's Rig Bank/Slot and Transpose to your current live sound">
+                                    ${sgIcon("refresh", 11)} <span>USE LIVE RIG</span>
+                                  </button>
+                                </div>
+                                <div class="setlist-meta-row setlist-meta-row-patch">
+                                  <label class="setlist-inline-field setlist-patch-field">
+                                    <span>PATCH</span>
+                                    <select id="setlist-edit-patch" class="setlist-select setlist-select-patch" aria-label="Assigned sound patch"></select>
+                                  </label>
+                                  <button type="button" class="setlist-btn setlist-btn-subtle" id="btn-setlist-use-live-patch" title="Assign your currently loaded sound directly to this song">
+                                    ${sgIcon("music", 11)} <span>USE LIVE PATCH</span>
+                                  </button>
+                                </div>
+                                <div class="setlist-meta-row setlist-meta-row-patch">
+                                  <label class="setlist-inline-field setlist-patch-field">
+                                    <span>TRACK</span>
+                                    <select id="setlist-edit-backing-track" class="setlist-select setlist-select-patch" aria-label="Linked Media Deck backing track"></select>
+                                  </label>
+                                  <button type="button" class="setlist-btn setlist-btn-subtle" id="btn-setlist-play-backing" ${active.backingTrackId ? "" : "disabled"} title="Play or stop the linked Media Deck backing track">
+                                    ▶ <span>PLAY TRACK</span>
+                                  </button>
+                                </div>
+                              </div>
+                            `
+                            : ""
+                        }
+                      `
+                      : ""
+                  }
+
+                  ${
+                    this._stageMode || this._editSubTab === "chart"
+                      ? `
+                        <div class="setlist-notes-toolbar">
+                          <span class="setlist-notes-label">
+                            ${this._stageMode ? "STAGE CHORD CHART" : "SONG NOTES & CHORDS"}
+                          </span>
+                          <div class="setlist-notes-tools">
+                            ${
+                              this._stageMode && active?.backingTrackId
+                                ? `<button type="button" class="setlist-mini-btn" id="btn-setlist-stage-play-backing" title="Play/Pause linked backing track">▶ TRACK</button>`
+                                : ""
+                            }
+                            <span class="setlist-saved-badge" id="setlist-saved-badge">${sgIcon("check", 10)} Saved</span>
+                            <button type="button" class="setlist-mini-btn setlist-font-btn" id="btn-setlist-font-down" title="Smaller text" aria-label="Decrease notes font size">A-</button>
+                            <button type="button" class="setlist-mini-btn setlist-font-btn" id="btn-setlist-font-up" title="Larger text" aria-label="Increase notes font size">A+</button>
                           </div>
                         </div>
                       `
                       : ""
                   }
 
-                  <div class="setlist-notes-toolbar">
-                    <span class="setlist-notes-label">
-                      ${this._stageMode ? "STAGE CHORD CHART" : "SONG NOTES & CHORDS"}
-                    </span>
-                    <div class="setlist-notes-tools">
-                      <span class="setlist-saved-badge" id="setlist-saved-badge">${sgIcon("check", 10)} Saved</span>
-                      <button type="button" class="setlist-mini-btn setlist-font-btn" id="btn-setlist-font-down" title="Smaller text" aria-label="Decrease notes font size">A-</button>
-                      <button type="button" class="setlist-mini-btn setlist-font-btn" id="btn-setlist-font-up" title="Larger text" aria-label="Increase notes font size">A+</button>
-                    </div>
-                  </div>
-
                   ${
-                    !this._stageMode && active
+                    !this._stageMode && active && this._editSubTab === "chart"
                       ? `
-                        <div class="setlist-section-chips">
-                          ${SECTION_CHIPS.map(
-                            (chip) =>
-                              `<button type="button" class="setlist-chip-btn" data-insert-chip="${escapeAttr(chip)}">${escapeHtml(chip.trim())}</button>`,
-                          ).join("")}
+                        <div class="setlist-quick-insert">
+                          <div class="setlist-section-chips" aria-label="Insert section header">
+                            ${SECTION_CHIPS.map(
+                              (chip) =>
+                                `<button type="button" class="setlist-chip-btn" data-insert-chip="${escapeAttr(chip)}">${escapeHtml(chip.trim())}</button>`,
+                            ).join("")}
+                          </div>
+                          <div class="setlist-chord-chips" aria-label="Insert key chord">
+                            <span class="setlist-chord-chips-lbl">KEY ${escapeHtml(active.key || "C")}</span>
+                            ${getKeyChordChips(active.key || "C")
+                              .map(
+                                (c) =>
+                                  `<button type="button" class="setlist-chip-btn setlist-chord-chip" data-insert-chip="${escapeAttr(`${c.chord}  `)}" title="Insert ${escapeAttr(c.roman)} chord in ${escapeAttr(active.key || "C")}">${escapeHtml(c.chord)}</button>`,
+                              )
+                              .join("")}
+                          </div>
                         </div>
+                        <div class="setlist-ai-bar">
+                          <input type="text" id="setlist-ai-prompt" class="setlist-ai-input" placeholder="${getGeminiApiKey() ? "Ask AI (e.g. lyrics with chords, acoustic ballad...)" : "Offline style (Pop, R&B, Worship) — add Gemini key in License for AI lyrics"}" />
+                          <button type="button" class="setlist-ai-btn" id="btn-setlist-ai-gen" title="Generate chord chart or lyrics with chords">✨ <span>AI GENERATE</span></button>
+                        </div>
+                        <div class="setlist-ai-status" id="setlist-ai-status"></div>
                         <textarea
                           id="setlist-notes-textarea"
                           class="setlist-notes-textarea"
@@ -470,11 +530,13 @@ export class SetlistDrawer {
                           placeholder="[Intro]&#10;Gmaj7 - Em7 - Bm7 - D&#10;&#10;[Chorus]&#10;Cue: Bring strings up on bridge..."
                         >${escapeHtml(active.notes)}</textarea>
                       `
-                      : `
-                        <div class="setlist-notes-reader" id="setlist-notes-reader" style="font-size:${this._notesFontPx}px">
-                          ${active ? formatSetlistNotesHtml(active.notes) : ""}
-                        </div>
-                      `
+                      : this._stageMode
+                        ? `
+                          <div class="setlist-notes-reader" id="setlist-notes-reader" style="font-size:${this._notesFontPx}px">
+                            ${active ? formatSetlistNotesHtml(active.notes) : ""}
+                          </div>
+                        `
+                        : ""
                   }
                 </div>
               `
@@ -512,6 +574,65 @@ export class SetlistDrawer {
         opt.textContent = b;
         if (active.bank === b) opt.selected = true;
         bankSel.appendChild(opt);
+      }
+    }
+    this._backdrop.querySelectorAll("[data-edit-subtab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = btn.getAttribute("data-edit-subtab");
+        if (next === "chart" || next === "rig") {
+          this._editSubTab = next;
+          this._renderContents();
+        }
+      });
+    });
+
+    const backingSel = this._backdrop.querySelector("#setlist-edit-backing-track");
+    if (backingSel) {
+      const renderBackingOptions = () => {
+        backingSel.innerHTML = "";
+        const noneOpt = document.createElement("option");
+        noneOpt.value = "";
+        noneOpt.textContent = "— None —";
+        backingSel.appendChild(noneOpt);
+
+        const allTracks = mediaPlayer.playlist || [];
+        const backingTracks = allTracks
+          .filter((t) => t.group === "backing")
+          .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+        const songTracks = allTracks
+          .filter((t) => t.group !== "backing")
+          .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
+        if (backingTracks.length > 0) {
+          const grp = document.createElement("optgroup");
+          grp.label = `BACKING TRACKS (${backingTracks.length})`;
+          for (const t of backingTracks) {
+            const opt = document.createElement("option");
+            opt.value = t.id;
+            opt.textContent = t.name;
+            if (active.backingTrackId === t.id) opt.selected = true;
+            grp.appendChild(opt);
+          }
+          backingSel.appendChild(grp);
+        }
+
+        if (songTracks.length > 0) {
+          const grp = document.createElement("optgroup");
+          grp.label = `SONGS (${songTracks.length})`;
+          for (const t of songTracks) {
+            const opt = document.createElement("option");
+            opt.value = t.id;
+            opt.textContent = t.name;
+            if (active.backingTrackId === t.id) opt.selected = true;
+            grp.appendChild(opt);
+          }
+          backingSel.appendChild(grp);
+        }
+      };
+
+      renderBackingOptions();
+      if ((mediaPlayer.playlist || []).length === 0) {
+        mediaPlayer.restore().then(() => renderBackingOptions()).catch(() => {});
       }
     }
     this._populateSlotOptions(active.bank, active.slot);
@@ -1124,6 +1245,70 @@ export class SetlistDrawer {
         this._flashSavedIndicator();
         notesEl.focus();
       });
+    });
+
+    this._backdrop.querySelectorAll("[data-edit-subtab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = btn.getAttribute("data-edit-subtab");
+        if (next === "chart" || next === "rig") {
+          this._editSubTab = next;
+          this._renderContents();
+        }
+      });
+    });
+
+    const backingSel = this._backdrop.querySelector("#setlist-edit-backing-track");
+    const playBackingBtn = this._backdrop.querySelector("#btn-setlist-play-backing");
+    const stagePlayBackingBtn = this._backdrop.querySelector("#btn-setlist-stage-play-backing");
+    const aiPromptEl = this._backdrop.querySelector("#setlist-ai-prompt");
+    const aiGenBtn = this._backdrop.querySelector("#btn-setlist-ai-gen");
+    const aiStatusEl = this._backdrop.querySelector("#setlist-ai-status");
+
+    backingSel?.addEventListener("change", () => {
+      const active = setlistStore.getActiveSong();
+      if (!active) return;
+      const trackId = backingSel.value || "";
+      const trk = (mediaPlayer.playlist || []).find((t) => t.id === trackId);
+      setlistStore.updateSong(active.id, {
+        backingTrackId: trackId,
+        backingTrackName: trk?.name || "",
+      });
+      if (playBackingBtn) playBackingBtn.disabled = !trackId;
+      this._flashSavedIndicator();
+    });
+
+    const toggleLinkedTrack = () => {
+      const active = setlistStore.getActiveSong();
+      if (!active?.backingTrackId) return;
+      if (mediaPlayer.current?.id === active.backingTrackId && mediaPlayer.isPlaying) {
+        mediaPlayer.pause();
+      } else {
+        mediaPlayer.play(active.backingTrackId);
+      }
+    };
+    playBackingBtn?.addEventListener("click", toggleLinkedTrack);
+    stagePlayBackingBtn?.addEventListener("click", toggleLinkedTrack);
+
+    aiGenBtn?.addEventListener("click", async () => {
+      const active = setlistStore.getActiveSong();
+      if (!active || !notesEl) return;
+      aiGenBtn.disabled = true;
+      if (aiStatusEl) aiStatusEl.textContent = "Generating chart...";
+      try {
+        const promptText = aiPromptEl?.value?.trim() || "";
+        const res = await generateChordChart({
+          title: active.title,
+          key: active.key || "C",
+          prompt: promptText,
+          style: promptText || "pop",
+        });
+        notesEl.value = res.text;
+        setlistStore.updateSong(active.id, { notes: res.text });
+        this._flashSavedIndicator();
+        if (aiStatusEl) aiStatusEl.textContent = res.note;
+      } finally {
+        aiGenBtn.disabled = false;
+      }
     });
 
     notesEl?.addEventListener("input", () => {

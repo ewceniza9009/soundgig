@@ -31,7 +31,7 @@
     "security": {
       "csp": {
         "default-src": ["'self'"],
-        "connect-src": ["ipc:", "http://ipc.localhost", "'self'"],
+        "connect-src": ["ipc:", "http://ipc.localhost", "'self'", "https://generativelanguage.googleapis.com"],
         "script-src": ["'self'"],
         "style-src": ["'self'"],
         "style-src-attr": ["'unsafe-inline'"],

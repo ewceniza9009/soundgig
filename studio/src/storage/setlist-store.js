@@ -80,6 +80,10 @@ export function normalizeSetlistSong(raw, idx = 0) {
     typeof r.patchId === "string" ? r.patchId.trim().slice(0, 128) : "";
   const patchName =
     typeof r.patchName === "string" ? r.patchName.trim().slice(0, 80) : "";
+  const backingTrackId =
+    typeof r.backingTrackId === "string" ? r.backingTrackId.trim().slice(0, 128) : "";
+  const backingTrackName =
+    typeof r.backingTrackName === "string" ? r.backingTrackName.trim().slice(0, 120) : "";
   const bpmNum = Number(r.bpm);
   const bpm =
     Number.isFinite(bpmNum) && bpmNum >= 40 && bpmNum <= 240
@@ -92,7 +96,7 @@ export function normalizeSetlistSong(raw, idx = 0) {
     typeof r.id === "string" && r.id.trim().length > 0
       ? r.id.trim().slice(0, 64)
       : `song_${Date.now()}_${idx}`;
-  return { id, title, key, bank, slot, patchId, patchName, bpm, transpose, notes };
+  return { id, title, key, bank, slot, patchId, patchName, backingTrackId, backingTrackName, bpm, transpose, notes };
 }
 
 export class SetlistStore {

@@ -27,6 +27,13 @@ const MIME_BY_EXT = {
   wma: "audio/x-ms-wma",
 };
 
+const BACKING_NAME_RE = /(^|[^a-z0-9])(backing|minus|instrumental|karaoke|click|stem|playalong|play-along|bt)([^a-z0-9]|$)/i;
+
+export function inferTrackGroup(name, preferredGroup = null) {
+  if (preferredGroup === "backing" || preferredGroup === "songs") return preferredGroup;
+  return BACKING_NAME_RE.test(String(name || "")) ? "backing" : "songs";
+}
+
 let uidCounter = 1;
 const nextUid = () => `mp-${Date.now().toString(36)}-${uidCounter++}`;
 const nextPathKey = () => `pth-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -598,6 +605,7 @@ export class MediaPlayerEngine {
       const track = {
         id: nextUid(),
         ...meta,
+        group: inferTrackGroup(meta.name, this._defaultImportGroup || null),
         path: null,
         size: file.size || 0,
         duration: 0,
@@ -747,6 +755,7 @@ export class MediaPlayerEngine {
           name: item.name || "Untitled",
           ext: item.ext || "",
           mime: item.mime || "audio/mpeg",
+          group: item.group === "backing" ? "backing" : "songs",
           pathKey: scopedKey,
           path: null,
           size: item.size || 0,
@@ -799,6 +808,7 @@ export class MediaPlayerEngine {
         name: t.name,
         ext: t.ext,
         mime: t.mime,
+        group: t.group === "backing" ? "backing" : "songs",
         pathKey: t.source === "disk" ? t.pathKey : null,
         size: t.size,
         duration: t.duration,
@@ -808,6 +818,17 @@ export class MediaPlayerEngine {
     } catch {
       /* storage full / unavailable */
     }
+  }
+
+  setTrackGroup(id, group) {
+    const track = this.playlist.find((t) => t.id === id);
+    if (!track) return false;
+    const normalized = group === "backing" ? "backing" : "songs";
+    if (track.group === normalized) return true;
+    track.group = normalized;
+    this.persist();
+    this._onState();
+    return true;
   }
 
   remove(id) {

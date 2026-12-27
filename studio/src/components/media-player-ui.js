@@ -71,6 +71,7 @@ export class MediaPlayerUI {
     this._raf = 0;
     this._renderQueue = [];
     this.searchQuery = "";
+    this.activeGroup = "all";
     this.vizMode = this._loadVizMode();
     this._barLevels = new Float32Array(RTA_BAND_COUNT);
     this._barPeaks = new Float32Array(RTA_BAND_COUNT);
@@ -224,6 +225,11 @@ export class MediaPlayerUI {
                 </div>
               </div>
             </div>
+            <div class="media-folder-tabs" id="media-folder-tabs" role="tablist" aria-label="Playlist folders">
+              <button type="button" class="media-folder-tab active" data-group="all" role="tab" aria-selected="true">ALL <span class="media-folder-count" id="media-folder-count-all">0</span></button>
+              <button type="button" class="media-folder-tab" data-group="backing" role="tab" aria-selected="false">BACKING <span class="media-folder-count" id="media-folder-count-backing">0</span></button>
+              <button type="button" class="media-folder-tab" data-group="songs" role="tab" aria-selected="false">SONGS <span class="media-folder-count" id="media-folder-count-songs">0</span></button>
+            </div>
             <div class="media-pl-search-wrap">
               <span class="media-pl-search-icon" aria-hidden="true">${sgIcon("search", 13)}</span>
               <input type="search" class="media-pl-search" id="media-pl-search" placeholder="Search tracks..." />
@@ -329,6 +335,19 @@ export class MediaPlayerUI {
         this.renderPlaylist();
       });
     }
+    this.container.querySelectorAll(".media-folder-tab[data-group]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const grp = btn.getAttribute("data-group") || "all";
+        this.activeGroup = grp;
+        mediaPlayer._defaultImportGroup = grp === "backing" ? "backing" : null;
+        this.container.querySelectorAll(".media-folder-tab[data-group]").forEach((b) => {
+          const isActive = b.getAttribute("data-group") === grp;
+          b.classList.toggle("active", isActive);
+          b.setAttribute("aria-selected", isActive ? "true" : "false");
+        });
+        this.renderPlaylist();
+      });
+    });
     this.container.querySelectorAll(".media-viz-btn[data-viz-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const mode = btn.getAttribute("data-viz-mode");
@@ -566,11 +585,23 @@ export class MediaPlayerUI {
     const list = this.els.list;
     if (!list) return;
     const tracks = mediaPlayer.playlist;
+    const backingCount = tracks.filter((t) => t.group === "backing").length;
+    const songsCount = tracks.length - backingCount;
+    const countAllEl = this.container.querySelector("#media-folder-count-all");
+    const countBackingEl = this.container.querySelector("#media-folder-count-backing");
+    const countSongsEl = this.container.querySelector("#media-folder-count-songs");
+    if (countAllEl) countAllEl.textContent = String(tracks.length);
+    if (countBackingEl) countBackingEl.textContent = String(backingCount);
+    if (countSongsEl) countSongsEl.textContent = String(songsCount);
+
     const q = this.searchQuery.trim().toLowerCase();
-    const visible = q
-      ? tracks.filter((t) => t.name.toLowerCase().includes(q))
-      : tracks;
-    this.els.plCount.textContent = `${tracks.length} TRACK${tracks.length === 1 ? "" : "S"}`;
+    const visible = tracks.filter((t) => {
+      if (this.activeGroup === "backing" && t.group !== "backing") return false;
+      if (this.activeGroup === "songs" && t.group === "backing") return false;
+      if (q && !t.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    this.els.plCount.textContent = `${visible.length} / ${tracks.length} TRACK${tracks.length === 1 ? "" : "S"}`;
     this.els.moveUp.disabled = mediaPlayer.currentIndex <= 0;
     this.els.moveDown.disabled =
       mediaPlayer.currentIndex < 0 ||
@@ -599,6 +630,7 @@ export class MediaPlayerUI {
         ? `<span class="media-pl-eq" title="Playing"><span class="eq-bar b1"></span><span class="eq-bar b2"></span><span class="eq-bar b3"></span></span>`
         : `<span class="media-pl-badge" style="color:${meta.color};border-color:${meta.color}44">${meta.label}</span>`;
 
+      const isBacking = t.group === "backing";
       row.innerHTML = `
         <span class="media-pl-idx">${String(realIdx + 1).padStart(2, "0")}</span>
         <div class="media-pl-icon-box">${playIconHtml}</div>
@@ -606,6 +638,7 @@ export class MediaPlayerUI {
           <span class="media-pl-name">${this._esc(t.name)}</span>
           <span class="media-pl-meta">${fmtTime(t.duration)} · ${fmtSize(t.size)}</span>
         </div>
+        <button type="button" class="media-pl-group-pill ${isBacking ? "is-backing" : "is-song"}" data-id="${this._esc(t.id)}" title="Tap to switch folder (Backing Track / Song)">${isBacking ? "BACKING" : "SONG"}</button>
         <span class="media-pl-status" title="${t.missing ? (t.placeholder ? "File path is not stored (privacy): re-add this file to play again" : "File not found on disk") : t.source === "session" ? "Session file (re-add after restart in browser)" : "Ready"}">${t.missing ? (t.placeholder ? "↪" : "✕") : "✓"}</span>
         <button class="media-pl-del" data-id="${this._esc(t.id)}" title="Remove">✕</button>
       `;
@@ -613,6 +646,12 @@ export class MediaPlayerUI {
       row.addEventListener("click", () => this._selectTrack(t.id));
 
       list.appendChild(row);
+
+      const grpBtn = row.querySelector(".media-pl-group-pill");
+      grpBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        mediaPlayer.setTrackGroup(t.id, isBacking ? "songs" : "backing");
+      });
 
       const delBtn = row.querySelector(".media-pl-del");
       delBtn.addEventListener("click", (e) => {
