@@ -9,14 +9,13 @@
 const GEMINI_KEY_STORAGE = "soundgig_gemini_api_key";
 const GEMINI_MODEL_STORAGE = "soundgig_gemini_model";
 export const GEMINI_MODELS = [
-  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Latest · Recommended)" },
-  { id: "gemini-3.7-flash", label: "Gemini 3.7 Flash" },
-  { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash" },
-  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Fastest)" },
-  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Legacy Stable)" },
-  { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro (Legacy)" },
+  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Recommended · Fast)" },
+  { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite (Fastest)" },
+  { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro (Best Quality)" },
+  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Preview)" },
+  { id: "gemini-3.7-flash", label: "Gemini 3.7 Flash (Preview)" },
 ];
-const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
 
 export function getGeminiModel() {
   try {
@@ -194,26 +193,40 @@ export async function generateChordChart({
 
   const tryModel = async (modelId) => {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
-    const res = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: fullPrompt }] }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: 1200 },
-      }),
-    });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
+    try {
+      const res = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller?.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: fullPrompt }] }],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 1200 },
+        }),
+      });
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => "");
+        const detail = errBody ? ` (${errBody.slice(0, 80)})` : "";
+        throw new Error(`HTTP ${res.status}${detail}`);
+      }
+      const json = await res.json();
+      const aiText = json?.candidates?.[0]?.content?.parts
+        ?.map((p) => p?.text || "")
+        .join("")
+        .trim();
+      if (!aiText) {
+        throw new Error("empty_response");
+      }
+      return aiText;
+    } catch (e) {
+      if (e?.name === "AbortError") {
+        throw new Error("request timed out (15s)");
+      }
+      throw e;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    const json = await res.json();
-    const aiText = json?.candidates?.[0]?.content?.parts
-      ?.map((p) => p?.text || "")
-      .join("")
-      .trim();
-    if (!aiText) {
-      throw new Error("empty_response");
-    }
-    return aiText;
   };
 
   try {
