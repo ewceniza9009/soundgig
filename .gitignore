@@ -29,6 +29,7 @@
 /dist-windows/
 /dist-windows-test/
 /dist-apk-test/
+/dist-soundbanks/
 /dist-release/
 /untracked/
 *.apk

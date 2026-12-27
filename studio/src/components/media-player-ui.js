@@ -143,6 +143,7 @@ export class MediaPlayerUI {
                   <span class="media-np-sub" id="media-np-sub">Drop files or click ADD FILES</span>
                 </div>
                 <span class="media-np-status" id="media-np-status"></span>
+                <button type="button" class="media-portrait-expand-btn" id="btn-media-portrait-expand" aria-label="Expand or collapse Now Playing" title="Expand / Collapse Now Playing">▲</button>
               </div>
 
               <div class="media-oled-stage">
@@ -335,6 +336,24 @@ export class MediaPlayerUI {
         this.renderPlaylist();
       });
     }
+    const portraitExpandBtn = this.container.querySelector("#btn-media-portrait-expand");
+    const consoleEl = this.container.querySelector(".media-console");
+    const npTop = this.container.querySelector(".media-np-top");
+    const togglePortraitExpanded = () => {
+      if (!consoleEl) return;
+      const expanded = consoleEl.classList.toggle("portrait-expanded");
+      if (portraitExpandBtn) portraitExpandBtn.textContent = expanded ? "▼" : "▲";
+    };
+    portraitExpandBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      togglePortraitExpanded();
+    });
+    npTop?.addEventListener("click", () => {
+      if (window.matchMedia?.("(orientation: portrait)")?.matches) {
+        togglePortraitExpanded();
+      }
+    });
+
     this.container.querySelectorAll(".media-folder-tab[data-group]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const grp = btn.getAttribute("data-group") || "all";
