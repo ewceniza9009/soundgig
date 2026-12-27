@@ -3,11 +3,11 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.3)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.3)
+[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.4)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.4)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.9.3](https://img.shields.io/badge/Version-v2.9.3-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.3)
+[![Version: v2.9.4](https://img.shields.io/badge/Version-v2.9.4-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.4)
 
 ---
 
@@ -41,13 +41,13 @@ The details below are there when you want them — you do not need to read the w
 
 ---
 
-## 🚀 Official Production Downloads (`v2.9.3`)
+## 🚀 Official Production Downloads (`v2.9.4`)
 
 | Package / Distribution                    | Target Platform                                |    Architecture     | Notes                                                                                                  |                                     Download                                      |
 | :---------------------------------------- | :--------------------------------------------- | :-----------------: | :----------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------: |
-| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.9.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.3) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.9.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.3) |
-| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Self-contained signed release APK with full Studio UI, Oboe AAudio, and bundled lossless `.sgig` banks | [⬇️ v2.9.3 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.3) |
+| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.9.4 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.4) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.9.4 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.4) |
+| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Ultra-light 18 MB signed release APK with 5 core starter sounds + In-App Soundbank Library Manager     | [⬇️ v2.9.4 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.4) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 364 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -76,7 +76,28 @@ SoundGig Studio brings the browser-style workstation workflow to a compact, perf
 Expand a version to see what changed.
 
 <details open>
-<summary>🆕 v2.9.3 — current release</summary>
+<summary>🆕 v2.9.4 — current release</summary>
+
+Spotify/Orki-style Mini-Player ↔ Full Now Playing Portrait Player, Playlist Folders, 2-tab Setlist with Gemini AI Studio Chord/Cue Generator & Backing Track Link, One-Tap Full Gig Backup, and Thin Android Installer (`18 MB`) + In-App Soundbank Library Manager (Build 27, `2026-12-28`, Android `versionCode = 20904`).
+
+### 📱 Portrait Player & Playlist Folders
+- **Mini-Player ↔ Full Now Playing Toggle:** Default portrait view gives ~82% height to the playlist with a sleek floating Mini-Player bar (`▲` expands into a full-screen Now Playing view with a large rounded OLED visualizer and `62px` Play/Pause hero button).
+- **Playlist Folders (`ALL` · `BACKING` · `SONGS`):** Separate backing tracks from full songs with live counts, automatic filename detection, and 1-tap row tagging.
+- **Portrait Light Mode Polish:** Elevated white/soft-slate cards and crisp dark typography in Light Mode.
+
+### 🎹 Smart 2-Tab Setlist, Gemini AI Charts & Full Gig Backup
+- **2-Tab Setlist Edit View (`CHORD CHART | RIG & TRACK`):** Full-height chord chart editor with 1-tap Key-aware diatonic chord chips (`I`–`vi`) and a spacious `RIG & TRACK` tab with grouped `BACKING TRACKS` / `SONGS` dropdown + `▶ PLAY TRACK`.
+- **Gemini AI Studio Chord & Cue Generator:** Enter your own Gemini AI Studio API key in the License modal (with model selector, 15s timeout, automatic `503/429/404 → gemini-2.5-flash-lite` retry, and 100% offline music-theory fallback).
+- **One-Tap Full Gig Backup (`.sgbackup.json`):** Export and restore Rigs, Setlists, Custom Combis, Saved FX, Favorites, Split Presets, and Media Playlist metadata between Windows PC and Android tablet.
+
+### ⚡ 18 MB Thin Android Installer & In-App Soundbank Manager
+- **99% Smaller Android APK (`18.2 MB`):** Bundles 5 core starter sounds so fresh installs play immediately, while existing installs keep all previously extracted banks untouched.
+- **In-App Soundbank Library Manager:** Download the 4 categorized `.sgig` packs (`Core Keys`, `Synths & Pads`, `Guitars/Winds/Strings`, `Drums & SFX`) on demand from GitHub Releases (`soundbanks-v1`) with SHA-256 verification and live progress.
+
+</details>
+
+<details>
+<summary>v2.9.3</summary>
 
 Portrait Player mode, instant lazy-loaded Media Deck, Patch & FX Sync Contract hardening, non-destructive `PANIC`, FX Rack UI sync fix, and live-stage UX polish on top of `v2.9.2` (Build 26, `2026-12-27`, Android `versionCode = 20903`). The shared `3.4` master-gain contract, `soft_limit` curve, and real-time zero-allocation audio/MIDI callback invariants remain preserved.
 

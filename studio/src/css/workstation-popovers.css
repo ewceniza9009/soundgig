@@ -1946,6 +1946,20 @@ select.midi-out-select[multiple] option:disabled {
   display: none;
 }
 
+[data-theme="light"] .setlist-song-key {
+  background: #d1fae5 !important;
+  border-color: #6ee7b7 !important;
+  color: #065f46 !important;
+  font-weight: 800 !important;
+}
+
+[data-theme="light"] .setlist-song-badge {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #1e293b !important;
+  font-weight: 800 !important;
+}
+
 [data-theme="light"] .setlist-chord-chip {
   background: rgba(245, 158, 11, 0.14);
   border-color: rgba(217, 119, 6, 0.45);
@@ -2276,6 +2290,20 @@ select.midi-out-select[multiple] option:disabled {
 
 .setlist-ai-status:empty {
   display: none;
+}
+
+[data-theme="light"] .setlist-song-key {
+  background: #d1fae5 !important;
+  border-color: #6ee7b7 !important;
+  color: #065f46 !important;
+  font-weight: 800 !important;
+}
+
+[data-theme="light"] .setlist-song-badge {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #1e293b !important;
+  font-weight: 800 !important;
 }
 
 [data-theme="light"] .setlist-chord-chip {

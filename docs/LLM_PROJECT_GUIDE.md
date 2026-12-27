@@ -27,9 +27,9 @@ Document hierarchy, highest authority first:
 ## 1. Project identity and current state
 
 - Product: **SoundGig Studio** — portable live keyboard workstation UI over a native Rust audio engine (Windows WASAPI + Android Oboe/AAudio, with browser Web Audio fallback).
-- Active code & release baseline: release target **v2.9.3** (Build `26`, `2026-12-27`, Android `versionCode = 20903`), building on `v2.9.2` with Portrait Player mode, lazy IndexedDB restore, Patch & FX Sync Contract hardening, non-destructive `PANIC`, FX Rack UI sync fix, factory auto-delay removal, UX polish, and Android origin hardening (47 audited FFI symbols, 38 allow-listed Android commands). Do not push follow-up commits to merged PRs; use new PRs.
-- Runtime metadata: `APP_VERSION = "2.9.3"`, `BUILD_NUMBER = 26`, `BUILD_DATE = "2026-12-27"` (`studio/src/version.js`); Android `versionCode = 20903`.
-- Public release assets: `v2.9.3` multi-platform release staged in `dist-release\` (`SoundGig-Studio-v2.9.3-win64-setup.exe`, `SoundGig-Studio-v2.9.3-win64-portable.7z`, `SoundGig-Studio-v2.9.3-android-arm64.apk`, `SHA256SUMS-v2.9.3.txt`, `RELEASE_NOTES-v2.9.3.md`). Earlier releases (`v2.4.x`–`v2.9.2`) followed the same asset set.
+- Active code & release baseline: release target **v2.9.4** (Build `27`, `2026-12-28`, Android `versionCode = 20904`), building on `v2.9.3` with Mini-Player ↔ Full Now Playing Portrait Player, Playlist Folders (`ALL`/`BACKING`/`SONGS`), 2-tab Setlist with Gemini AI chord/cue generator & Backing Track link, One-Tap Full Gig Backup, and Phase B Thin Installer (`-PthinApk=true`) + In-App Soundbank Library Manager (47 audited FFI symbols, 40 allow-listed Android commands). Do not push follow-up commits to merged PRs; use new PRs.
+- Runtime metadata: `APP_VERSION = "2.9.4"`, `BUILD_NUMBER = 27`, `BUILD_DATE = "2026-12-28"` (`studio/src/version.js`); Android `versionCode = 20904`.
+- Public release assets: `v2.9.4` multi-platform release staged in `dist-release\` (`SoundGig-Studio-v2.9.4-win64-setup.exe`, `SoundGig-Studio-v2.9.4-win64-portable.7z`, `SoundGig-Studio-v2.9.4-android-arm64.apk`, `SHA256SUMS-v2.9.4.txt`, `RELEASE_NOTES-v2.9.4.md`). Earlier releases (`v2.4.x`–`v2.9.3`) followed the same asset set.
 - Licensing & legal boundaries: Root `LICENSE` (source-available, all rights reserved — portfolio review, learning, personal evaluation, welcome contributions; prohibits unauthorized redistribution/rebranding/license bypass) and `NOTICE.md` (explicit code-vs-audio separation, no `.sgig` banks in Git, trademark disclaimer, third-party dependency notice).
 - Shipped baseline (`v2.4.0` + post-`v2.4.0` PRs on `main`):
   - **Per-patch FX history (PR #22) & Saved FX Settings workflow (PR #40):** versioned `fx-patch-memory.js` (`v1`→`v2` migration) with `SAVE NEW`, in-place `UPDATE SAVED` (`updateHistory`), `RENAME` (`renameHistory`), active/modified tracking, Keep protection, confirmed deletion, strict patch-key isolation on switches, and `beginProgramFxUpdate()`/`endProgramFxUpdate()` across M1/EOS/User Bank/Combi/Custom Patch switches.
@@ -304,11 +304,11 @@ Facts below were verified directly in source. Line numbers are approximate ancho
 ### Android bridge contract (`MainActivity.kt`)
 
 - WebView content is trusted only from `https://appassets.androidplatform.net/assets/studio/`; `..`, `\`, NUL, and percent-encoded traversal (`%2e`, `%2f`, `%5c`, `%00`) in URLs are rejected.
-- Every bridge call must pass: trusted origin **and** bridge active **and** command in `ALLOWED_COMMANDS` (38 commands) **and** args size cap.
+- Every bridge call must pass: trusted origin **and** bridge active **and** command in `ALLOWED_COMMANDS` (40 commands) **and** args size cap.
 - Payload caps: patch JSON `262_144` chars, bridge args `+1_024`, FX JSON `65_536`, instrument name `128`. `clampFinite()` mirrors the Rust `finite_clamp` rule (non-finite → fallback).
 - Patch loads run on a single-thread `ioExec` with latest-wins coalescing (`pendingPatchJson`); FX sync is a separate direct JNI path. Both return structured `{"ok":true}` / `{"ok":false,"error":"..."}` JSON, reject stale/duplicate monotonic `seq`, and check `velLow > 1` via `hasLayerSplitBounds(...)`. Async `ioExec` patch-load failures after forced bank re-extract retry are surfaced once via `sg_telemetry`'s `patchLoadError` field to `rustBridge.onError`.
 - Entitlement features gate patch capabilities: `Combi4Timbre` for >1 layer, `SplitZones` for split bounds (`keyLow > 0 || keyHigh < 127 || velLow > 1 || velHigh < 127`), `CustomBankImport` for custom instruments.
-- **Parity status:** `sg_set_performance`, `sg_set_arp`, `sg_recorder_toggle`, `sg_share_recording`, and `sg_set_orientation_mode` are now allow-listed on Android (`MainActivity.ALLOWED_COMMANDS`, 38 commands) alongside monotonic `seq` stale-update rejection on `sg_sync_patch` / `sg_sync_fx`.
+- **Parity status:** `sg_set_performance`, `sg_set_arp`, `sg_recorder_toggle`, `sg_share_recording`, `sg_set_orientation_mode`, `sg_soundbank_status`, and `sg_download_soundbank_pack` are now allow-listed on Android (`MainActivity.ALLOWED_COMMANDS`, 40 commands) alongside monotonic `seq` stale-update rejection on `sg_sync_patch` / `sg_sync_fx`.
 
 ### JS↔native command surface (`studio/src/audio/rust-native-bridge.js`)
 
