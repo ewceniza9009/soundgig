@@ -185,6 +185,9 @@ pub enum EngineCommand {
     SetDroneProfile {
         profile: u8,
     },
+    SetSpeakerRelief {
+        enabled: bool,
+    },
     SetPerformance {
         scale: ScaleType,
         scale_root: u8,
@@ -493,6 +496,10 @@ impl EngineHandle {
         self.send(EngineCommand::SetDroneProfile { profile });
     }
 
+    pub fn set_speaker_relief(&self, enabled: bool) {
+        self.send(EngineCommand::SetSpeakerRelief { enabled });
+    }
+
     pub fn set_performance(&self, scale: ScaleType, scale_root: u8, vel_curve: VelocityCurve) {
         self.send(EngineCommand::SetPerformance {
             scale,
@@ -724,6 +731,13 @@ pub struct Engine {
     click_env: f32,
     click_phase: f32,
     click_freq_hz: f32,
+    speaker_relief_enabled: bool,
+    speaker_relief_mix: f32,
+    speaker_relief_hp_alpha: f32,
+    speaker_relief_prev_l: f32,
+    speaker_relief_prev_r: f32,
+    speaker_relief_hp_l: f32,
+    speaker_relief_hp_r: f32,
 }
 
 impl Engine {
@@ -797,6 +811,13 @@ impl Engine {
             click_env: 0.0,
             click_phase: 0.0,
             click_freq_hz: 1200.0,
+            speaker_relief_enabled: false,
+            speaker_relief_mix: 0.0,
+            speaker_relief_hp_alpha: 1.0 / (1.0 + std::f32::consts::TAU * 95.0 / sample_rate),
+            speaker_relief_prev_l: 0.0,
+            speaker_relief_prev_r: 0.0,
+            speaker_relief_hp_l: 0.0,
+            speaker_relief_hp_r: 0.0,
         };
         let handle = EngineHandle {
             tx: Arc::new(std::sync::Mutex::new(tx)),
@@ -1042,6 +1063,37 @@ impl Engine {
                 }
             };
 
+            let (final_l, final_r) = if !self.speaker_relief_enabled
+                && self.speaker_relief_mix <= 1e-6
+            {
+                (final_l, final_r)
+            } else {
+                let target_mix = if self.speaker_relief_enabled {
+                    1.0
+                } else {
+                    0.0
+                };
+                self.speaker_relief_mix +=
+                    (target_mix - self.speaker_relief_mix) * self.param_smooth_coeff;
+                if !self.speaker_relief_enabled && self.speaker_relief_mix <= 1e-6 {
+                    self.speaker_relief_mix = 0.0;
+                }
+                let a = self.speaker_relief_hp_alpha;
+                let hp_l = a * (self.speaker_relief_hp_l + final_l - self.speaker_relief_prev_l);
+                let hp_r = a * (self.speaker_relief_hp_r + final_r - self.speaker_relief_prev_r);
+                self.speaker_relief_prev_l = final_l;
+                self.speaker_relief_prev_r = final_r;
+                self.speaker_relief_hp_l = hp_l;
+                self.speaker_relief_hp_r = hp_r;
+                let wet_l = hp_l * 0.707_945_8;
+                let wet_r = hp_r * 0.707_945_8;
+                let m = self.speaker_relief_mix;
+                (
+                    final_l + (wet_l - final_l) * m,
+                    final_r + (wet_r - final_r) * m,
+                )
+            };
+
             frame[0] = final_l;
             frame[1] = final_r;
             self.recorder.push_stereo(out_l, out_r);
@@ -1204,6 +1256,9 @@ impl Engine {
             }
             EngineCommand::SetDroneProfile { profile } => {
                 self.drone.set_profile(profile);
+            }
+            EngineCommand::SetSpeakerRelief { enabled } => {
+                self.speaker_relief_enabled = enabled;
             }
             EngineCommand::SetPerformance {
                 scale,

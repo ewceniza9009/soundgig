@@ -129,6 +129,7 @@ export const ALLOWED_NATIVE_COMMANDS = new Set([
   "sg_sync_fx",
   "sg_set_master_volume",
   "sg_set_drone",
+  "sg_set_speaker_relief",
   "sg_set_performance",
   "sg_set_arp",
   "sg_set_cue_routing",
@@ -519,6 +520,15 @@ class RustNativeBridge {
       volume,
       brightnessHz,
     });
+  }
+
+  /**
+   * Opt-in Android internal-speaker relief (95 Hz HPF + -3 dB trim; OFF by default).
+   * @param {boolean} enabled
+   */
+  setSpeakerRelief(enabled) {
+    if (!this.enabled) return;
+    this._invoke("sg_set_speaker_relief", { enabled: Boolean(enabled) });
   }
 
   syncPerformance(scaleName, scaleRoot, velCurve) {

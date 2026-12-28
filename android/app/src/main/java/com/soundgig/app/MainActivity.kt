@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
             "sg_panic",
             "sg_set_master_volume",
             "sg_set_drone",
+            "sg_set_speaker_relief",
             "sg_set_performance",
             "sg_set_arp",
             "sg_set_cue_routing",
@@ -908,6 +909,10 @@ class MainActivity : ComponentActivity() {
                         clampFinite(args.optDouble("volume", 0.45).toFloat(), 0f, 1.5f, 0.45f),
                         clampFinite(args.optDouble("brightnessHz", 950.0).toFloat(), 120f, 18000f, 950f)
                     )
+                    "null"
+                }
+                "sg_set_speaker_relief" -> {
+                    NativeAudio.setSpeakerRelief(args.optBoolean("enabled", false))
                     "null"
                 }
                 "sg_set_performance" -> {

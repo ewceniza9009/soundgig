@@ -2437,6 +2437,15 @@ export class GigHudUI {
               </button>
             </div>
           </div>
+          <div class="latency-profile-section" id="latency-speaker-relief-section">
+            <div class="latency-profile-title">SPEAKER RELIEF (OPT-IN · TABLET SPEAKERS)</div>
+            <div class="latency-profile-pills">
+              <button class="latency-prof-btn ${localStorage.getItem("soundgig_speaker_relief") === "1" ? "active" : ""}" id="latency-btn-speaker-relief" type="button" title="95 Hz high-pass + -3 dB headroom trim for built-in tablet speakers. Leave OFF for PA/headphones.">
+                <span class="prof-title">${localStorage.getItem("soundgig_speaker_relief") === "1" ? "SPEAKER RELIEF: ON" : "SPEAKER RELIEF: OFF"}</span>
+                <span class="prof-sub">95 Hz HPF · −3 dB (OFF for PA)</span>
+              </button>
+            </div>
+          </div>
           <div class="latency-pop-body" id="latency-pop-metrics">${rows}</div>
           ${
             recom
@@ -2666,6 +2675,16 @@ export class GigHudUI {
           this._renderLatencyPopover(newL, this._latencySmoothed);
         }
       });
+    });
+
+    pop.querySelector("#latency-btn-speaker-relief")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const next = localStorage.getItem("soundgig_speaker_relief") !== "1";
+      try {
+        localStorage.setItem("soundgig_speaker_relief", next ? "1" : "0");
+      } catch (_err) {}
+      rustBridge.setSpeakerRelief(next);
+      this._renderLatencyPopover(l, this._latencySmoothed, true);
     });
 
     pop

@@ -41,6 +41,7 @@ extern "C" {
     bool soundgig_set_fx_json(SgEngine* ptr, const char* fx_json);
     void soundgig_set_drone(SgEngine* ptr, bool enabled, uint8_t root_note, float volume, float brightness_hz);
     void soundgig_set_drone_profile(SgEngine* ptr, uint8_t profile);
+    void soundgig_set_speaker_relief(SgEngine* ptr, bool enabled);
     void soundgig_set_performance(SgEngine* ptr, uint8_t scale_idx, uint8_t scale_root, uint8_t vel_curve_idx);
     void soundgig_set_arp(
         SgEngine* ptr, bool enabled, bool latch, uint8_t pattern_idx,
@@ -214,6 +215,7 @@ private:
                     float droneVol = 0.45f, droneBright = 950.0f;
                     bool hasCue = false, splitMonoCue = false, clickEnabled = false;
                     float clickBpm = 120.0f, clickGain = 0.5f;
+                    bool speakerRelief = false;
                     {
                         std::lock_guard<std::mutex> clk(mCacheMutex);
                         banksCsv = mAvailableBanksCsv;
@@ -245,6 +247,7 @@ private:
                         clickEnabled = mClickEnabled;
                         clickBpm = mClickBpm;
                         clickGain = mClickGain;
+                        speakerRelief = mSpeakerRelief;
                     }
                     if (!banksCsv.empty()) {
                         soundgig_register_available_banks(mEngine, banksCsv.c_str());
@@ -271,6 +274,9 @@ private:
                     }
                     if (hasCue) {
                         soundgig_set_cue_routing(mEngine, splitMonoCue, clickEnabled, clickBpm, clickGain);
+                    }
+                    if (speakerRelief) {
+                        soundgig_set_speaker_relief(mEngine, true);
                     }
                 }
             }
@@ -501,6 +507,17 @@ public:
         }
     }
 
+    void setSpeakerReliefAndCache(bool enabled) {
+        {
+            std::lock_guard<std::mutex> clk(mCacheMutex);
+            mSpeakerRelief = enabled;
+        }
+        std::shared_lock<std::shared_mutex> elock(mEngineLock);
+        if (mEngine) {
+            soundgig_set_speaker_relief(mEngine, enabled);
+        }
+    }
+
     void setCueRoutingAndCache(bool splitMonoCue, bool clickEnabled, float clickBpm, float clickGain) {
         {
             std::lock_guard<std::mutex> clk(mCacheMutex);
@@ -609,6 +626,7 @@ private:
     bool mClickEnabled = false;
     float mClickBpm = 120.0f;
     float mClickGain = 0.5f;
+    bool mSpeakerRelief = false;
     std::atomic<int32_t> mSampleRate{48000};
     std::atomic<int32_t> mBufferFrames{192};
     std::atomic<uint32_t> mMaxSupportedFrames{16384};
@@ -782,6 +800,13 @@ Java_com_soundgig_app_NativeAudio_setDroneProfile(
     JNIEnv*, jobject, jint profile
 ) {
     gOboe.setDroneProfileAndCache(clampU8(profile, 0, 11));
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_setSpeakerRelief(
+    JNIEnv*, jobject, jboolean enabled
+) {
+    gOboe.setSpeakerReliefAndCache(enabled == JNI_TRUE);
 }
 
 JNIEXPORT void JNICALL

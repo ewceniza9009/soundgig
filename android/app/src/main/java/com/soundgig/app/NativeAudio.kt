@@ -45,6 +45,7 @@ object NativeAudio {
     external fun setFxJson(fxJson: String): Boolean
     external fun setDrone(enabled: Boolean, root: Int, vol: Float, brightness: Float)
     external fun setDroneProfile(profile: Int)
+    external fun setSpeakerRelief(enabled: Boolean)
     external fun setPerformance(scaleIdx: Int, scaleRoot: Int, velCurveIdx: Int)
     external fun setArp(
         enabled: Boolean, latch: Boolean, patIdx: Int,

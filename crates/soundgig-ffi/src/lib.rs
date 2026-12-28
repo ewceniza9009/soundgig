@@ -568,6 +568,13 @@ pub unsafe extern "C" fn soundgig_set_drone_profile(ptr: *mut SgEngine, profile:
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn soundgig_set_speaker_relief(ptr: *mut SgEngine, enabled: bool) {
+    if !ptr.is_null() {
+        (*ptr).handle.set_speaker_relief(enabled);
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn soundgig_set_performance(
     ptr: *mut SgEngine,
     scale_idx: u8,
