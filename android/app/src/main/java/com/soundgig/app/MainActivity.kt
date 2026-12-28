@@ -1038,6 +1038,41 @@ class MainActivity : ComponentActivity() {
                     val banksDir = File(filesDir, "banks_v3")
                     val installed = banksDir.listFiles { f -> f.isFile && f.name.endsWith(".sgig") }?.size ?: 0
                     val freeMb = (filesDir.usableSpace / (1024L * 1024L)).toInt()
+                    val packsObj = JSONObject()
+                    val receiptFiles = banksDir.listFiles { f ->
+                        f.isFile && f.name.startsWith(".pack-") && f.name.endsWith(".json")
+                    } ?: emptyArray()
+                    for (rf in receiptFiles) {
+                        try {
+                            val rj = JSONObject(rf.readText())
+                            val pid = rj.optString("packId", "").trim()
+                            if (pid.isEmpty()) continue
+                            val filesMap = rj.optJSONObject("files") ?: JSONObject()
+                            var total = 0
+                            var missing = 0
+                            val keys = filesMap.keys()
+                            while (keys.hasNext()) {
+                                val fname = keys.next()
+                                val expectedLen = filesMap.optLong(fname, -1L)
+                                total++
+                                val f = File(banksDir, fname)
+                                if (!f.isFile || f.length() <= 0L || (expectedLen > 0L && f.length() != expectedLen)) {
+                                    missing++
+                                }
+                            }
+                            packsObj.put(
+                                pid,
+                                JSONObject().apply {
+                                    put("sha256", rj.optString("sha256", ""))
+                                    put("intact", total > 0 && missing == 0)
+                                    put("fileCount", total)
+                                    put("missingCount", missing)
+                                }
+                            )
+                        } catch (_: Throwable) {
+                            // Ignore malformed receipt; UI will treat pack as needing download/repair
+                        }
+                    }
                     JSONObject().apply {
                         put("installedCount", installed)
                         put("freeSpaceMb", freeMb)
@@ -1045,12 +1080,14 @@ class MainActivity : ComponentActivity() {
                         put("progressPct", soundbankProgressPct.get())
                         put("activePackId", soundbankActivePackId.get() ?: "")
                         put("lastError", soundbankLastError.get() ?: "")
+                        put("packs", packsObj)
                     }.toString()
                 }
                 "sg_download_soundbank_pack" -> {
                     val packId = args.optString("packId", "").trim()
                     val url = args.optString("url", "").trim()
                     val expectedSha = args.optString("sha256", "").trim().lowercase()
+                    val repair = args.optBoolean("repair", false)
                     if (!isAllowedSoundbankUrl(url)) {
                         """{"ok":false,"error":"untrusted_soundbank_url"}"""
                     } else if (!soundbankDownloading.compareAndSet(false, true)) {
@@ -1060,7 +1097,7 @@ class MainActivity : ComponentActivity() {
                         soundbankProgressPct.set(0)
                         soundbankLastError.set("")
                         ioExec.execute {
-                            downloadAndExtractSoundbankPack(url, expectedSha)
+                            downloadAndExtractSoundbankPack(packId, url, expectedSha, repair)
                         }
                         """{"ok":true,"started":true}"""
                     }
@@ -1331,7 +1368,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun downloadAndExtractSoundbankPack(url: String, expectedSha256: String) {
+    private fun downloadAndExtractSoundbankPack(
+        packId: String,
+        url: String,
+        expectedSha256: String,
+        repair: Boolean = false
+    ) {
         val banksDir = File(filesDir, "banks_v3")
         if (!banksDir.exists()) banksDir.mkdirs()
         val tmpZip = File(banksDir, ".pack_download_tmp.zip")
@@ -1367,13 +1409,12 @@ class MainActivity : ComponentActivity() {
             }
             conn.disconnect()
 
-            if (expectedSha256.isNotEmpty()) {
-                val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-                if (!actualSha.equals(expectedSha256, ignoreCase = true)) {
-                    throw SecurityException("SHA-256 checksum mismatch")
-                }
+            val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+            if (expectedSha256.isNotEmpty() && !actualSha.equals(expectedSha256, ignoreCase = true)) {
+                throw SecurityException("SHA-256 checksum mismatch")
             }
 
+            val extractedFiles = JSONObject()
             java.util.zip.ZipInputStream(tmpZip.inputStream().buffered()).use { zis ->
                 while (true) {
                     val entry = zis.nextEntry ?: break
@@ -1385,16 +1426,37 @@ class MainActivity : ComponentActivity() {
                         !name.contains('\\')
                     ) {
                         val target = File(banksDir, name)
-                        // Never overwrite an already-installed bank so existing setups stay untouched
-                        if (!target.exists() || target.length() == 0L) {
+                        if (repair || !target.exists() || target.length() == 0L) {
                             val part = File(banksDir, "$name.tmp")
                             part.outputStream().use { fos ->
                                 zis.copyTo(fos, 65536)
                             }
-                            part.renameTo(target)
+                            if (!part.renameTo(target)) {
+                                target.delete()
+                                part.renameTo(target)
+                            }
+                        }
+                        if (target.isFile && target.length() > 0L) {
+                            extractedFiles.put(name, target.length())
                         }
                     }
                     zis.closeEntry()
+                }
+            }
+
+            val safePackId = packId.replace(Regex("[^a-zA-Z0-9_-]"), "")
+            if (safePackId.isNotEmpty()) {
+                val receiptTmp = File(banksDir, ".pack-$safePackId.json.tmp")
+                val receiptFile = File(banksDir, ".pack-$safePackId.json")
+                val receiptJson = JSONObject().apply {
+                    put("packId", safePackId)
+                    put("sha256", actualSha)
+                    put("files", extractedFiles)
+                }
+                receiptTmp.writeText(receiptJson.toString())
+                if (!receiptTmp.renameTo(receiptFile)) {
+                    receiptFile.delete()
+                    receiptTmp.renameTo(receiptFile)
                 }
             }
 

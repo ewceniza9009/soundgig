@@ -417,12 +417,22 @@ export class LicenseModalUI {
           if (sbQueueRunning || sbQueue.length === 0) return;
           sbQueueRunning = true;
           const item = sbQueue.shift();
-          const { btn, packId, url, sha256 } = item;
+          const { btn, packId, url, sha256, repair } = item;
           btn.disabled = true;
-          btn.textContent = "STARTING...";
-          const r = await rustBridge.downloadSoundbankPack?.({ packId, url, sha256 });
+          btn.textContent = repair ? "REPAIRING..." : "STARTING...";
+          const r = await rustBridge.downloadSoundbankPack?.({
+            packId,
+            url,
+            sha256,
+            repair: !!repair,
+          });
           if (!r?.ok) {
-            btn.textContent = r?.error === "android_only" ? "ANDROID ONLY" : "RETRY";
+            btn.textContent =
+              r?.error === "android_only"
+                ? "ANDROID ONLY"
+                : repair
+                  ? "REPAIR"
+                  : "RETRY";
             btn.disabled = false;
             sbQueueRunning = false;
             runNextQueuedPack();
@@ -445,9 +455,19 @@ export class LicenseModalUI {
                 btn.disabled = false;
                 sbSummary.textContent = `Download error: ${st.lastError}`;
               } else {
-                btn.textContent = "INSTALLED";
                 btn.dataset.installed = "1";
-                sbSummary.textContent = `${st.installedCount} banks installed · ${st.freeSpaceMb} MB free`;
+                btn.dataset.repair = "1";
+                btn.innerHTML = sgIcon("refresh", 12);
+                btn.title = "Repair / Re-download pack";
+                btn.setAttribute("aria-label", `Repair ${packId}`);
+                btn.style.cssText =
+                  "width:28px;height:28px;padding:0;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);";
+                btn.disabled = false;
+                const badge = btn.parentElement?.querySelector(".sb-installed-badge");
+                if (badge) {
+                  badge.style.display = "inline-flex";
+                }
+                sbSummary.textContent = `${st.installedCount} banks · ${st.freeSpaceMb} MB free`;
               }
               sbQueueRunning = false;
               runNextQueuedPack();
@@ -455,39 +475,89 @@ export class LicenseModalUI {
           }, 800);
         };
 
-        const enqueuePackBtn = (btn) => {
-          if (btn.disabled || btn.dataset.installed === "1") return;
+        const enqueuePackBtn = (btn, forceRepair = false) => {
+          if (btn.disabled) return;
+          const isRepair = forceRepair || btn.dataset.repair === "1";
           const packId = btn.getAttribute("data-pack-id") || "";
           const url = btn.getAttribute("data-url") || "";
           const sha256 = btn.getAttribute("data-sha") || "";
           btn.disabled = true;
-          btn.textContent = sbQueueRunning ? "QUEUED" : "STARTING...";
-          sbQueue.push({ btn, packId, url, sha256 });
+          btn.textContent = sbQueueRunning ? "…" : "0%";
+          sbQueue.push({ btn, packId, url, sha256, repair: isRepair });
           runNextQueuedPack();
         };
 
+        const packReceipts =
+          status && typeof status.packs === "object" && status.packs
+            ? status.packs
+            : {};
+        const allBanksPresent =
+          !!status &&
+          Number(status.installedCount) >= Number(manifest?.totalBanks || 364);
+
+        const getPackState = (p) => {
+          const rec = packReceipts[p.id];
+          if (rec) {
+            const shaOk =
+              !p.sha256 ||
+              !rec.sha256 ||
+              String(rec.sha256).toLowerCase() === String(p.sha256).toLowerCase();
+            if (rec.intact && shaOk) return "installed";
+            return "corrupt";
+          }
+          if (allBanksPresent) return "installed";
+          return "missing";
+        };
+
+        const missingOrCorruptCount = packs.filter(
+          (p) => getPackState(p) !== "installed",
+        ).length;
         const downloadAllHtml =
-          packs.length > 1
-            ? `<div style="display:flex;justify-content:flex-end;margin-bottom:4px;"><button type="button" class="activate-submit-btn" id="sb-download-all-btn" style="width:auto;height:28px;padding:0 12px;font-size:11px;">DOWNLOAD ALL (${packs.length} PACKS)</button></div>`
+          missingOrCorruptCount > 0
+            ? `<div style="display:flex;justify-content:flex-end;margin-bottom:4px;"><button type="button" class="activate-submit-btn" id="sb-download-all-btn" style="width:auto;height:26px;padding:0 10px;font-size:10px;display:inline-flex;align-items:center;gap:4px;">${sgIcon("download", 11)} GET ALL (${missingOrCorruptCount})</button></div>`
             : "";
+
         sbList.innerHTML =
           downloadAllHtml +
           packs
-            .map(
-              (p) => `
+            .map((p) => {
+              const state = getPackState(p);
+              const isInstalled = state === "installed";
+              const isCorrupt = state === "corrupt";
+              const btnHtml = isInstalled
+                ? sgIcon("refresh", 12)
+                : isCorrupt
+                  ? `${sgIcon("refresh", 11)} FIX`
+                  : `${sgIcon("download", 11)} GET`;
+              const btnTitle = isInstalled
+                ? "Repair / Re-download pack"
+                : isCorrupt
+                  ? "Repair missing or corrupted files"
+                  : "Download soundbank pack";
+              const btnStyle = isInstalled
+                ? "width:28px;height:28px;padding:0;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);"
+                : isCorrupt
+                  ? "width:auto;height:28px;padding:0 9px;flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;background:#d97706;color:#fff;font-size:10px;"
+                  : "width:auto;height:28px;padding:0 9px;flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font-size:10px;";
+              return `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);">
                 <div style="min-width:0;">
-                  <div style="font-size:12px;font-weight:700;">${esc(p.label)} (${p.bankCount} banks · ${(p.sizeBytes / 1048576).toFixed(0)} MB)</div>
-                  <div style="font-size:10px;opacity:0.75;">${esc(p.description || "")}</div>
+                  <div style="font-size:12px;font-weight:700;">${esc(p.label)} <span style="font-weight:500;opacity:0.7;">(${p.bankCount} · ${(p.sizeBytes / 1048576).toFixed(0)}MB)</span></div>
+                  <div style="font-size:10px;opacity:0.7;">${esc(p.description || "")}</div>
                 </div>
-                <button type="button" class="activate-submit-btn sb-dl-btn" data-pack-id="${esc(p.id)}" data-url="${esc(p.url)}" data-sha="${esc(p.sha256 || "")}" style="width:auto;height:30px;padding:0 10px;flex:0 0 auto;">DOWNLOAD</button>
+                <div style="display:flex;align-items:center;gap:5px;flex:0 0 auto;">
+                  <span class="sb-installed-badge" title="Installed & verified" style="display:${isInstalled ? "inline-flex" : "none"};align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(16,185,129,0.35);">${sgIcon("check", 12)}</span>
+                  <button type="button" class="activate-submit-btn sb-dl-btn" data-pack-id="${esc(p.id)}" data-url="${esc(p.url)}" data-sha="${esc(p.sha256 || "")}" data-installed="${isInstalled ? "1" : "0"}" data-repair="${isInstalled || isCorrupt ? "1" : "0"}" title="${btnTitle}" aria-label="${btnTitle}" style="${btnStyle}">${btnHtml}</button>
+                </div>
               </div>
-            `,
-            )
+            `;
+            })
             .join("");
         const dlAllBtn = document.getElementById("sb-download-all-btn");
         dlAllBtn?.addEventListener("click", () => {
-          sbList.querySelectorAll(".sb-dl-btn").forEach((b) => enqueuePackBtn(b));
+          sbList.querySelectorAll(".sb-dl-btn").forEach((b) => {
+            if (b.dataset.installed !== "1") enqueuePackBtn(b);
+          });
         });
         sbList.querySelectorAll(".sb-dl-btn").forEach((btn) => {
           btn.addEventListener("click", () => enqueuePackBtn(btn));

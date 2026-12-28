@@ -1495,11 +1495,16 @@ class RustNativeBridge {
     return this._invoke("sg_soundbank_status");
   }
 
-  async downloadSoundbankPack({ packId, url, sha256 = "" }) {
+  async downloadSoundbankPack({ packId, url, sha256 = "", repair = false }) {
     if (!getAndroidBridge()) {
       return { ok: false, error: "android_only" };
     }
-    return this._invoke("sg_download_soundbank_pack", { packId, url, sha256 });
+    return this._invoke("sg_download_soundbank_pack", {
+      packId,
+      url,
+      sha256,
+      repair: !!repair,
+    });
   }
 
   async deleteUserBank(id) {
