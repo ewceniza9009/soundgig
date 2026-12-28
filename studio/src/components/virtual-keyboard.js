@@ -1075,6 +1075,11 @@ export class VirtualKeyboardUI {
           snappedMidi,
           rect: key.rect,
           chordNotes: notes,
+          anchorX: clientX,
+          anchorY: clientY,
+          lastX: clientX,
+          lastY: clientY,
+          lastMoveTime: lastTouchTime,
           lastGlissandoTime: lastTouchTime,
         });
 
@@ -1091,10 +1096,27 @@ export class VirtualKeyboardUI {
       }
     };
 
+    const TOUCH_GLISSANDO_COOLDOWN_MS = 22;
+
     const triggerPointerMove = (id, clientX, clientY) => {
       const prevTouch = this.activeTouches.get(id);
       if (!prevTouch) return;
       if (this._isPointInsideControlBay(clientX, clientY)) return;
+
+      const now = performance.now();
+      const dtMove = now - (prevTouch.lastMoveTime ?? prevTouch.lastGlissandoTime ?? 0);
+      const dxStep = Math.abs(clientX - (prevTouch.lastX ?? clientX));
+      const keyW = prevTouch.rect?.width || 44;
+
+      // Guard 1: Reject single-frame capacitive EMI / ground-loop teleport spikes
+      if (dtMove < 35 && dxStep > Math.max(120, keyW * 2.5)) {
+        return;
+      }
+
+      prevTouch.lastX = clientX;
+      prevTouch.lastY = clientY;
+      prevTouch.lastMoveTime = now;
+
       const key = getKeyFromPoint(clientX, clientY);
 
       if (key) {
@@ -1103,10 +1125,10 @@ export class VirtualKeyboardUI {
           : key.midi;
         if (snappedMidi === null) return;
 
-        // Spatial Hysteresis: prevent buzzing/machine-gun retrigger near key borders
+        // Guard 2: Spatial Hysteresis to prevent EMI/border buzzing near key edges
         const isBlackKey =
           key.isBlack ?? (key.el && key.el.classList.contains("black-key"));
-        const hMargin = isBlackKey ? 1.0 : 1.5;
+        const hMargin = isBlackKey ? 5.0 : 6.0;
         if (
           prevTouch &&
           prevTouch.rect &&
@@ -1120,9 +1142,21 @@ export class VirtualKeyboardUI {
         }
 
         if (!prevTouch || snappedMidi !== prevTouch.snappedMidi) {
-          const now = performance.now();
+          // Guard 3: Multi-finger chord-hold stability (3+ fingers held on glass)
+          // Require a deliberate horizontal move from anchor before sliding a chord finger
+          if (this.activeTouches.size >= 3) {
+            const dxAnchor = Math.abs(clientX - (prevTouch.anchorX ?? clientX));
+            if (dxAnchor < Math.max(18, keyW * 0.45)) {
+              return;
+            }
+          }
 
-          // Glissando / slide to new key (zero artificial skip debounce so fast swipes never drop notes)
+          // Guard 4: Per-finger glissando cooldown to block 60-120 Hz digitizer jitter
+          if (now - (prevTouch.lastGlissandoTime ?? 0) < TOUCH_GLISSANDO_COOLDOWN_MS) {
+            return;
+          }
+
+          // Glissando / slide to new key
           const vel = calculateVelocity(clientY, key.rect, key.el, true);
           const notes = qwertyKeyboard.generateSmartVoicing(
             snappedMidi,
@@ -1135,6 +1169,11 @@ export class VirtualKeyboardUI {
             snappedMidi,
             rect: key.rect,
             chordNotes: notes,
+            anchorX: clientX,
+            anchorY: clientY,
+            lastX: clientX,
+            lastY: clientY,
+            lastMoveTime: now,
             lastGlissandoTime: now,
           });
 
