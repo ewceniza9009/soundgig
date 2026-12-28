@@ -4830,3 +4830,133 @@
     inset 3px 0 0 #ea580c,
     0 1px 3px rgba(234, 88, 12, 0.14) !important;
 }
+
+/* ============================================================================
+   AKORD ONLINE DAW — Alabaster Light Theme Parity
+   Crisp #f4f5f9 canvas, #ffffff cards, #dde1ec hairlines, #ede9fe active card,
+   #6d4aff Violet brand accent, and #10b981 Mint Green active sliders/faders.
+   ============================================================================ */
+[data-theme="light"] {
+  --bg-deep: #eceef4;
+  --bg-base: #f4f5f9;
+  --bg-surface: #ffffff;
+  --bg-panel: #ffffff;
+  --bg-surface-elevated: #f8f9fc;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f1f3f9;
+  --bg-card-active: #ede9fe;
+  --border-subtle: #e2e5f0;
+  --border-card: #dde1ec;
+  --border-medium: #dde1ec;
+  --border-strong: #c8cddc;
+
+  --akord-violet: #6d4aff;
+  --akord-violet-soft: rgba(109, 74, 255, 0.1);
+  --akord-violet-border: rgba(109, 74, 255, 0.45);
+  --akord-mint: #10b981;
+  --akord-mint-soft: rgba(16, 185, 129, 0.12);
+  --akord-gold: #b45309;
+  --akord-blue: #2563eb;
+  --akord-orchid: #9333ea;
+  --akord-purple: #6d4aff;
+  --akord-coral: #dc2626;
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #525a6e;
+  --focus-ring-color: #6d4aff;
+}
+
+[data-theme="light"] input[type="range"] {
+  accent-color: #10b981;
+}
+
+[data-theme="light"] input[type="range"]::-webkit-slider-thumb {
+  background: #ffffff;
+  border: 2px solid #10b981;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+}
+
+[data-theme="light"] .triton-prog-cell {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+  border-radius: 8px !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .triton-prog-cell.active {
+  background: #ede9fe !important;
+  border-color: #a78bfa !important;
+  box-shadow: inset 4px 0 0 #6d4aff !important;
+  color: #1e1b4b !important;
+}
+
+[data-theme="light"] .triton-prog-cell.active .prog-bank-code,
+[data-theme="light"] .triton-prog-cell.active .prog-num {
+  color: #5b21b6 !important;
+}
+
+[data-theme="light"] .gig-hud-bar {
+  background: #ffffff !important;
+  border-bottom: 1px solid #dde1ec !important;
+}
+
+[data-theme="light"] .hud-active-rig-chip {
+  background: rgba(109, 74, 255, 0.08) !important;
+  border-color: rgba(109, 74, 255, 0.4) !important;
+  color: #5b21b6 !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] .hud-nav-btn.active,
+[data-theme="light"] .ws-tab-btn.active,
+[data-theme="light"] .ws-mode-tab.active {
+  color: #5b21b6 !important;
+  box-shadow: inset 0 -2px 0 #6d4aff !important;
+}
+
+[data-theme="light"] .hud-perform-toggle.active {
+  background: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(16, 185, 129, 0.55) !important;
+  color: #047857 !important;
+}
+
+[data-theme="light"] .stage-fader-track {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+
+[data-theme="light"] .stage-fader-fill {
+  background: #10b981 !important;
+}
+
+[data-theme="light"] .stage-fader-cap {
+  background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%) !important;
+  border-color: #94a3b8 !important;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.16) !important;
+}
+
+[data-theme="light"] .stage-fader-cap::after {
+  background: #059669 !important;
+}
+
+[data-theme="light"] .knob-face {
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #e2e8f0 70%, #cbd5e1 100%) !important;
+  border-color: #94a3b8 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18), inset 0 1px 0 #ffffff !important;
+}
+
+[data-theme="light"] .knob-pointer {
+  background: #059669 !important;
+}
+
+[data-theme="light"] .license-modal-tabs {
+  background: #f4f5f9 !important;
+  border-color: #dde1ec !important;
+}
+
+[data-theme="light"] .license-tab-btn.active {
+  background: #ffffff !important;
+  border-color: #6d4aff !important;
+  color: #5b21b6 !important;
+}

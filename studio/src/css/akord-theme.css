@@ -1,0 +1,974 @@
+/* ============================================================================
+   AKORD ONLINE DAW — Last-Cascade Flat-Matte Dual-Theme System (Dark & Light)
+   Eliminates all legacy protruding 3D bevels, gradients, and drop shadows across
+   every bar, card, strip, pill, button, knob, and modal in both themes.
+   ============================================================================ */
+
+/* 0. DYNAMIC ACCENT PRESETS (Wired to data-accent picker in Settings) */
+:root {
+  --akord-accent: #f59e0b;
+  --akord-accent-light: #d97706;
+  --akord-accent-soft: #fff7ed;
+  --akord-accent-ink: #7c2d12;
+}
+
+:root[data-accent="blue"] {
+  --akord-accent: #38bdf8;
+  --akord-accent-light: #0284c7;
+  --akord-accent-soft: #e0f2fe;
+  --akord-accent-ink: #0c4a6e;
+}
+
+:root[data-accent="emerald"] {
+  --akord-accent: #34d399;
+  --akord-accent-light: #059669;
+  --akord-accent-soft: #d1fae5;
+  --akord-accent-ink: #064e3b;
+}
+
+:root[data-accent="violet"] {
+  --akord-accent: #7c5cff;
+  --akord-accent-light: #6d4aff;
+  --akord-accent-soft: #ede9fe;
+  --akord-accent-ink: #1e1b4b;
+}
+
+:root[data-accent="rose"] {
+  --akord-accent: #fb7185;
+  --akord-accent-light: #e11d48;
+  --akord-accent-soft: #ffe4e6;
+  --akord-accent-ink: #881337;
+}
+
+/* 1. GLOBAL FLAT-MATTE RESET (Zero protruding shadows or legacy 3D bevels) */
+.gig-hud-bar,
+.hud-tools-drawer,
+.hud-btn,
+.ws-tab-btn,
+.hud-tools-toggle,
+.hud-active-rig-chip,
+.hud-mem-logger,
+.hud-eco-pill-btn,
+.midi-status-pill,
+.latency-hud-pill,
+.layer-toggle-btn,
+.triton-header-bar,
+.triton-subtab,
+.triton-bank-card,
+.triton-prog-cell,
+.triton-search-trigger,
+.combi-header-bar,
+.stage-pad-deck,
+.stage-pad-key-btn,
+.stage-pad-fade-btn,
+.stage-strip,
+.ableton-device-box,
+.dev-power-btn,
+.sfx-pad-card,
+.groove-loop-card,
+.demo-song-card,
+.chord-pad-btn,
+.mpc-chord-pad,
+.looper-track-row,
+.looper-clip-slot,
+.split-zone-card,
+.media-folder-tabs,
+.media-folder-tab,
+.media-viz-btn,
+.media-pl-item,
+.media-transport-btn,
+.media-play-btn,
+.keyboard-controls-bar,
+.keyboard-controls-bar .hud-btn,
+.license-modal-card,
+.license-card,
+.license-modal-tabs,
+.license-tab-btn,
+.key-width-popover,
+.latency-popover,
+.midi-popover,
+.hud-popover {
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+[data-theme="light"] .gig-hud-bar,
+[data-theme="light"] .hud-tools-drawer,
+[data-theme="light"] .hud-btn,
+[data-theme="light"] .ws-tab-btn,
+[data-theme="light"] .hud-tools-toggle,
+[data-theme="light"] .hud-active-rig-chip,
+[data-theme="light"] .hud-mem-logger,
+[data-theme="light"] .hud-eco-pill-btn,
+[data-theme="light"] .midi-status-pill,
+[data-theme="light"] .latency-hud-pill,
+[data-theme="light"] .layer-toggle-btn,
+[data-theme="light"] .triton-header-bar,
+[data-theme="light"] .triton-subtab,
+[data-theme="light"] .triton-bank-card,
+[data-theme="light"] .triton-prog-cell,
+[data-theme="light"] .triton-search-trigger,
+[data-theme="light"] .combi-header-bar,
+[data-theme="light"] .stage-pad-deck,
+[data-theme="light"] .stage-pad-key-btn,
+[data-theme="light"] .stage-pad-fade-btn,
+[data-theme="light"] .stage-strip,
+[data-theme="light"] .ableton-device-box,
+[data-theme="light"] .dev-power-btn,
+[data-theme="light"] .sfx-pad-card,
+[data-theme="light"] .groove-loop-card,
+[data-theme="light"] .demo-song-card,
+[data-theme="light"] .chord-pad-btn,
+[data-theme="light"] .mpc-chord-pad,
+[data-theme="light"] .looper-track-row,
+[data-theme="light"] .looper-clip-slot,
+[data-theme="light"] .split-zone-card,
+[data-theme="light"] .media-folder-tabs,
+[data-theme="light"] .media-folder-tab,
+[data-theme="light"] .media-viz-btn,
+[data-theme="light"] .media-pl-item,
+[data-theme="light"] .media-transport-btn,
+[data-theme="light"] .media-play-btn,
+[data-theme="light"] .keyboard-controls-bar,
+[data-theme="light"] .keyboard-controls-bar .hud-btn,
+[data-theme="light"] .license-modal-card,
+[data-theme="light"] .license-card,
+[data-theme="light"] .license-modal-tabs,
+[data-theme="light"] .license-tab-btn,
+[data-theme="light"] .key-width-popover,
+[data-theme="light"] .latency-popover,
+[data-theme="light"] .midi-popover,
+[data-theme="light"] .hud-popover,
+[data-theme="light"] button:not(.piano-key) {
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+/* 2. DARK MODE (Akord Cool Charcoal-Navy + Lavender-Slate Active + Mint/Violet) */
+html:not([data-theme="light"]) body,
+html:not([data-theme="light"]) #app-root,
+html:not([data-theme="light"]) .studio-main-viewport,
+html:not([data-theme="light"]) .studio-workstation-bay,
+html:not([data-theme="light"]) .stage-console-rack {
+  background: #16171f !important;
+  color: #e8e9f0;
+}
+
+html:not([data-theme="light"]) .gig-hud-bar,
+html:not([data-theme="light"]) .hud-tools-drawer,
+html:not([data-theme="light"]) .keyboard-controls-bar,
+html:not([data-theme="light"]) .stage-pad-deck,
+html:not([data-theme="light"]) .combi-header-bar,
+html:not([data-theme="light"]) .triton-header-bar {
+  background: #1e202b !important;
+  border-color: #2b2d3c !important;
+}
+
+html:not([data-theme="light"]) .triton-prog-cell,
+html:not([data-theme="light"]) .triton-bank-card,
+html:not([data-theme="light"]) .stage-strip,
+html:not([data-theme="light"]) .ableton-device-box,
+html:not([data-theme="light"]) .sfx-pad-card,
+html:not([data-theme="light"]) .groove-loop-card,
+html:not([data-theme="light"]) .demo-song-card,
+html:not([data-theme="light"]) .chord-pad-btn,
+html:not([data-theme="light"]) .mpc-chord-pad,
+html:not([data-theme="light"]) .split-zone-card,
+html:not([data-theme="light"]) .stage-pad-key-btn,
+html:not([data-theme="light"]) .license-modal-card,
+html:not([data-theme="light"]) .license-card {
+  background: #232531 !important;
+  border: 1px solid #323546 !important;
+  border-radius: 9px !important;
+  color: #e8e9f0 !important;
+}
+
+html:not([data-theme="light"]) .triton-prog-cell:hover,
+html:not([data-theme="light"]) .triton-bank-card:hover,
+html:not([data-theme="light"]) .stage-pad-key-btn:hover {
+  background: #2b2e3d !important;
+  border-color: #45485c !important;
+}
+
+html:not([data-theme="light"]) .triton-prog-cell.active,
+html:not([data-theme="light"]) .triton-bank-card.active,
+html:not([data-theme="light"]) .stage-pad-key-btn.active,
+html:not([data-theme="light"]) .media-pl-item.active,
+html:not([data-theme="light"]) .setlist-song-row.active,
+html:not([data-theme="light"]) .license-tab-btn.active {
+  background: #4b4c5d !important;
+  border-color: var(--akord-accent) !important;
+  box-shadow: inset 4px 0 0 var(--akord-accent) !important;
+  color: #ffffff !important;
+}
+
+html:not([data-theme="light"]) .triton-prog-cell.active .prog-bank-code,
+html:not([data-theme="light"]) .triton-prog-cell.active .prog-num {
+  color: #ddd6fe !important;
+}
+
+/* STAGE Tab Mixer Strips — 4px Akord category left bars */
+.stage-strip:nth-child(1) { border-left: 4px solid #7b5ce6 !important; }
+.stage-strip:nth-child(2) { border-left: 4px solid #d49334 !important; }
+.stage-strip:nth-child(3) { border-left: 4px solid #3d82e0 !important; }
+.stage-strip:nth-child(4) { border-left: 4px solid #c463e0 !important; }
+.stage-strip:nth-child(5) { border-left: 4px solid #34d399 !important; }
+.stage-strip:nth-child(6) { border-left: 4px solid #38bdf8 !important; }
+.stage-strip:nth-child(7) { border-left: 4px solid #a78bfa !important; }
+.stage-strip:nth-child(8) { border-left: 4px solid #f59e0b !important; }
+
+/* FX Rack Active Unit — crisp Mint top accent bar */
+html:not([data-theme="light"]) .ableton-device-box:has(.dev-power-btn.active) {
+  border-color: #34d399 !important;
+  box-shadow: inset 0 3px 0 #34d399 !important;
+}
+
+html:not([data-theme="light"]) .dev-power-btn.active {
+  background: #34d399 !important;
+  border-color: #34d399 !important;
+  color: #064e3b !important;
+}
+
+/* Flat Akord Mint-Ring Rotary Knobs (Dark) */
+html:not([data-theme="light"]) .knob-face {
+  width: 36px !important;
+  height: 36px !important;
+  background: #1a1c26 !important;
+  background-image: none !important;
+  border: 2px solid #3a3d4e !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) .rotary-knob:hover .knob-face,
+html:not([data-theme="light"]) .rotary-knob.is-dragging .knob-face {
+  border: 2.5px solid #34d399 !important;
+}
+
+html:not([data-theme="light"]) .knob-pointer {
+  width: 2.5px !important;
+  background: #34d399 !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) .activate-submit-btn {
+  background: var(--akord-accent) !important;
+  border-color: var(--akord-accent) !important;
+  color: #0f172a !important;
+  border-radius: 7px !important;
+}
+
+html:not([data-theme="light"]) .hud-active-rig-chip {
+  background: #232531 !important;
+  border: 1px solid var(--akord-accent) !important;
+  color: #e8e9f0 !important;
+  border-radius: 7px !important;
+}
+
+html:not([data-theme="light"]) .ws-tab-btn.active,
+html:not([data-theme="light"]) .hud-nav-btn.active,
+html:not([data-theme="light"]) .ws-mode-tab.active {
+  background: #232531 !important;
+  border-color: #323546 !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 -2px 0 var(--akord-accent) !important;
+}
+
+html:not([data-theme="light"]) .hud-perform-toggle.active {
+  background: #1f332e !important;
+  border-color: #34d399 !important;
+  color: #34d399 !important;
+}
+
+/* 3. LIGHT MODE (Akord Alabaster Flat-Matte — zero protruding shadows/bevels!) */
+[data-theme="light"] body,
+[data-theme="light"] #app-root,
+[data-theme="light"] .studio-main-viewport,
+[data-theme="light"] .studio-workstation-bay,
+[data-theme="light"] .stage-console-rack {
+  background: #f4f5f9 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .gig-hud-bar,
+[data-theme="light"] .hud-tools-drawer,
+[data-theme="light"] .keyboard-controls-bar,
+[data-theme="light"] .stage-pad-deck,
+[data-theme="light"] .combi-header-bar,
+[data-theme="light"] .triton-header-bar {
+  background: #ffffff !important;
+  border-color: #dde1ec !important;
+}
+
+[data-theme="light"] .triton-prog-cell,
+[data-theme="light"] .triton-bank-card,
+[data-theme="light"] .stage-strip,
+[data-theme="light"] .ableton-device-box,
+[data-theme="light"] .sfx-pad-card,
+[data-theme="light"] .groove-loop-card,
+[data-theme="light"] .demo-song-card,
+[data-theme="light"] .chord-pad-btn,
+[data-theme="light"] .mpc-chord-pad,
+[data-theme="light"] .split-zone-card,
+[data-theme="light"] .stage-pad-key-btn,
+[data-theme="light"] .license-modal-card,
+[data-theme="light"] .license-card {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+  border-radius: 9px !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .triton-prog-cell.active,
+[data-theme="light"] .triton-bank-card.active,
+[data-theme="light"] .stage-pad-key-btn.active,
+[data-theme="light"] .media-pl-item.active,
+[data-theme="light"] .setlist-song-row.active,
+[data-theme="light"] .license-tab-btn.active {
+  background: var(--akord-accent-soft) !important;
+  border-color: var(--akord-accent) !important;
+  box-shadow: inset 4px 0 0 var(--akord-accent-light) !important;
+  color: var(--akord-accent-ink) !important;
+}
+
+[data-theme="light"] .triton-prog-cell.active .prog-bank-code,
+[data-theme="light"] .triton-prog-cell.active .prog-num {
+  color: #5b21b6 !important;
+}
+
+[data-theme="light"] .ableton-device-box:has(.dev-power-btn.active) {
+  border-color: #10b981 !important;
+  box-shadow: inset 0 3px 0 #10b981 !important;
+}
+
+[data-theme="light"] .dev-power-btn.active {
+  background: #10b981 !important;
+  border-color: #10b981 !important;
+  color: #ffffff !important;
+}
+
+/* Flat Akord Mint-Ring Rotary Knobs (Light) */
+[data-theme="light"] .knob-face {
+  width: 36px !important;
+  height: 36px !important;
+  background: #f8f9fc !important;
+  background-image: none !important;
+  border: 2px solid #cbd5e1 !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] .rotary-knob:hover .knob-face,
+[data-theme="light"] .rotary-knob.is-dragging .knob-face {
+  border: 2.5px solid #10b981 !important;
+}
+
+[data-theme="light"] .knob-pointer {
+  width: 2.5px !important;
+  background: #059669 !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] .activate-submit-btn {
+  background: var(--akord-accent-light) !important;
+  border-color: var(--akord-accent-light) !important;
+  color: #ffffff !important;
+  border-radius: 7px !important;
+}
+
+[data-theme="light"] .hud-active-rig-chip {
+  background: var(--akord-accent-soft) !important;
+  border: 1px solid var(--akord-accent-light) !important;
+  color: var(--akord-accent-ink) !important;
+  border-radius: 7px !important;
+}
+
+[data-theme="light"] .ws-tab-btn.active,
+[data-theme="light"] .hud-nav-btn.active,
+[data-theme="light"] .ws-mode-tab.active {
+  background: var(--akord-accent-soft) !important;
+  border-color: var(--akord-accent-light) !important;
+  color: var(--akord-accent-ink) !important;
+  box-shadow: inset 0 -2px 0 var(--akord-accent-light) !important;
+}
+
+/* 4. PARAMETRIC EQ CURVE SVG CONTAINER */
+.fx-eq-curve-wrap {
+  width: 100%;
+  background: #16171f;
+  border: 1px solid #2b2d3c;
+  border-radius: 8px;
+  padding: 4px;
+  margin-bottom: 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.fx-eq-curve-wrap svg {
+  display: block;
+  width: 100%;
+  height: 68px;
+}
+
+[data-theme="light"] .fx-eq-curve-wrap {
+  background: #f8f9fc;
+  border-color: #dde1ec;
+}
+
+/* 5. MAIN TAB PATCH & CATEGORY CARDS — Akord 4px Left Category Bars */
+.triton-prog-cell:nth-child(4n + 1):not(.active) { border-left: 4px solid #7b5ce6 !important; }
+.triton-prog-cell:nth-child(4n + 2):not(.active) { border-left: 4px solid #d49334 !important; }
+.triton-prog-cell:nth-child(4n + 3):not(.active) { border-left: 4px solid #3d82e0 !important; }
+.triton-prog-cell:nth-child(4n):not(.active)     { border-left: 4px solid #c463e0 !important; }
+
+html:not([data-theme="light"]) .triton-cat-card,
+html:not([data-theme="light"]) .triton-realtime-bay,
+html:not([data-theme="light"]) .triton-lcd-panel {
+  background: #232531 !important;
+  border: 1px solid #323546 !important;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+[data-theme="light"] .triton-cat-card,
+[data-theme="light"] .triton-realtime-bay,
+[data-theme="light"] .triton-lcd-panel {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+/* 6. VIRTUAL KEYBOARD — Crisp Tekla Borders & Unmistakable Press Highlights */
+.piano-key.white-key:not(.active) {
+  border-left: 1px solid #cbd5e1 !important;
+  border-right: 1px solid #94a3b8 !important;
+  border-bottom: 2px solid #94a3b8 !important;
+}
+
+.piano-key.white-key.active {
+  background: linear-gradient(180deg, var(--akord-accent) 0%, var(--akord-accent-light) 100%) !important;
+  border-color: var(--akord-accent-light) !important;
+  color: #ffffff !important;
+}
+
+.piano-key.white-key.active .key-note-name {
+  color: #ffffff !important;
+}
+
+.piano-key.black-key:not(.active) {
+  border: 1px solid #090a0f !important;
+}
+
+.piano-key.black-key.active {
+  background: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%) !important;
+  border-color: #34d399 !important;
+}
+
+/* 7. TOP HUD LAYER / PAD COMBOBOX — Clean Padding & Vertical Centering */
+.hud-layer-select,
+.hud-layer-trigger,
+.hud-select,
+.stage-pad-profile-select {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 0 10px !important;
+  line-height: 1.2 !important;
+  box-sizing: border-box !important;
+}
+
+.hud-layer-trigger-label {
+  display: inline-block;
+  line-height: 1.2;
+  padding: 0 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html:not([data-theme="light"]) .hud-layer-select,
+html:not([data-theme="light"]) .hud-layer-trigger,
+html:not([data-theme="light"]) .hud-select,
+html:not([data-theme="light"]) .stage-pad-profile-select {
+  background: #232531 !important;
+  border: 1px solid #323546 !important;
+  border-radius: 7px !important;
+  color: #e8e9f0 !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] .hud-layer-select,
+[data-theme="light"] .hud-layer-trigger,
+[data-theme="light"] .hud-select,
+[data-theme="light"] .stage-pad-profile-select {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+  border-radius: 7px !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+
+/* 8. GLOBAL FONT CONSISTENCY — Inter UI + JetBrains Mono Telemetry */
+body,
+button,
+input,
+select,
+textarea {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.prog-num,
+.prog-bank-code,
+.hud-vol-readout,
+.octave-readout,
+.velocity-readout,
+.stage-macro-val,
+.knob-value,
+.media-folder-count,
+code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 9. DEMO & TUTOR TAB — Full Flat-Matte Akord Unification (Dark & Light) */
+#demo-station-mount *,
+.tutor-deck-container,
+.tutor-header-bar,
+.tutor-controls-bar,
+.tutor-pill-btn,
+.tutor-back-btn,
+.tutor-target-prompt,
+.demo-station-practice-btn,
+.demo-card,
+.demo-station-card {
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+html:not([data-theme="light"]) #demo-station-mount,
+html:not([data-theme="light"]) .tutor-deck-container {
+  background: #16171f !important;
+  color: #e8e9f0 !important;
+}
+
+html:not([data-theme="light"]) .tutor-header-bar,
+html:not([data-theme="light"]) .tutor-controls-bar {
+  background: #1e202b !important;
+  border-color: #2b2d3c !important;
+}
+
+html:not([data-theme="light"]) .tutor-pill-btn,
+html:not([data-theme="light"]) .tutor-back-btn,
+html:not([data-theme="light"]) .tutor-target-prompt,
+html:not([data-theme="light"]) .demo-station-practice-btn,
+html:not([data-theme="light"]) .demo-card,
+html:not([data-theme="light"]) .demo-station-card {
+  background: #232531 !important;
+  border: 1px solid #323546 !important;
+  border-radius: 9px !important;
+  color: #e8e9f0 !important;
+}
+
+html:not([data-theme="light"]) .tutor-pill-btn.active,
+html:not([data-theme="light"]) .demo-card.active,
+html:not([data-theme="light"]) .demo-station-card.active {
+  background: #4b4c5d !important;
+  border-color: var(--akord-accent) !important;
+  box-shadow: inset 4px 0 0 var(--akord-accent) !important;
+  color: #ffffff !important;
+}
+
+[data-theme="light"] #demo-station-mount,
+[data-theme="light"] .tutor-deck-container {
+  background: #f4f5f9 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .tutor-header-bar,
+[data-theme="light"] .tutor-controls-bar {
+  background: #ffffff !important;
+  border-color: #dde1ec !important;
+}
+
+[data-theme="light"] .tutor-pill-btn,
+[data-theme="light"] .tutor-back-btn,
+[data-theme="light"] .tutor-target-prompt,
+[data-theme="light"] .demo-station-practice-btn,
+[data-theme="light"] .demo-card,
+[data-theme="light"] .demo-station-card {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+  border-radius: 9px !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .tutor-pill-btn.active,
+[data-theme="light"] .demo-card.active,
+[data-theme="light"] .demo-station-card.active {
+  background: var(--akord-accent-soft) !important;
+  border-color: var(--akord-accent) !important;
+  box-shadow: inset 4px 0 0 var(--akord-accent-light) !important;
+  color: var(--akord-accent-ink) !important;
+}
+
+/* 10. CHORD PADS (Unified with Akord Groove Pads) & GROOVES TAB ZERO-SHADOW */
+.chord-pad {
+  box-shadow: none !important;
+  background-image: none !important;
+  border-radius: 8px !important;
+}
+
+html:not([data-theme="light"]) .chord-pad {
+  background: #1e202b !important;
+  border: 1px solid #2e3142 !important;
+  color: #e8e9f0 !important;
+}
+
+.chord-pad.active {
+  background: #3d82e0 !important;
+  border-color: #60a5fa !important;
+  color: #ffffff !important;
+}
+
+.chord-pad.chord-q-minor.active {
+  background: #7b5ce6 !important;
+  border-color: #a78bfa !important;
+  color: #ffffff !important;
+}
+
+.chord-pad.chord-q-dom.active {
+  background: #d49334 !important;
+  border-color: #fbbf24 !important;
+  color: #16171f !important;
+}
+
+[data-theme="light"] .chord-pad {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+  color: #0f172a !important;
+}
+
+/* Grooves Tab (#groove-station-mount) — Complete zero-shadow flat-matte reset */
+#groove-station-mount,
+#groove-station-mount * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+#groove-station-mount .groove-loop-card,
+#groove-station-mount .groove-card,
+#groove-station-mount .groove-section,
+#groove-station-mount .groove-panel {
+  background-image: none !important;
+  border-radius: 9px !important;
+}
+
+html:not([data-theme="light"]) #groove-station-mount .groove-loop-card.playing,
+html:not([data-theme="light"]) #groove-station-mount .groove-loop-card.active {
+  box-shadow: inset 4px 0 0 #34d399 !important;
+  border-color: #34d399 !important;
+}
+
+[data-theme="light"] #groove-station-mount .groove-loop-card.playing,
+[data-theme="light"] #groove-station-mount .groove-loop-card.active {
+  box-shadow: inset 4px 0 0 #10b981 !important;
+  border-color: #10b981 !important;
+}
+
+/* 11. UNIFIED COMPACT VIRTUAL KEYBOARD HUD — Flush Obsidian/Alabaster Strip */
+.keyboard-controls-bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  max-height: 32px !important;
+  padding: 3px 6px !important;
+  border-radius: 7px !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) .keyboard-controls-bar {
+  background: #16171f !important;
+  border: 1px solid #2b2d3c !important;
+}
+
+[data-theme="light"] .keyboard-controls-bar {
+  background: #f4f5f9 !important;
+  border: 1px solid #dde1ec !important;
+}
+
+/* Uniform 24px height, 6px radius, and matching obsidian/alabaster surface on ALL capsules & standalone buttons */
+.keyboard-controls-bar .octave-hud-unit,
+.keyboard-controls-bar .transpose-hud-unit,
+.keyboard-controls-bar .scale-hud-unit,
+.keyboard-controls-bar .velocity-accent-unit,
+.keyboard-controls-bar .key-zoom-unit,
+.keyboard-controls-bar .wheel-bay,
+.keyboard-controls-bar .chord-display-pill,
+.keyboard-controls-bar > .hud-btn,
+.keyboard-controls-bar .xy-toggle-unit .hud-btn,
+.keyboard-controls-bar .wheels-toggle-unit .hud-btn,
+.keyboard-controls-bar .chord-hud-unit .hud-btn,
+.keyboard-controls-bar .layout-hud-unit .hud-btn,
+.keyboard-controls-bar .sustain-latch-unit .hud-btn,
+.keyboard-controls-bar .qwerty-toggle-unit .hud-btn,
+.keyboard-controls-bar .stage-toggle-unit .hud-btn,
+.keyboard-controls-bar .panic-unit .hud-btn,
+.keyboard-controls-bar .collapse-keys-unit .hud-btn {
+  height: 24px !important;
+  min-height: 24px !important;
+  max-height: 24px !important;
+  border-radius: 6px !important;
+  font-size: 10px !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+  background-image: none !important;
+  box-sizing: border-box !important;
+}
+
+/* Give .key-zoom-unit ("KEYS 50px") the same capsule padding & surface so it never floats bare */
+.keyboard-controls-bar .key-zoom-unit {
+  padding: 0 7px !important;
+  gap: 4px !important;
+}
+
+html:not([data-theme="light"]) .keyboard-controls-bar .octave-hud-unit,
+html:not([data-theme="light"]) .keyboard-controls-bar .transpose-hud-unit,
+html:not([data-theme="light"]) .keyboard-controls-bar .scale-hud-unit,
+html:not([data-theme="light"]) .keyboard-controls-bar .velocity-accent-unit,
+html:not([data-theme="light"]) .keyboard-controls-bar .key-zoom-unit,
+html:not([data-theme="light"]) .keyboard-controls-bar .wheel-bay,
+html:not([data-theme="light"]) .keyboard-controls-bar .chord-display-pill,
+html:not([data-theme="light"]) .keyboard-controls-bar > .hud-btn,
+html:not([data-theme="light"]) .keyboard-controls-bar .xy-toggle-unit .hud-btn,
+html:not([data-theme="light"]) .keyboard-controls-bar .wheels-toggle-unit .hud-btn,
+html:not([data-theme="light"]) .keyboard-controls-bar .chord-hud-unit .hud-btn,
+html:not([data-theme="light"]) .keyboard-controls-bar .layout-hud-unit .hud-btn,
+html:not([data-theme="light"]) .keyboard-controls-bar .sustain-latch-unit .hud-btn,
+html:not([data-theme="light"]) .keyboard-controls-bar .qwerty-toggle-unit .hud-btn,
+html:not([data-theme="light"]) .keyboard-controls-bar .stage-toggle-unit .hud-btn,
+html:not([data-theme="light"]) .keyboard-controls-bar .collapse-keys-unit .hud-btn {
+  background: #1e202b !important;
+  border: 1px solid #2e3142 !important;
+  color: #e8e9f0 !important;
+}
+
+[data-theme="light"] .keyboard-controls-bar .octave-hud-unit,
+[data-theme="light"] .keyboard-controls-bar .transpose-hud-unit,
+[data-theme="light"] .keyboard-controls-bar .scale-hud-unit,
+[data-theme="light"] .keyboard-controls-bar .velocity-accent-unit,
+[data-theme="light"] .keyboard-controls-bar .key-zoom-unit,
+[data-theme="light"] .keyboard-controls-bar .wheel-bay,
+[data-theme="light"] .keyboard-controls-bar .chord-display-pill,
+[data-theme="light"] .keyboard-controls-bar > .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .xy-toggle-unit .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .wheels-toggle-unit .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .chord-hud-unit .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .layout-hud-unit .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .sustain-latch-unit .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .qwerty-toggle-unit .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .stage-toggle-unit .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .collapse-keys-unit .hud-btn {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+  color: #0f172a !important;
+}
+
+/* Inner segmented buttons & selects inside compound capsules stay flush (18px, borderless) */
+.keyboard-controls-bar .octave-hud-unit .hud-btn,
+.keyboard-controls-bar .transpose-hud-unit .hud-btn,
+.keyboard-controls-bar .velocity-accent-unit .hud-btn {
+  height: 18px !important;
+  min-height: 18px !important;
+  max-height: 18px !important;
+  padding: 0 5px !important;
+  border-radius: 4px !important;
+  border: none !important;
+}
+
+.keyboard-controls-bar .scale-hud-unit select,
+.keyboard-controls-bar .velocity-accent-unit select {
+  height: 18px !important;
+  min-height: 18px !important;
+  max-height: 18px !important;
+  border: none !important;
+  background: transparent !important;
+  padding: 0 3px !important;
+  font-size: 10px !important;
+  box-shadow: none !important;
+}
+
+.velocity-accent-unit {
+  gap: 3px !important;
+  padding: 0 4px !important;
+}
+
+#hud-velocity-select {
+  width: 52px !important;
+  min-width: 52px !important;
+  max-width: 52px !important;
+  flex: 0 0 52px !important;
+}
+
+/* Subtle semantic accents for PANIC & PHONE KEYS without breaking height/radius */
+html:not([data-theme="light"]) .keyboard-controls-bar .panic-unit .hud-btn {
+  background: rgba(239, 68, 68, 0.14) !important;
+  border: 1px solid rgba(239, 68, 68, 0.4) !important;
+  color: #fca5a5 !important;
+}
+
+[data-theme="light"] .keyboard-controls-bar .panic-unit .hud-btn {
+  background: #fef2f2 !important;
+  border: 1px solid #fecaca !important;
+  color: #b91c1c !important;
+}
+
+/* 12. TRITON HEADER BAR — Equal-Height Realtime Bay & LCD Panel, Zero Shadows */
+.triton-header-bar {
+  align-items: stretch !important;
+  padding: 6px 12px !important;
+  gap: 12px !important;
+  box-shadow: none !important;
+}
+
+.triton-header-bar > * {
+  box-shadow: none !important;
+}
+
+.triton-realtime-bay,
+.triton-lcd-panel {
+  align-self: stretch !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  border-radius: 8px !important;
+  box-sizing: border-box !important;
+}
+
+.triton-realtime-bay {
+  padding: 5px 10px !important;
+}
+
+.triton-lcd-panel {
+  padding: 6px 12px !important;
+}
+
+.triton-realtime-bay *,
+.triton-lcd-panel * {
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+.triton-realtime-bay .knob-face {
+  width: 24px !important;
+  height: 24px !important;
+}
+
+/* 13. UNIVERSAL FLAT-MATTE SWEEP — STAGE & All Tabs (Zero Shadows/Protrusions) */
+#multi-layer-mount,
+#multi-layer-mount *,
+#split-console-mount,
+#split-console-mount *,
+#fx-rack-mount,
+#fx-rack-mount *,
+#middle-grid-section,
+#middle-grid-section *,
+#media-player-mount,
+#media-player-mount * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+[data-theme="light"] #multi-layer-mount button,
+[data-theme="light"] #multi-layer-mount select,
+[data-theme="light"] #multi-layer-mount .stage-strip,
+[data-theme="light"] #multi-layer-mount .stage-pad-deck {
+  background-image: none !important;
+}
+
+/* Preserve crisp flat inset accent bars on active cards & active FX units */
+html:not([data-theme="light"]) #multi-layer-mount .stage-pad-key-btn.active,
+html:not([data-theme="light"]) #media-player-mount .media-pl-item.active {
+  box-shadow: inset 4px 0 0 var(--akord-accent) !important;
+}
+
+[data-theme="light"] #multi-layer-mount .stage-pad-key-btn.active,
+[data-theme="light"] #media-player-mount .media-pl-item.active {
+  box-shadow: inset 4px 0 0 var(--akord-accent-light) !important;
+}
+
+html:not([data-theme="light"]) #fx-rack-mount .ableton-device-box:has(.dev-power-btn.active) {
+  box-shadow: inset 0 3px 0 #34d399 !important;
+}
+
+[data-theme="light"] #fx-rack-mount .ableton-device-box:has(.dev-power-btn.active) {
+  box-shadow: inset 0 3px 0 #10b981 !important;
+}
+
+/* 14. ALL POPOVERS & MODALS (incl. #sg-native-cockpit-popover) — Zero Shadows & Flat Comboboxes */
+[class*="popover"],
+[class*="popover"] *,
+[id*="popover"],
+[id*="popover"] *,
+[class*="modal"],
+[class*="modal"] *,
+[id*="modal"],
+[id*="modal"] * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+[class*="popover"] select,
+[class*="popover"] button,
+[id*="popover"] select,
+[id*="popover"] button,
+[class*="modal"] select,
+[class*="modal"] button,
+[id*="modal"] select,
+[id*="modal"] button {
+  background-image: none !important;
+}
+
+html:not([data-theme="light"]) #sg-native-cockpit-popover {
+  background: #1e202b !important;
+  border: 1px solid #2b2d3c !important;
+}
+
+[data-theme="light"] #sg-native-cockpit-popover {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+}
+
+html:not([data-theme="light"]) [class*="popover"] select,
+html:not([data-theme="light"]) [id*="popover"] select {
+  background: #16171f !important;
+  border: 1px solid #323546 !important;
+  border-radius: 6px !important;
+  color: #e8e9f0 !important;
+  padding: 4px 10px !important;
+}
+
+[data-theme="light"] [class*="popover"] select,
+[data-theme="light"] [id*="popover"] select {
+  background: #f4f5f9 !important;
+  border: 1px solid #dde1ec !important;
+  border-radius: 6px !important;
+  color: #0f172a !important;
+  padding: 4px 10px !important;
+}
+
+/* 15. SESSION CLIP LOOPER — Light & Dark Slot Progress Track (.slot-visualizer) */
+html:not([data-theme="light"]) .slot-visualizer {
+  background: #16171f !important;
+  border: 1px solid #2b2d3c !important;
+  border-radius: 999px !important;
+}
+
+[data-theme="light"] .slot-visualizer {
+  background: #e2e8f0 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 999px !important;
+}

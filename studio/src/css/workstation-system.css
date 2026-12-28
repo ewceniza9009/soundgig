@@ -577,3 +577,34 @@ html.sg-android-native #btn-toggle-fullscreen {
 
 
 
+
+/* ============================================================================
+   AKORD ONLINE DAW — System Surfaces (Setlist, Search Sheet, Logger)
+   ============================================================================ */
+.triton-search-sheet,
+.setlist-panel,
+.hud-logger-bar {
+  background: #1e202b;
+  border-color: #323546;
+}
+
+.setlist-song-row.active,
+.patch-item.active {
+  background: #4b4c5d;
+  border-color: #7c5cff;
+  box-shadow: inset 4px 0 0 #7c5cff;
+}
+
+[data-theme="light"] .triton-search-sheet,
+[data-theme="light"] .setlist-panel,
+[data-theme="light"] .hud-logger-bar {
+  background: #ffffff;
+  border-color: #dde1ec;
+}
+
+[data-theme="light"] .setlist-song-row.active,
+[data-theme="light"] .patch-item.active {
+  background: #ede9fe;
+  border-color: #a78bfa;
+  box-shadow: inset 4px 0 0 #6d4aff;
+}

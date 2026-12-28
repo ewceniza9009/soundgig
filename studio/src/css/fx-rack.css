@@ -842,3 +842,21 @@ body.sg-knob-dragging * {
     overflow-y: auto !important;
   }
 }
+
+/* ============================================================================
+   AKORD ONLINE DAW — Rotary Knobs (Dark Dial + Mint Green Indicator)
+   ============================================================================ */
+.knob-face {
+  background: radial-gradient(circle at 35% 30%, #2e3142 0%, #1e202b 65%, #16171f 100%);
+  border: 1.5px solid #3c4054;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.rotary-knob:hover .knob-face,
+.rotary-knob.is-dragging .knob-face {
+  border-color: #34d399;
+}
+
+.knob-pointer {
+  background: #34d399;
+}

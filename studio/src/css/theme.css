@@ -1079,3 +1079,104 @@ html[data-battery-saver="true"] *::after {
 }
 
 
+
+/* ============================================================================
+   AKORD ONLINE DAW — Dual-Theme Design System (Dark Mode Core Tokens)
+   Exact cool charcoal-navy chassis, lavender-slate active cards, Violet brand
+   outline, Mint Green active sliders/faders/knobs, and 4px category bars.
+   ============================================================================ */
+:root {
+  --bg-deep: #111218;
+  --bg-base: #16171f;
+  --bg-surface: #1e202b;
+  --bg-panel: #1e202b;
+  --bg-surface-elevated: #232531;
+  --bg-card: #232531;
+  --bg-card-hover: #2b2e3d;
+  --bg-card-active: #4b4c5d;
+  --border-subtle: #2b2d3c;
+  --border-card: #323546;
+  --border-medium: #323546;
+  --border-strong: #45485c;
+
+  --akord-violet: #7c5cff;
+  --akord-violet-soft: rgba(124, 92, 255, 0.16);
+  --akord-violet-border: rgba(124, 92, 255, 0.6);
+  --akord-mint: #34d399;
+  --akord-mint-soft: rgba(52, 211, 153, 0.16);
+  --akord-gold: #d49334;
+  --akord-blue: #3d82e0;
+  --akord-orchid: #c463e0;
+  --akord-purple: #7b5ce6;
+  --akord-coral: #ef4444;
+
+  --accent-amber: #d49334;
+  --accent-amber-bright: #e6a94b;
+  --accent-green: #34d399;
+  --accent-purple: #7c5cff;
+  --accent-red: #ef4444;
+  --stage-amber: #d49334;
+  --stage-amber-border: rgba(124, 92, 255, 0.55);
+  --stage-amber-bg: rgba(124, 92, 255, 0.14);
+  --focus-ring-color: #7c5cff;
+
+  --text-primary: #e8e9f0;
+  --text-secondary: #a1a6b8;
+  --text-muted: #7c8094;
+}
+
+/* Global Akord Sleek Range Sliders — Mint Green fill + crisp white circular thumb */
+input[type="range"] {
+  accent-color: var(--akord-mint, #34d399);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  background: #ffffff;
+  border: 2px solid var(--akord-mint, #34d399);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+input[type="range"]::-moz-range-thumb {
+  background: #ffffff;
+  border: 2px solid var(--akord-mint, #34d399);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+/* Global Recessed Inputs & Selects — Violet focus border */
+input[type="text"],
+input[type="search"],
+input[type="password"],
+input[type="number"],
+textarea,
+select {
+  border-color: var(--border-card, #323546);
+  border-radius: 6px;
+  transition: border-color 110ms ease, background-color 110ms ease;
+}
+
+input[type="text"]:focus,
+input[type="search"]:focus,
+input[type="password"]:focus,
+input[type="number"]:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--akord-violet, #7c5cff);
+}
+
+/* Tactile Press Feedback on Buttons & Pills */
+button,
+.hud-btn,
+.ws-tab-btn,
+.triton-subtab {
+  transition:
+    background-color 110ms ease,
+    border-color 110ms ease,
+    color 110ms ease,
+    transform 80ms ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}

@@ -2212,3 +2212,67 @@ html.sg-android-native .qwerty-toggle-unit {
   opacity: 0.85;
   border-radius: 2px;
 }
+
+/* ============================================================================
+   AKORD ONLINE DAW — Keyboard Control Strip & Active Toggle Accents
+   ============================================================================ */
+.keyboard-controls-bar {
+  background: #1e202b;
+  border-top: 1px solid #2b2d3c;
+  border-bottom: 1px solid #2b2d3c;
+}
+
+.keyboard-controls-bar .hud-btn.active,
+.keyboard-controls-bar .sustain-btn.active,
+.keyboard-controls-bar .xy-btn.active,
+.keyboard-controls-bar .wheels-btn.active,
+.keyboard-controls-bar .chord-btn.active {
+  background: rgba(124, 92, 255, 0.18);
+  border-color: #7c5cff;
+  color: #e8e9f0;
+}
+
+[data-theme="light"] .keyboard-controls-bar {
+  background: #ffffff;
+  border-color: #dde1ec;
+}
+
+[data-theme="light"] .keyboard-controls-bar .hud-btn.active,
+[data-theme="light"] .keyboard-controls-bar .sustain-btn.active,
+[data-theme="light"] .keyboard-controls-bar .xy-btn.active,
+[data-theme="light"] .keyboard-controls-bar .wheels-btn.active,
+[data-theme="light"] .keyboard-controls-bar .chord-btn.active {
+  background: #ede9fe;
+  border-color: #6d4aff;
+  color: #5b21b6;
+}
+
+/* ============================================================================
+   AKORD ONLINE DAW — Modern Virtual Keyboard & Boxed Key-Cap Badges
+   ============================================================================ */
+.piano-key.white-key {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f3f8 82%, #dfe3ee 100%);
+  border: 1px solid #cbd5e1;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+}
+
+.piano-key.black-key {
+  background: linear-gradient(180deg, #282a38 0%, #16171f 85%, #111218 100%);
+  border: 1px solid #2e3142;
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+}
+
+.key-qwerty-label {
+  border-radius: 4px;
+  padding: 1px 4px;
+  border: 1px solid rgba(15, 23, 42, 0.22);
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.piano-key.black-key .key-qwerty-label {
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8e9f0;
+}

@@ -662,3 +662,139 @@ body.perform-stage-mode .stage-perform-deck {
 [data-theme="light"] .stage-macro-head {
   color: #334155;
 }
+
+/* ============================================================================
+   AKORD ONLINE DAW — Patch Cards, Combi Layers, Split, FX Rack & STAGE Faders
+   ============================================================================ */
+.triton-prog-cell {
+  background: #232531;
+  border: 1px solid #323546;
+  border-radius: 8px;
+  color: #e8e9f0;
+}
+
+.triton-prog-cell:hover {
+  background: #2b2e3d;
+  border-color: #45485c;
+}
+
+.triton-prog-cell.active {
+  background: #4b4c5d;
+  border-color: #7c5cff;
+  box-shadow: inset 4px 0 0 #7c5cff;
+  color: #ffffff;
+}
+
+.triton-prog-cell.active .prog-bank-code,
+.triton-prog-cell.active .prog-num {
+  color: #ddd6fe;
+}
+
+/* Combi / Layers: 4px Akord category left bars */
+.ml-layer-card:nth-child(1), .layer-strip:nth-child(1) { --layer-accent: #7b5ce6; }
+.ml-layer-card:nth-child(2), .layer-strip:nth-child(2) { --layer-accent: #d49334; }
+.ml-layer-card:nth-child(3), .layer-strip:nth-child(3) { --layer-accent: #3d82e0; }
+.ml-layer-card:nth-child(4), .layer-strip:nth-child(4) { --layer-accent: #c463e0; }
+.ml-layer-card:nth-child(5), .layer-strip:nth-child(5) { --layer-accent: #34d399; }
+.ml-layer-card:nth-child(6), .layer-strip:nth-child(6) { --layer-accent: #38bdf8; }
+.ml-layer-card:nth-child(7), .layer-strip:nth-child(7) { --layer-accent: #a78bfa; }
+.ml-layer-card:nth-child(8), .layer-strip:nth-child(8) { --layer-accent: #f59e0b; }
+
+.ml-layer-card,
+.layer-strip {
+  background: #232531;
+  border: 1px solid #323546;
+  border-top: 1px solid #323546;
+  border-left: 4px solid var(--layer-accent, #7b5ce6);
+  border-radius: 9px;
+}
+
+/* M / S / Bypass flat rounded-square caps */
+.layer-mute-btn.active,
+.ml-mute-btn.active,
+.btn-mute.active {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+.layer-solo-btn.active,
+.ml-solo-btn.active,
+.btn-solo.active {
+  background: #d49334;
+  border-color: #d49334;
+  color: #16171f;
+}
+
+/* Split Zones: Ocean Blue (Lower) / Warm Gold (Upper) */
+.split-zone-card.zone-lower {
+  background: #232531;
+  border: 1px solid #323546;
+  border-left: 4px solid #3d82e0;
+  border-radius: 9px;
+}
+
+.split-zone-card.zone-upper {
+  background: #232531;
+  border: 1px solid #323546;
+  border-left: 4px solid #d49334;
+  border-radius: 9px;
+}
+
+/* FX Rack Cards — Mint Green active top bar */
+.fx-device-card,
+.fx-unit-card {
+  background: #232531;
+  border: 1px solid #323546;
+  border-radius: 9px;
+}
+
+.fx-device-card.active,
+.fx-unit-card.active {
+  border-color: #34d399;
+  box-shadow: inset 0 3px 0 #34d399;
+}
+
+/* STAGE Perform Mode — Akord Charcoal & Mint Green Vertical Faders */
+.stage-perform-deck {
+  background: #16171f;
+}
+
+.stage-perform-hero {
+  background: #232531;
+  border: 1px solid #323546;
+  border-left: 4px solid #7c5cff;
+  border-radius: 10px;
+}
+
+.stage-perform-eyebrow {
+  color: #a78bfa;
+}
+
+.stage-macro-card {
+  background: #232531;
+  border: 1px solid #323546;
+  border-radius: 10px;
+}
+
+.stage-macro-val {
+  color: #34d399;
+}
+
+.stage-fader-track {
+  background: #16171f;
+  border-color: #323546;
+}
+
+.stage-fader-fill {
+  background: #34d399;
+}
+
+.stage-fader-cap {
+  background: linear-gradient(180deg, #3a3d4e 0%, #232531 100%);
+  border-color: #52556a;
+}
+
+.stage-fader-cap::after {
+  background: #ffffff;
+}

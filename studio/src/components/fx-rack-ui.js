@@ -1105,6 +1105,9 @@ export class FxRackUI {
               <span class="dev-name">STUDIO MASTER EQ</span>
             </div>
             <div class="dev-body">
+              <div class="fx-eq-curve-wrap">
+                <svg id="fx-eq-curve-svg" viewBox="0 0 240 68" width="100%" height="68" aria-hidden="true"></svg>
+              </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="eq-low" data-min="-12" data-max="12" data-val="1.0" data-unit="dB">
                   <div class="knob-face"><div class="knob-pointer"></div></div>
@@ -1553,12 +1556,15 @@ export class FxRackUI {
 
       case "eq-low":
         fx.masterEq.setLowGain(val);
+        this._updateEqCurveSvg();
         break;
       case "eq-mid":
         fx.masterEq.setMidGain(val);
+        this._updateEqCurveSvg();
         break;
       case "eq-high":
         fx.masterEq.setHighGain(val);
+        this._updateEqCurveSvg();
         break;
     }
 
@@ -1851,7 +1857,56 @@ export class FxRackUI {
       this.updateKnobVisual("eq-high", fx.masterEq.highDb);
     }
 
+    this._updateEqCurveSvg();
     this._syncFxPatchMemory();
     this._applyDeviceFilter();
+  }
+
+  _updateEqCurveSvg() {
+    const svg = this.container?.querySelector("#fx-eq-curve-svg");
+    if (!svg) return;
+    const eq = audioCore?.fxRack?.masterEq;
+    const clampDb = (v, d) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(-12, Math.min(12, n)) : d;
+    };
+    const low = clampDb(eq?.lowDb, 1.0);
+    const mid = clampDb(eq?.midDb, 0.0);
+    const high = clampDb(eq?.highDb, 1.8);
+    const dbToY = (db) => Math.round((34 - (db / 12) * 24) * 10) / 10;
+    const y0 = dbToY(0);
+    const yL = dbToY(low);
+    const yM = dbToY(mid);
+    const yH = dbToY(high);
+    const isLight =
+      typeof document !== "undefined" &&
+      document.documentElement?.getAttribute("data-theme") === "light";
+    const gridStroke = isLight ? "#e2e5f0" : "#262836";
+    const zeroStroke = isLight ? "#cbd5e1" : "#3a3d4e";
+    const curveStroke = isLight ? "#0f172a" : "#e8e9f0";
+
+    const d = `M 0 ${yL} C 35 ${yL}, 60 ${yL}, 82 ${((yL + yM) / 2).toFixed(1)} S 105 ${yM}, 120 ${yM} S 145 ${yM}, 168 ${((yM + yH) / 2).toFixed(1)} S 205 ${yH}, 240 ${yH}`;
+    const fillL = `M 0 ${y0} L 0 ${yL} C 35 ${yL}, 60 ${yL}, 82 ${((yL + yM) / 2).toFixed(1)} L 82 ${y0} Z`;
+    const fillM = `M 82 ${y0} L 82 ${((yL + yM) / 2).toFixed(1)} S 105 ${yM}, 120 ${yM} S 145 ${yM}, 168 ${((yM + yH) / 2).toFixed(1)} L 168 ${y0} Z`;
+    const fillH = `M 168 ${y0} L 168 ${((yM + yH) / 2).toFixed(1)} S 205 ${yH}, 240 ${yH} L 240 ${y0} Z`;
+
+    svg.innerHTML = `
+      <line x1="0" y1="10" x2="240" y2="10" stroke="${gridStroke}" stroke-width="1"/>
+      <line x1="0" y1="58" x2="240" y2="58" stroke="${gridStroke}" stroke-width="1"/>
+      <line x1="60" y1="0" x2="60" y2="68" stroke="${gridStroke}" stroke-width="1"/>
+      <line x1="120" y1="0" x2="120" y2="68" stroke="${gridStroke}" stroke-width="1"/>
+      <line x1="180" y1="0" x2="180" y2="68" stroke="${gridStroke}" stroke-width="1"/>
+      <line x1="0" y1="${y0}" x2="240" y2="${y0}" stroke="${zeroStroke}" stroke-width="1" stroke-dasharray="3 3"/>
+      <path d="${fillL}" fill="rgba(123, 92, 230, 0.28)"/>
+      <path d="${fillM}" fill="rgba(61, 130, 224, 0.26)"/>
+      <path d="${fillH}" fill="rgba(212, 147, 52, 0.28)"/>
+      <path d="${d}" fill="none" stroke="${curveStroke}" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="38" cy="${yL}" r="5.5" fill="#7b5ce6" stroke="#16171f" stroke-width="1.5"/>
+      <text x="38" y="${yL + 3}" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">1</text>
+      <circle cx="120" cy="${yM}" r="5.5" fill="#3d82e0" stroke="#16171f" stroke-width="1.5"/>
+      <text x="120" y="${yM + 3}" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">2</text>
+      <circle cx="202" cy="${yH}" r="5.5" fill="#d49334" stroke="#16171f" stroke-width="1.5"/>
+      <text x="202" y="${yH + 3}" text-anchor="middle" font-size="7" font-weight="700" fill="#16171f">3</text>
+    `;
   }
 }

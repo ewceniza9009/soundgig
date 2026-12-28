@@ -318,9 +318,13 @@ export class GigHudUI {
         "acoustic_grand_piano";
       const id1 = multiLayerEngine.layers[1]?.inst || "string_ensemble_1";
       const name0 =
-        HD_SOUNDBANKS[id0]?.name || multiLayerEngine.layers[0]?.name || id0;
+        HD_SOUNDBANKS[id0]?.name ||
+        multiLayerEngine.layers[0]?.name ||
+        getLayerSoundbankName(id0);
       const name1 =
-        HD_SOUNDBANKS[id1]?.name || multiLayerEngine.layers[1]?.name || id1;
+        HD_SOUNDBANKS[id1]?.name ||
+        multiLayerEngine.layers[1]?.name ||
+        getLayerSoundbankName(id1);
       return `${name0} + ${name1}`;
     }
     if (multiLayerEngine.isCombiMode && multiLayerEngine.activeCombi) {
@@ -330,7 +334,7 @@ export class GigHudUI {
       multiLayerEngine.activeSingleInst ||
       synthEngine.activePatch?.id ||
       "acoustic_grand_piano";
-    return HD_SOUNDBANKS[id]?.name || id;
+    return HD_SOUNDBANKS[id]?.name || getLayerSoundbankName(id);
   }
 
   getSoundIcon() {

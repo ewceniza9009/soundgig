@@ -1986,3 +1986,35 @@
   border-color: #ea580c;
   color: #c2410c;
 }
+
+/* ============================================================================
+   AKORD ONLINE DAW — Modals & 3-Tab System Dialog (Dark & Light)
+   ============================================================================ */
+.license-modal-card,
+.license-card {
+  background: #232531;
+  border-color: #323546;
+  border-radius: 10px;
+}
+
+.license-modal-tabs {
+  background: #16171f;
+  border-color: #2b2d3c;
+}
+
+.license-tab-btn.active {
+  background: #4b4c5d;
+  border-color: #7c5cff;
+  color: #ffffff;
+}
+
+.activate-submit-btn {
+  border-color: #7c5cff;
+  border-radius: 7px;
+}
+
+[data-theme="light"] .license-modal-card,
+[data-theme="light"] .license-card {
+  background: #ffffff;
+  border-color: #dde1ec;
+}

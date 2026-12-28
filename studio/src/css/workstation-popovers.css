@@ -2576,3 +2576,23 @@ select.midi-out-select[multiple] option:disabled {
   border-color: #94a3b8;
 }
 
+
+/* ============================================================================
+   AKORD ONLINE DAW — Popovers (Dark & Light)
+   ============================================================================ */
+.key-width-popover,
+.latency-popover,
+.midi-popover,
+.hud-popover {
+  background: #1e202b;
+  border-color: #323546;
+  border-radius: 10px;
+}
+
+[data-theme="light"] .key-width-popover,
+[data-theme="light"] .latency-popover,
+[data-theme="light"] .midi-popover,
+[data-theme="light"] .hud-popover {
+  background: #ffffff;
+  border-color: #dde1ec;
+}

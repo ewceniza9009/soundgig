@@ -549,7 +549,7 @@ export class VirtualKeyboardUI {
             <span class="accent-badge" id="hud-accent-badge">MF</span>
             <span class="velocity-readout" id="hud-velocity-readout">VEL: ${qwertyKeyboard.velocity}</span>
             <select class="hud-dropdown-select velocity-dropdown-select" id="hud-velocity-select" aria-label="Dynamic Velocity Preset" title="Choose Dynamic Velocity Preset">
-              <option value="dynamic" selected>DYN (Touch)</option>
+              <option value="dynamic" selected>DYN</option>
               <option value="35">35 (PP)</option>
               <option value="60">60 (MP)</option>
               <option value="95">95 (MF)</option>

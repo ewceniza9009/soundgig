@@ -813,6 +813,38 @@ export function getLayerPickerCatalog() {
   return items;
 }
 
+const BANK_ACRONYMS = new Set([
+  "eos",
+  "jp",
+  "jps",
+  "dx7",
+  "m1",
+  "sc55",
+  "x5d",
+  "ep",
+  "fm",
+  "edm",
+  "fx",
+  "va",
+  "b3",
+  "ob",
+  "mg",
+]);
+
+function formatReadableBankName(bankId) {
+  return String(bankId || "")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => {
+      const lower = word.toLowerCase();
+      if (BANK_ACRONYMS.has(lower)) return lower.toUpperCase();
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(" ");
+}
+
 /**
  * Resolves a human-readable label for a layer / pad sound ID.
  * @param {string | null | undefined} bankId
@@ -824,5 +856,5 @@ export function getLayerSoundbankName(bankId) {
     const match = grp.items.find((i) => i.id === bankId);
     if (match) return match.name;
   }
-  return HD_SOUNDBANKS[bankId]?.name || String(bankId);
+  return HD_SOUNDBANKS[bankId]?.name || formatReadableBankName(bankId);
 }

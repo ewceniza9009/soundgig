@@ -218,7 +218,7 @@ describe("Phase 0 — Triton ARP UI & Native sg_set_arp Bridge Sync", () => {
 describe("Piano bar velocity control & simultaneous slider + key touch", () => {
   it("lets touch velocity be DYN or a fixed PP-SFZ level and shows live velocity", () => {
     const kb = readSrc("src/components/virtual-keyboard.js");
-    expect(kb).toContain('<option value="dynamic" selected>DYN (Touch)</option>');
+    expect(kb).toContain('<option value="dynamic" selected>DYN</option>');
     expect(kb).toContain("touchFixedVelocity");
     expect(kb).toContain("showLiveVelocity(velocity)");
     const midi = readSrc("src/midi/midi-manager.js");

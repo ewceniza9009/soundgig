@@ -2378,3 +2378,54 @@ body.portrait-player-mode .media-waveform {
 .media-play-btn:active {
   transform: scale(0.94);
 }
+
+/* ============================================================================
+   AKORD ONLINE DAW — Media Deck & Playlist Dual-Theme Palette
+   ============================================================================ */
+.media-folder-tabs {
+  background: #16171f;
+  border-color: #2b2d3c;
+}
+
+.media-folder-tab.active {
+  background: rgba(124, 92, 255, 0.18);
+  border-color: #7c5cff;
+  color: #e8e9f0;
+}
+
+.media-pl-item {
+  border-radius: 7px;
+}
+
+.media-pl-item.active {
+  background: #4b4c5d;
+  border-color: #7c5cff;
+  box-shadow: inset 4px 0 0 #7c5cff;
+}
+
+.media-viz-btn.active {
+  color: #34d399;
+  box-shadow: inset 0 -2px 0 #34d399;
+}
+
+[data-theme="light"] .media-folder-tabs {
+  background: #f4f5f9;
+  border-color: #dde1ec;
+}
+
+[data-theme="light"] .media-folder-tab.active {
+  background: #ffffff;
+  border-color: #6d4aff;
+  color: #5b21b6;
+}
+
+[data-theme="light"] .media-pl-item.active {
+  background: #ede9fe;
+  border-color: #a78bfa;
+  box-shadow: inset 4px 0 0 #6d4aff;
+}
+
+[data-theme="light"] .media-viz-btn.active {
+  color: #059669;
+  box-shadow: inset 0 -2px 0 #10b981;
+}
