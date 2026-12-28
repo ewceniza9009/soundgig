@@ -3989,30 +3989,6 @@ export const TRITON_BANKS = {
 
       // ── Human Vox & Choir ──
       {
-        id: "VOX01",
-        num: "12",
-        name: "Korg M1 03 Ooh-Ahh",
-        category: "Choir & Vocal",
-        m1Type: "ooh_ahh",
-        ifx: "Dimension Chorus",
-        mfx: "Cathedral Hall",
-        cutoff: 5800,
-        Q: 1.8,
-        attack: 0.18,
-        decay: 2.8,
-        sustain: 0.85,
-        release: 1.4,
-      },
-      {
-        id: "VOX02",
-        num: "13",
-        name: "Cathedral Choir Aahs",
-        category: "Choir & Vocal",
-        instId: "choir_aahs",
-        ifx: "Stereo Ensemble",
-        mfx: "Cathedral Hall",
-      },
-      {
         id: "VOX03",
         num: "14",
         name: "Soul Gospel Vocal Oohs",
@@ -4038,15 +4014,6 @@ export const TRITON_BANKS = {
         instId: "vox_hey_r",
         ifx: "Presence EQ",
         mfx: "Plate Reverb",
-      },
-      {
-        id: "VOX06",
-        num: "17",
-        name: "Angelic Worship Choir",
-        category: "Human Voices",
-        instId: "angelic_choir",
-        ifx: "Haas Widener",
-        mfx: "Cathedral Hall",
       },
       {
         id: "VOX07",

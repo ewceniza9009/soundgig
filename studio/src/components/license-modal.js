@@ -328,23 +328,153 @@ export class LicenseModalUI {
     const SOUNDBANK_MANIFEST_URL =
       "https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/manifest.json";
 
+    // Built-in soundbanks-v1 manifest fallback for Android WebView (GitHub Releases 302
+    // redirects to release-assets.githubusercontent.com without CORS headers, blocking
+    // browser fetch() while native Android HttpURLConnection downloads work cleanly).
+    const BUILTIN_SOUNDBANK_MANIFEST = {
+      schema: "soundgig-soundbanks-manifest-v1",
+      tag: "soundbanks-v1",
+      totalBanks: 364,
+      packs: [
+        {
+          id: "core-keys",
+          label: "Core Keys & EPs",
+          description:
+            "Grand Pianos, DX7 & Vintage Electric Pianos, Organs, Clavs & Mallets",
+          filename: "soundgig-pack-core-keys.zip",
+          url: "https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/soundgig-pack-core-keys.zip",
+          sizeBytes: 738627722,
+          bankCount: 76,
+          sha256:
+            "3a7f7560fff052e586daac6da3d1fdd1d1cbf20edf3be782b3d985c340543d47",
+        },
+        {
+          id: "synths-pads",
+          label: "Synths, Leads & Pads",
+          description:
+            "Triton/M1/EOS Leads, Lush Pads, Choirs, Brass & Atmospheric Textures",
+          filename: "soundgig-pack-synths-pads.zip",
+          url: "https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/soundgig-pack-synths-pads.zip",
+          sizeBytes: 760625948,
+          bankCount: 184,
+          sha256:
+            "b54479d591437c0220de342380bc2ecaf2ab7205be286fd362a1ab5f88a61660",
+        },
+        {
+          id: "guitars-winds-strings",
+          label: "Guitars, Bass, Winds & Strings",
+          description:
+            "Acoustic/Electric Guitars, Basses, Saxophones, Brass, Strings & World",
+          filename: "soundgig-pack-guitars-winds-strings.zip",
+          url: "https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/soundgig-pack-guitars-winds-strings.zip",
+          sizeBytes: 967291246,
+          bankCount: 75,
+          sha256:
+            "1e27a56c9e184712a78b6a5a2844d2a9588cb8c0222a296339d5028d8d11ddf0",
+        },
+        {
+          id: "drums-sfx",
+          label: "Drums, Grooves & Stage SFX",
+          description:
+            "MPC Drum Kits, Percussion, Concert Crowd & DJ/Sci-Fi Stage SFX",
+          filename: "soundgig-pack-drums-sfx.zip",
+          url: "https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/soundgig-pack-drums-sfx.zip",
+          sizeBytes: 67897917,
+          bankCount: 29,
+          sha256:
+            "d6eb7c1d9be66253a25f8a36f408435e4db93f8bb275b62777849cbd35c5b118",
+        },
+      ],
+    };
+
     sbCheckBtn?.addEventListener("click", async () => {
       if (!sbSummary || !sbList) return;
       sbCheckBtn.disabled = true;
       sbSummary.textContent = "Checking installed banks & manifest...";
       try {
         const status = await rustBridge.getSoundbankStatus?.();
-        const res = await fetch(SOUNDBANK_MANIFEST_URL);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const manifest = await res.json();
+        let manifest = null;
+        try {
+          const res = await fetch(SOUNDBANK_MANIFEST_URL);
+          if (res.ok) {
+            manifest = await res.json();
+          }
+        } catch (_corsOrNetErr) {
+          // GitHub Releases does not send CORS headers; fall back to built-in manifest
+        }
+        if (!manifest || !Array.isArray(manifest.packs)) {
+          manifest = BUILTIN_SOUNDBANK_MANIFEST;
+        }
         const packs = Array.isArray(manifest?.packs) ? manifest.packs : [];
         const installedText = status
           ? `${status.installedCount} banks installed · ${status.freeSpaceMb} MB free`
           : `${manifest?.totalBanks || 364} banks in library`;
         sbSummary.textContent = installedText;
-        sbList.innerHTML = packs
-          .map(
-            (p) => `
+        const sbQueue = [];
+        let sbQueueRunning = false;
+
+        const runNextQueuedPack = async () => {
+          if (sbQueueRunning || sbQueue.length === 0) return;
+          sbQueueRunning = true;
+          const item = sbQueue.shift();
+          const { btn, packId, url, sha256 } = item;
+          btn.disabled = true;
+          btn.textContent = "STARTING...";
+          const r = await rustBridge.downloadSoundbankPack?.({ packId, url, sha256 });
+          if (!r?.ok) {
+            btn.textContent = r?.error === "android_only" ? "ANDROID ONLY" : "RETRY";
+            btn.disabled = false;
+            sbQueueRunning = false;
+            runNextQueuedPack();
+            return;
+          }
+          const poll = setInterval(async () => {
+            const st = await rustBridge.getSoundbankStatus?.();
+            if (!st) {
+              clearInterval(poll);
+              sbQueueRunning = false;
+              runNextQueuedPack();
+              return;
+            }
+            if (st.downloading) {
+              btn.textContent = `${st.progressPct}%`;
+            } else {
+              clearInterval(poll);
+              if (st.lastError) {
+                btn.textContent = "RETRY";
+                btn.disabled = false;
+                sbSummary.textContent = `Download error: ${st.lastError}`;
+              } else {
+                btn.textContent = "INSTALLED";
+                btn.dataset.installed = "1";
+                sbSummary.textContent = `${st.installedCount} banks installed · ${st.freeSpaceMb} MB free`;
+              }
+              sbQueueRunning = false;
+              runNextQueuedPack();
+            }
+          }, 800);
+        };
+
+        const enqueuePackBtn = (btn) => {
+          if (btn.disabled || btn.dataset.installed === "1") return;
+          const packId = btn.getAttribute("data-pack-id") || "";
+          const url = btn.getAttribute("data-url") || "";
+          const sha256 = btn.getAttribute("data-sha") || "";
+          btn.disabled = true;
+          btn.textContent = sbQueueRunning ? "QUEUED" : "STARTING...";
+          sbQueue.push({ btn, packId, url, sha256 });
+          runNextQueuedPack();
+        };
+
+        const downloadAllHtml =
+          packs.length > 1
+            ? `<div style="display:flex;justify-content:flex-end;margin-bottom:4px;"><button type="button" class="activate-submit-btn" id="sb-download-all-btn" style="width:auto;height:28px;padding:0 12px;font-size:11px;">DOWNLOAD ALL (${packs.length} PACKS)</button></div>`
+            : "";
+        sbList.innerHTML =
+          downloadAllHtml +
+          packs
+            .map(
+              (p) => `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);">
                 <div style="min-width:0;">
                   <div style="font-size:12px;font-weight:700;">${esc(p.label)} (${p.bankCount} banks · ${(p.sizeBytes / 1048576).toFixed(0)} MB)</div>
@@ -353,42 +483,14 @@ export class LicenseModalUI {
                 <button type="button" class="activate-submit-btn sb-dl-btn" data-pack-id="${esc(p.id)}" data-url="${esc(p.url)}" data-sha="${esc(p.sha256 || "")}" style="width:auto;height:30px;padding:0 10px;flex:0 0 auto;">DOWNLOAD</button>
               </div>
             `,
-          )
-          .join("");
+            )
+            .join("");
+        const dlAllBtn = document.getElementById("sb-download-all-btn");
+        dlAllBtn?.addEventListener("click", () => {
+          sbList.querySelectorAll(".sb-dl-btn").forEach((b) => enqueuePackBtn(b));
+        });
         sbList.querySelectorAll(".sb-dl-btn").forEach((btn) => {
-          btn.addEventListener("click", async () => {
-            const packId = btn.getAttribute("data-pack-id") || "";
-            const url = btn.getAttribute("data-url") || "";
-            const sha256 = btn.getAttribute("data-sha") || "";
-            btn.disabled = true;
-            btn.textContent = "STARTING...";
-            const r = await rustBridge.downloadSoundbankPack?.({ packId, url, sha256 });
-            if (!r?.ok) {
-              btn.textContent = r?.error === "android_only" ? "ANDROID ONLY" : "FAILED";
-              btn.disabled = false;
-              return;
-            }
-            const poll = setInterval(async () => {
-              const st = await rustBridge.getSoundbankStatus?.();
-              if (!st) {
-                clearInterval(poll);
-                return;
-              }
-              if (st.downloading) {
-                btn.textContent = `${st.progressPct}%`;
-              } else {
-                clearInterval(poll);
-                if (st.lastError) {
-                  btn.textContent = "RETRY";
-                  btn.disabled = false;
-                  sbSummary.textContent = `Download error: ${st.lastError}`;
-                } else {
-                  btn.textContent = "INSTALLED";
-                  sbSummary.textContent = `${st.installedCount} banks installed · ${st.freeSpaceMb} MB free`;
-                }
-              }
-            }, 800);
-          });
+          btn.addEventListener("click", () => enqueuePackBtn(btn));
         });
       } catch (err) {
         sbSummary.textContent = `Manifest not published yet (${err?.message || "offline"}).`;
