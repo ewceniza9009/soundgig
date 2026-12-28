@@ -1480,8 +1480,9 @@ select.midi-out-select[multiple] option:disabled {
   font-family: var(--font-family-mono, monospace);
   font-size: 0.58rem;
   font-weight: 800;
-  color: #6ee7b7;
-  background: rgba(16, 185, 129, 0.14);
+  color: var(--sg-pill-key-fg, #6ee7b7);
+  background: var(--sg-pill-key-bg, #064e3b);
+  border: 1px solid var(--sg-pill-key-border, rgba(110, 231, 183, 0.35));
   padding: 1px 5px;
   border-radius: 4px;
   flex-shrink: 0;
@@ -1491,8 +1492,9 @@ select.midi-out-select[multiple] option:disabled {
   font-family: var(--font-family-mono, monospace);
   font-size: 0.58rem;
   font-weight: 800;
-  color: var(--stage-amber, #fbbf24);
-  background: rgba(0, 0, 0, 0.42);
+  color: var(--sg-pill-fg, #fbbf24);
+  background: var(--sg-pill-bg, #1e293b);
+  border: 1px solid var(--sg-pill-border, rgba(251, 191, 36, 0.35));
   padding: 1px 5px;
   border-radius: 4px;
   flex-shrink: 0;

@@ -146,6 +146,20 @@
   --selected-bg: rgba(56, 189, 248, 0.18);
   --selected-border: rgba(56, 189, 248, 0.65);
   --selected-text: #f8fafc;
+
+  /* Semantic Stage UI Tokens (Dark Mode — WCAG AA >= 4.5:1) */
+  --sg-pill-bg: #1e293b;
+  --sg-pill-fg: #fbbf24;
+  --sg-pill-border: rgba(251, 191, 36, 0.35);
+  --sg-pill-key-bg: #064e3b;
+  --sg-pill-key-fg: #6ee7b7;
+  --sg-pill-key-border: rgba(110, 231, 183, 0.35);
+  --sg-card-bg: #141722;
+  --sg-card-border: rgba(255, 255, 255, 0.12);
+  --sg-card-radius: 12px;
+  --sg-modal-surface: #0f121a;
+  --sg-btn-height: 34px;
+  --sg-btn-radius: 6px;
 }
 
 /* Light theme override (Sunlight Light Mode — WCAG AA >= 4.5:1 text, >= 3:1 controls) */
@@ -178,6 +192,20 @@
   --selected-bg: rgba(2, 132, 199, 0.14);
   --selected-border: #0284c7;
   --selected-text: #0f172a;
+
+  /* Semantic Stage UI Tokens (Light Mode — WCAG AA >= 4.5:1) */
+  --sg-pill-bg: #e2e8f0;
+  --sg-pill-fg: #1e293b;
+  --sg-pill-border: #cbd5e1;
+  --sg-pill-key-bg: #d1fae5;
+  --sg-pill-key-fg: #065f46;
+  --sg-pill-key-border: #a7f3d0;
+  --sg-card-bg: #ffffff;
+  --sg-card-border: rgba(15, 23, 42, 0.14);
+  --sg-card-radius: 12px;
+  --sg-modal-surface: #f8fafc;
+  --sg-btn-height: 34px;
+  --sg-btn-radius: 6px;
 }
 
 /* Selectable Accent Color Themes (Amber is default; overrides both Dark & Sunlight Light) */

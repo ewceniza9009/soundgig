@@ -20,6 +20,7 @@ import { downloadBlob } from "../utils/download-blob.js";
 import { sgIcon } from "../utils/icons.js";
 import { escapeAttr, escapeHtml } from "../utils/escape-html.js";
 import { licenseManager } from "../security/license-manager.js";
+import { createSetlistUiStore } from "../state/ui-store.js";
 import { isStageLocked } from "../utils/stage-lock.js";
 
 const FONT_SIZE_KEY = "soundgig_setlist_font_px";
@@ -37,6 +38,7 @@ export class SetlistDrawer {
     this.getPatchGroups = opts.getPatchGroups || null;
     this.onApplyPatch = opts.onApplyPatch || null;
     this.isOpen = false;
+    this.uiState = createSetlistUiStore();
     this._backdrop = null;
     this._stageMode = true; // Default to STAGE (big clean reader) every open
     this._searchQuery = "";

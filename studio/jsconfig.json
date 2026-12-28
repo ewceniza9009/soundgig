@@ -18,6 +18,7 @@
     "src/storage/fx-patch-memory.js",
     "src/audio/fx-rack-snapshot.js",
     "src/audio/master-volume.js",
-    "src/security/*.js"
+    "src/security/*.js",
+    "src/state/*.js"
   ]
 }
