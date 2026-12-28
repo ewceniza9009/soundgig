@@ -381,3 +381,73 @@
   }
 }
 
+
+/* ============================================================================
+   STAGE GLASS & MACHINED CHASSIS — Phase 1 Tabs 1-4 Visual Polish
+   (Main/Triton, Combi/Layers, Split, FX Rack)
+   ============================================================================ */
+
+/* Tab 1: MAIN / TRITON */
+.triton-prog-cell {
+  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.triton-prog-cell.active {
+  box-shadow:
+    inset 3px 0 0 var(--stage-amber, #f59e0b),
+    0 0 10px rgba(245, 158, 11, 0.16);
+}
+
+.triton-subtab {
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+/* Tab 2: COMBI / LAYERS — Distinct hardware channel accents */
+.ml-layer-card:nth-child(1),
+.layer-strip:nth-child(1) { --layer-accent: #f59e0b; }
+.ml-layer-card:nth-child(2),
+.layer-strip:nth-child(2) { --layer-accent: #0ea5e9; }
+.ml-layer-card:nth-child(3),
+.layer-strip:nth-child(3) { --layer-accent: #a855f7; }
+.ml-layer-card:nth-child(4),
+.layer-strip:nth-child(4) { --layer-accent: #10b981; }
+.ml-layer-card:nth-child(5),
+.layer-strip:nth-child(5) { --layer-accent: #f43f5e; }
+.ml-layer-card:nth-child(6),
+.layer-strip:nth-child(6) { --layer-accent: #38bdf8; }
+.ml-layer-card:nth-child(7),
+.layer-strip:nth-child(7) { --layer-accent: #84cc16; }
+.ml-layer-card:nth-child(8),
+.layer-strip:nth-child(8) { --layer-accent: #fb923c; }
+
+.ml-layer-card,
+.layer-strip {
+  border-top: 2px solid var(--layer-accent, rgba(255, 255, 255, 0.12));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Tab 3: SPLIT — Dual-zone visual framing */
+.split-zone-card.zone-lower {
+  border-top: 2px solid #0ea5e9;
+  box-shadow: inset 0 1px 0 rgba(14, 165, 233, 0.12);
+}
+
+.split-zone-card.zone-upper {
+  border-top: 2px solid #f59e0b;
+  box-shadow: inset 0 1px 0 rgba(245, 158, 11, 0.12);
+}
+
+/* Tab 4: FX RACK — Modular studio-rack framing */
+.fx-device-card,
+.fx-unit-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.fx-device-card.active,
+.fx-unit-card.active {
+  border-top-color: #0ea5e9;
+  box-shadow:
+    inset 0 2px 0 rgba(14, 165, 233, 0.55),
+    0 2px 10px rgba(14, 165, 233, 0.1);
+}

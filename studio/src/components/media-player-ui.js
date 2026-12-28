@@ -55,11 +55,12 @@ function fmtSize(bytes) {
   return `${Math.round(bytes / 1024)} KB`;
 }
 
-const VIZ_MODES = ["rta", "scope", "mirror"];
+const VIZ_MODES = ["rta", "scope", "mirror", "trance"];
 const VIZ_MODE_LABELS = {
   rta: "ANALYZER · 48-BAND RTA",
   scope: "OSCILLOSCOPE · TRIGGERED",
   mirror: "STAGE SPECTRUM · MIRROR",
+  trance: "TRANCE · ALCHEMY WAVE",
 };
 const RTA_BAND_COUNT = 48;
 
@@ -153,6 +154,7 @@ export class MediaPlayerUI {
                     <button type="button" class="media-viz-btn ${this.vizMode === "rta" ? "active" : ""}" data-viz-mode="rta" aria-pressed="${this.vizMode === "rta"}">RTA</button>
                     <button type="button" class="media-viz-btn ${this.vizMode === "scope" ? "active" : ""}" data-viz-mode="scope" aria-pressed="${this.vizMode === "scope"}">SCOPE</button>
                     <button type="button" class="media-viz-btn ${this.vizMode === "mirror" ? "active" : ""}" data-viz-mode="mirror" aria-pressed="${this.vizMode === "mirror"}">MIRROR</button>
+                    <button type="button" class="media-viz-btn ${this.vizMode === "trance" ? "active" : ""}" data-viz-mode="trance" aria-pressed="${this.vizMode === "trance"}">TRANCE</button>
                   </div>
                 </div>
                 <canvas class="media-waveform" id="media-wave-canvas" width="900" height="180"></canvas>
@@ -861,10 +863,122 @@ export class MediaPlayerUI {
     ctx.fillText(mediaPlayer.current ? "READY · STANDBY" : "NO SIGNAL", w - 12, h - 10);
   }
 
+  _drawTranceVisualizer(ctx, w, h, freq) {
+    // Silky Windows Media Player Alchemy-style motion-trail fade
+    ctx.fillStyle = "rgba(4, 7, 16, 0.18)";
+    ctx.fillRect(0, 0, w, h);
+
+    const now = performance.now() * 0.001;
+    const cx = w * 0.5;
+    const cy = h * 0.52;
+    const minDim = Math.min(w, h);
+
+    // Extract Bass, Mid, and High energy bands
+    let bassSum = 0;
+    let midSum = 0;
+    let highSum = 0;
+    const len = freq.length;
+    const bassEnd = Math.max(4, Math.floor(len * 0.08));
+    const midEnd = Math.max(bassEnd + 8, Math.floor(len * 0.35));
+    const highEnd = Math.max(midEnd + 8, Math.floor(len * 0.75));
+    for (let i = 1; i < bassEnd && i < len; i++) bassSum += freq[i];
+    for (let i = bassEnd; i < midEnd && i < len; i++) midSum += freq[i];
+    for (let i = midEnd; i < highEnd && i < len; i++) highSum += freq[i];
+
+    const bass = Math.min(1, bassSum / Math.max(1, (bassEnd - 1) * 220));
+    const mid = Math.min(1, midSum / Math.max(1, (midEnd - bassEnd) * 200));
+    const high = Math.min(1, highSum / Math.max(1, (highEnd - midEnd) * 180));
+
+    const baseHue = (now * 28 + bass * 45) % 360;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    // 1. Pulsing radial plasma core glow
+    const coreR = minDim * (0.28 + bass * 0.34);
+    const coreGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, coreR);
+    coreGrad.addColorStop(0, `hsla(${baseHue}, 95%, 65%, ${0.26 + bass * 0.32})`);
+    coreGrad.addColorStop(0.55, `hsla(${(baseHue + 65) % 360}, 90%, 52%, ${0.12 + mid * 0.18})`);
+    coreGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Concentric expanding Alchemy energy rings
+    for (let r = 0; r < 3; r++) {
+      const phase = (now * 0.55 + r / 3) % 1;
+      const radius = minDim * (0.14 + phase * 0.46) * (1 + bass * 0.22);
+      const alpha = (1 - phase) * (0.28 + bass * 0.45);
+      ctx.strokeStyle = `hsla(${(baseHue + r * 48) % 360}, 95%, 64%, ${alpha})`;
+      ctx.lineWidth = 1.4 + (1 - phase) * 2.2;
+      ctx.beginPath();
+      ctx.ellipse(
+        cx,
+        cy,
+        radius * (1.25 + mid * 0.35),
+        radius * (0.68 + bass * 0.2),
+        Math.sin(now * 0.7 + r) * 0.35,
+        0,
+        Math.PI * 2,
+      );
+      ctx.stroke();
+    }
+
+    // 3. Radial Spectrum Halo (36 spikes around the core)
+    const spokes = 36;
+    const innerR = minDim * (0.18 + bass * 0.08);
+    for (let s = 0; s < spokes; s++) {
+      const angle = (s / spokes) * Math.PI * 2 + now * 0.45;
+      const bin = Math.min(len - 1, Math.floor((s / spokes) * len * 0.55) + 2);
+      const mag = (freq[bin] / 255) * (0.65 + high * 0.6);
+      const spokeLen = minDim * (0.04 + mag * 0.26);
+      const x1 = cx + Math.cos(angle) * innerR * 1.35;
+      const y1 = cy + Math.sin(angle) * innerR * 0.75;
+      const x2 = cx + Math.cos(angle) * (innerR + spokeLen) * 1.35;
+      const y2 = cy + Math.sin(angle) * (innerR + spokeLen) * 0.75;
+      ctx.strokeStyle = `hsla(${(baseHue + s * 6) % 360}, 95%, 65%, ${0.22 + mag * 0.65})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+
+    // 4. Dual Morphing WMP Harmonic Ribbons across the full width
+    const steps = 96;
+    for (let layer = 0; layer < 2; layer++) {
+      ctx.beginPath();
+      const hue = (baseHue + layer * 135) % 360;
+      ctx.strokeStyle = `hsla(${hue}, 95%, 66%, ${0.5 + mid * 0.4})`;
+      ctx.lineWidth = layer === 0 ? 2.2 : 1.5;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = t * w;
+        const env = Math.sin(t * Math.PI);
+        const bin = Math.min(len - 1, Math.floor(t * len * 0.45) + 1);
+        const spec = (freq[bin] / 255) * (0.5 + bass * 0.7);
+        const wave1 = Math.sin(t * Math.PI * (3 + layer * 2) + now * (2.6 - layer * 0.9));
+        const wave2 = Math.cos(t * Math.PI * 5 - now * 1.7 + layer * 1.4);
+        const y = cy + (wave1 * 0.6 + wave2 * 0.4) * env * h * (0.16 + spec * 0.3);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
   _drawLiveVisualizer() {
     if (!this.ctx2d || !this.canvas || !mediaPlayer.isPlaying) return;
     const { w, h } = this._resizeCanvasIfNeeded();
     const ctx = this.ctx2d;
+    if (this.vizMode === "trance") {
+      const freq = mediaPlayer.getFrequencyData();
+      if (freq && freq.length) this._drawTranceVisualizer(ctx, w, h, freq);
+      return;
+    }
     this._drawOledGrid(ctx, w, h);
 
     const topPad = 24;
@@ -925,6 +1039,11 @@ export class MediaPlayerUI {
 
     const freq = mediaPlayer.getFrequencyData();
     if (!freq || !freq.length) return;
+
+    if (this.vizMode === "trance") {
+      this._drawTranceVisualizer(ctx, w, h, freq);
+      return;
+    }
 
     const count = RTA_BAND_COUNT;
     const minBin = 1;

@@ -1934,3 +1934,55 @@
   color: #991b1b;
 }
 
+
+/* ============================================================================
+   STAGE GLASS & MACHINED CHASSIS — Phase 1 Tabbed System/Pro Modal
+   ============================================================================ */
+.license-modal-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.license-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted, #94a3b8);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.license-tab-btn.active {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: var(--stage-amber, #fbbf24);
+}
+
+[data-theme="light"] .license-modal-tabs {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .license-tab-btn {
+  color: #475569;
+}
+
+[data-theme="light"] .license-tab-btn.active {
+  background: #ffffff;
+  border-color: #ea580c;
+  color: #c2410c;
+}

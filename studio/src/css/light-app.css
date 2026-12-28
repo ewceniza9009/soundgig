@@ -4812,3 +4812,21 @@
   border-color: #0369a1 !important;
   color: #ffffff !important;
 }
+
+/* ============================================================================
+   STAGE GLASS & MACHINED CHASSIS — Phase 1 Light-Mode Patch Card Density Parity
+   ============================================================================ */
+[data-theme="light"] .touchview-program-grid {
+  gap: 5px !important;
+}
+
+[data-theme="light"] .triton-prog-cell {
+  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04) !important;
+  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+}
+
+[data-theme="light"] .triton-prog-cell.active {
+  box-shadow:
+    inset 3px 0 0 #ea580c,
+    0 1px 3px rgba(234, 88, 12, 0.14) !important;
+}

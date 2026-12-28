@@ -171,6 +171,13 @@ export class LicenseModalUI {
                 : ""
             }
 
+            <div class="license-modal-tabs" role="tablist" aria-label="System Settings Tabs">
+              <button type="button" class="license-tab-btn active" data-lic-tab="pro" role="tab" aria-selected="true">${sgIcon("star", 12)} PRO</button>
+              <button type="button" class="license-tab-btn" data-lic-tab="banks" role="tab" aria-selected="false">${sgIcon("download", 12)} BANKS</button>
+              <button type="button" class="license-tab-btn" data-lic-tab="tools" role="tab" aria-selected="false">${sgIcon("sliders", 12)} TOOLS</button>
+            </div>
+
+            <div class="license-tab-pane" data-lic-pane="pro">
             <div class="license-card hardware-id-card">
               <div class="card-header-row">
                 <label>NATIVE MACHINE CODE</label>
@@ -223,43 +230,6 @@ export class LicenseModalUI {
               </div>
             </div>
 
-            <div class="activation-form" style="margin-top: 12px;">
-              <div class="form-group">
-                <label for="license-gemini-key-input">GEMINI AI STUDIO API KEY (OPTIONAL — SETLIST CHORD &amp; LYRIC GENERATOR)</label>
-                <div class="key-input-row" style="align-items:center;gap:6px;">
-                  <input type="password" id="license-gemini-key-input" style="flex:1 1 auto;min-width:0;height:34px;box-sizing:border-box;" value="${esc(getGeminiApiKey())}" spellcheck="false" autocomplete="off" placeholder="AIza... (stored locally on this device only)" />
-                  <button type="button" class="activate-submit-btn" id="license-gemini-save-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">SAVE</button>
-                  <button type="button" class="deactivate-btn" id="license-gemini-clear-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">CLEAR</button>
-                </div>
-                <div class="key-input-row" style="margin-top:6px;align-items:center;gap:6px;">
-                  <label for="license-gemini-model-select" style="margin:0;flex:0 0 auto;font-size:10px;opacity:0.8;">MODEL</label>
-                  <select id="license-gemini-model-select" style="flex:1 1 auto;min-width:0;height:32px;border-radius:6px;padding:0 8px;">
-                    ${GEMINI_MODELS.map(
-                      (m) => `<option value="${esc(m.id)}" ${getGeminiModel() === m.id ? "selected" : ""}>${esc(m.label)}</option>`,
-                    ).join("")}
-                  </select>
-                </div>
-                <div class="key-help-hint" id="license-gemini-status">${getGeminiApiKey() ? `Gemini AI key saved locally (${esc(getGeminiModel())}) — Setlist ✨ AI Generate is armed.` : "No API key set — Setlist will automatically use the 100% offline Smart Chord Chart generator."}</div>
-              </div>
-              <div class="form-group" style="margin-top: 10px;">
-                <label>FULL GIG BACKUP (RIGS · SETLISTS · SAVED FX · PLAYLIST)</label>
-                <div class="key-input-row">
-                  <button type="button" class="activate-submit-btn" id="license-backup-export-btn">EXPORT BACKUP (.sgbackup.json)</button>
-                  <button type="button" class="activate-submit-btn" id="license-backup-import-btn">IMPORT BACKUP</button>
-                  <input type="file" id="license-backup-file-input" accept=".json,.sgbackup.json,application/json" style="display:none;" />
-                </div>
-                <div class="key-help-hint" id="license-backup-status">Save or restore your entire gig setup between Windows PC and Android tablet.</div>
-              </div>
-              <div class="form-group" style="margin-top: 10px;">
-                <label>SOUNDBANK LIBRARY MANAGER (THIN INSTALLER PACKS)</label>
-                <div class="key-input-row" style="align-items:center;gap:6px;">
-                  <button type="button" class="activate-submit-btn" id="license-sb-check-btn" style="width:auto;height:34px;padding:0 12px;">CHECK PACKS</button>
-                  <span class="key-help-hint" id="license-sb-summary" style="margin:0;flex:1 1 auto;">Download optional .sgig packs on demand (existing banks stay untouched).</span>
-                </div>
-                <div id="license-sb-list" style="display:flex;flex-direction:column;gap:6px;margin-top:6px;"></div>
-              </div>
-            </div>
-
             ${
               !access.isLicensed
                 ? `
@@ -286,6 +256,51 @@ export class LicenseModalUI {
               </div>
             `
             }
+            </div>
+
+            <div class="license-tab-pane" data-lic-pane="banks" hidden>
+              <div class="activation-form">
+                <div class="form-group">
+                  <label>SOUNDBANK LIBRARY MANAGER (THIN INSTALLER PACKS)</label>
+                  <div class="key-input-row" style="align-items:center;gap:6px;">
+                    <button type="button" class="activate-submit-btn" id="license-sb-check-btn" style="width:auto;height:34px;padding:0 12px;">CHECK PACKS</button>
+                    <span class="key-help-hint" id="license-sb-summary" style="margin:0;flex:1 1 auto;">Download or repair .sgig packs on demand.</span>
+                  </div>
+                  <div id="license-sb-list" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="license-tab-pane" data-lic-pane="tools" hidden>
+              <div class="activation-form">
+                <div class="form-group">
+                  <label for="license-gemini-key-input">GEMINI AI STUDIO API KEY (OPTIONAL — SETLIST CHORD &amp; LYRIC GENERATOR)</label>
+                  <div class="key-input-row" style="align-items:center;gap:6px;">
+                    <input type="password" id="license-gemini-key-input" style="flex:1 1 auto;min-width:0;height:34px;box-sizing:border-box;" value="${esc(getGeminiApiKey())}" spellcheck="false" autocomplete="off" placeholder="AIza... (stored locally on this device only)" />
+                    <button type="button" class="activate-submit-btn" id="license-gemini-save-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">SAVE</button>
+                    <button type="button" class="deactivate-btn" id="license-gemini-clear-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">CLEAR</button>
+                  </div>
+                  <div class="key-input-row" style="margin-top:6px;align-items:center;gap:6px;">
+                    <label for="license-gemini-model-select" style="margin:0;flex:0 0 auto;font-size:10px;opacity:0.8;">MODEL</label>
+                    <select id="license-gemini-model-select" style="flex:1 1 auto;min-width:0;height:32px;border-radius:6px;padding:0 8px;">
+                      ${GEMINI_MODELS.map(
+                        (m) => `<option value="${esc(m.id)}" ${getGeminiModel() === m.id ? "selected" : ""}>${esc(m.label)}</option>`,
+                      ).join("")}
+                    </select>
+                  </div>
+                  <div class="key-help-hint" id="license-gemini-status">${getGeminiApiKey() ? `Gemini AI key saved locally (${esc(getGeminiModel())}) — Setlist ✨ AI Generate is armed.` : "No API key set — Setlist will automatically use the 100% offline Smart Chord Chart generator."}</div>
+                </div>
+                <div class="form-group" style="margin-top: 10px;">
+                  <label>FULL GIG BACKUP (RIGS · SETLISTS · SAVED FX · PLAYLIST)</label>
+                  <div class="key-input-row">
+                    <button type="button" class="activate-submit-btn" id="license-backup-export-btn">EXPORT BACKUP (.sgbackup.json)</button>
+                    <button type="button" class="activate-submit-btn" id="license-backup-import-btn">IMPORT BACKUP</button>
+                    <input type="file" id="license-backup-file-input" accept=".json,.sgbackup.json,application/json" style="display:none;" />
+                  </div>
+                  <div class="key-help-hint" id="license-backup-status">Save or restore your entire gig setup between Windows PC and Android tablet.</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -324,6 +339,24 @@ export class LicenseModalUI {
     const sbCheckBtn = document.getElementById("license-sb-check-btn");
     const sbSummary = document.getElementById("license-sb-summary");
     const sbList = document.getElementById("license-sb-list");
+
+    this.container?.querySelectorAll(".license-tab-btn").forEach((tabBtn) => {
+      tabBtn.addEventListener("click", () => {
+        const target = tabBtn.getAttribute("data-lic-tab");
+        if (!target) return;
+        this.container?.querySelectorAll(".license-tab-btn").forEach((b) => {
+          const isAct = b === tabBtn;
+          b.classList.toggle("active", isAct);
+          b.setAttribute("aria-selected", isAct ? "true" : "false");
+        });
+        this.container?.querySelectorAll(".license-tab-pane").forEach((pane) => {
+          pane.hidden = pane.getAttribute("data-lic-pane") !== target;
+        });
+        if (target === "banks" && sbList && sbList.children.length === 0) {
+          sbCheckBtn?.click();
+        }
+      });
+    });
 
     const SOUNDBANK_MANIFEST_URL =
       "https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/manifest.json";

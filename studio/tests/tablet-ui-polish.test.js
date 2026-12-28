@@ -60,7 +60,7 @@ describe("Tablet UI Polish (Demo Station, FX Rack, Media Player)", () => {
     const mpUi = readSrc("components/media-player-ui.js");
     const mpCss = readSrc("css/media-player.css");
 
-    expect(mpUi).toContain('const VIZ_MODES = ["rta", "scope", "mirror"]');
+    expect(mpUi).toContain('const VIZ_MODES = ["rta", "scope", "mirror", "trance"]');
     expect(mpUi).toContain("mediaPlayer.setOnTime(() => this._syncTimeReadout())");
     expect(mpUi).toContain("this._drawLiveVisualizer()");
     expect(mpUi).toContain("mediaPlayer.getStereoLevels()");
