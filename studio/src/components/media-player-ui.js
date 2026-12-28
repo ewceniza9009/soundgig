@@ -377,6 +377,34 @@ export class MediaPlayerUI {
         }
       });
     });
+
+    // Poweramp-style swipe left/right on the visualizer canvas to skip tracks
+    if (this.canvas) {
+      let swipeStartX = 0;
+      let swipeStartY = 0;
+      this.canvas.addEventListener(
+        "touchstart",
+        (e) => {
+          if (e.touches.length !== 1) return;
+          swipeStartX = e.touches[0].clientX;
+          swipeStartY = e.touches[0].clientY;
+        },
+        { passive: true },
+      );
+      this.canvas.addEventListener(
+        "touchend",
+        (e) => {
+          if (!e.changedTouches.length) return;
+          const dx = e.changedTouches[0].clientX - swipeStartX;
+          const dy = e.changedTouches[0].clientY - swipeStartY;
+          if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+            if (dx < 0) mediaPlayer.next?.();
+            else mediaPlayer.prev?.();
+          }
+        },
+        { passive: true },
+      );
+    }
     this.els.seek.addEventListener("input", (e) => {
       const track = mediaPlayer.current;
       if (!track || !Number.isFinite(track.duration) || track.duration <= 0)

@@ -2266,3 +2266,115 @@ input[type="search"].media-pl-search,
     min-width: 44px;
   }
 }
+
+/* ============================================================================
+   STAGE GLASS & MACHINED CHASSIS — Phase 2 Tab 8 (Media Deck) Polish
+   ============================================================================ */
+.media-oled-screen,
+.media-wave-wrap {
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.media-viz-btn,
+.media-folder-pill {
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.media-viz-btn.active {
+  box-shadow: inset 0 -2px 0 rgba(34, 211, 238, 0.85);
+}
+
+/* ============================================================================
+   MEDIA DECK — Folder Pill Tray, Search Spacing & Playlist Row Polish
+   ============================================================================ */
+.media-folder-tabs {
+  margin: 8px 0 2px 0;
+  padding: 3px;
+  gap: 4px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.media-pl-search-wrap {
+  margin-top: 2px !important;
+  margin-bottom: 4px !important;
+}
+
+.media-folder-tab {
+  flex: 1 1 0;
+  justify-content: center;
+  border-radius: 7px;
+  border-color: transparent;
+  background: transparent;
+  padding: 0 8px;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.media-folder-tab.active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fbbf24;
+}
+
+.media-folder-count {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  opacity: 0.92;
+}
+
+[data-theme="light"] .media-folder-tabs {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .media-folder-tab {
+  background: transparent;
+  border-color: transparent;
+}
+
+[data-theme="light"] .media-folder-tab.active {
+  background: #ffffff;
+  border-color: rgba(217, 119, 6, 0.55);
+  color: #b45309;
+}
+
+[data-theme="light"] .media-folder-count {
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.media-pl-item {
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.media-pl-item.active {
+  box-shadow: inset 3px 0 0 var(--stage-amber, #f59e0b);
+}
+
+/* ============================================================================
+   ANDROID MUSIC PLAYER UX — Portrait Hero Visualizer & Tactile Transport
+   ============================================================================ */
+body.portrait-player-mode .media-oled-screen,
+body.portrait-player-mode .media-wave-wrap {
+  min-height: 220px;
+  border-radius: 18px;
+}
+
+body.portrait-player-mode .media-waveform {
+  min-height: 200px;
+  border-radius: 16px;
+}
+
+.media-transport-btn,
+.media-play-btn {
+  transition: transform 90ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.media-transport-btn:active,
+.media-play-btn:active {
+  transform: scale(0.94);
+}

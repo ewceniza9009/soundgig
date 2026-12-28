@@ -2189,3 +2189,26 @@ html.sg-android-native .qwerty-toggle-unit {
 .keyboard-controls-bar > div + div {
   position: relative;
 }
+
+/* ============================================================================
+   STAGE GLASS & MACHINED CHASSIS — Phase 2 Split/Layer Zone Indicator Strip
+   ============================================================================ */
+.piano-split-zone-strip {
+  position: relative;
+  display: none;
+  width: 100%;
+  height: 4px;
+  background: rgba(15, 23, 42, 0.55);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.piano-split-zone-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  opacity: 0.85;
+  border-radius: 2px;
+}

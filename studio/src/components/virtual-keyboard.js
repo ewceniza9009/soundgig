@@ -729,6 +729,7 @@ export class VirtualKeyboardUI {
                 <span class="piano-pan-grip" aria-hidden="true"></span>
               </div>
             </div>
+            <div class="piano-split-zone-strip" id="piano-split-zone-strip" aria-hidden="true"></div>
             <div class="piano-roll-container zoom-${this.currentZoomMode} has-custom-key-width" id="piano-roll-container">
               <div class="piano-bed" id="piano-keys-track" role="group" aria-label="88-Key Virtual Piano Keyboard">
                 ${this.buildKeysHtml()}
@@ -755,6 +756,49 @@ export class VirtualKeyboardUI {
     });
     this.bindHudButtons();
     this.updateQwertyLabels();
+    this.updateSplitZoneStrip();
+  }
+
+  /**
+   * Renders a slim, non-interactive color-coded split/layer zone indicator strip
+   * directly above the 88-key bed when split or multi-layer zones are active.
+   */
+  updateSplitZoneStrip() {
+    const strip = document.getElementById("piano-split-zone-strip");
+    if (!strip) return;
+    const layers = Array.isArray(multiLayerEngine?.layers)
+      ? multiLayerEngine.layers.filter((l) => l && l.enabled && !l.muted)
+      : [];
+    const hasSplit = layers.some(
+      (l) => (l.keyLow ?? 0) > 21 || (l.keyHigh ?? 127) < 108,
+    );
+    if (layers.length < 2 || !hasSplit) {
+      strip.style.display = "none";
+      strip.innerHTML = "";
+      return;
+    }
+    const palette = [
+      "#0ea5e9",
+      "#f59e0b",
+      "#a855f7",
+      "#10b981",
+      "#f43f5e",
+      "#38bdf8",
+      "#84cc16",
+      "#fb923c",
+    ];
+    const span = this.endMidi - this.startMidi;
+    strip.style.display = "block";
+    strip.innerHTML = layers
+      .map((l, idx) => {
+        const lo = Math.max(this.startMidi, l.keyLow ?? this.startMidi);
+        const hi = Math.min(this.endMidi, l.keyHigh ?? this.endMidi);
+        const leftPct = ((lo - this.startMidi) / span) * 100;
+        const widthPct = Math.max(2, ((hi - lo) / span) * 100);
+        const color = palette[idx % palette.length];
+        return `<span class="piano-split-zone-seg" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;background:${color};"></span>`;
+      })
+      .join("");
   }
 
   buildKeysHtml() {

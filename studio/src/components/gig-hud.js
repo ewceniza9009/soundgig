@@ -505,6 +505,12 @@ export class GigHudUI {
 
             <div class="hud-quick-actions">
               <button type="button" class="hud-btn panic-btn hud-panic-fallback" id="hud-panic-btn" aria-label="Panic: Silence All Notes" title="Silence All Notes (ESC)">PANIC</button>
+              <!-- 1-Tap PERFORM Stage Mode Toggle -->
+              <button class="hud-tools-toggle hud-perform-toggle" id="btn-hud-perform-mode" aria-label="Toggle Perform Stage Mode" aria-pressed="false" title="1-Tap Perform Stage Mode (Big Readout + 4 Live Stage Macros)">
+                <span aria-hidden="true">${sgIcon("spark", 12)}</span>
+                <span class="tools-btn-label">STAGE</span>
+              </button>
+
               <button class="ws-tab-btn keys-toggle-btn active" id="btn-hud-toggle-keys" aria-label="Toggle Piano Keyboard" aria-pressed="true" title="Toggle Piano Keyboard (F4)">${sgIcon("piano", 12)} <span>KEYS</span></button>
 
               <!-- Collapsible Tools Shelf Toggle Button -->
@@ -1908,6 +1914,161 @@ export class GigHudUI {
     hudPanicBtn?.addEventListener("click", () => {
       document.getElementById("master-panic-btn")?.click();
     });
+
+    const performBtn = document.getElementById("btn-hud-perform-mode");
+    performBtn?.addEventListener("click", () => {
+      const next = !document.body.classList.contains("perform-stage-mode");
+      document.body.classList.toggle("perform-stage-mode", next);
+      performBtn.classList.toggle("active", next);
+      performBtn.setAttribute("aria-pressed", String(next));
+      this._ensurePerformStageDeck(next);
+    });
+  }
+
+  _ensurePerformStageDeck(isOpen) {
+    const bay = document.getElementById("studio-workstation-bay");
+    if (!bay) return;
+    let deck = document.getElementById("stage-perform-deck");
+    if (!deck) {
+      deck = document.createElement("section");
+      deck.id = "stage-perform-deck";
+      deck.className = "stage-perform-deck";
+      deck.setAttribute("aria-label", "Perform Stage Mode");
+      deck.innerHTML = `
+        <div class="stage-perform-hero">
+          <div style="min-width:0;">
+            <div class="stage-perform-eyebrow" id="stage-perform-rig">STAGE PERFORM MODE</div>
+            <div class="stage-perform-sound" id="stage-perform-sound">SoundGig Studio</div>
+          </div>
+          <div class="stage-perform-actions">
+            <button type="button" class="stage-perform-btn is-panic" id="stage-perform-panic">PANIC</button>
+            <button type="button" class="stage-perform-btn" id="stage-perform-exit">EXIT STAGE</button>
+          </div>
+        </div>
+        <div class="stage-macros-grid">
+          <div class="stage-macro-card" data-macro="bright" data-val="50">
+            <div class="stage-macro-head"><span>BRIGHTNESS</span><span class="stage-macro-val" id="macro-val-bright">50%</span></div>
+            <div class="stage-fader-well" id="macro-slider-bright" role="slider" tabindex="0" aria-label="Stage Macro Brightness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+              <div class="stage-fader-track"><div class="stage-fader-fill" style="height:50%"></div></div>
+              <div class="stage-fader-cap" style="bottom:50%"></div>
+            </div>
+          </div>
+          <div class="stage-macro-card" data-macro="space" data-val="25">
+            <div class="stage-macro-head"><span>SPACE</span><span class="stage-macro-val" id="macro-val-space">25%</span></div>
+            <div class="stage-fader-well" id="macro-slider-space" role="slider" tabindex="0" aria-label="Stage Macro Space" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25">
+              <div class="stage-fader-track"><div class="stage-fader-fill" style="height:25%"></div></div>
+              <div class="stage-fader-cap" style="bottom:25%"></div>
+            </div>
+          </div>
+          <div class="stage-macro-card" data-macro="shimmer" data-val="0">
+            <div class="stage-macro-head"><span>SHIMMER</span><span class="stage-macro-val" id="macro-val-shimmer">0%</span></div>
+            <div class="stage-fader-well" id="macro-slider-shimmer" role="slider" tabindex="0" aria-label="Stage Macro Shimmer" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="stage-fader-track"><div class="stage-fader-fill" style="height:0%"></div></div>
+              <div class="stage-fader-cap" style="bottom:0%"></div>
+            </div>
+          </div>
+          <div class="stage-macro-card" data-macro="warmth" data-val="20">
+            <div class="stage-macro-head"><span>WARMTH</span><span class="stage-macro-val" id="macro-val-warmth">20%</span></div>
+            <div class="stage-fader-well" id="macro-slider-warmth" role="slider" tabindex="0" aria-label="Stage Macro Warmth" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20">
+              <div class="stage-fader-track"><div class="stage-fader-fill" style="height:20%"></div></div>
+              <div class="stage-fader-cap" style="bottom:20%"></div>
+            </div>
+          </div>
+        </div>
+      `;
+      bay.style.position = bay.style.position || "relative";
+      bay.appendChild(deck);
+
+      deck.querySelector("#stage-perform-panic")?.addEventListener("click", () => {
+        document.getElementById("master-panic-btn")?.click();
+      });
+      deck.querySelector("#stage-perform-exit")?.addEventListener("click", () => {
+        document.getElementById("btn-hud-perform-mode")?.click();
+      });
+
+      const bindMacro = (sliderId, valId, applyFn) => {
+        const well = deck.querySelector(`#${sliderId}`);
+        const vl = deck.querySelector(`#${valId}`);
+        if (!well) return;
+        const fill = well.querySelector(".stage-fader-fill");
+        const cap = well.querySelector(".stage-fader-cap");
+        const updateFromY = (clientY) => {
+          const rect = well.getBoundingClientRect();
+          if (rect.height <= 0) return;
+          const pct = Math.round(
+            Math.max(0, Math.min(1, (rect.bottom - clientY) / rect.height)) * 100,
+          );
+          if (vl) vl.textContent = `${pct}%`;
+          if (fill) fill.style.height = `${pct}%`;
+          if (cap) cap.style.bottom = `${pct}%`;
+          well.setAttribute("aria-valuenow", String(pct));
+          applyFn(pct / 100);
+          rustBridge.syncFxNow?.(audioCore.fxRack);
+        };
+        let dragging = false;
+        well.addEventListener("pointerdown", (e) => {
+          dragging = true;
+          well.setPointerCapture?.(e.pointerId);
+          updateFromY(e.clientY);
+        });
+        well.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          updateFromY(e.clientY);
+        });
+        well.addEventListener("pointerup", () => {
+          dragging = false;
+        });
+        well.addEventListener("pointercancel", () => {
+          dragging = false;
+        });
+      };
+
+      bindMacro("macro-slider-bright", "macro-val-bright", (v) => {
+        const fx = audioCore.fxRack;
+        if (!fx) return;
+        fx.masterEq?.setBypass?.(false);
+        fx.masterEq?.setHighGain?.((v - 0.5) * 12);
+        fx.onPresetChangeCallback?.();
+      });
+      bindMacro("macro-slider-space", "macro-val-space", (v) => {
+        const fx = audioCore.fxRack;
+        if (!fx) return;
+        fx.reverb?.setBypass?.(v <= 0.01);
+        fx.reverb?.setMix?.(v * 0.75);
+        fx.reverb?.setDecay?.(1.4 + v * 3.2);
+        fx.onPresetChangeCallback?.();
+      });
+      bindMacro("macro-slider-shimmer", "macro-val-shimmer", (v) => {
+        const fx = audioCore.fxRack;
+        if (!fx) return;
+        fx.shimmerReverb?.setBypass?.(v <= 0.01);
+        fx.shimmerReverb?.setMix?.(v * 0.65);
+        fx.shimmerReverb?.setShimmer?.(v * 0.85);
+        fx.onPresetChangeCallback?.();
+      });
+      bindMacro("macro-slider-warmth", "macro-val-warmth", (v) => {
+        const fx = audioCore.fxRack;
+        if (!fx) return;
+        fx.chorus?.setBypass?.(v <= 0.01);
+        fx.chorus?.setMix?.(v * 0.65);
+        fx.masterEq?.setBypass?.(false);
+        fx.masterEq?.setLowGain?.((v - 0.3) * 8);
+        fx.onPresetChangeCallback?.();
+      });
+    }
+
+    if (isOpen) {
+      const soundName =
+        document.querySelector(".sound-cockpit-name, #cockpit-sound-name, #hud-active-rig-chip .hud-active-rig-name")?.textContent?.trim() ||
+        "SoundGig Studio";
+      const rigCode =
+        document.querySelector("#hud-active-rig-chip .hud-active-rig-code")?.textContent?.trim() ||
+        "STAGE PERFORM MODE";
+      const soundEl = deck.querySelector("#stage-perform-sound");
+      const rigEl = deck.querySelector("#stage-perform-rig");
+      if (soundEl) soundEl.textContent = soundName;
+      if (rigEl) rigEl.textContent = rigCode;
+    }
   }
 
   openToolsDrawer() {
