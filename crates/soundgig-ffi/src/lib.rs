@@ -683,12 +683,19 @@ pub unsafe extern "C" fn soundgig_register_available_banks(ptr: *mut SgEngine, c
     let Some(s) = cstr_bounded(csv, MAX_FFI_JSON_BYTES) else {
         return;
     };
-    let ids: Vec<String> = s
+    let mut ids: Vec<String> = s
         .split([',', '\n'])
         .map(|x| x.trim().trim_end_matches(".sgig").to_string())
         .filter(|x| !x.is_empty())
         .collect();
     if let Ok(mut list) = (*ptr).available_banks.lock() {
+        // Preserve already-registered user_* bank IDs so mid-session pack downloads
+        // never drop imported User Banks.
+        for existing in list.iter() {
+            if existing.starts_with("user_") && !ids.iter().any(|id| id == existing) {
+                ids.push(existing.clone());
+            }
+        }
         *list = ids;
     }
 }

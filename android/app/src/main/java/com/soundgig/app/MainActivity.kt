@@ -440,7 +440,7 @@ class MainActivity : ComponentActivity() {
             val retryDelaysMs = longArrayOf(300L, 900L, 2000L)
             fun attemptStart(idx: Int) {
                 retryHandler.postDelayed({
-                    if (isFinishing || isDestroyed) return@postDelayed
+                    if (isFinishing || isDestroyed || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return@postDelayed
                     if (NativeAudio.start()) {
                         Log.i("SoundGig", "NativeAudio.start() succeeded on retry ${idx + 1}")
                     } else if (idx + 1 < retryDelaysMs.size) {

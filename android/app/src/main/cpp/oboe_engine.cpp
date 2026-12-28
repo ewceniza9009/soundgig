@@ -332,8 +332,8 @@ private:
 public:
 
     void stop() {
-        mShuttingDown.store(true, std::memory_order_release);
         std::lock_guard<std::mutex> lock(mMutex);
+        mShuttingDown.store(true, std::memory_order_release);
         stopLocked();
     }
 

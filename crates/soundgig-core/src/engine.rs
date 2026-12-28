@@ -1227,7 +1227,19 @@ impl Engine {
                 let old_patch = std::mem::replace(&mut self.patch, new_patch);
                 self.defer_drop(DeferredDrop::Patch(old_patch));
             }
-            EngineCommand::SetFx(fx) => {
+            EngineCommand::SetFx(mut fx) => {
+                // Defense-in-depth finite sanitization at core boundary so direct callers
+                // can never latch NaN/Inf into LFO, delay, or master gain state.
+                fx.tremolo_hz = finite_clamp(fx.tremolo_hz, 0.1, 25.0, 5.0);
+                fx.autopan_hz = finite_clamp(fx.autopan_hz, 0.05, 20.0, 1.5);
+                fx.delay_ms = finite_clamp(fx.delay_ms, 1.0, 2000.0, 320.0);
+                fx.delay_feedback = finite_clamp(fx.delay_feedback, 0.0, 0.95, 0.35);
+                fx.master_gain = finite_clamp(fx.master_gain, 0.0, MAX_MASTER_GAIN, 0.92);
+                fx.chorus_mix = finite_clamp(fx.chorus_mix, 0.0, 1.0, 0.0);
+                fx.delay_mix = finite_clamp(fx.delay_mix, 0.0, 1.0, 0.0);
+                fx.reverb_mix = finite_clamp(fx.reverb_mix, 0.0, 1.0, 0.0);
+                fx.shimmer_mix = finite_clamp(fx.shimmer_mix, 0.0, 1.0, 0.0);
+                fx.stereo_width = finite_clamp(fx.stereo_width, 0.0, 2.0, 1.0);
                 self.patch.fx = fx;
             }
             EngineCommand::SetLayerVolume { layer_idx, volume } => {
