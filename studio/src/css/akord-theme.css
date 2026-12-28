@@ -390,14 +390,37 @@ html:not([data-theme="light"]) .hud-perform-toggle.active {
   box-shadow: inset 0 -2px 0 var(--akord-accent-light) !important;
 }
 
-/* 4. PARAMETRIC EQ CURVE SVG CONTAINER */
+/* 4. PARAMETRIC EQ CURVE SVG CONTAINER & #dev-eq WIDE SIDE-BY-SIDE LAYOUT */
+#app-root:not(.piano-collapsed) #dev-eq {
+  min-width: 420px !important;
+  max-width: 480px !important;
+}
+
+@media (min-width: 960px) {
+  #dev-eq {
+    grid-column: span 2;
+  }
+}
+
+#dev-eq .dev-body {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: 6px 10px !important;
+}
+
 .fx-eq-curve-wrap {
-  width: 100%;
+  flex: 0 0 148px !important;
+  width: 148px !important;
+  height: 70px !important;
+  display: flex !important;
+  align-items: center !important;
   background: #16171f;
   border: 1px solid #2b2d3c;
-  border-radius: 8px;
-  padding: 4px;
-  margin-bottom: 6px;
+  border-radius: 7px;
+  padding: 3px 4px;
+  margin: 0 !important;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -405,12 +428,60 @@ html:not([data-theme="light"]) .hud-perform-toggle.active {
 .fx-eq-curve-wrap svg {
   display: block;
   width: 100%;
-  height: 68px;
+  height: 62px;
 }
 
 [data-theme="light"] .fx-eq-curve-wrap {
   background: #f8f9fc;
   border-color: #dde1ec;
+}
+
+#dev-eq .knob-group {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 224px !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-evenly !important;
+  gap: 4px !important;
+  padding: 0 !important;
+}
+
+#dev-eq .rotary-knob {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  padding: 2px !important;
+  gap: 3px !important;
+}
+
+#dev-eq .knob-label {
+  font-size: 9px !important;
+  white-space: nowrap !important;
+}
+
+@media (max-width: 520px) {
+  #app-root:not(.piano-collapsed) #dev-eq {
+    min-width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+  }
+  #dev-eq .dev-body {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+  .fx-eq-curve-wrap {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    height: 52px !important;
+  }
+  .fx-eq-curve-wrap svg {
+    height: 46px;
+  }
+  #dev-eq .knob-group {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
 }
 
 /* 5. MAIN TAB PATCH & CATEGORY CARDS — Akord 4px Left Category Bars */

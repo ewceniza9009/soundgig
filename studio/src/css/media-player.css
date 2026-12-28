@@ -290,6 +290,31 @@ html.sg-android-native .media-dropzone {
   border: 1px solid rgba(255, 255, 255, 0.08);
   padding: 2px 7px;
   border-radius: 4px;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-trance-select {
+  height: 18px;
+  margin-left: 3px;
+  padding: 0 5px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 4px;
+  cursor: pointer;
+  outline: none;
+}
+
+.media-trance-select option {
+  background: #16171f;
+  color: #e8e9f0;
 }
 
 .media-viz-switch {

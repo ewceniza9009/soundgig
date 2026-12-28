@@ -62,6 +62,18 @@ const VIZ_MODE_LABELS = {
   mirror: "STAGE SPECTRUM · MIRROR",
   trance: "TRANCE · ALCHEMY WAVE",
 };
+const TRANCE_PRESETS = ["alchemy", "tunnel", "kaleido", "aurora", "nebula", "laser"];
+const TRANCE_PRESET_OPTIONS = ["random", ...TRANCE_PRESETS];
+const TRANCE_PRESET_LABELS = {
+  random: "RANDOM",
+  alchemy: "ALCHEMY WAVE",
+  tunnel: "NEON HYPERSPACE",
+  kaleido: "PRISM KALEIDOSCOPE",
+  aurora: "AURORA CURTAINS",
+  nebula: "STARFIELD NEBULA",
+  laser: "CYBER LASER MATRIX",
+};
+const TRANCE_RANDOM_INTERVAL_MS = 12000;
 const RTA_BAND_COUNT = 48;
 
 export class MediaPlayerUI {
@@ -74,6 +86,10 @@ export class MediaPlayerUI {
     this.searchQuery = "";
     this.activeGroup = "all";
     this.vizMode = this._loadVizMode();
+    this.trancePreset = this._loadTrancePreset();
+    this._activeRandomTrance = TRANCE_PRESETS[Math.floor(Math.random() * TRANCE_PRESETS.length)];
+    this._lastTranceSwitchMs = 0;
+    this._lastTranceTrackId = null;
     this._barLevels = new Float32Array(RTA_BAND_COUNT);
     this._barPeaks = new Float32Array(RTA_BAND_COUNT);
     this._peakHoldFrames = new Uint8Array(RTA_BAND_COUNT);
@@ -98,6 +114,64 @@ export class MediaPlayerUI {
     try {
       localStorage.setItem("soundgig_media_viz_mode", mode);
     } catch {}
+  }
+
+  _loadTrancePreset() {
+    try {
+      const saved = localStorage.getItem("soundgig_media_trance_preset");
+      if (saved && TRANCE_PRESET_OPTIONS.includes(saved)) return saved;
+    } catch {}
+    return "random";
+  }
+
+  _saveTrancePreset(preset) {
+    try {
+      localStorage.setItem("soundgig_media_trance_preset", preset);
+    } catch {}
+  }
+
+  _getOledTagText() {
+    if (this.vizMode !== "trance") return VIZ_MODE_LABELS[this.vizMode];
+    if (this.trancePreset === "random") {
+      return `TRANCE · RANDOM · ${TRANCE_PRESET_LABELS[this._activeRandomTrance]}`;
+    }
+    return `TRANCE · ${TRANCE_PRESET_LABELS[this.trancePreset]}`;
+  }
+
+  _pickNextRandomTrance(clearCanvas = false) {
+    const pool = TRANCE_PRESETS.filter((p) => p !== this._activeRandomTrance);
+    this._activeRandomTrance = pool[Math.floor(Math.random() * pool.length)];
+    this._lastTranceSwitchMs = performance.now();
+    this._lastTranceTrackId = mediaPlayer.current?.id ?? null;
+    if (clearCanvas && this.ctx2d && this.canvas) {
+      const { w, h } = this._resizeCanvasIfNeeded();
+      this.ctx2d.fillStyle = "#040710";
+      this.ctx2d.fillRect(0, 0, w, h);
+    }
+    const tag = this.container?.querySelector("#media-oled-tag");
+    if (tag) tag.textContent = this._getOledTagText();
+  }
+
+  setTrancePreset(preset) {
+    if (!TRANCE_PRESET_OPTIONS.includes(preset)) return;
+    this.trancePreset = preset;
+    this._saveTrancePreset(preset);
+    const select = this.container?.querySelector("#media-trance-preset");
+    if (select && select.value !== preset) select.value = preset;
+    if (preset === "random") {
+      this._pickNextRandomTrance(true);
+    } else {
+      if (this.ctx2d && this.canvas) {
+        const { w, h } = this._resizeCanvasIfNeeded();
+        this.ctx2d.fillStyle = "rgba(4, 7, 16, 0.85)";
+        this.ctx2d.fillRect(0, 0, w, h);
+      }
+      const tag = this.container?.querySelector("#media-oled-tag");
+      if (tag) tag.textContent = this._getOledTagText();
+    }
+    if (mediaPlayer.isPlaying) {
+      this._drawLiveVisualizer();
+    }
   }
 
   render() {
@@ -149,12 +223,21 @@ export class MediaPlayerUI {
 
               <div class="media-oled-stage">
                 <div class="media-oled-bar">
-                  <span class="media-oled-tag" id="media-oled-tag">${VIZ_MODE_LABELS[this.vizMode]}</span>
+                  <span class="media-oled-tag" id="media-oled-tag">${this._getOledTagText()}</span>
                   <div class="media-viz-switch" role="group" aria-label="Visualizer mode">
                     <button type="button" class="media-viz-btn ${this.vizMode === "rta" ? "active" : ""}" data-viz-mode="rta" aria-pressed="${this.vizMode === "rta"}">RTA</button>
                     <button type="button" class="media-viz-btn ${this.vizMode === "scope" ? "active" : ""}" data-viz-mode="scope" aria-pressed="${this.vizMode === "scope"}">SCOPE</button>
                     <button type="button" class="media-viz-btn ${this.vizMode === "mirror" ? "active" : ""}" data-viz-mode="mirror" aria-pressed="${this.vizMode === "mirror"}">MIRROR</button>
                     <button type="button" class="media-viz-btn ${this.vizMode === "trance" ? "active" : ""}" data-viz-mode="trance" aria-pressed="${this.vizMode === "trance"}">TRANCE</button>
+                    <select id="media-trance-preset" class="media-trance-select" aria-label="Trance visualizer style" style="display:${this.vizMode === "trance" ? "inline-block" : "none"}">
+                      <option value="random" ${this.trancePreset === "random" ? "selected" : ""}>RANDOM</option>
+                      <option value="alchemy" ${this.trancePreset === "alchemy" ? "selected" : ""}>ALCHEMY</option>
+                      <option value="tunnel" ${this.trancePreset === "tunnel" ? "selected" : ""}>HYPERSPACE</option>
+                      <option value="kaleido" ${this.trancePreset === "kaleido" ? "selected" : ""}>KALEIDO</option>
+                      <option value="aurora" ${this.trancePreset === "aurora" ? "selected" : ""}>AURORA</option>
+                      <option value="nebula" ${this.trancePreset === "nebula" ? "selected" : ""}>NEBULA</option>
+                      <option value="laser" ${this.trancePreset === "laser" ? "selected" : ""}>LASERS</option>
+                    </select>
                   </div>
                 </div>
                 <canvas class="media-waveform" id="media-wave-canvas" width="900" height="180"></canvas>
@@ -372,10 +455,18 @@ export class MediaPlayerUI {
     this.container.querySelectorAll(".media-viz-btn[data-viz-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const mode = btn.getAttribute("data-viz-mode");
+        if (mode === "trance" && this.vizMode === "trance" && this.trancePreset === "random") {
+          this._pickNextRandomTrance(true);
+          if (mediaPlayer.isPlaying) this._drawLiveVisualizer();
+          return;
+        }
         if (mode && VIZ_MODES.includes(mode)) {
           this.setVizMode(mode);
         }
       });
+    });
+    this.container.querySelector("#media-trance-preset")?.addEventListener("change", (e) => {
+      this.setTrancePreset(e.target.value);
     });
 
     // Poweramp-style swipe left/right on the visualizer canvas to skip tracks
@@ -797,8 +888,13 @@ export class MediaPlayerUI {
     if (!VIZ_MODES.includes(mode)) return;
     this.vizMode = mode;
     this._saveVizMode(mode);
+    if (mode === "trance" && this.trancePreset === "random") {
+      this._lastTranceSwitchMs = performance.now();
+    }
     const tag = this.container?.querySelector("#media-oled-tag");
-    if (tag) tag.textContent = VIZ_MODE_LABELS[mode];
+    if (tag) tag.textContent = this._getOledTagText();
+    const tranceSel = this.container?.querySelector("#media-trance-preset");
+    if (tranceSel) tranceSel.style.display = mode === "trance" ? "inline-block" : "none";
     this.container?.querySelectorAll(".media-viz-btn[data-viz-mode]").forEach((btn) => {
       const active = btn.getAttribute("data-viz-mode") === mode;
       btn.classList.toggle("active", active);
@@ -892,11 +988,21 @@ export class MediaPlayerUI {
   }
 
   _drawTranceVisualizer(ctx, w, h, freq) {
-    // Silky Windows Media Player Alchemy-style motion-trail fade
-    ctx.fillStyle = "rgba(4, 7, 16, 0.18)";
-    ctx.fillRect(0, 0, w, h);
+    const perfNow = performance.now();
+    const trackId = mediaPlayer.current?.id ?? null;
+    if (this.trancePreset === "random") {
+      if (this._lastTranceSwitchMs === 0) {
+        this._lastTranceSwitchMs = perfNow;
+        this._lastTranceTrackId = trackId;
+      } else if (
+        trackId !== this._lastTranceTrackId ||
+        perfNow - this._lastTranceSwitchMs >= TRANCE_RANDOM_INTERVAL_MS
+      ) {
+        this._pickNextRandomTrance(true);
+      }
+    }
 
-    const now = performance.now() * 0.001;
+    const now = perfNow * 0.001;
     const cx = w * 0.5;
     const cy = h * 0.52;
     const minDim = Math.min(w, h);
@@ -916,8 +1022,37 @@ export class MediaPlayerUI {
     const bass = Math.min(1, bassSum / Math.max(1, (bassEnd - 1) * 220));
     const mid = Math.min(1, midSum / Math.max(1, (midEnd - bassEnd) * 200));
     const high = Math.min(1, highSum / Math.max(1, (highEnd - midEnd) * 180));
-
     const baseHue = (now * 28 + bass * 45) % 360;
+    const state = { now, cx, cy, minDim, bass, mid, high, baseHue, len };
+
+    const active = this.trancePreset === "random" ? this._activeRandomTrance : this.trancePreset;
+    switch (active) {
+      case "tunnel":
+        this._drawTranceTunnel(ctx, w, h, freq, state);
+        break;
+      case "kaleido":
+        this._drawTranceKaleido(ctx, w, h, freq, state);
+        break;
+      case "aurora":
+        this._drawTranceAurora(ctx, w, h, freq, state);
+        break;
+      case "nebula":
+        this._drawTranceNebula(ctx, w, h, freq, state);
+        break;
+      case "laser":
+        this._drawTranceLaser(ctx, w, h, freq, state);
+        break;
+      default:
+        this._drawTranceAlchemy(ctx, w, h, freq, state);
+        break;
+    }
+  }
+
+  _drawTranceAlchemy(ctx, w, h, freq, s) {
+    const { now, cx, cy, minDim, bass, mid, high, baseHue, len } = s;
+    // Silky Windows Media Player Alchemy-style motion-trail fade
+    ctx.fillStyle = "rgba(4, 7, 16, 0.18)";
+    ctx.fillRect(0, 0, w, h);
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
@@ -956,16 +1091,16 @@ export class MediaPlayerUI {
     // 3. Radial Spectrum Halo (36 spikes around the core)
     const spokes = 36;
     const innerR = minDim * (0.18 + bass * 0.08);
-    for (let s = 0; s < spokes; s++) {
-      const angle = (s / spokes) * Math.PI * 2 + now * 0.45;
-      const bin = Math.min(len - 1, Math.floor((s / spokes) * len * 0.55) + 2);
+    for (let i = 0; i < spokes; i++) {
+      const angle = (i / spokes) * Math.PI * 2 + now * 0.45;
+      const bin = Math.min(len - 1, Math.floor((i / spokes) * len * 0.55) + 2);
       const mag = (freq[bin] / 255) * (0.65 + high * 0.6);
       const spokeLen = minDim * (0.04 + mag * 0.26);
       const x1 = cx + Math.cos(angle) * innerR * 1.35;
       const y1 = cy + Math.sin(angle) * innerR * 0.75;
       const x2 = cx + Math.cos(angle) * (innerR + spokeLen) * 1.35;
       const y2 = cy + Math.sin(angle) * (innerR + spokeLen) * 0.75;
-      ctx.strokeStyle = `hsla(${(baseHue + s * 6) % 360}, 95%, 65%, ${0.22 + mag * 0.65})`;
+      ctx.strokeStyle = `hsla(${(baseHue + i * 6) % 360}, 95%, 65%, ${0.22 + mag * 0.65})`;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(x1, y1);
@@ -993,6 +1128,338 @@ export class MediaPlayerUI {
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  _drawTranceTunnel(ctx, w, h, freq, s) {
+    const { now, cx, cy, minDim, bass, mid, high, baseHue, len } = s;
+    ctx.fillStyle = "rgba(4, 7, 16, 0.22)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    const sides = 8;
+    const rings = 14;
+    const maxR = Math.hypot(w, h) * 0.56;
+    const speed = 0.55 + bass * 0.9;
+
+    // 8 radial hyperspace depth rails
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2 + now * 0.35;
+      ctx.strokeStyle = `hsla(${(baseHue + i * 24) % 360}, 92%, 60%, ${0.14 + high * 0.26})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * maxR, cy + Math.sin(a) * maxR);
+      ctx.stroke();
+    }
+
+    // 14 concentric 3D-projected rotating octagonal vortex rings
+    for (let r = 0; r < rings; r++) {
+      const z = (now * speed + r / rings) % 1;
+      const depth = z * z;
+      const rad = minDim * 0.05 + depth * maxR;
+      const rot = now * (0.4 + mid * 0.45) + (1 - z) * 1.4;
+      const bin = Math.min(len - 1, Math.floor(z * len * 0.5) + 1);
+      const spec = freq[bin] / 255;
+      const hue = (baseHue + z * 190) % 360;
+      const alpha = Math.min(0.95, z * (0.35 + bass * 0.5 + spec * 0.3));
+
+      ctx.strokeStyle = `hsla(${hue}, 96%, 64%, ${alpha})`;
+      ctx.lineWidth = 1.0 + depth * (2.6 + bass * 1.6);
+      ctx.beginPath();
+      for (let i = 0; i <= sides; i++) {
+        const a = (i / sides) * Math.PI * 2 + rot;
+        const wobble = 1 + Math.sin(a * 2 + now * 3) * (0.04 + spec * 0.14);
+        const x = cx + Math.cos(a) * rad * wobble * (1.12 + mid * 0.12);
+        const y = cy + Math.sin(a) * rad * wobble * 0.82;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // Glowing vortex vanishing core
+    const coreR = minDim * (0.14 + bass * 0.22);
+    const coreGrad = ctx.createRadialGradient(cx, cy, 1, cx, cy, coreR);
+    coreGrad.addColorStop(0, `hsla(${(baseHue + 180) % 360}, 100%, 82%, ${0.42 + bass * 0.4})`);
+    coreGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _drawTranceKaleido(ctx, w, h, freq, s) {
+    const { now, cx, cy, minDim, bass, mid, high, baseHue, len } = s;
+    ctx.fillStyle = "rgba(4, 7, 16, 0.16)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.translate(cx, cy);
+
+    const folds = 8;
+    const scale = minDim * (0.44 + bass * 0.14);
+
+    for (let layer = 0; layer < 3; layer++) {
+      const freqMult = 2 + layer;
+      const hue = (baseHue + layer * 110) % 360;
+      const rotSpeed = (layer % 2 === 0 ? 1 : -1) * (0.35 + layer * 0.14);
+      const binBase = Math.min(len - 1, 2 + layer * 12);
+      const mag = freq[binBase] / 255;
+
+      for (let f = 0; f < folds; f++) {
+        ctx.save();
+        ctx.rotate((f / folds) * Math.PI * 2 + now * rotSpeed);
+        ctx.strokeStyle = `hsla(${(hue + f * 18) % 360}, 95%, 66%, ${0.28 + mag * 0.48 + mid * 0.18})`;
+        ctx.lineWidth = layer === 0 ? 1.8 : 1.3;
+        ctx.beginPath();
+        const steps = 18;
+        let tipX = 0;
+        let tipY = 0;
+        for (let i = 0; i <= steps; i++) {
+          const t = (i / steps) * Math.PI;
+          const r =
+            Math.sin(t * freqMult + now * (1.8 + layer * 0.5)) *
+            scale *
+            (0.45 + layer * 0.22 + mag * 0.25);
+          const x = Math.cos(t * 0.5) * r * (1.1 + bass * 0.16);
+          const y = Math.sin(t * 0.5) * r * 0.72;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+          if (i === 9) {
+            tipX = x;
+            tipY = y;
+          }
+        }
+        ctx.stroke();
+
+        // Glowing harmonic vertex node
+        ctx.fillStyle = `hsla(${(hue + 50) % 360}, 100%, 76%, ${0.35 + high * 0.55})`;
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 1.5 + bass * 2.4 + mag * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  _drawTranceAurora(ctx, w, h, freq, s) {
+    const { now, bass, mid, high, baseHue, len } = s;
+    ctx.fillStyle = "rgba(3, 6, 14, 0.20)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    const curtains = 5;
+    const steps = 64;
+    for (let c = 0; c < curtains; c++) {
+      const frac = c / (curtains - 1);
+      const hue = (155 + baseHue * 0.35 + c * 38) % 360;
+      const baseY = h * (0.28 + frac * 0.44);
+      const grad = ctx.createLinearGradient(0, baseY - h * 0.26, 0, baseY + h * 0.18);
+      grad.addColorStop(0, `hsla(${hue}, 95%, 62%, 0)`);
+      grad.addColorStop(0.45, `hsla(${hue}, 92%, 58%, ${0.14 + mid * 0.18})`);
+      grad.addColorStop(1, `hsla(${(hue + 48) % 360}, 95%, 66%, ${0.04 + bass * 0.12})`);
+
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = t * w;
+        const bin = Math.min(len - 1, Math.floor(t * len * 0.42) + c * 2);
+        const spec = freq[bin] / 255;
+        const drift =
+          Math.sin(t * Math.PI * (2.5 + c * 0.6) + now * (0.9 + c * 0.18)) *
+          h *
+          (0.08 + bass * 0.08);
+        const ripple = Math.cos(t * Math.PI * 5 - now * 1.4 + c) * h * (0.04 + spec * 0.14);
+        const y = baseY + drift + ripple;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+
+      // Luminous upper silk crest stroke
+      ctx.strokeStyle = `hsla(${(hue + 20) % 360}, 96%, 70%, ${0.42 + high * 0.45})`;
+      ctx.lineWidth = 1.6 + bass * 1.2;
+      ctx.stroke();
+
+      // Translucent vertical curtain fill below
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+
+    // Twinkling high-frequency starlight sparks (deterministic, zero allocation)
+    const sparks = 24;
+    for (let i = 0; i < sparks; i++) {
+      const px = (((i * 73.13 + now * 6) % 100) / 100) * w;
+      const py = (((i * 41.7 + Math.sin(now + i) * 4) % 72) / 100) * h;
+      const bin = Math.min(len - 1, Math.floor((i / sparks) * len * 0.6) + 4);
+      const twinkle = (freq[bin] / 255) * (0.5 + high * 0.7);
+      if (twinkle > 0.15) {
+        ctx.fillStyle = `hsla(${(baseHue + i * 15) % 360}, 100%, 84%, ${Math.min(0.9, twinkle)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.0 + twinkle * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  _drawTranceNebula(ctx, w, h, freq, s) {
+    const { now, cx, cy, minDim, bass, mid, high, baseHue, len } = s;
+    ctx.fillStyle = "rgba(4, 5, 14, 0.24)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    // Deterministic 72-star 3D radial warp streaks
+    const stars = 72;
+    const maxR = Math.hypot(w, h) * 0.58;
+    const warp = 0.28 + bass * 0.68;
+    for (let i = 0; i < stars; i++) {
+      const angle = i * 2.399963 + now * 0.08;
+      const seed = ((i * 19.37) % 100) / 100;
+      const z = (now * warp + seed) % 1;
+      const prevZ = Math.max(0.01, z - (0.04 + bass * 0.09));
+      const r1 = prevZ * prevZ * maxR;
+      const r2 = z * z * maxR;
+      const bin = Math.min(len - 1, (i % Math.max(1, len - 2)) + 1);
+      const spec = freq[bin] / 255;
+      const hue = (baseHue + i * 5) % 360;
+      const alpha = Math.min(0.95, z * (0.4 + high * 0.45 + spec * 0.25));
+
+      ctx.strokeStyle = `hsla(${hue}, 95%, 74%, ${alpha})`;
+      ctx.lineWidth = 0.9 + z * (1.8 + bass * 1.4);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(angle) * r1, cy + Math.sin(angle) * r1 * 0.72);
+      ctx.lineTo(cx + Math.cos(angle) * r2, cy + Math.sin(angle) * r2 * 0.72);
+      ctx.stroke();
+    }
+
+    // Two orbiting plasma moons linked by a frequency-modulated energy arc
+    const orbitX = Math.min(w * 0.34, minDim * 0.85);
+    const orbitY = minDim * 0.26;
+    const m1x = cx + Math.cos(now * 0.9) * orbitX;
+    const m1y = cy + Math.sin(now * 1.2) * orbitY;
+    const m2x = cx + Math.cos(now * 0.9 + Math.PI) * orbitX;
+    const m2y = cy + Math.sin(now * 1.2 + Math.PI) * orbitY;
+
+    // Energy arc connecting the moons
+    ctx.strokeStyle = `hsla(${(baseHue + 160) % 360}, 98%, 70%, ${0.45 + mid * 0.48})`;
+    ctx.lineWidth = 1.6 + bass * 1.5;
+    ctx.beginPath();
+    const arcSteps = 28;
+    for (let i = 0; i <= arcSteps; i++) {
+      const t = i / arcSteps;
+      const env = Math.sin(t * Math.PI);
+      const bin = Math.min(len - 1, Math.floor(t * len * 0.38) + 2);
+      const jitter = ((freq[bin] / 255) - 0.15) * minDim * 0.45 * Math.sin(t * Math.PI * 6 + now * 8);
+      const x = m1x + (m2x - m1x) * t;
+      const y = m1y + (m2y - m1y) * t + jitter * env;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Draw plasma moons
+    for (let m = 0; m < 2; m++) {
+      const mx = m === 0 ? m1x : m2x;
+      const my = m === 0 ? m1y : m2y;
+      const mr = minDim * (0.09 + bass * 0.08);
+      const mHue = (baseHue + m * 150) % 360;
+      const g = ctx.createRadialGradient(mx, my, 1, mx, my, mr);
+      g.addColorStop(0, `hsla(${mHue}, 100%, 84%, ${0.75 + bass * 0.25})`);
+      g.addColorStop(0.45, `hsla(${mHue}, 95%, 56%, ${0.32 + mid * 0.25})`);
+      g.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _drawTranceLaser(ctx, w, h, freq, s) {
+    const { now, cx, bass, mid, high, baseHue, len } = s;
+    ctx.fillStyle = "rgba(3, 5, 12, 0.26)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    const horizonY = h * 0.68;
+
+    // 1. Perspective synthwave horizon grid (bottom third)
+    const gridHue = (baseHue + 280) % 360;
+    ctx.strokeStyle = `hsla(${gridHue}, 92%, 58%, ${0.26 + bass * 0.3})`;
+    ctx.lineWidth = 1.1;
+    const hLines = 6;
+    const scroll = (now * (0.8 + bass * 1.1)) % 1;
+    for (let i = 0; i < hLines; i++) {
+      const p = (i + scroll) / hLines;
+      const y = horizonY + p * p * (h - horizonY);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    const vLines = 12;
+    for (let i = 0; i <= vLines; i++) {
+      const t = i / vLines - 0.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + t * w * 0.28, horizonY);
+      ctx.lineTo(cx + t * w * 1.9, h);
+      ctx.stroke();
+    }
+
+    // 2. Three top stage emitters sweeping additive neon laser fans
+    const emitters = 3;
+    const raysPerEmitter = 5;
+    for (let e = 0; e < emitters; e++) {
+      const ex = w * (0.2 + e * 0.3);
+      const ey = 4;
+      const eHue = (baseHue + e * 115) % 360;
+
+      // Emitter lens flash
+      ctx.fillStyle = `hsla(${eHue}, 100%, 82%, ${0.45 + bass * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 3 + bass * 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let r = 0; r < raysPerEmitter; r++) {
+        const bin = Math.min(len - 1, (e * raysPerEmitter + r) * 3 + 2);
+        const spec = freq[bin] / 255;
+        const spread = (r / (raysPerEmitter - 1) - 0.5) * 0.65;
+        const sweep = Math.sin(now * (1.2 + e * 0.35) + e * 1.7 + r * 0.4) * 0.55;
+        const targetX = ex + Math.tan(spread + sweep) * h * 0.85;
+        const rayHue = (eHue + r * 18) % 360;
+        const rayGrad = ctx.createLinearGradient(ex, ey, targetX, h);
+        rayGrad.addColorStop(0, `hsla(${rayHue}, 100%, 76%, ${0.38 + spec * 0.45 + high * 0.16})`);
+        rayGrad.addColorStop(0.75, `hsla(${rayHue}, 96%, 58%, ${0.14 + mid * 0.25})`);
+        rayGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+        ctx.strokeStyle = rayGrad;
+        ctx.lineWidth = 1.6 + spec * 2.8 + bass * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(targetX, h);
+        ctx.stroke();
+      }
     }
 
     ctx.restore();

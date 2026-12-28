@@ -61,6 +61,12 @@ describe("Tablet UI Polish (Demo Station, FX Rack, Media Player)", () => {
     const mpCss = readSrc("css/media-player.css");
 
     expect(mpUi).toContain('const VIZ_MODES = ["rta", "scope", "mirror", "trance"]');
+    expect(mpUi).toContain(
+      'const TRANCE_PRESETS = ["alchemy", "tunnel", "kaleido", "aurora", "nebula", "laser"]',
+    );
+    expect(mpUi).toContain('id="media-trance-preset"');
+    expect(mpUi).toContain('<option value="random"');
+    expect(mpUi).toContain("_pickNextRandomTrance");
     expect(mpUi).toContain("mediaPlayer.setOnTime(() => this._syncTimeReadout())");
     expect(mpUi).toContain("this._drawLiveVisualizer()");
     expect(mpUi).toContain("mediaPlayer.getStereoLevels()");
