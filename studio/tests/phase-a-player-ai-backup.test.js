@@ -69,18 +69,21 @@ describe("Phase A: Playlist Folders, AI/Offline Chord Charts & Full Gig Backup",
       getItem: (k) => (map.has(k) ? map.get(k) : null),
       setItem: (k, v) => map.set(k, String(v)),
     };
-    fakeStorage.setItem("soundgig_setlist_v1", JSON.stringify([{ id: "s1", title: "Song 1" }]));
-    fakeStorage.setItem("soundgig_registrations_v1", JSON.stringify({ A: [] }));
+    fakeStorage.setItem("soundgig_setlist_v2", JSON.stringify([{ id: "s1", title: "Song 1" }]));
+    fakeStorage.setItem("soundgig_registrations", JSON.stringify({ A: [] }));
+    fakeStorage.setItem("soundgig_patch_fx_memories_v1", JSON.stringify({ v: 2 }));
 
     const bundle = exportFullGigBackup(fakeStorage);
     expect(bundle.schema).toBe(FULL_GIG_BACKUP_SCHEMA);
-    expect(bundle.keyCount).toBe(2);
+    expect(bundle.keyCount).toBe(3);
 
     map.clear();
     const restored = importFullGigBackup(JSON.stringify(bundle), fakeStorage);
     expect(restored.ok).toBe(true);
-    expect(restored.restoredCount).toBe(2);
-    expect(fakeStorage.getItem("soundgig_setlist_v1")).toContain("Song 1");
+    expect(restored.restoredCount).toBe(3);
+    expect(fakeStorage.getItem("soundgig_setlist_v2")).toContain("Song 1");
+    expect(fakeStorage.getItem("soundgig_registrations")).toContain("A");
+    expect(fakeStorage.getItem("soundgig_patch_fx_memories_v1")).toContain("2");
 
     const bad = importFullGigBackup("{not json", fakeStorage);
     expect(bad.ok).toBe(false);

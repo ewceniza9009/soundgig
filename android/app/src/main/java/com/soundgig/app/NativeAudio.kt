@@ -98,10 +98,12 @@ object NativeAudio {
             Thread { runCatching { legacyDir.deleteRecursively() } }.start()
         }
 
-        val assetList = context.assets.list("banks") ?: emptyArray()
-        val csv = assetList
+        val assetBanks = (context.assets.list("banks") ?: emptyArray())
             .filter { it.endsWith(".sgig") }
-            .joinToString(",") { it.removeSuffix(".sgig") }
+            .map { it.removeSuffix(".sgig") }
+        val diskBanks = (dir.listFiles { f -> f.isFile && f.name.endsWith(".sgig") } ?: emptyArray())
+            .map { it.name.removeSuffix(".sgig") }
+        val csv = (assetBanks + diskBanks).toSortedSet().joinToString(",")
         if (csv.isNotEmpty()) {
             registerAvailableBanks(csv)
         }

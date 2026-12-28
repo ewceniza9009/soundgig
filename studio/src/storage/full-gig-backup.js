@@ -11,15 +11,15 @@ import { APP_VERSION } from "../version.js";
 export const FULL_GIG_BACKUP_SCHEMA = "soundgig-full-gig-backup-v1";
 
 const BACKUP_KEYS = [
-  "soundgig_registrations_v1",
-  "midikey_registrations",
-  "soundgig_setlist_v1",
-  "midikey_setlist",
-  "soundgig_fx_patch_memory_v2",
-  "soundgig_custom_patches_v1",
-  "soundgig_favorites_v1",
+  "soundgig_registrations",
+  "soundgig_setlist_v2",
+  "soundgig_setlist",
+  "soundgig_patch_fx_memories_v1",
+  "soundgig_user_presets",
+  "soundgig_favorite_programs_v1",
   "soundgig_split_presets_v1",
   "midikey.mediaPlayer.playlist.v1",
+  "soundgig_speaker_relief",
 ];
 
 export function exportFullGigBackup(storage = typeof localStorage !== "undefined" ? localStorage : null) {

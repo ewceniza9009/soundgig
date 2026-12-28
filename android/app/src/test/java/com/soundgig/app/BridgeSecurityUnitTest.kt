@@ -86,10 +86,11 @@ class BridgeSecurityUnitTest {
 
     @Test
     fun commandAllowList_acceptsDocumentedCommandsAndRejectsUnknowns() {
-        assertEquals(40, MainActivity.ALLOWED_COMMANDS.size)
+        assertEquals(41, MainActivity.ALLOWED_COMMANDS.size)
         for (cmd in MainActivity.ALLOWED_COMMANDS) {
             assertTrue("Expected command to be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }
+        assertTrue("Speaker relief command must be allowed", MainActivity.isAllowedCommand("sg_set_speaker_relief"))
         assertTrue("Soundbank status command must be allowed", MainActivity.isAllowedCommand("sg_soundbank_status"))
         assertTrue("Soundbank download command must be allowed", MainActivity.isAllowedCommand("sg_download_soundbank_pack"))
         assertTrue(

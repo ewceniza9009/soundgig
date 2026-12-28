@@ -1398,12 +1398,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Refresh available banks CSV on native engine immediately
-            val csv = banksDir.listFiles { f -> f.isFile && f.name.endsWith(".sgig") }
-                ?.map { it.name.removeSuffix(".sgig") }
-                ?.sorted()
-                ?.joinToString(",")
-                ?: ""
+            // Refresh available banks CSV on native engine immediately (union of APK assets + downloaded banks_v3)
+            val assetBanks = (assets.list("banks") ?: emptyArray())
+                .filter { it.endsWith(".sgig") }
+                .map { it.removeSuffix(".sgig") }
+            val diskBanks = (banksDir.listFiles { f -> f.isFile && f.name.endsWith(".sgig") } ?: emptyArray())
+                .map { it.name.removeSuffix(".sgig") }
+            val csv = (assetBanks + diskBanks).toSortedSet().joinToString(",")
             if (csv.isNotEmpty()) {
                 NativeAudio.registerAvailableBanks(csv)
             }

@@ -373,7 +373,8 @@ public:
         uint32_t reqFrames = static_cast<uint32_t>(numFrames);
         if (reqFrames > mMaxSupportedFrames.load(std::memory_order_acquire)) {
             // Reject frame counts exceeding the shared MAX_SUPPORTED_FRAMES contract before
-            // invoking FFI, avoiding partial zero-fills or stale tails.
+            // invoking FFI, zero-filling output so stale buffer memory is never played.
+            std::memset(audioData, 0, static_cast<size_t>(numFrames) * 2 * sizeof(float));
             return oboe::DataCallbackResult::Continue;
         }
         // Non-blocking try_to_lock: never stalls the real-time audio thread, yet guarantees

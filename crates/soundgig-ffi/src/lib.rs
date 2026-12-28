@@ -336,6 +336,10 @@ fn quiesce_engine_for_destroy(sg: &SgEngine) {
 #[no_mangle]
 pub unsafe extern "C" fn soundgig_engine_destroy(ptr: *mut SgEngine) {
     if !ptr.is_null() {
+        // Atomic swap guards against accidental double-destroy UB.
+        if (*ptr).destroying.swap(true, Ordering::SeqCst) {
+            return;
+        }
         quiesce_engine_for_destroy(&*ptr);
         if let Ok(mut guard) = (*ptr).recorder.lock() {
             if let Some(session) = guard.take() {
