@@ -90,6 +90,45 @@ describe("Tablet UI Polish (Demo Station, FX Rack, Media Player)", () => {
     );
   });
 
+  it("exposes compact MORE toggle on Virtual Keyboard HUD without removing any controls", () => {
+    const kb = readSrc("components/virtual-keyboard.js");
+    expect(kb).toContain('id="hud-kb-more-btn"');
+    expect(kb).toContain("kb-secondary-unit");
+    expect(kb).toContain("soundgig_kb_hud_compact");
+    expect(kb).toContain("_syncKbMoreIndicator");
+    for (const id of [
+      "hud-xy-btn",
+      "hud-wheels-btn",
+      "hud-scale-root",
+      "hud-velocity-select",
+      "hud-curve-select",
+      "hud-key-width-btn",
+      "sustain-latch-btn",
+      "master-panic-btn",
+    ]) {
+      expect(kb).toContain(`id="${id}"`);
+    }
+  });
+
+  it("wires FabFilter-style draggable EQ curve nodes and live STAGE sync", () => {
+    const fxUi = readSrc("components/fx-rack-ui.js");
+    expect(fxUi).toContain("_bindEqCurveDrag");
+    expect(fxUi).toContain("setPointerCapture");
+    expect(fxUi).toContain("flushPendingLiveFxEdit");
+    expect(fxUi).toContain("rustBridge.syncFxNow");
+
+    const hud = readSrc("components/gig-hud.js");
+    expect(hud).toContain("stage-rig-slot-btn");
+    expect(hud).toContain('id="stage-setlist-prev"');
+    expect(hud).toContain('id="stage-setlist-next"');
+    expect(hud).toContain('id="stage-pad-toggle"');
+    expect(hud).toContain('id="stage-duck-toggle"');
+    expect(hud).toContain('id="stage-meter-bar-l"');
+    expect(hud).toMatch(/syncSoundDisplay\(\)[\s\S]*?this\._syncPerformStageDeck\(\)/);
+    expect(hud).toMatch(/syncRegistrationUi\(\)[\s\S]*?this\._syncPerformStageDeck\(\)/);
+    expect(hud).toMatch(/syncSetlistMiniTransport\(\)[\s\S]*?this\._syncPerformStageDeck\(\)/);
+  });
+
   it("FX Rack prevents overlapping cards when vkeyboard is hidden", () => {
     const fxCss = readSrc("css/fx-rack.css");
     const boxRule = fxCss.match(/(?:^|\n)\.ableton-device-box\s*\{[^}]*\}/)?.[0] || "";

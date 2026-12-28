@@ -131,6 +131,7 @@ export class FxRackUI {
     this._deviceFilter = "all";
     this.render();
     this.bindKnobs();
+    this._bindEqCurveDrag();
     this.bindToggles();
     this._bindDeviceFilter();
 
@@ -1862,6 +1863,99 @@ export class FxRackUI {
     this._applyDeviceFilter();
   }
 
+  _bindEqCurveDrag() {
+    const svg = this.container?.querySelector("#fx-eq-curve-svg");
+    if (!svg || svg.dataset.dragBound === "1") return;
+    svg.dataset.dragBound = "1";
+
+    let activeBand = null;
+    let activePointerId = null;
+    let lastTapBand = null;
+    let lastTapAt = 0;
+
+    const pickBandFromClientX = (clientX) => {
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0) return "eq-mid";
+      const x = ((clientX - rect.left) / rect.width) * 240;
+      if (x < 80) return "eq-low";
+      if (x < 160) return "eq-mid";
+      return "eq-high";
+    };
+
+    const dbFromClientY = (clientY) => {
+      const rect = svg.getBoundingClientRect();
+      if (rect.height <= 0) return 0;
+      const y = ((clientY - rect.top) / rect.height) * 68;
+      const raw = ((34 - y) / 24) * 12;
+      const clamped = Math.max(-12, Math.min(12, raw));
+      return Math.round(clamped * 10) / 10;
+    };
+
+    const applyEqBand = (param, db, flush = false) => {
+      if (!audioCore.fxRack) audioCore.init();
+      const eq = audioCore.fxRack?.masterEq;
+      if (eq && eq.enabled === false) {
+        eq.setBypass?.(false);
+        const eqPower = this.container?.querySelector('#dev-eq .dev-power-btn');
+        if (eqPower) {
+          eqPower.classList.add("active");
+          eqPower.textContent = "ON";
+        }
+      }
+      this.updateKnobVisual(param, db);
+      this.dispatchParam(param, db);
+      if (flush) {
+        flushPendingLiveFxEdit();
+        if (rustBridge.enabled && audioCore.fxRack) {
+          rustBridge.syncFxNow(audioCore.fxRack);
+        }
+      }
+    };
+
+    svg.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      const band = pickBandFromClientX(e.clientX);
+      const now = Date.now();
+      if (now - lastTapAt < 320 && lastTapBand === band) {
+        lastTapAt = 0;
+        lastTapBand = null;
+        this._draggingEqBand = null;
+        applyEqBand(band, 0.0, true);
+        return;
+      }
+      lastTapBand = band;
+      lastTapAt = now;
+      activeBand = band;
+      activePointerId = e.pointerId;
+      this._draggingEqBand = band;
+      svg.setPointerCapture?.(e.pointerId);
+      applyEqBand(band, dbFromClientY(e.clientY), false);
+    });
+
+    svg.addEventListener("pointermove", (e) => {
+      if (!activeBand || e.pointerId !== activePointerId) return;
+      applyEqBand(activeBand, dbFromClientY(e.clientY), false);
+    });
+
+    const endDrag = (e) => {
+      if (!activeBand) return;
+      if (activePointerId !== null && e?.pointerId !== undefined && e.pointerId !== activePointerId) {
+        return;
+      }
+      activeBand = null;
+      activePointerId = null;
+      this._draggingEqBand = null;
+      flushPendingLiveFxEdit();
+      if (rustBridge.enabled && audioCore.fxRack) {
+        rustBridge.syncFxNow(audioCore.fxRack);
+      }
+      this._updateEqCurveSvg();
+    };
+
+    svg.addEventListener("pointerup", endDrag);
+    svg.addEventListener("pointercancel", endDrag);
+  }
+
   _updateEqCurveSvg() {
     const svg = this.container?.querySelector("#fx-eq-curve-svg");
     if (!svg) return;
@@ -1878,6 +1972,9 @@ export class FxRackUI {
     const yL = dbToY(low);
     const yM = dbToY(mid);
     const yH = dbToY(high);
+    const rL = this._draggingEqBand === "eq-low" ? 7.5 : 6;
+    const rM = this._draggingEqBand === "eq-mid" ? 7.5 : 6;
+    const rH = this._draggingEqBand === "eq-high" ? 7.5 : 6;
     const isLight =
       typeof document !== "undefined" &&
       document.documentElement?.getAttribute("data-theme") === "light";
@@ -1901,11 +1998,11 @@ export class FxRackUI {
       <path d="${fillM}" fill="rgba(61, 130, 224, 0.26)"/>
       <path d="${fillH}" fill="rgba(212, 147, 52, 0.28)"/>
       <path d="${d}" fill="none" stroke="${curveStroke}" stroke-width="1.8" stroke-linecap="round"/>
-      <circle cx="38" cy="${yL}" r="5.5" fill="#7b5ce6" stroke="#16171f" stroke-width="1.5"/>
+      <circle data-band="eq-low" cx="38" cy="${yL}" r="${rL}" fill="#7b5ce6" stroke="#16171f" stroke-width="1.5"/>
       <text x="38" y="${yL + 3}" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">1</text>
-      <circle cx="120" cy="${yM}" r="5.5" fill="#3d82e0" stroke="#16171f" stroke-width="1.5"/>
+      <circle data-band="eq-mid" cx="120" cy="${yM}" r="${rM}" fill="#3d82e0" stroke="#16171f" stroke-width="1.5"/>
       <text x="120" y="${yM + 3}" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">2</text>
-      <circle cx="202" cy="${yH}" r="5.5" fill="#d49334" stroke="#16171f" stroke-width="1.5"/>
+      <circle data-band="eq-high" cx="202" cy="${yH}" r="${rH}" fill="#d49334" stroke="#16171f" stroke-width="1.5"/>
       <text x="202" y="${yH + 3}" text-anchor="middle" font-size="7" font-weight="700" fill="#16171f">3</text>
     `;
   }

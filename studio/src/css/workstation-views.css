@@ -507,18 +507,66 @@ body.perform-stage-mode .stage-perform-deck {
   color: var(--stage-amber, #f59e0b);
 }
 
+.stage-perform-title-wrap {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .stage-perform-sound {
   font-size: clamp(1.25rem, 2.6vw, 1.9rem);
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
   line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .stage-perform-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
   flex: 0 0 auto;
+}
+
+.stage-perform-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stage-perform-mini-btn {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary, #f8fafc);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.stage-rig-bar {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.stage-rig-slot-btn {
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary, #f8fafc);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
 }
 
 .stage-perform-btn {
@@ -542,7 +590,7 @@ body.perform-stage-mode .stage-perform-deck {
 
 .stage-macros-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 74px;
   gap: 10px;
   flex: 1 1 auto;
   align-items: stretch;
@@ -552,6 +600,64 @@ body.perform-stage-mode .stage-perform-deck {
   .stage-macros-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .stage-meter-card {
+    grid-column: 1 / -1;
+    flex-direction: row !important;
+    min-height: 54px;
+  }
+}
+
+.stage-meter-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 8px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  min-height: 0;
+}
+
+.stage-meter-head,
+.stage-meter-db {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary, #cbd5e1);
+  flex: 0 0 auto;
+}
+
+.stage-meter-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 90px;
+}
+
+.stage-meter-track {
+  position: relative;
+  width: 12px;
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.stage-meter-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: linear-gradient(to top, #10b981 0%, #34d399 68%, #f59e0b 90%, #ef4444 100%);
+  transition: height 60ms linear;
 }
 
 .stage-macro-card {

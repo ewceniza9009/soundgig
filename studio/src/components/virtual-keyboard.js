@@ -181,6 +181,14 @@ export class VirtualKeyboardUI {
         : null;
     const isTouchPlatform = detectTabletOrTouch();
     this.isSideWheelsVisible = savedWheels === "1";
+    this.kbHudCompact = (() => {
+      try {
+        const v = localStorage.getItem("soundgig_kb_hud_compact");
+        return v === null ? true : v === "1";
+      } catch {
+        return true;
+      }
+    })();
     this._windowHandlers = [];
 
     const savedZoom =
@@ -490,7 +498,7 @@ export class VirtualKeyboardUI {
     this.container.innerHTML = `
       <div class="virtual-instrument-station">
         <!-- Controller Strip: Octave, X/Y Pad, Wheels Toggle, Scale, Velocity & Sustain HUD -->
-        <div class="keyboard-controls-bar">
+        <div class="keyboard-controls-bar ${this.kbHudCompact ? "is-compact" : ""}">
           <div class="octave-hud-unit">
             <button class="hud-btn" id="oct-down-btn" aria-label="Octave Down" title="Octave Down (Minus)">- OCT</button>
             <div class="octave-readout" id="oct-display" aria-live="polite">C${qwertyKeyboard.baseOctave}</div>
@@ -505,7 +513,7 @@ export class VirtualKeyboardUI {
           </div>
 
           <!-- Kaoss-Style Touch X/Y Pad Toggle -->
-          <div class="xy-toggle-unit">
+          <div class="xy-toggle-unit kb-secondary-unit">
             <button class="hud-btn xy-btn ${this.isXyVisible ? "active" : ""}" id="hud-xy-btn" aria-label="Toggle X/Y Expression Pad" aria-pressed="${this.isXyVisible ? "true" : "false"}" title="Toggle Kaoss Multi-Touch X/Y Expression Pad (Cutoff & Space)">
               <span class="xy-led"></span>
               X/Y PAD
@@ -513,7 +521,7 @@ export class VirtualKeyboardUI {
           </div>
 
           <!-- Magnified Left-Hand Performance Wheels Toggle -->
-          <div class="wheels-toggle-unit">
+          <div class="wheels-toggle-unit kb-secondary-unit">
             <button class="hud-btn wheels-btn ${this.isSideWheelsVisible ? "active" : ""}" id="hud-wheels-btn" aria-label="Toggle Performance Wheels" aria-pressed="${this.isSideWheelsVisible ? "true" : "false"}" title="Toggle Magnified Performance Wheels for Touch/Tablet (Pitch Bend & Mod)">
               <span class="wheels-led"></span>
               WHEELS
@@ -521,7 +529,7 @@ export class VirtualKeyboardUI {
           </div>
 
           <!-- Smart Scale Lock (Zero Wrong Notes) -->
-          <div class="scale-hud-unit" title="Zero Wrong Notes Scale Lock (Locks touch keys & highlights in-scale notes)">
+          <div class="scale-hud-unit kb-secondary-unit" title="Zero Wrong Notes Scale Lock (Locks touch keys & highlights in-scale notes)">
             <span class="scale-label">KEY:</span>
             <select class="hud-select hud-root-select" id="hud-scale-root" aria-label="Scale Lock Root Note" title="Root Note">
               ${ROOT_NAMES.map((r, i) => `<option value="${i}" ${scaleLock.rootNote === i ? "selected" : ""}>${r}</option>`).join("")}
@@ -545,7 +553,7 @@ export class VirtualKeyboardUI {
           </div>
 
           <!-- Dynamic Velocity & Expression HUD -->
-          <div class="velocity-accent-unit" title="Touch key velocity: DYN follows where you tap the key (top soft, bottom hard). Pick PP-SFZ to lock a fixed level for touch and QWERTY keys.">
+          <div class="velocity-accent-unit kb-secondary-unit" title="Touch key velocity: DYN follows where you tap the key (top soft, bottom hard). Pick PP-SFZ to lock a fixed level for touch and QWERTY keys.">
             <span class="accent-badge" id="hud-accent-badge">MF</span>
             <span class="velocity-readout" id="hud-velocity-readout">VEL: ${qwertyKeyboard.velocity}</span>
             <select class="hud-dropdown-select velocity-dropdown-select" id="hud-velocity-select" aria-label="Dynamic Velocity Preset" title="Choose Dynamic Velocity Preset">
@@ -566,7 +574,7 @@ export class VirtualKeyboardUI {
           </div>
 
           <!-- Velocity Curve (keybed feel) -->
-          <div class="velocity-accent-unit velocity-curve-unit" title="Keybed response curve for MIDI & touch keys — springy keys bite sooner on PUNCH">
+          <div class="velocity-accent-unit velocity-curve-unit kb-secondary-unit" title="Keybed response curve for MIDI & touch keys — springy keys bite sooner on PUNCH">
             <span class="velocity-readout" id="hud-curve-readout" style="margin-right:4px;">CURVE</span>
             <svg class="curve-preview-svg curve-preview-trigger" id="hud-curve-preview" viewBox="0 0 28 16" width="28" height="16" role="button" tabindex="0" aria-label="Edit velocity response curve" title="Click to edit the velocity curve">
               <line x1="2" y1="14" x2="26" y2="2" class="curve-preview-ref" />
@@ -587,7 +595,7 @@ export class VirtualKeyboardUI {
           </div>
 
           <!-- Key Width Resize Trigger for 88 Keys -->
-          <div class="key-zoom-unit">
+          <div class="key-zoom-unit kb-secondary-unit">
             <button
               class="hud-btn key-width-trigger-btn"
               id="hud-key-width-btn"
@@ -609,6 +617,14 @@ export class VirtualKeyboardUI {
             </label>
           </div>
 
+          <!-- Optional Compact / More Toggle for Secondary Keyboard Controls -->
+          <div class="kb-more-unit">
+            <button class="hud-btn kb-more-btn ${this.kbHudCompact ? "" : "active"}" id="hud-kb-more-btn" aria-label="Toggle extra keyboard controls" aria-pressed="${this.kbHudCompact ? "false" : "true"}" title="Show or hide extra keyboard controls (X/Y, Wheels, Scale, Velocity, Key Size)">
+              <span class="kb-more-dot" id="hud-kb-more-dot" aria-hidden="true"></span>
+              <span id="hud-kb-more-label">${this.kbHudCompact ? "MORE" : "LESS"}</span>
+            </button>
+          </div>
+
           <!-- Sustain / Damper Pedal (grouped next to PANIC for quick live access) -->
           <div class="sustain-latch-unit">
             <button class="hud-btn sustain-btn" id="sustain-latch-btn" aria-label="Sustain Pedal: Off" aria-pressed="false" title="Sustain Pedal: Click to cycle OFF → AUTO (Smart Re-Pedal) → HOLD (Hold SPACEBAR for momentary)">
@@ -622,7 +638,7 @@ export class VirtualKeyboardUI {
           </div>
 
           <!-- Mobile Phone Solo Keys Mode Toggle (next to PANIC on the right) -->
-          <div class="stage-toggle-unit">
+          <div class="stage-toggle-unit kb-secondary-unit">
             <button class="hud-btn stage-mode-btn" id="btn-mobile-stage-toggle" aria-label="Toggle Fullscreen Phone Piano Keys" aria-pressed="false" title="Toggle Fullscreen Piano Keys (Phone Mode)">
               <span class="stage-mode-icon">${sgIcon("phone", 12)}</span>
               <span class="stage-mode-label">PHONE KEYS</span>
@@ -1712,9 +1728,19 @@ export class VirtualKeyboardUI {
     }
     this._markGeomDirty?.();
     this._updatePanRailThumb?.();
+    this._syncKbMoreIndicator();
     requestAnimationFrame(() => {
       window.dispatchEvent(new Event("resize"));
     });
+  }
+
+  _syncKbMoreIndicator() {
+    const dot = document.getElementById("hud-kb-more-dot");
+    if (!dot) return;
+    const hasActive = Boolean(
+      this.isXyVisible || this.isSideWheelsVisible || scaleLock.isLocked,
+    );
+    dot.classList.toggle("has-active", hasActive);
   }
 
   bindHudButtons() {
@@ -1732,6 +1758,24 @@ export class VirtualKeyboardUI {
     const wheelsBtn = document.getElementById("hud-wheels-btn");
     const scaleRoot = document.getElementById("hud-scale-root");
     const scaleType = document.getElementById("hud-scale-type");
+    const kbMoreBtn = document.getElementById("hud-kb-more-btn");
+
+    kbMoreBtn?.addEventListener("click", () => {
+      this.kbHudCompact = !this.kbHudCompact;
+      try {
+        localStorage.setItem(
+          "soundgig_kb_hud_compact",
+          this.kbHudCompact ? "1" : "0",
+        );
+      } catch {}
+      const bar = this.container?.querySelector(".keyboard-controls-bar");
+      bar?.classList.toggle("is-compact", this.kbHudCompact);
+      kbMoreBtn.classList.toggle("active", !this.kbHudCompact);
+      kbMoreBtn.setAttribute("aria-pressed", String(!this.kbHudCompact));
+      const lbl = document.getElementById("hud-kb-more-label");
+      if (lbl) lbl.textContent = this.kbHudCompact ? "MORE" : "LESS";
+    });
+    this._syncKbMoreIndicator();
 
     xyBtn?.addEventListener("click", () => {
       this.toggleXyPad();
@@ -2771,6 +2815,7 @@ export class VirtualKeyboardUI {
     }
     this._markGeomDirty?.();
     this._updatePanRailThumb?.();
+    this._syncKbMoreIndicator();
   }
 
   updateScaleHighlights() {
@@ -2801,5 +2846,6 @@ export class VirtualKeyboardUI {
         }
       }
     }
+    this._syncKbMoreIndicator();
   }
 }

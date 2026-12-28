@@ -431,6 +431,12 @@ html:not([data-theme="light"]) .hud-perform-toggle.active {
   height: 62px;
 }
 
+#fx-eq-curve-svg {
+  touch-action: none;
+  cursor: ns-resize;
+  user-select: none;
+}
+
 [data-theme="light"] .fx-eq-curve-wrap {
   background: #f8f9fc;
   border-color: #dde1ec;
@@ -786,6 +792,7 @@ html:not([data-theme="light"]) .keyboard-controls-bar {
 .keyboard-controls-bar .sustain-latch-unit .hud-btn,
 .keyboard-controls-bar .qwerty-toggle-unit .hud-btn,
 .keyboard-controls-bar .stage-toggle-unit .hud-btn,
+.keyboard-controls-bar .kb-more-unit .hud-btn,
 .keyboard-controls-bar .panic-unit .hud-btn,
 .keyboard-controls-bar .collapse-keys-unit .hud-btn {
   height: 24px !important;
@@ -805,6 +812,17 @@ html:not([data-theme="light"]) .keyboard-controls-bar {
   gap: 4px !important;
 }
 
+.keyboard-controls-bar .kb-more-unit {
+  height: 24px !important;
+  min-height: 24px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+}
+
 html:not([data-theme="light"]) .keyboard-controls-bar .octave-hud-unit,
 html:not([data-theme="light"]) .keyboard-controls-bar .transpose-hud-unit,
 html:not([data-theme="light"]) .keyboard-controls-bar .scale-hud-unit,
@@ -820,6 +838,7 @@ html:not([data-theme="light"]) .keyboard-controls-bar .layout-hud-unit .hud-btn,
 html:not([data-theme="light"]) .keyboard-controls-bar .sustain-latch-unit .hud-btn,
 html:not([data-theme="light"]) .keyboard-controls-bar .qwerty-toggle-unit .hud-btn,
 html:not([data-theme="light"]) .keyboard-controls-bar .stage-toggle-unit .hud-btn,
+html:not([data-theme="light"]) .keyboard-controls-bar .kb-more-unit .hud-btn,
 html:not([data-theme="light"]) .keyboard-controls-bar .collapse-keys-unit .hud-btn {
   background: #1e202b !important;
   border: 1px solid #2e3142 !important;
@@ -841,6 +860,7 @@ html:not([data-theme="light"]) .keyboard-controls-bar .collapse-keys-unit .hud-b
 [data-theme="light"] .keyboard-controls-bar .sustain-latch-unit .hud-btn,
 [data-theme="light"] .keyboard-controls-bar .qwerty-toggle-unit .hud-btn,
 [data-theme="light"] .keyboard-controls-bar .stage-toggle-unit .hud-btn,
+[data-theme="light"] .keyboard-controls-bar .kb-more-unit .hud-btn,
 [data-theme="light"] .keyboard-controls-bar .collapse-keys-unit .hud-btn {
   background: #ffffff !important;
   border: 1px solid #dde1ec !important;
@@ -894,6 +914,29 @@ html:not([data-theme="light"]) .keyboard-controls-bar .panic-unit .hud-btn {
   background: #fef2f2 !important;
   border: 1px solid #fecaca !important;
   color: #b91c1c !important;
+}
+
+.keyboard-controls-bar.is-compact .kb-secondary-unit,
+.keyboard-controls-bar.is-compact .qwerty-toggle-unit {
+  display: none !important;
+}
+
+.kb-more-dot {
+  display: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--akord-accent);
+  margin-right: 4px;
+}
+
+.kb-more-dot.has-active {
+  display: inline-block;
+}
+
+.keyboard-controls-bar .kb-more-unit .hud-btn.active {
+  border-color: var(--akord-accent) !important;
+  color: var(--akord-accent) !important;
 }
 
 /* 12. TRITON HEADER BAR — Equal-Height Realtime Bay & LCD Panel, Zero Shadows */
@@ -1042,4 +1085,59 @@ html:not([data-theme="light"]) .slot-visualizer {
   background: #e2e8f0 !important;
   border: 1px solid #cbd5e1 !important;
   border-radius: 999px !important;
+}
+
+/* 16. FLAGSHIP STAGE PERFORM DECK — Rig Slots, Setlist Stepper & Stereo Meter */
+html:not([data-theme="light"]) .stage-perform-deck {
+  background: #16171f !important;
+}
+
+html:not([data-theme="light"]) .stage-perform-hero,
+html:not([data-theme="light"]) .stage-macro-card,
+html:not([data-theme="light"]) .stage-meter-card {
+  background: #1e202b !important;
+  border: 1px solid #2b2d3c !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) .stage-perform-mini-btn,
+html:not([data-theme="light"]) .stage-rig-slot-btn {
+  background: #232531 !important;
+  border: 1px solid #323546 !important;
+  color: #e8e9f0 !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] .stage-perform-deck {
+  background: #f4f5f9 !important;
+}
+
+[data-theme="light"] .stage-perform-hero,
+[data-theme="light"] .stage-macro-card,
+[data-theme="light"] .stage-meter-card {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] .stage-perform-mini-btn,
+[data-theme="light"] .stage-rig-slot-btn {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+
+.stage-rig-slot-btn.active,
+.stage-perform-mini-btn.active {
+  background: var(--akord-accent) !important;
+  border-color: var(--akord-accent) !important;
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .stage-rig-slot-btn.active,
+[data-theme="light"] .stage-perform-mini-btn.active {
+  background: var(--akord-accent-soft) !important;
+  border-color: var(--akord-accent-light) !important;
+  color: var(--akord-accent-ink) !important;
 }

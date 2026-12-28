@@ -12,6 +12,7 @@ import {
   isPadSound,
 } from "../audio/multi-layer-engine.js";
 import { audioCore } from "../audio/audio-core.js";
+import { mediaPlayer } from "../audio/media-player-engine.js";
 import { sampleCache } from "../audio/sample-cache.js";
 import { licenseManager } from "../security/license-manager.js";
 import { masterRecorder } from "../audio/master-recorder.js";
@@ -1348,6 +1349,7 @@ export class GigHudUI {
 
     // 4. Refresh rig bank & slot pill states for current bank
     this.syncRegistrationUi();
+    this._syncPerformStageDeck();
   }
 
   syncRegistrationUi() {
@@ -1388,6 +1390,7 @@ export class GigHudUI {
       if (saveBtn.title !== nextSaveTitle) saveBtn.title = nextSaveTitle;
     }
     this.syncActiveRigChip();
+    this._syncPerformStageDeck();
   }
 
   syncActiveRigChip() {
@@ -1940,14 +1943,29 @@ export class GigHudUI {
       deck.setAttribute("aria-label", "Perform Stage Mode");
       deck.innerHTML = `
         <div class="stage-perform-hero">
-          <div style="min-width:0;">
+          <div class="stage-perform-title-wrap">
             <div class="stage-perform-eyebrow" id="stage-perform-rig">STAGE PERFORM MODE</div>
             <div class="stage-perform-sound" id="stage-perform-sound">SoundGig Studio</div>
           </div>
           <div class="stage-perform-actions">
+            <div class="stage-perform-stepper" role="group" aria-label="Stage Setlist Controls">
+              <button type="button" class="stage-perform-mini-btn" id="stage-setlist-prev" aria-label="Previous Setlist Song" title="Previous Song">‹</button>
+              <button type="button" class="stage-perform-mini-btn" id="stage-setlist-open" aria-label="Open Setlist" title="Open Setlist">SETLIST</button>
+              <button type="button" class="stage-perform-mini-btn" id="stage-setlist-next" aria-label="Next Setlist Song" title="Next Song">›</button>
+            </div>
+            <button type="button" class="stage-perform-mini-btn" id="stage-pad-toggle" aria-pressed="false" title="Toggle Pad / 2nd Layer">PAD</button>
+            <button type="button" class="stage-perform-mini-btn" id="stage-duck-toggle" aria-pressed="false" title="Toggle Pad Sidechain Ducking">DUCK</button>
             <button type="button" class="stage-perform-btn is-panic" id="stage-perform-panic">PANIC</button>
             <button type="button" class="stage-perform-btn" id="stage-perform-exit">EXIT STAGE</button>
           </div>
+        </div>
+        <div class="stage-rig-bar" role="group" aria-label="Stage Rig Slots">
+          ${[1, 2, 3, 4, 5, 6, 7, 8]
+            .map(
+              (n) =>
+                `<button type="button" class="stage-rig-slot-btn" data-stage-slot="${n}" aria-label="Stage Rig Slot ${n}" aria-pressed="false">${n}</button>`,
+            )
+            .join("")}
         </div>
         <div class="stage-macros-grid">
           <div class="stage-macro-card" data-macro="bright" data-val="50">
@@ -1978,6 +1996,14 @@ export class GigHudUI {
               <div class="stage-fader-cap" style="bottom:20%"></div>
             </div>
           </div>
+          <div class="stage-meter-card" aria-label="Stereo Output Meter">
+            <div class="stage-meter-head">OUT</div>
+            <div class="stage-meter-bars">
+              <div class="stage-meter-track"><div class="stage-meter-fill" id="stage-meter-bar-l" style="height:0%"></div></div>
+              <div class="stage-meter-track"><div class="stage-meter-fill" id="stage-meter-bar-r" style="height:0%"></div></div>
+            </div>
+            <div class="stage-meter-db" id="stage-meter-db">L · R</div>
+          </div>
         </div>
       `;
       bay.style.position = bay.style.position || "relative";
@@ -1988,6 +2014,32 @@ export class GigHudUI {
       });
       deck.querySelector("#stage-perform-exit")?.addEventListener("click", () => {
         document.getElementById("btn-hud-perform-mode")?.click();
+      });
+      deck.querySelector("#stage-setlist-prev")?.addEventListener("click", () => {
+        document.getElementById("hud-setlist-prev")?.click();
+        this._syncPerformStageDeck();
+      });
+      deck.querySelector("#stage-setlist-open")?.addEventListener("click", () => {
+        document.getElementById("hud-setlist-drawer-btn")?.click();
+      });
+      deck.querySelector("#stage-setlist-next")?.addEventListener("click", () => {
+        document.getElementById("hud-setlist-next")?.click();
+        this._syncPerformStageDeck();
+      });
+      deck.querySelector("#stage-pad-toggle")?.addEventListener("click", () => {
+        document.getElementById("btn-toggle-layer")?.click();
+        this._syncPerformStageDeck();
+      });
+      deck.querySelector("#stage-duck-toggle")?.addEventListener("click", () => {
+        document.getElementById("btn-toggle-duck")?.click();
+        this._syncPerformStageDeck();
+      });
+      deck.querySelectorAll(".stage-rig-slot-btn[data-stage-slot]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const slot = btn.getAttribute("data-stage-slot");
+          document.querySelector(`.rig-slot-pill[data-slot="${slot}"]`)?.click();
+          this._syncPerformStageDeck();
+        });
       });
 
       const bindMacro = (sliderId, valId, applyFn) => {
@@ -2062,17 +2114,183 @@ export class GigHudUI {
     }
 
     if (isOpen) {
-      const soundName =
-        document.querySelector(".sound-cockpit-name, #cockpit-sound-name, #hud-active-rig-chip .hud-active-rig-name")?.textContent?.trim() ||
-        "SoundGig Studio";
-      const rigCode =
-        document.querySelector("#hud-active-rig-chip .hud-active-rig-code")?.textContent?.trim() ||
-        "STAGE PERFORM MODE";
-      const soundEl = deck.querySelector("#stage-perform-sound");
-      const rigEl = deck.querySelector("#stage-perform-rig");
-      if (soundEl) soundEl.textContent = soundName;
-      if (rigEl) rigEl.textContent = rigCode;
+      this._syncPerformStageDeck();
+      this._startStageMeterLoop();
+    } else {
+      this._stopStageMeterLoop();
     }
+  }
+
+  _syncPerformStageDeck() {
+    if (typeof document === "undefined") return;
+    const deck = document.getElementById("stage-perform-deck");
+    if (!deck) return;
+
+    const soundName =
+      this.getActiveSoundName?.() ||
+      document.getElementById("hud-live-text")?.textContent?.trim() ||
+      "SoundGig Studio";
+    const bank = registrationManager.currentBank || "A";
+    const slot = registrationManager.currentSlot || 1;
+    const setlistChip = document.getElementById("hud-setlist-now-chip")?.textContent?.trim();
+    const rigLabel = setlistChip
+      ? `RIG ${bank}-${slot} · SETLIST ${setlistChip}`
+      : `RIG ${bank}-${slot}`;
+
+    const soundEl = deck.querySelector("#stage-perform-sound");
+    const rigEl = deck.querySelector("#stage-perform-rig");
+    if (soundEl && soundEl.textContent !== soundName) soundEl.textContent = soundName;
+    if (rigEl && rigEl.textContent !== rigLabel) rigEl.textContent = rigLabel;
+
+    deck.querySelectorAll(".stage-rig-slot-btn[data-stage-slot]").forEach((btn) => {
+      const slotNum = parseInt(btn.getAttribute("data-stage-slot"), 10);
+      const isActive =
+        registrationManager.activeBank === bank &&
+        registrationManager.activeSlot === slotNum;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-pressed", String(isActive));
+    });
+
+    const isPadActive = Boolean(
+      multiLayerEngine.isDualLayerActive &&
+      (multiLayerEngine.layers[1]?.enabled ?? false),
+    );
+    const padBtn = deck.querySelector("#stage-pad-toggle");
+    if (padBtn) {
+      padBtn.classList.toggle("active", isPadActive);
+      padBtn.setAttribute("aria-pressed", String(isPadActive));
+    }
+
+    const isDuckActive = Boolean(multiLayerEngine.isPadDuckingEnabled);
+    const duckBtn = deck.querySelector("#stage-duck-toggle");
+    if (duckBtn) {
+      duckBtn.classList.toggle("active", isDuckActive);
+      duckBtn.setAttribute("aria-pressed", String(isDuckActive));
+    }
+
+    const fx = audioCore?.fxRack;
+    if (fx) {
+      const syncFader = (sliderId, valId, norm) => {
+        const pct = Math.round(Math.max(0, Math.min(1, Number.isFinite(norm) ? norm : 0)) * 100);
+        const well = deck.querySelector(`#${sliderId}`);
+        const vl = deck.querySelector(`#${valId}`);
+        if (vl) vl.textContent = `${pct}%`;
+        if (well) {
+          well.setAttribute("aria-valuenow", String(pct));
+          const fill = well.querySelector(".stage-fader-fill");
+          const cap = well.querySelector(".stage-fader-cap");
+          if (fill) fill.style.height = `${pct}%`;
+          if (cap) cap.style.bottom = `${pct}%`;
+        }
+      };
+      const highDb = Number(fx.masterEq?.highDb ?? 0);
+      const revMix = fx.reverb?.enabled === false ? 0 : Number(fx.reverb?.mix ?? 0);
+      const shimMix = fx.shimmerReverb?.enabled === false ? 0 : Number(fx.shimmerReverb?.mix ?? 0);
+      const chorusMix = fx.chorus?.enabled === false ? 0 : Number(fx.chorus?.mix ?? 0);
+      syncFader("macro-slider-bright", "macro-val-bright", highDb / 12 + 0.5);
+      syncFader("macro-slider-space", "macro-val-space", revMix / 0.75);
+      syncFader("macro-slider-shimmer", "macro-val-shimmer", shimMix / 0.65);
+      syncFader("macro-slider-warmth", "macro-val-warmth", chorusMix / 0.65);
+    }
+  }
+
+  _startStageMeterLoop() {
+    this._stopStageMeterLoop();
+    rustBridge.wakeTelemetry?.();
+    this._stageMeterL = 0;
+    this._stageMeterR = 0;
+    let prevPressed = 0;
+    let strikeBoost = 0;
+    const tick = () => {
+      if (!document.body?.classList?.contains("perform-stage-mode")) {
+        this._stageMeterRaf = 0;
+        this._stageMeterL = 0;
+        this._stageMeterR = 0;
+        return;
+      }
+      const barL = document.getElementById("stage-meter-bar-l");
+      const barR = document.getElementById("stage-meter-bar-r");
+      const dbEl = document.getElementById("stage-meter-db");
+
+      const webPeak =
+        typeof audioCore?.getPeakLevel === "function"
+          ? audioCore.getPeakLevel()
+          : 0;
+      const mediaLvls = mediaPlayer?.isPlaying
+        ? mediaPlayer.getStereoLevels?.()
+        : null;
+
+      const keyStates = getComponent("virtualKeyboard")?.keyStates;
+      let pressedCount = 0;
+      if (keyStates && typeof keyStates.length === "number") {
+        for (let i = 0; i < keyStates.length; i++) {
+          if (keyStates[i]) pressedCount += 1;
+        }
+      }
+      if (pressedCount > prevPressed) {
+        strikeBoost = Math.min(0.32, strikeBoost + 0.24);
+      } else {
+        strikeBoost *= 0.85;
+      }
+      prevPressed = pressedCount;
+
+      const voices = Number(rustBridge.telemetry?.activeVoices || 0);
+      const volEl =
+        this._refs?.volSlider || document.getElementById("hud-master-vol");
+      const volNorm = volEl
+        ? Math.max(0, Math.min(1, parseFloat(volEl.value) / 100))
+        : 0.75;
+
+      let nativeL = 0;
+      let nativeR = 0;
+      if (voices > 0 || pressedCount > 0) {
+        const t = performance.now() * 0.001;
+        const base = Math.min(
+          0.96,
+          (Math.sqrt(Math.max(voices, pressedCount * 2) / 10) * 0.72 +
+            strikeBoost) *
+            (0.25 + volNorm * 0.75),
+        );
+        nativeL = Math.max(0, Math.min(1, base + Math.sin(t * 7.3) * 0.04));
+        nativeR = Math.max(0, Math.min(1, base + Math.cos(t * 6.1) * 0.04));
+      }
+
+      const targetL = Math.max(webPeak || 0, mediaLvls?.left || 0, nativeL);
+      const targetR = Math.max(webPeak || 0, mediaLvls?.right || 0, nativeR);
+
+      this._stageMeterL =
+        targetL > this._stageMeterL
+          ? this._stageMeterL + (targetL - this._stageMeterL) * 0.45
+          : this._stageMeterL * 0.84;
+      this._stageMeterR =
+        targetR > this._stageMeterR
+          ? this._stageMeterR + (targetR - this._stageMeterR) * 0.45
+          : this._stageMeterR * 0.84;
+      if (this._stageMeterL < 0.005) this._stageMeterL = 0;
+      if (this._stageMeterR < 0.005) this._stageMeterR = 0;
+
+      const pctL = Math.min(100, Math.round(this._stageMeterL * 100));
+      const pctR = Math.min(100, Math.round(this._stageMeterR * 100));
+      if (barL) barL.style.height = `${pctL}%`;
+      if (barR) barR.style.height = `${pctR}%`;
+      if (dbEl) {
+        const peak = Math.max(this._stageMeterL, this._stageMeterR);
+        dbEl.textContent =
+          peak < 0.01 ? "-∞" : `${Math.max(-48, Math.round(20 * Math.log10(peak)))}dB`;
+      }
+
+      this._stageMeterRaf = requestAnimationFrame(tick);
+    };
+    this._stageMeterRaf = requestAnimationFrame(tick);
+  }
+
+  _stopStageMeterLoop() {
+    if (this._stageMeterRaf) {
+      cancelAnimationFrame(this._stageMeterRaf);
+      this._stageMeterRaf = 0;
+    }
+    this._stageMeterL = 0;
+    this._stageMeterR = 0;
   }
 
   openToolsDrawer() {
@@ -2206,6 +2424,7 @@ export class GigHudUI {
     chip.textContent = label;
     chip.title = song?.title ? `${label}: ${song.title}` : label;
     nav.hidden = false;
+    this._syncPerformStageDeck();
   }
 
   syncModifierChips() {
