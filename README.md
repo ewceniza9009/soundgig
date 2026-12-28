@@ -3,11 +3,11 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.4)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.4)
+[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.5)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.5)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.9.4](https://img.shields.io/badge/Version-v2.9.4-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.4)
+[![Version: v2.9.5](https://img.shields.io/badge/Version-v2.9.5-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.5)
 
 ---
 
@@ -41,13 +41,13 @@ The details below are there when you want them — you do not need to read the w
 
 ---
 
-## 🚀 Official Production Downloads (`v2.9.4`)
+## 🚀 Official Production Downloads (`v2.9.5`)
 
 | Package / Distribution                    | Target Platform                                |    Architecture     | Notes                                                                                                  |                                     Download                                      |
 | :---------------------------------------- | :--------------------------------------------- | :-----------------: | :----------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------: |
-| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.9.4 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.4) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.9.4 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.4) |
-| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Ultra-light 18 MB signed release APK with 5 core starter sounds + In-App Soundbank Library Manager     | [⬇️ v2.9.4 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.4) |
+| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.9.5 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.5) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.9.5 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.5) |
+| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Ultra-light 18 MB signed release APK with 5 core starter sounds + In-App Soundbank Library Manager     | [⬇️ v2.9.5 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.5) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 364 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -76,7 +76,29 @@ SoundGig Studio brings the browser-style workstation workflow to a compact, perf
 Expand a version to see what changed.
 
 <details open>
-<summary>🆕 v2.9.4 — current release</summary>
+<summary>🆕 v2.9.5 — current release</summary>
+
+Akord Dual-Theme Flat-Matte UI Overhaul, Flagship `STAGE` Perform Deck with live Rig/Setlist/Patch sync & Stereo `OUT` meter, FabFilter-style draggable 3-band Master EQ curve, 6 Media Deck Trance visualizers with `RANDOM` mode, Compact Virtual Keyboard HUD (`MORE`/`LESS`), Soundbank Library Manager receipts/repair/auto-queue & choir deduplication, opt-in Android Speaker Relief (`N-1`), Touch Jitter/EMI Guard, and Rust/FFI lifecycle hardening (Build 28, `2026-12-29`, Android `versionCode = 20905`).
+
+### 🎨 Akord Dual-Theme UI Overhaul & Flagship Controls
+- **Akord Obsidian & Alabaster Flat-Matte Theme:** Unified zero-shadow styling across all workstation tabs, modals, popovers (including `#sg-native-cockpit-popover`), Session Clip Looper tracks, Chord/Groove pads, Triton header, and dynamic accent presets (`Amber`, `Blue`, `Emerald`, `Violet`, `Rose`).
+- **Flagship `STAGE` Perform Deck:** Live-synced Rig/Setlist/Patch header, 8 Quick Rig Slot buttons (`1–8`), `SETLIST ‹ ›`, `PAD`/`DUCK` toggles, 4 custom vertical touch faders (`BRIGHTNESS`, `SPACE`, `SHIMMER`, `WARMTH`), and a Stereo `OUT` level meter with dB readout (responsive on native Rust, Media Deck, and Web Audio).
+- **FabFilter-Style Draggable Master EQ:** Wide side-by-side `STUDIO MASTER EQ` card with directly draggable `100Hz` / `1.2kHz` / `8kHz` nodes, double-tap reset to `0.0 dB`, live knob sync, and immediate native FX flush.
+- **Compact Virtual Keyboard HUD (`MORE` / `LESS`):** Collapses secondary setup controls behind 1 tap with an active-feature dot indicator while keeping `- OCT +`, `- TR +`, `CHORD`, `SUSTAIN`, `PANIC`, and `HIDE KEYS` always visible.
+
+### 🌌 Media Deck Trance Visualizers
+- **6 Audio-Reactive Trance Visualizers:** `ALCHEMY WAVE`, `NEON HYPERSPACE`, `PRISM KALEIDOSCOPE`, `AURORA CURTAINS`, `STARFIELD NEBULA`, and `CYBER LASER MATRIX`.
+- **`RANDOM` Auto-Cycle Mode:** Non-repeating random switching every 12 s or on track change (plus instant re-roll on tap) with zero per-frame allocations and automatic pause when hidden.
+
+### 🔊 Soundbanks, Reliability & Audio Guardrails
+- **Soundbank Library Manager Upgrades:** CORS-safe built-in `soundbanks-v1` manifest fallback, sequential download auto-queue, per-pack `.pack-<id>.json` disk receipts, atomic `repair: true` overwrite, and `CINEMATIC_FX` choir patch deduplication.
+- **Opt-In Android Speaker Relief (`N-1`):** Disabled by default (bit-for-bit bypassed); when enabled in the Audio Latency popover, applies a click-free 95 Hz 1st-order HPF + −3 dB trim for small tablet speakers.
+- **Touch Jitter & EMI Guard + Rust/FFI Hardening:** Prevents accidental re-triggers on held chords over external 3.5 mm/OTG audio, preserves `user_*` banks, sanitizes core `SetFx`, and hardens lifecycle/DSP CPU-budget audits.
+
+</details>
+
+<details>
+<summary>v2.9.4</summary>
 
 Spotify/Orki-style Mini-Player ↔ Full Now Playing Portrait Player, Playlist Folders, 2-tab Setlist with Gemini AI Studio Chord/Cue Generator & Backing Track Link, One-Tap Full Gig Backup, and Thin Android Installer (`18 MB`) + In-App Soundbank Library Manager (Build 27, `2026-12-28`, Android `versionCode = 20904`).
 

@@ -3,9 +3,9 @@
  * Synchronized across Studio UI, Windows Desktop (Tauri v2 / Rust), and Android (Oboe / Gradle).
  */
 
-export const APP_VERSION = "2.9.4";
-export const BUILD_NUMBER = 27;
-export const BUILD_DATE = "2026-12-28";
+export const APP_VERSION = "2.9.5";
+export const BUILD_NUMBER = 28;
+export const BUILD_DATE = "2026-12-29";
 export const APP_TITLE = "SOUNDGIG STUDIO";
 export const APP_ID = "com.soundgig.studio";
 
