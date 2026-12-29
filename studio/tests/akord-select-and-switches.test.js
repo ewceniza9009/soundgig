@@ -388,4 +388,31 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     );
     expect(multiSrc).toContain("syncSlidingTabIndicator(");
   });
+
+  it("enables Oboe USB-OTG Exclusive conversion, hot-plug reopen, and live Cockpit stream telemetry", () => {
+    const oboeSrc = readFileSync(
+      resolve(process.cwd(), "..", "android", "app", "src", "main", "cpp", "oboe_engine.cpp"),
+      "utf8",
+    );
+    const mainKtSrc = readFileSync(
+      resolve(process.cwd(), "..", "android", "app", "src", "main", "java", "com", "soundgig", "app", "MainActivity.kt"),
+      "utf8",
+    );
+    const cockpitSrc = readSrc("components/native-audio-cockpit.js");
+
+    expect(oboeSrc).toContain("setFormatConversionAllowed(true)");
+    expect(oboeSrc).toContain("setChannelConversionAllowed(true)");
+    expect(oboeSrc).toContain("setSampleRateConversionQuality(");
+    expect(oboeSrc).toContain("Java_com_soundgig_app_NativeAudio_restartStream");
+    expect(oboeSrc).toContain('\\"framesPerBurst\\":%d');
+    expect(oboeSrc).toContain('\\"sharingMode\\":\\"%s\\"');
+    expect(oboeSrc).toContain('\\"xrunCount\\":%d');
+
+    expect(mainKtSrc).toContain("registerAudioDeviceCallback(");
+    expect(mainKtSrc).toContain("unregisterAudioDeviceCallback(");
+    expect(mainKtSrc).toContain("NativeAudio.restartStream()");
+
+    expect(cockpitSrc).toContain('id="sg-cp-stream-meta"');
+    expect(cockpitSrc).toContain("_formatStreamMeta(");
+  });
 });

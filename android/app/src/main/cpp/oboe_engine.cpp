@@ -152,6 +152,9 @@ private:
                ->setUsage(oboe::Usage::Game)
                ->setContentType(oboe::ContentType::Music)
                ->setFormat(oboe::AudioFormat::Float)
+               ->setFormatConversionAllowed(true)
+               ->setChannelConversionAllowed(true)
+               ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
                ->setChannelCount(2)
                ->setDataCallback(this)
                ->setErrorCallback(this);
@@ -183,8 +186,13 @@ private:
         int32_t newSampleRate = mStream->getSampleRate();
         int32_t newBufferFrames = mStream->getBufferSizeInFrames();
         bool newIsAAudio = (mStream->getAudioApi() == oboe::AudioApi::AAudio);
+        bool newIsExclusive = (mStream->getSharingMode() == oboe::SharingMode::Exclusive);
+        bool newIsLowLatency = (mStream->getPerformanceMode() == oboe::PerformanceMode::LowLatency);
         mBufferFrames.store(newBufferFrames, std::memory_order_release);
+        mFramesPerBurst.store(burst > 0 ? burst : 0, std::memory_order_release);
         mIsAAudio.store(newIsAAudio, std::memory_order_release);
+        mIsExclusive.store(newIsExclusive, std::memory_order_release);
+        mIsLowLatency.store(newIsLowLatency, std::memory_order_release);
 
         {
             // Hold unique_lock while stream is stopped/closed so JNI setters cannot interleave.
@@ -291,9 +299,12 @@ private:
         }
 
         mRetryAttempts.store(0, std::memory_order_relaxed);
-        LOGI("Oboe started: %d Hz, burst=%d, buf=%d, api=%s",
+        LOGI("Oboe started: %d Hz, burst=%d, buf=%d, api=%s, sharing=%s, perf=%s",
              mSampleRate.load(std::memory_order_relaxed), burst,
-             newBufferFrames, newIsAAudio ? "AAudio" : "OpenSLES");
+             newBufferFrames,
+             newIsAAudio ? "AAudio" : "OpenSLES",
+             newIsExclusive ? "Exclusive" : "Shared",
+             newIsLowLatency ? "LowLatency" : "Other");
         return true;
     }
 
@@ -412,9 +423,26 @@ public:
         return sr > 0 ? (static_cast<float>(buf) / static_cast<float>(sr)) * 1000.0f : 0.0f;
     }
 
+    bool restartStream() {
+        std::lock_guard<std::mutex> lock(mMutex);
+        if (mShuttingDown.load(std::memory_order_acquire)) {
+            return false;
+        }
+        return startLocked(/*preserveEngine=*/true);
+    }
+
     int32_t sampleRate() const { return mSampleRate.load(std::memory_order_acquire); }
     int32_t bufferFrames() const { return mBufferFrames.load(std::memory_order_acquire); }
+    int32_t framesPerBurst() const { return mFramesPerBurst.load(std::memory_order_acquire); }
     bool isAAudio() const { return mIsAAudio.load(std::memory_order_acquire); }
+    bool isExclusive() const { return mIsExclusive.load(std::memory_order_acquire); }
+    bool isLowLatency() const { return mIsLowLatency.load(std::memory_order_acquire); }
+    int32_t xrunCount() const {
+        std::lock_guard<std::mutex> lock(mMutex);
+        if (!mStream) return 0;
+        auto res = mStream->getXRunCount();
+        return res ? res.value() : 0;
+    }
     uint32_t renderUs() const { return mRenderUs.load(std::memory_order_relaxed); }
     SgEngine* engine() const { return mEngine; }
     std::shared_mutex& engineLock() { return mEngineLock; }
@@ -630,8 +658,11 @@ private:
     bool mSpeakerRelief = false;
     std::atomic<int32_t> mSampleRate{48000};
     std::atomic<int32_t> mBufferFrames{192};
+    std::atomic<int32_t> mFramesPerBurst{96};
     std::atomic<uint32_t> mMaxSupportedFrames{16384};
     std::atomic<bool> mIsAAudio{true};
+    std::atomic<bool> mIsExclusive{false};
+    std::atomic<bool> mIsLowLatency{true};
     std::atomic<uint32_t> mRenderUs{0};
     uint32_t mRenderTimingCounter = 0;
     std::atomic<bool> mShuttingDown{false};
@@ -661,6 +692,11 @@ Java_com_soundgig_app_NativeAudio_pause(JNIEnv*, jobject) {
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_resume(JNIEnv*, jobject) {
     gOboe.resume();
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_soundgig_app_NativeAudio_restartStream(JNIEnv*, jobject) {
+    return gOboe.restartStream() ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jfloat JNICALL
@@ -1021,7 +1057,11 @@ Java_com_soundgig_app_NativeAudio_getTelemetryJson(JNIEnv* env, jobject) {
     const uint32_t renderUsVal = gOboe.renderUs();
     const int32_t sampleRateVal = gOboe.sampleRate();
     const int32_t bufferFramesVal = gOboe.bufferFrames();
+    const int32_t burstVal = gOboe.framesPerBurst();
+    const int32_t xrunVal = gOboe.xrunCount();
     const bool aaudioVal = gOboe.isAAudio();
+    const bool exclusiveVal = gOboe.isExclusive();
+    const bool lowLatVal = gOboe.isLowLatency();
 
     uint32_t voices = 0;
     float pl = 0.0f, pr = 0.0f, ramMb = 0.0f;
@@ -1039,17 +1079,24 @@ Java_com_soundgig_app_NativeAudio_getTelemetryJson(JNIEnv* env, jobject) {
     uint32_t lo1 = static_cast<uint32_t>(heldLo >> 32);
     uint32_t hi0 = static_cast<uint32_t>(heldHi & 0xFFFFFFFFULL);
     uint32_t hi1 = static_cast<uint32_t>(heldHi >> 32);
-    char buf[512];
+    const char* deviceLabel = aaudioVal
+        ? (exclusiveVal ? "Android Oboe AAudio (Exclusive)" : "Android Oboe AAudio (Shared)")
+        : "Android OpenSL ES";
+    const char* sharingLabel = exclusiveVal ? "Exclusive" : "Shared";
+    const char* perfLabel = lowLatVal ? "LowLatency" : "Other";
+    char buf[640];
     std::snprintf(
         buf, sizeof(buf),
         "{\"activeVoices\":%u,\"peakL\":%.4f,\"peakR\":%.4f,\"renderUs\":%u,"
         "\"latencyMs\":%.2f,\"sampleRate\":%d,\"bufferFrames\":%d,"
+        "\"framesPerBurst\":%d,\"sharingMode\":\"%s\",\"performanceMode\":\"%s\",\"xrunCount\":%d,"
         "\"ramMb\":%.1f,\"ramBudgetMb\":512.0,\"audioDevice\":\"%s\","
         "\"heldNotesLo\":%u,\"heldNotesHi\":%u,\"heldNotes2\":%u,\"heldNotes3\":%u,"
         "\"loadedBanks\":%u,\"totalBanks\":342}",
         voices, pl, pr, renderUsVal,
         latMs, sampleRateVal, bufferFramesVal,
-        ramMb, aaudioVal ? "Android Oboe AAudio (Low-Latency)" : "Android OpenSL ES",
+        burstVal, sharingLabel, perfLabel, xrunVal,
+        ramMb, deviceLabel,
         lo0, lo1, hi0, hi1, loadedBanks
     );
     return safeNewStringUtf(env, buf);

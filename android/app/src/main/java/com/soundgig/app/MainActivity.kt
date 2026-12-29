@@ -269,6 +269,10 @@ class MainActivity : ComponentActivity() {
 
     private var webView: WebView? = null
     private var midiManager: MidiInputManager? = null
+    private var audioDeviceCallback: android.media.AudioDeviceCallback? = null
+    private val audioRouteHandler = Handler(Looper.getMainLooper())
+    private val audioCallbackArmed = AtomicBoolean(false)
+    private var pendingAudioRestart: Runnable? = null
     private lateinit var banksDir: File
     private lateinit var userBanksDir: File
     private val allowedImportPaths = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -461,6 +465,30 @@ class MainActivity : ComponentActivity() {
         userBanksDir = File(filesDir, "user_banks").apply { if (!exists()) mkdirs() }
         NativeAudio.registerUserBanksDir(userBanksDir.absolutePath)
 
+        // Reopen Oboe cleanly on USB-OTG / external output hot-plug so Android negotiates
+        // a direct LowLatency/Exclusive stream for the newly attached DAC while preserving engine state.
+        val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+        if (am != null) {
+            val cb = object : android.media.AudioDeviceCallback() {
+                override fun onAudioDevicesAdded(addedDevices: Array<out android.media.AudioDeviceInfo>?) {
+                    if (!audioCallbackArmed.get() || addedDevices.isNullOrEmpty()) return
+                    if (addedDevices.any(::isExternalAudioOutput)) {
+                        scheduleAudioStreamReopen("added")
+                    }
+                }
+
+                override fun onAudioDevicesRemoved(removedDevices: Array<out android.media.AudioDeviceInfo>?) {
+                    if (!audioCallbackArmed.get() || removedDevices.isNullOrEmpty()) return
+                    if (removedDevices.any(::isExternalAudioOutput)) {
+                        scheduleAudioStreamReopen("removed")
+                    }
+                }
+            }
+            audioDeviceCallback = cb
+            am.registerAudioDeviceCallback(cb, audioRouteHandler)
+            audioRouteHandler.postDelayed({ audioCallbackArmed.set(true) }, 600L)
+        }
+
         // Opt-in perf/battery harness: enabled only when launched with --ez perf_harness true.
         PerfSampler.startIfRequested(applicationContext, intent)
 
@@ -640,10 +668,47 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun isExternalAudioOutput(info: android.media.AudioDeviceInfo): Boolean {
+        if (!info.isSink) return false
+        return when (info.type) {
+            android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
+            android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            android.media.AudioDeviceInfo.TYPE_LINE_ANALOG,
+            android.media.AudioDeviceInfo.TYPE_LINE_DIGITAL,
+            android.media.AudioDeviceInfo.TYPE_HDMI -> true
+            else -> false
+        }
+    }
+
+    private fun scheduleAudioStreamReopen(reason: String) {
+        pendingAudioRestart?.let { audioRouteHandler.removeCallbacks(it) }
+        val r = Runnable {
+            pendingAudioRestart = null
+            if (isFinishing || isDestroyed || !bridgeActive.get() || ioExec.isShutdown) return@Runnable
+            if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return@Runnable
+            ioExec.execute {
+                val ok = NativeAudio.restartStream()
+                Log.i("SoundGig", "Audio route reopen ($reason): ok=$ok")
+            }
+        }
+        pendingAudioRestart = r
+        audioRouteHandler.postDelayed(r, 250L)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         bridgeActive.set(false)
         trustedOriginActive.set(false)
+        audioCallbackArmed.set(false)
+        pendingAudioRestart?.let { audioRouteHandler.removeCallbacks(it) }
+        pendingAudioRestart = null
+        audioDeviceCallback?.let { cb ->
+            val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+            runCatching { am?.unregisterAudioDeviceCallback(cb) }
+        }
+        audioDeviceCallback = null
         pendingPatchJson.set(null)
         val finishedRecPath = activeRecordingPath.getAndSet(null)
         if (finishedRecPath != null) {

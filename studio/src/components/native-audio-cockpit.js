@@ -471,9 +471,9 @@ class NativeAudioCockpit {
       </div>`;
       })()}
 
-      <div style="font-size:10px;color:${p.subtle};display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid ${p.divider}">
+      <div style="font-size:10px;color:${p.subtle};display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:6px;border-top:1px solid ${p.divider}">
         <span id="sg-cp-banks">${t.loadedBanks ?? 0} cached / ${t.totalBanks ?? 342} .sgig banks</span>
-        <span>${t.sampleRate ? Math.round(t.sampleRate / 1000) + " kHz" : "48 kHz"} · Zero JS Audio</span>
+        <span id="sg-cp-stream-meta" style="white-space:nowrap;font-variant-numeric:tabular-nums;color:${this._streamMetaColor(t, p)}">${this._esc(this._formatStreamMeta(t))}</span>
       </div>
     `;
 
@@ -696,6 +696,20 @@ class NativeAudioCockpit {
     });
   }
 
+  _formatStreamMeta(t) {
+    const khz = t?.sampleRate ? `${Math.round(t.sampleRate / 1000)} kHz` : "48 kHz";
+    if (t?.sharingMode) {
+      return `${khz} · ${t.sharingMode} · b${t.framesPerBurst ?? "?"}/${t.bufferFrames ?? "?"} · ${t.xrunCount ?? 0} xr`;
+    }
+    return `${khz} · Zero JS Audio`;
+  }
+
+  _streamMetaColor(t, p) {
+    if (t?.sharingMode === "Exclusive") return p?.isLight ? "#047857" : "#10b981";
+    if (t?.sharingMode === "Shared") return p?.isLight ? "#b45309" : "#f59e0b";
+    return p?.subtle || "#64748b";
+  }
+
   _paintLiveStats(t) {
     if (!this.el || this.activeTab !== "hardware") return;
     const lat = this.el.querySelector("#sg-cp-lat");
@@ -703,6 +717,7 @@ class NativeAudioCockpit {
     const voices = this.el.querySelector("#sg-cp-voices");
     const ram = this.el.querySelector("#sg-cp-ram");
     const banks = this.el.querySelector("#sg-cp-banks");
+    const meta = this.el.querySelector("#sg-cp-stream-meta");
     if (lat && typeof t.latencyMs === "number") {
       lat.textContent = `${t.latencyMs.toFixed(1)}ms`;
     }
@@ -717,6 +732,10 @@ class NativeAudioCockpit {
     }
     if (banks) {
       banks.textContent = `${t.loadedBanks ?? 0} cached / ${t.totalBanks ?? 342} .sgig banks`;
+    }
+    if (meta) {
+      meta.textContent = this._formatStreamMeta(t);
+      meta.style.color = this._streamMetaColor(t, this._palette());
     }
   }
 }
