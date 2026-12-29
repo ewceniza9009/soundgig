@@ -128,6 +128,11 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     expect(akord).toContain('input[type="checkbox"]:not(.sr-only)');
     expect(akord).toContain(".toggle-pill input[type=\"checkbox\"]");
     expect(akord).toContain(".ak-select-panel");
-    expect(akord).toContain("select:not([multiple])");
+    expect(akord).toMatch(
+      /html:not\(\[data-theme="light"\]\)\s+body\s+select:not\(\[multiple\]\)\s*\{[\s\S]*?background-image:[\s\S]*?background-repeat:\s*no-repeat !important;/,
+    );
+    expect(akord).toMatch(
+      /html\[data-theme="light"\]\s+body\s+select:not\(\[multiple\]\)\s*\{[\s\S]*?background-image:[\s\S]*?background-repeat:\s*no-repeat !important;/,
+    );
   });
 });

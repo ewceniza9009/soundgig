@@ -1934,7 +1934,8 @@ input[type="checkbox"]:not(.sr-only):focus-visible {
 /* ==========================================================================
    26. CUSTOM AKORD <SELECT> TRIGGERS & DROPDOWN POPOVER/SHEET
    ========================================================================== */
-select:not([multiple]) {
+html:not([data-theme="light"]) body select:not([multiple]),
+html[data-theme="light"] body select:not([multiple]) {
   -webkit-appearance: none !important;
   appearance: none !important;
   padding-right: 24px !important;
@@ -1944,12 +1945,18 @@ select:not([multiple]) {
   background-size: 9px 6px !important;
 }
 
-html:not([data-theme="light"]) select:not([multiple]) {
+html:not([data-theme="light"]) body select:not([multiple]) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%2394a3b8' d='M1 1l4 4 4-4z'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 8px center !important;
+  background-size: 9px 6px !important;
 }
 
-[data-theme="light"] select:not([multiple]) {
+html[data-theme="light"] body select:not([multiple]) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23475569' d='M1 1l4 4 4-4z'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 8px center !important;
+  background-size: 9px 6px !important;
 }
 
 .ak-select-backdrop {
