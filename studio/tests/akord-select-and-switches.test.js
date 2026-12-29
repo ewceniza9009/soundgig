@@ -6,6 +6,7 @@ import {
   openAkordSelectSheet,
 } from "../src/components/akord-select-sheet.js";
 import {
+  animateDirectionalSlide,
   animateDragLift,
   animateFavPop,
   animateGridRipple,
@@ -267,10 +268,13 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     expect(() => animateFavPop(null, true)).not.toThrow();
     expect(() => animateInputShake(null)).not.toThrow();
 
-    // Headless Node numeric morph resolves synchronously to target values
+    // Headless Node numeric morph resolves synchronously to target values and calls onComplete
     const frames = [];
-    animateNumericValues("fx-test", { a: 0, b: 10 }, { a: 1, b: 2 }, (v) => frames.push(v), 190);
+    const completeSpy = vi.fn();
+    animateNumericValues("fx-test", { a: 0, b: 10 }, { a: 1, b: 2 }, (v) => frames.push(v), 190, completeSpy);
     expect(frames).toEqual([{ a: 1, b: 2 }]);
+    expect(completeSpy).toHaveBeenCalledTimes(1);
+    expect(() => animateDirectionalSlide(null, 1, "dir-test")).not.toThrow();
 
     // Sliding tab indicator creates bar, positions from rects, and hides when width is 0
     const created = [];
@@ -307,5 +311,48 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     });
     syncSlidingTabIndicator(tablist, hiddenTab);
     expect(sliderEl.style.opacity).toBe("0");
+  });
+
+  it("keeps Media Deck playing across tab switches, routes every Trance scene (incl. alchemy), and preserves sub-tab scroll positions", () => {
+    const appSrc = readSrc("app.js");
+    const demoSrc = readSrc("components/demo-station.js");
+    const mediaSrc = readSrc("components/media-player-ui.js");
+    const grooveSrc = readSrc("components/groove-player-ui.js");
+    const chordSrc = readSrc("components/chord-pads.js");
+    const tritonSrc = readSrc("components/triton-workstation-ui.js");
+    const manifestSrc = readFileSync(
+      resolve(process.cwd(), "..", "android", "app", "src", "main", "AndroidManifest.xml"),
+      "utf8",
+    );
+
+    // Media Deck tab-switch stop fix
+    expect(appSrc).toMatch(/if\s*\(\s*this\.demoStation\.isPlaying\s*\|\|\s*this\.demoStation\._isStarting\s*\)\s*\{\s*this\.demoStation\.stop\(\);/);
+    expect(demoSrc).toContain("const wasActive = Boolean(");
+    expect(demoSrc).toContain("if (triggerEnginePanic && wasActive)");
+    expect(manifestSrc).toContain("screenLayout|smallestScreenSize");
+
+    // All 9 Trance scenes routed explicitly (no fallthrough to cyberdrive)
+    const sceneMethodMap = {
+      cyberdrive: "_drawTranceCyberdrive",
+      disco: "_drawTranceDisco",
+      neoncity: "_drawTranceNeonCity",
+      alchemy: "_drawTranceAlchemy",
+      tunnel: "_drawTranceTunnel",
+      kaleido: "_drawTranceKaleido",
+      aurora: "_drawTranceAurora",
+      nebula: "_drawTranceNebula",
+      laser: "_drawTranceLaser",
+    };
+    for (const [scene, method] of Object.entries(sceneMethodMap)) {
+      expect(mediaSrc).toMatch(
+        new RegExp(`case\\s+"${scene}":\\s*this\\.${method}\\(`),
+      );
+    }
+
+    // Horizontal sub-tab scroll preservation
+    expect(grooveSrc).toContain("prevKitRowScrollLeft");
+    expect(grooveSrc).toContain("prevSfxTabsScrollLeft");
+    expect(chordSrc).toContain("prevBankScrollLeft");
+    expect(tritonSrc).toContain("prevBanksScrollLeft");
   });
 });

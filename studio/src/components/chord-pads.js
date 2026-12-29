@@ -302,6 +302,11 @@ export class ChordPadsUI {
   render() {
     if (!this.container) return;
 
+    const prevBankScrollLeft =
+      this.container.querySelector(".bank-selector")?.scrollLeft ?? 0;
+    const prevBankWrapScrollLeft =
+      this.container.querySelector(".bank-selector-scroll")?.scrollLeft ?? 0;
+
     const chords = CHORD_BANKS[this.activeBank] || CHORD_BANKS.worship_ballad;
 
     this.container.innerHTML = `
@@ -345,6 +350,15 @@ export class ChordPadsUI {
           .join("")}
       </div>
     `;
+
+    const nextBankSel = this.container.querySelector(".bank-selector");
+    if (nextBankSel && prevBankScrollLeft > 0) {
+      nextBankSel.scrollLeft = prevBankScrollLeft;
+    }
+    const nextBankWrap = this.container.querySelector(".bank-selector-scroll");
+    if (nextBankWrap && prevBankWrapScrollLeft > 0) {
+      nextBankWrap.scrollLeft = prevBankWrapScrollLeft;
+    }
 
     this.bindBankButtons();
     this.bindGenreToggle();

@@ -309,6 +309,13 @@ export class GroovePlayerUI {
   render() {
     if (!this.container) return;
 
+    const prevSfxTabsScrollLeft =
+      this.container.querySelector("#sfx-cat-tabs-cont")?.scrollLeft ?? 0;
+    const prevKitRowScrollLeft =
+      this.container.querySelector(".drumkit-pill-row")?.scrollLeft ?? 0;
+    const prevTrackListScrollTop =
+      this.container.querySelector(".groove-tracks-grid")?.scrollTop ?? 0;
+
     this.container.innerHTML = `
       <div class="groove-station-console" data-mobile-pane="${this.mobilePane}">
         <!-- Header Banner -->
@@ -455,6 +462,19 @@ export class GroovePlayerUI {
         </div>
       </div>
     `;
+
+    const nextSfxTabs = this.container.querySelector("#sfx-cat-tabs-cont");
+    if (nextSfxTabs && prevSfxTabsScrollLeft > 0) {
+      nextSfxTabs.scrollLeft = prevSfxTabsScrollLeft;
+    }
+    const nextKitRow = this.container.querySelector(".drumkit-pill-row");
+    if (nextKitRow && prevKitRowScrollLeft > 0) {
+      nextKitRow.scrollLeft = prevKitRowScrollLeft;
+    }
+    const nextTrackList = this.container.querySelector(".groove-tracks-grid");
+    if (nextTrackList && prevTrackListScrollTop > 0) {
+      nextTrackList.scrollTop = prevTrackListScrollTop;
+    }
 
     this.bindEvents();
     this.updatePlayState();

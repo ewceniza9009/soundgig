@@ -565,7 +565,9 @@ class MidiKeyEliteApp {
       // Stop demo playback and exit interactive practice if switching away from demo tab
       if (view !== "demo" && this.demoStation) {
         try {
-          this.demoStation.stop();
+          if (this.demoStation.isPlaying || this.demoStation._isStarting) {
+            this.demoStation.stop();
+          }
           if (typeof this.demoStation.exitPractice === "function") {
             this.demoStation.exitPractice();
           }

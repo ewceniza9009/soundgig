@@ -22,7 +22,7 @@ import { escapeAttr, escapeHtml } from "../utils/escape-html.js";
 import { licenseManager } from "../security/license-manager.js";
 import { createSetlistUiStore } from "../state/ui-store.js";
 import { isStageLocked } from "../utils/stage-lock.js";
-import { animateLcdSwap } from "../utils/motion.js";
+import { animateDirectionalSlide, animateLcdSwap } from "../utils/motion.js";
 
 const FONT_SIZE_KEY = "soundgig_setlist_font_px";
 const SECTION_CHIPS = ["[Intro]", "[Verse]", "[Chorus]", "[Bridge]", "[Outro]", "Cue: "];
@@ -950,6 +950,11 @@ export class SetlistDrawer {
           (setlistStore.activeIndex - 1 + setlistStore.songs.length) %
           setlistStore.songs.length;
         this.recallIndex(prevIdx);
+        animateDirectionalSlide(
+          this._backdrop?.querySelector(".setlist-now-title"),
+          -1,
+          "setlist-now-title",
+        );
       });
 
     this._backdrop
@@ -958,6 +963,11 @@ export class SetlistDrawer {
         if (setlistStore.songs.length === 0) return;
         const nextIdx = (setlistStore.activeIndex + 1) % setlistStore.songs.length;
         this.recallIndex(nextIdx);
+        animateDirectionalSlide(
+          this._backdrop?.querySelector(".setlist-now-title"),
+          1,
+          "setlist-now-title",
+        );
       });
 
     const searchInput = this._backdrop.querySelector("#setlist-search-input");

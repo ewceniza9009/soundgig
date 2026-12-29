@@ -32,7 +32,13 @@ import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
 import { renderAdsrCurveSvg } from "../utils/fx-curve-svg.js";
-import { animateDragLift, animateFavPop, animateGridRipple, animateLcdSwap } from "../utils/motion.js";
+import {
+  animateDragLift,
+  animateFavPop,
+  animateGridRipple,
+  animateLcdSwap,
+  syncSlidingTabIndicator,
+} from "../utils/motion.js";
 import { CustomModal } from "./custom-modal.js";
 import { userSoundImportModal } from "./user-sound-import-modal.js";
 import { getComponent } from "./component-registry.js";
@@ -662,6 +668,18 @@ export class TritonWorkstationUI {
     this.bindIfxMfxControls();
     this.bindEasyEditControls();
     this.bindArpControls();
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => this._syncSubTabSliders());
+    } else {
+      this._syncSubTabSliders();
+    }
+  }
+
+  _syncSubTabSliders() {
+    const subList = this.container?.querySelector(".nav-cluster-left");
+    syncSlidingTabIndicator(subList, subList?.querySelector(".triton-subtab.active"));
+    const modeList = this.container?.querySelector(".triton-browse-mode-toggle");
+    syncSlidingTabIndicator(modeList, modeList?.querySelector(".triton-mode-btn.active"));
   }
 
   renderTouchViewContent(programs) {
@@ -1336,6 +1354,7 @@ export class TritonWorkstationUI {
         this.container.querySelectorAll(".triton-subtab").forEach(b => {
           b.classList.toggle("active", b.getAttribute("data-tab") === this.activeSubTab);
         });
+        this._syncSubTabSliders();
         const screen = this.container.querySelector(".touchview-screen");
         if (screen) {
           const programs = this.getGridPrograms();
@@ -1382,6 +1401,7 @@ export class TritonWorkstationUI {
           b.classList.toggle("active", active);
           b.setAttribute("aria-pressed", active ? "true" : "false");
         });
+        this._syncSubTabSliders();
 
         if (this.activeSubTab !== "BROWSER") {
           this.activeSubTab = "BROWSER";
@@ -1707,8 +1727,14 @@ export class TritonWorkstationUI {
   _refreshTouchViewGrid() {
     const screen = this.container?.querySelector(".touchview-screen");
     if (!screen) return;
+    const prevBanksScrollLeft =
+      screen.querySelector(".triton-banks-row")?.scrollLeft ?? 0;
     this._gridCellCache = null;
     screen.innerHTML = this.renderTouchViewContent(this.getGridPrograms());
+    const nextBanksRow = screen.querySelector(".triton-banks-row");
+    if (nextBanksRow && prevBanksScrollLeft > 0) {
+      nextBanksRow.scrollLeft = prevBanksScrollLeft;
+    }
     this.bindBankButtons();
     this.bindProgramGrid();
     this.bindFastScroll();

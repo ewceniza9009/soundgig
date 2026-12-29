@@ -144,8 +144,9 @@ export function animateLcdSwap(el) {
  * @param {Record<string, number>} toMap
  * @param {(vals: Record<string, number>) => void} onFrame
  * @param {number} [durationMs]
+ * @param {() => void} [onComplete]
  */
-export function animateNumericValues(key, fromMap, toMap, onFrame, durationMs = 190) {
+export function animateNumericValues(key, fromMap, toMap, onFrame, durationMs = 190, onComplete) {
   const prevRaf = activeRafs.get(key);
   if (prevRaf !== undefined && typeof cancelAnimationFrame === "function") {
     try {
@@ -171,6 +172,7 @@ export function animateNumericValues(key, fromMap, toMap, onFrame, durationMs = 
     typeof requestAnimationFrame !== "function"
   ) {
     onFrame({ ...toMap });
+    if (typeof onComplete === "function") onComplete();
     return;
   }
 
@@ -193,6 +195,7 @@ export function animateNumericValues(key, fromMap, toMap, onFrame, durationMs = 
     if (t >= 1) {
       activeRafs.delete(key);
       onFrame({ ...toMap });
+      if (typeof onComplete === "function") onComplete();
       return;
     }
     onFrame(current);
@@ -472,6 +475,37 @@ export function animateInputShake(el) {
       ],
       { duration: 290, easing: "ease-in-out" },
     );
+  } catch {
+    // Graceful no-op
+  }
+}
+
+/**
+ * Directional horizontal slide when stepping Prev / Next between tracks or songs.
+ * @param {Element | null | undefined} el
+ * @param {number} [direction] positive slides in from right, negative from left
+ * @param {string} [key]
+ */
+export function animateDirectionalSlide(el, direction = 1, key = "dir-slide") {
+  if (!el || !canAnimateEl(el)) return;
+  cancelTrackedAnimation(key);
+  const offset = direction >= 0 ? 14 : -14;
+  try {
+    const anim = el.animate(
+      [
+        { opacity: 0.25, transform: `translateX(${offset}px)` },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 190, easing: EASE_OUT_QUINT },
+    );
+    activeAnimations.set(key, anim);
+    const cleanup = () => {
+      if (activeAnimations.get(key) === anim) {
+        activeAnimations.delete(key);
+      }
+    };
+    anim.addEventListener("finish", cleanup, { once: true });
+    anim.addEventListener("cancel", cleanup, { once: true });
   } catch {
     // Graceful no-op
   }

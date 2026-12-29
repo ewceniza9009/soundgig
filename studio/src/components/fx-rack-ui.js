@@ -1439,12 +1439,17 @@ export class FxRackUI {
         }
       };
 
-      const setAndEmit = (nextVal) => {
+      const applyKnobVisualAndParam = (nextVal) => {
         const clamped = Math.max(min, Math.min(max, nextVal));
         updateKnobUi(clamped);
         knob.setAttribute("aria-valuenow", String(clamped));
         updateHint(clamped);
         this.dispatchParam(param, clamped);
+        return clamped;
+      };
+
+      const setAndEmit = (nextVal) => {
+        applyKnobVisualAndParam(nextVal);
         flushPendingLiveFxEdit();
         if (rustBridge.enabled && audioCore.fxRack) {
           rustBridge.syncFxNow(audioCore.fxRack);
@@ -1454,7 +1459,21 @@ export class FxRackUI {
       knob.addEventListener("mouseenter", () => updateHint(readCurrentVal()));
       knob.addEventListener("dblclick", (e) => {
         e.preventDefault();
-        setAndEmit(Number.isFinite(defaultVal) ? defaultVal : min);
+        const targetVal = Number.isFinite(defaultVal) ? defaultVal : min;
+        const startVal = readCurrentVal();
+        animateNumericValues(
+          `knob-reset-${param}`,
+          { v: startVal },
+          { v: targetVal },
+          ({ v }) => applyKnobVisualAndParam(v),
+          180,
+          () => {
+            flushPendingLiveFxEdit();
+            if (rustBridge.enabled && audioCore.fxRack) {
+              rustBridge.syncFxNow(audioCore.fxRack);
+            }
+          },
+        );
       });
       knob.addEventListener("wheel", (e) => {
         e.preventDefault();

@@ -1136,6 +1136,13 @@ export class DemoStationUI {
       this._pendingSong = null;
     }
     try {
+      const wasActive = Boolean(
+        this.isPlaying ||
+        this._isStarting ||
+        this.activeMidiNotes?.size > 0 ||
+        this._demoRefillFn ||
+        this.progressInterval,
+      );
       this.isPlaying = false;
       this.clearTimers();
       if (this._demoRefillFn) {
@@ -1159,7 +1166,7 @@ export class DemoStationUI {
       this.activeMidiNotes.clear();
       this.emitKeyVisual([], false, 0);
 
-      if (triggerEnginePanic) {
+      if (triggerEnginePanic && wasActive) {
         try {
           multiLayerEngine.setSustainPedal(false);
           multiLayerEngine.panic();
