@@ -362,12 +362,14 @@ export class TimbreSearchModal {
       const isStackSelected = !currentInst || currentInst === "current_stack";
       stackCardHtml = `
         <div class="timbre-card special-stack-card ${isStackSelected ? "selected" : ""}" data-cat-tone="combi" data-val="current_stack" data-name="Follow Current Stack">
-          <div class="timbre-card-top">
-            <span class="timbre-card-ico" aria-hidden="true">${sgIcon(getPatchToneIcon("combi"), 13)}</span>
-            <span class="timbre-card-name">Follow Current Stack</span>
-            <span class="timbre-kind-badge badge-auto">AUTO</span>
+          <span class="timbre-card-ico" aria-hidden="true">${sgIcon(getPatchToneIcon("combi"), 12)}</span>
+          <div class="timbre-card-body">
+            <div class="timbre-card-top">
+              <span class="timbre-card-name">Follow Current Stack</span>
+              <span class="timbre-kind-badge badge-auto">AUTO</span>
+            </div>
+            <div class="timbre-card-sub">Plays active combi / single program across zone keys</div>
           </div>
-          <div class="timbre-card-sub">Plays active combi / single program across zone keys</div>
         </div>
       `;
     }
@@ -390,16 +392,18 @@ export class TimbreSearchModal {
         const tone = getPatchTone(`${t.category || ""} ${t.bank || ""} ${t.name || ""}`);
         return `
           <div class="timbre-card ${isSelected ? "selected" : ""}" data-cat-tone="${tone}" data-val="${esc(t.value)}" data-name="${esc(t.name)}">
-            <div class="timbre-card-top">
-              <span class="timbre-card-ico" aria-hidden="true">${sgIcon(getPatchToneIcon(tone), 13)}</span>
-              <span class="timbre-card-name" title="${esc(t.name)}">${highlightMatchHtml(t.name, this.searchQuery)}</span>
-              <span class="timbre-kind-badge ${isVa ? "badge-va" : "badge-pcm"}">${isVa ? "VA SYNTH" : "PCM"}</span>
-            </div>
-            <div class="timbre-card-sub">
-              <span class="timbre-card-bank">${esc(t.bank)}</span>
-              ${t.code ? `<span class="timbre-card-code">${esc(t.code)}</span>` : ""}
-              <span class="timbre-card-cat">${esc(t.category || "Workstation")}</span>
-              ${isSelected ? `<span class="timbre-selected-check">${sgIcon("check", 11)} ACTIVE</span>` : ""}
+            <span class="timbre-card-ico" aria-hidden="true">${sgIcon(getPatchToneIcon(tone), 12)}</span>
+            <div class="timbre-card-body">
+              <div class="timbre-card-top">
+                <span class="timbre-card-name" title="${esc(t.name)}">${highlightMatchHtml(t.name, this.searchQuery)}</span>
+                <span class="timbre-kind-badge ${isVa ? "badge-va" : "badge-pcm"}">${isVa ? "VA SYNTH" : "PCM"}</span>
+              </div>
+              <div class="timbre-card-sub">
+                <span class="timbre-card-bank">${esc(t.bank)}</span>
+                ${t.code ? `<span class="timbre-card-code">${esc(t.code)}</span>` : ""}
+                <span class="timbre-card-cat">${esc(t.category || "Workstation")}</span>
+                ${isSelected ? `<span class="timbre-selected-check">${sgIcon("check", 11)} ACTIVE</span>` : ""}
+              </div>
             </div>
           </div>
         `;

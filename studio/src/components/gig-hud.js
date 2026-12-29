@@ -3472,12 +3472,12 @@ export class GigHudUI {
           const isActive = item.id === currentId;
           return `
           <button type="button" class="hud-layer-tile ${isActive ? "active" : ""}" data-cat-tone="${tone}" data-layer-id="${escapeAttr(item.id)}" role="option" aria-selected="${isActive ? "true" : "false"}" title="${escapeAttr(item.name)}">
-            <span class="hud-layer-tile-top">
-              <span class="hud-layer-tile-ico" aria-hidden="true">${sgIcon(getPatchToneIcon(tone), 13)}</span>
+            <span class="hud-layer-tile-ico" aria-hidden="true">${sgIcon(getPatchToneIcon(tone), 12)}</span>
+            <span class="hud-layer-tile-body">
               <span class="hud-layer-tile-name">${highlightMatchHtml(item.name, query)}</span>
-              ${isActive ? `<span class="sg-active-dot" aria-hidden="true"></span>` : ""}
+              <span class="hud-layer-tile-cat">${escapeHtml(item.tabLabel)}</span>
             </span>
-            <span class="hud-layer-tile-cat">${escapeHtml(item.tabLabel)}</span>
+            ${isActive ? `<span class="sg-active-dot" aria-hidden="true"></span>` : ""}
           </button>
         `;
         })
@@ -3747,12 +3747,12 @@ export class GigHudUI {
           const isActive = item.id === currentId;
           return `
           <button type="button" class="hud-layer-tile ${isActive ? "active" : ""}" data-cat-tone="${tone}" data-sound-id="${escapeAttr(item.id)}" role="option" aria-selected="${isActive ? "true" : "false"}" title="${escapeAttr(item.name)}">
-            <span class="hud-layer-tile-top">
-              <span class="hud-layer-tile-ico" aria-hidden="true">${sgIcon(getPatchToneIcon(tone), 13)}</span>
+            <span class="hud-layer-tile-ico" aria-hidden="true">${sgIcon(getPatchToneIcon(tone), 12)}</span>
+            <span class="hud-layer-tile-body">
               <span class="hud-layer-tile-name">${highlightMatchHtml(item.name, query)}</span>
-              ${isActive ? `<span class="sg-active-dot" aria-hidden="true"></span>` : ""}
+              <span class="hud-layer-tile-cat">${escapeHtml(item.tabLabel)}</span>
             </span>
-            <span class="hud-layer-tile-cat">${escapeHtml(item.tabLabel)}</span>
+            ${isActive ? `<span class="sg-active-dot" aria-hidden="true"></span>` : ""}
           </button>
         `;
         })
