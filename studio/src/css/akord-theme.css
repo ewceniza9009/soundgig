@@ -1533,39 +1533,43 @@ html:not([data-theme="light"]) .fx-memory-bar .fx-patch-chip.modified {
   height: auto !important;
   min-height: 118px !important;
   max-height: none !important;
-  overflow: visible !important;
-}
-
-.ableton-device-box .device-bar {
-  border-radius: 8px 8px 0 0;
+  justify-content: flex-start !important;
 }
 
 .ableton-device-box .dev-body {
-  border-radius: 0 0 8px 8px;
-  flex: 0 0 auto !important;
+  flex: 1 1 auto !important;
+  min-height: 0;
+}
+
+[data-theme="light"] .ableton-device-box .dev-body {
+  background: #ffffff !important;
+}
+
+html:not([data-theme="light"]) .ableton-device-box .dev-body {
+  background: #1b1d28 !important;
 }
 
 .ableton-device-box.fx-card-with-graph {
   height: auto !important;
-  min-height: 152px !important;
+  min-height: 158px !important;
   max-height: none !important;
-  overflow: visible !important;
 }
 
 .ableton-device-box.fx-card-with-graph .dev-body {
+  flex: 1 1 auto !important;
   flex-direction: column !important;
   align-items: stretch !important;
-  justify-content: flex-start !important;
-  gap: 4px !important;
+  justify-content: space-between !important;
+  gap: 5px !important;
   padding: 6px 8px 8px !important;
 }
 
 .ableton-device-box.fx-card-with-graph .fx-graph-box {
   flex: 0 0 auto !important;
   width: 100% !important;
-  height: 50px !important;
-  min-height: 50px !important;
-  max-height: 50px !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
   margin: 0 !important;
   display: flex !important;
   align-items: center !important;
@@ -1574,7 +1578,7 @@ html:not([data-theme="light"]) .fx-memory-bar .fx-patch-chip.modified {
 
 .ableton-device-box.fx-card-with-graph .fx-graph-box svg {
   width: 100% !important;
-  height: 42px !important;
+  height: 40px !important;
 }
 
 .ableton-device-box.fx-card-with-graph .knob-group {
@@ -1584,14 +1588,32 @@ html:not([data-theme="light"]) .fx-memory-bar .fx-patch-chip.modified {
   flex-wrap: wrap !important;
   align-items: center !important;
   justify-content: space-evenly !important;
-  gap: 2px 4px !important;
-  padding: 2px 0 0 !important;
+  gap: 2px 3px !important;
+  padding: 0 !important;
+}
+
+.ableton-device-box.fx-card-with-graph .rotary-knob {
+  padding: 2px 3px !important;
+  gap: 2px !important;
+}
+
+.ableton-device-box.fx-card-with-graph .knob-face {
+  width: 32px !important;
+  height: 32px !important;
+}
+
+.ableton-device-box.fx-card-with-graph .knob-pointer {
+  height: 11px !important;
 }
 
 @media (min-width: 961px) and (min-height: 561px) {
   #app-root:not(.piano-collapsed) .devices-scroll-bay .ableton-device-box {
-    height: auto !important;
+    height: 100% !important;
     min-height: 0 !important;
+    justify-content: flex-start !important;
+  }
+
+  #app-root:not(.piano-collapsed) .ableton-device-box.fx-card-with-graph .dev-body {
     overflow-y: auto !important;
   }
 }
