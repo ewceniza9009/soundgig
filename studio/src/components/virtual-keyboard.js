@@ -619,9 +619,9 @@ export class VirtualKeyboardUI {
 
           <!-- Optional Compact / More Toggle for Secondary Keyboard Controls -->
           <div class="kb-more-unit">
-            <button class="hud-btn kb-more-btn ${this.kbHudCompact ? "" : "active"}" id="hud-kb-more-btn" aria-label="Toggle extra keyboard controls" aria-pressed="${this.kbHudCompact ? "false" : "true"}" title="Show or hide extra keyboard controls (X/Y, Wheels, Scale, Velocity, Key Size)">
+            <button class="hud-btn kb-more-btn ${this.kbHudCompact ? "" : "active"}" id="hud-kb-more-btn" aria-label="${this.kbHudCompact ? "Show extra keyboard controls" : "Hide extra keyboard controls"}" aria-pressed="${this.kbHudCompact ? "false" : "true"}" title="${this.kbHudCompact ? "Show extra keyboard controls (X/Y, Wheels, Scale, Velocity, Key Size)" : "Hide extra keyboard controls"}">
               <span class="kb-more-dot" id="hud-kb-more-dot" aria-hidden="true"></span>
-              <span id="hud-kb-more-label">${this.kbHudCompact ? "MORE" : "LESS"}</span>
+              <span id="hud-kb-more-icon" aria-hidden="true">${sgIcon(this.kbHudCompact ? "sliders" : "chevronLeft", 12)}</span>
             </button>
           </div>
 
@@ -1772,8 +1772,17 @@ export class VirtualKeyboardUI {
       bar?.classList.toggle("is-compact", this.kbHudCompact);
       kbMoreBtn.classList.toggle("active", !this.kbHudCompact);
       kbMoreBtn.setAttribute("aria-pressed", String(!this.kbHudCompact));
-      const lbl = document.getElementById("hud-kb-more-label");
-      if (lbl) lbl.textContent = this.kbHudCompact ? "MORE" : "LESS";
+      kbMoreBtn.setAttribute(
+        "aria-label",
+        this.kbHudCompact
+          ? "Show extra keyboard controls"
+          : "Hide extra keyboard controls",
+      );
+      kbMoreBtn.title = this.kbHudCompact
+        ? "Show extra keyboard controls (X/Y, Wheels, Scale, Velocity, Key Size)"
+        : "Hide extra keyboard controls";
+      const ico = document.getElementById("hud-kb-more-icon");
+      if (ico) ico.innerHTML = sgIcon(this.kbHudCompact ? "sliders" : "chevronLeft", 12);
     });
     this._syncKbMoreIndicator();
 

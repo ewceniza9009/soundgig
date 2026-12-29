@@ -528,7 +528,7 @@ class MidiKeyEliteApp {
       }
 
       if (view === "combi") {
-        multiLayerEngine.toggleCombiMode(true);
+        multiLayerEngine.toggleCombiMode(true, { preserveActive: true });
       }
 
       if (view === "fx") {

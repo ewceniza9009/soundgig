@@ -129,6 +129,30 @@ describe("Tablet UI Polish (Demo Station, FX Rack, Media Player)", () => {
     expect(hud).toMatch(/syncSetlistMiniTransport\(\)[\s\S]*?this\._syncPerformStageDeck\(\)/);
   });
 
+  it("preserves active patch on STAGE tab switch, balances ballad_master, compacts Triton header, and themes Light Mode groove BPM pills", () => {
+    const appSrc = readSrc("app.js");
+    expect(appSrc).toContain(
+      "multiLayerEngine.toggleCombiMode(true, { preserveActive: true })",
+    );
+
+    const sigSrc = readSrc("audio/multilayer/combi-presets-signature.js");
+    const bmMatch = sigSrc.match(/ballad_master:\s*\{[\s\S]*?layers:\s*\[([\s\S]*?)\],\s*\},/);
+    expect(bmMatch).toBeTruthy();
+    const layerBlocks = bmMatch[1].split(/\{\s*id:/).slice(1);
+    const enabledGainSum = layerBlocks.reduce((sum, blk) => {
+      if (!/enabled:\s*true/.test(blk)) return sum;
+      const g = blk.match(/gain:\s*([0-9.]+)/);
+      return sum + (g ? Number(g[1]) : 0);
+    }, 0);
+    expect(enabledGainSum).toBeLessThanOrEqual(1.6);
+
+    const akordCss = readSrc("css/akord-theme.css");
+    expect(akordCss).toContain(".triton-top-header");
+    expect(akordCss).toContain(".triton-realtime-bay,");
+    expect(akordCss).toContain(".triton-lcd-display");
+    expect(akordCss).toContain('[data-theme="light"] #groove-station-mount .track-bpm-pill');
+  });
+
   it("FX Rack prevents overlapping cards when vkeyboard is hidden", () => {
     const fxCss = readSrc("css/fx-rack.css");
     const boxRule = fxCss.match(/(?:^|\n)\.ableton-device-box\s*\{[^}]*\}/)?.[0] || "";

@@ -753,6 +753,20 @@ html:not([data-theme="light"]) #groove-station-mount .groove-loop-card.active {
   border-color: #10b981 !important;
 }
 
+html:not([data-theme="light"]) #groove-station-mount .track-bpm-pill {
+  background: #16171f !important;
+  border: 1px solid #2e3142 !important;
+  color: #f59e0b !important;
+  border-radius: 5px !important;
+}
+
+[data-theme="light"] #groove-station-mount .track-bpm-pill {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  border-radius: 5px !important;
+}
+
 /* 11. UNIFIED COMPACT VIRTUAL KEYBOARD HUD — Flush Obsidian/Alabaster Strip */
 .keyboard-controls-bar {
   display: flex !important;
@@ -939,20 +953,41 @@ html:not([data-theme="light"]) .keyboard-controls-bar .panic-unit .hud-btn {
   color: var(--akord-accent) !important;
 }
 
-/* 12. TRITON HEADER BAR — Equal-Height Realtime Bay & LCD Panel, Zero Shadows */
-.triton-header-bar {
-  align-items: stretch !important;
-  padding: 6px 12px !important;
-  gap: 12px !important;
-  box-shadow: none !important;
+#hud-kb-more-btn,
+#btn-mobile-stage-toggle {
+  position: relative !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  padding: 0 !important;
+  justify-content: center !important;
 }
 
-.triton-header-bar > * {
+#btn-mobile-stage-toggle .stage-mode-label {
+  display: none !important;
+}
+
+.kb-more-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  margin-right: 0 !important;
+}
+
+/* 12. TRITON TOP HEADER — Compact, Flush Equal-Height Realtime Bay & LCD Display */
+.triton-top-header {
+  align-items: stretch !important;
+  padding: 5px 10px !important;
+  gap: 10px !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+.triton-top-header > * {
   box-shadow: none !important;
 }
 
 .triton-realtime-bay,
-.triton-lcd-panel {
+.triton-lcd-display {
   align-self: stretch !important;
   margin: 0 !important;
   display: flex !important;
@@ -960,25 +995,56 @@ html:not([data-theme="light"]) .keyboard-controls-bar .panic-unit .hud-btn {
   justify-content: center !important;
   border-radius: 8px !important;
   box-sizing: border-box !important;
+  min-height: 0 !important;
 }
 
 .triton-realtime-bay {
-  padding: 5px 10px !important;
+  padding: 4px 10px !important;
+  gap: 2px !important;
 }
 
-.triton-lcd-panel {
-  padding: 6px 12px !important;
+.triton-realtime-bay .rt-bay-label {
+  font-size: 8px !important;
+  line-height: 1 !important;
+  letter-spacing: 0.08em !important;
+}
+
+.triton-realtime-bay .rt-knobs-row {
+  gap: 10px !important;
+}
+
+.triton-realtime-bay .rt-knob-unit {
+  gap: 1px !important;
+}
+
+.triton-realtime-bay .rt-knob-num {
+  display: none !important;
+}
+
+.triton-realtime-bay .triton-silver-knob {
+  width: 22px !important;
+  height: 22px !important;
+  box-shadow: none !important;
+}
+
+.triton-realtime-bay .rt-label {
+  font-size: 8px !important;
+  line-height: 1.05 !important;
+}
+
+.triton-lcd-display {
+  padding: 5px 12px !important;
+  gap: 2px !important;
+}
+
+.triton-lcd-display .lcd-main-title {
+  line-height: 1.15 !important;
 }
 
 .triton-realtime-bay *,
-.triton-lcd-panel * {
+.triton-lcd-display * {
   box-shadow: none !important;
   filter: none !important;
-}
-
-.triton-realtime-bay .knob-face {
-  width: 24px !important;
-  height: 24px !important;
 }
 
 /* 13. UNIVERSAL FLAT-MATTE SWEEP — STAGE & All Tabs (Zero Shadows/Protrusions) */
@@ -1074,6 +1140,17 @@ html:not([data-theme="light"]) [id*="popover"] select {
   padding: 4px 10px !important;
 }
 
+/* Eliminate double border on wrapped modal/sheet search inputs */
+.triton-search-sheet-input-wrap input,
+.triton-sheet-input,
+.timbre-modal-input-wrap input,
+.timbre-modal-search-input {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
 /* 15. SESSION CLIP LOOPER — Light & Dark Slot Progress Track (.slot-visualizer) */
 html:not([data-theme="light"]) .slot-visualizer {
   background: #16171f !important;
@@ -1140,4 +1217,126 @@ html:not([data-theme="light"]) .stage-rig-slot-btn {
   background: var(--akord-accent-soft) !important;
   border-color: var(--akord-accent-light) !important;
   color: var(--akord-accent-ink) !important;
+}
+
+/* 17. TOP HUD ROW 2 — Flatten Nested Bay & Segmented Capsule Borders */
+#hud-tools-drawer .hud-drawer-bay {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+
+#hud-tools-drawer .hud-layer-box,
+#hud-tools-drawer .tempo-control-box {
+  padding: 2px !important;
+  gap: 2px !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) #hud-tools-drawer .hud-layer-box,
+html:not([data-theme="light"]) #hud-tools-drawer .tempo-control-box {
+  background: #1e202b !important;
+  border: 1px solid #2e3142 !important;
+}
+
+[data-theme="light"] #hud-tools-drawer .hud-layer-box,
+[data-theme="light"] #hud-tools-drawer .tempo-control-box {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+}
+
+/* Inner buttons/triggers inside segmented capsules stay flush & borderless */
+#hud-tools-drawer .hud-layer-box > button,
+#hud-tools-drawer .tempo-control-box > button {
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 6px !important;
+}
+
+#hud-tools-drawer .hud-layer-box > button:not(.active),
+#hud-tools-drawer .tempo-control-box > button:not(.active) {
+  background: transparent !important;
+}
+
+/* 18. MEDIA DECK TIME PILLS & METER TRACKS — Clean Light & Dark Theme */
+html:not([data-theme="light"]) .media-time {
+  background: #16171f !important;
+  border: 1px solid #2e3142 !important;
+  color: #38bdf8 !important;
+  border-radius: 5px !important;
+}
+
+[data-theme="light"] .media-time {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  border-radius: 5px !important;
+}
+
+[data-theme="light"] .media-meter {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* 17. TOP HUD ROW 2 — Flatten Nested Bay & Segmented Capsule Borders */
+#hud-tools-drawer .hud-drawer-bay {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+
+#hud-tools-drawer .hud-layer-box,
+#hud-tools-drawer .tempo-control-box {
+  padding: 2px !important;
+  gap: 2px !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) #hud-tools-drawer .hud-layer-box,
+html:not([data-theme="light"]) #hud-tools-drawer .tempo-control-box {
+  background: #1e202b !important;
+  border: 1px solid #2e3142 !important;
+}
+
+[data-theme="light"] #hud-tools-drawer .hud-layer-box,
+[data-theme="light"] #hud-tools-drawer .tempo-control-box {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+}
+
+/* Inner buttons/triggers inside segmented capsules stay flush & borderless */
+#hud-tools-drawer .hud-layer-box > button,
+#hud-tools-drawer .tempo-control-box > button {
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 6px !important;
+}
+
+#hud-tools-drawer .hud-layer-box > button:not(.active),
+#hud-tools-drawer .tempo-control-box > button:not(.active) {
+  background: transparent !important;
+}
+
+/* 18. MEDIA DECK TIME PILLS & METER TRACKS — Clean Light & Dark Theme */
+html:not([data-theme="light"]) .media-time {
+  background: #16171f !important;
+  border: 1px solid #2e3142 !important;
+  color: #38bdf8 !important;
+  border-radius: 5px !important;
+}
+
+[data-theme="light"] .media-time {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  border-radius: 5px !important;
+}
+
+[data-theme="light"] .media-meter {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
 }

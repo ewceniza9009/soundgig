@@ -1259,7 +1259,7 @@ export class MultiLayerEngine {
     this.notifySplitChange();
   }
 
-  toggleCombiMode(enabled) {
+  toggleCombiMode(enabled, { preserveActive = false } = {}) {
     this.isCombiMode = enabled !== undefined ? enabled : !this.isCombiMode;
     if (this.isCombiMode) {
       this.isSplitMode = false;
@@ -1274,11 +1274,13 @@ export class MultiLayerEngine {
       this._clearHeldNoteState();
 
       // If single-instrument mode had disabled layers 1..3 and overwritten layer 0,
-      // restore the active Combi preset (or default Combi) so all layers play!
+      // restore the active Combi preset (or default Combi) so all layers play —
+      // unless preserveActive is set (e.g., visiting the STAGE tab), in which case
+      // keep the user's current active patch intact to prevent sudden patch/volume jumps.
       const enabledCount = Array.isArray(this.layers)
         ? this.layers.filter((l) => l && l.enabled && l.inst).length
         : 0;
-      if (enabledCount <= 1 && !this.isDualLayerActive) {
+      if (enabledCount <= 1 && !this.isDualLayerActive && !(preserveActive && enabledCount >= 1)) {
         const targetCombiId =
           (this.activeCombi && COMBI_PRESETS[this.activeCombi.id]
             ? this.activeCombi.id
