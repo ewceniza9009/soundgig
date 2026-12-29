@@ -558,8 +558,16 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     expect(akord).toMatch(
       /#btn-hud-perform-mode,\s*#btn-hud-toggle-keys,\s*#btn-hud-toggle-tools\s*\{/,
     );
-    expect(akord).toContain("html[data-theme=\"light\"] .rig-bank-pill.active");
-    expect(akord).toContain("html[data-theme=\"light\"] .rig-slot-pill.active");
+    expect(akord.match(/\/\* 30a\./g)?.length).toBe(1);
+    expect(akord).toMatch(
+      /html:not\(\[data-theme="light"\]\)\s+\.rig-bank-pill,\s*html:not\(\[data-theme="light"\]\)\s+\.rig-slot-pill\s*\{[\s\S]*?background:\s*transparent !important;/,
+    );
+    expect(akord).toMatch(
+      /html:not\(\[data-theme="light"\]\)\s+\.rig-bank-pill\.active\s*\{[\s\S]*?box-shadow:\s*inset 0 -2px 0 #f59e0b !important;/,
+    );
+    expect(akord).toMatch(
+      /html\[data-theme="light"\]\s+\.rig-slot-pill\.active\s*\{[\s\S]*?box-shadow:\s*inset 0 -2px 0 #0284c7 !important;/,
+    );
     expect(akord).toMatch(
       /\.bpm-edit-trigger\s+\.bpm-counter,\s*#bpm-val\s*\{[\s\S]*?width:\s*3\.8ch !important;/,
     );
@@ -571,14 +579,26 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
       /html:not\(\[data-theme="light"\]\)\s+\.rack-preset-tag,[\s\S]*?border-left-color:\s*#38bdf8 !important;/,
     );
     expect(akord).toMatch(
-      /html:not\(\[data-theme="light"\]\)\s+\.hud-chord-live\s*\{[\s\S]*?border-bottom:\s*1px dashed/,
-    );
-    // Section 30e: Drumkit & Groove MPC pad dual-theme layout parity & breathing room
-    expect(akord).toMatch(
-      /\.sfx-pads-container\.drum-mpc-grid\s*\{[\s\S]*?gap:\s*10px !important;/,
+      /\.keyboard-controls-bar\s+\.hud-chord-live,\s*\.hud-chord-live\s*\{[\s\S]*?height:\s*24px !important;[\s\S]*?border-radius:\s*6px !important;/,
     );
     expect(akord).toMatch(
-      /\.sfx-pad-card\.groove-mpc-pad,\s*\.sfx-pad-card\.groove-mpc-pad\.drum-mpc-pad\s*\{[\s\S]*?padding:\s*9px 11px 9px !important;/,
+      /html:not\(\[data-theme="light"\]\)\s+\.hud-chord-live\s*\{[\s\S]*?border:\s*1px dashed #475069 !important;/,
+    );
+    expect(akord).toMatch(
+      /html\[data-theme="light"\]\s+\.hud-chord-live\s*\{[\s\S]*?border:\s*1px dashed #94a3b8 !important;/,
+    );
+    // Section 30e: Spacious Percussions, SFX & Drumkit pads dual-theme parity
+    expect(akord).toMatch(
+      /\.sfx-pads-container\s*\{[\s\S]*?grid-auto-rows:\s*minmax\(86px,\s*auto\) !important;[\s\S]*?gap:\s*12px !important;/,
+    );
+    expect(akord).toMatch(
+      /\.sfx-pads-container\.drum-mpc-grid\s*\{[\s\S]*?gap:\s*12px !important;/,
+    );
+    expect(akord).toMatch(
+      /\.sfx-pad-card\.groove-mpc-pad,\s*\.sfx-pad-card\.groove-mpc-pad\.drum-mpc-pad\s*\{[\s\S]*?padding:\s*11px 13px 10px !important;/,
+    );
+    expect(akord).toMatch(
+      /\.sfx-pad-card\.groove-mpc-pad\s+\.sfx-pad-desc\s*\{[\s\S]*?display:\s*block !important;/,
     );
     expect(akord).toMatch(
       /html:not\(\[data-theme="light"\]\)\s+\.sfx-pad-card\.groove-mpc-pad,[\s\S]*?border-bottom:\s*3px solid var\(--pad-accent/,
