@@ -32,7 +32,19 @@ import {
 } from "../version.js";
 import { getComponent } from "./component-registry.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
-import { animateInputShake, animateStageDeckEnter } from "../utils/motion.js";
+import {
+  animateDrawerIn,
+  animateDrawerOut,
+  animateGridDirectionalSweep,
+  animateGridRipple,
+  animateInputShake,
+  animateStageDeckEnter,
+} from "../utils/motion.js";
+import {
+  getPatchTone,
+  getPatchToneIcon,
+  highlightMatchHtml,
+} from "../utils/search-ui.js";
 import { latencyMeter, runLoopbackBench } from "../audio/latency-meter.js";
 import { LoggerUI } from "./logger-ui.js";
 import { CustomModal } from "./custom-modal.js";
@@ -3348,15 +3360,24 @@ export class GigHudUI {
 
     overlay.innerHTML = `
       <div class="triton-search-sheet-panel hud-layer-picker-panel" id="hud-layer-picker-panel">
+        <div class="triton-search-sheet-titlebar">
+          <div class="triton-search-sheet-heading">
+            <span class="triton-search-sheet-badge-ico" aria-hidden="true">${sgIcon("layers", 13)}</span>
+            <span class="triton-search-sheet-title">2ND LAYER &amp; PAD PICKER</span>
+            <span class="triton-search-sheet-subtitle">Blend an ambient pad, strings, or synth beneath your main patch</span>
+          </div>
+          <div class="triton-search-sheet-titlebar-right">
+            <span class="triton-sheet-count" id="hud-layer-sheet-count"></span>
+            <button type="button" class="hud-layer-sheet-pad-btn ${isLayerOn ? "active" : ""}" id="hud-layer-sheet-pad-toggle" aria-pressed="${isLayerOn ? "true" : "false"}" title="Toggle 2nd Layer / Pad On or Off">${isLayerOn ? "PAD ON" : "PAD OFF"}</button>
+            <button type="button" class="triton-sheet-close" id="hud-layer-sheet-close" aria-label="Close pad picker" title="Close (Esc)">${sgIcon("close", 14)}</button>
+          </div>
+        </div>
         <div class="triton-search-sheet-header">
           <div class="triton-search-sheet-input-wrap">
             <span class="search-ico" aria-hidden="true">${sgIcon("search", 14)}</span>
             <input type="text" inputmode="search" id="hud-layer-sheet-input" class="triton-sheet-input" placeholder="Search pads, strings, organs & layers…" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
             <button type="button" class="triton-search-clear" id="hud-layer-sheet-clear" aria-label="Clear layer search" title="Clear search">${sgIcon("close", 12)}</button>
           </div>
-          <span class="triton-sheet-count" id="hud-layer-sheet-count"></span>
-          <button type="button" class="hud-layer-sheet-pad-btn ${isLayerOn ? "active" : ""}" id="hud-layer-sheet-pad-toggle" aria-pressed="${isLayerOn ? "true" : "false"}" title="Toggle 2nd Layer / Pad On or Off">${isLayerOn ? "PAD ON" : "PAD OFF"}</button>
-          <button type="button" class="triton-sheet-close" id="hud-layer-sheet-close" aria-label="Close pad picker" title="Close (Esc)">${sgIcon("close", 14)}</button>
         </div>
         <div class="triton-sheet-cats" role="tablist" aria-label="Layer sound categories">
           ${LAYER_PICKER_TABS.map(
@@ -3369,6 +3390,7 @@ export class GigHudUI {
       </div>
     `;
 
+    overlay.style.pointerEvents = "";
     overlay.classList.add("open");
 
     const panel = document.getElementById("hud-layer-picker-panel");
@@ -3379,6 +3401,8 @@ export class GigHudUI {
     const padToggleBtn = document.getElementById("hud-layer-sheet-pad-toggle");
     const resultsEl = document.getElementById("hud-layer-sheet-results");
 
+    animateDrawerIn(overlay, panel);
+
     const syncViewportHeight = () => {
       if (!panel) return;
       const vh = window.visualViewport?.height || window.innerHeight || 600;
@@ -3386,16 +3410,22 @@ export class GigHudUI {
     };
     syncViewportHeight();
 
+    let isClosing = false;
     const closeSheet = () => {
+      if (isClosing) return;
+      isClosing = true;
       query = "";
       if (input) input.value = "";
       clearBtn?.classList.remove("visible");
       input?.blur();
-      overlay.classList.remove("open");
       if (this._layerPickerCleanup) {
         this._layerPickerCleanup();
         this._layerPickerCleanup = null;
       }
+      animateDrawerOut(overlay, panel, () => {
+        overlay.style.pointerEvents = "";
+        overlay.classList.remove("open");
+      });
     };
 
     const pickLayer = (bankId) => {
@@ -3410,7 +3440,7 @@ export class GigHudUI {
       closeSheet();
     };
 
-    const renderResults = () => {
+    const renderResults = (animateDir = null) => {
       const q = query.trim().toLowerCase();
       const filtered = catalog.filter((item) => {
         if (activeTab !== "all" && item.tabId !== activeTab) return false;
@@ -3426,23 +3456,38 @@ export class GigHudUI {
       }
       if (!resultsEl) return;
       if (!filtered.length) {
-        resultsEl.innerHTML = `<div class="triton-sheet-empty">No matching pad or layer sounds</div>`;
+        resultsEl.innerHTML = `<div class="triton-sheet-empty">
+          <span class="triton-sheet-empty-ico" aria-hidden="true">${sgIcon("search", 22)}</span>
+          <div class="triton-sheet-empty-title">No matching pad or layer sounds</div>
+          <div class="triton-sheet-empty-sub">Try searching by texture (e.g. Pad, Choir, Strings) or choose another tab.</div>
+        </div>`;
         return;
       }
       const currentId = multiLayerEngine.layers[1]?.inst || "string_ensemble_1";
       resultsEl.innerHTML = filtered
-        .map(
-          (item) => `
-          <button type="button" class="hud-layer-tile ${item.id === currentId ? "active" : ""}" data-layer-id="${escapeAttr(item.id)}" role="option" aria-selected="${item.id === currentId ? "true" : "false"}" title="${escapeAttr(item.name)}">
-            <span class="hud-layer-tile-name">${escapeHtml(item.name)}</span>
+        .map((item) => {
+          const tone = getPatchTone(`${item.tabLabel || ""} ${item.category || ""} ${item.name || ""}`);
+          const isActive = item.id === currentId;
+          return `
+          <button type="button" class="hud-layer-tile ${isActive ? "active" : ""}" data-cat-tone="${tone}" data-layer-id="${escapeAttr(item.id)}" role="option" aria-selected="${isActive ? "true" : "false"}" title="${escapeAttr(item.name)}">
+            <span class="hud-layer-tile-top">
+              <span class="hud-layer-tile-ico" aria-hidden="true">${sgIcon(getPatchToneIcon(tone), 13)}</span>
+              <span class="hud-layer-tile-name">${highlightMatchHtml(item.name, query)}</span>
+              ${isActive ? `<span class="sg-active-dot" aria-hidden="true"></span>` : ""}
+            </span>
             <span class="hud-layer-tile-cat">${escapeHtml(item.tabLabel)}</span>
           </button>
-        `,
-        )
+        `;
+        })
         .join("");
+      if (animateDir === "open") {
+        animateGridRipple(resultsEl, ".hud-layer-tile", 20);
+      } else if (typeof animateDir === "number") {
+        animateGridDirectionalSweep(resultsEl, animateDir, ".hud-layer-tile", 24);
+      }
     };
 
-    renderResults();
+    renderResults("open");
 
     padToggleBtn?.addEventListener("click", () => {
       const nextActive = !multiLayerEngine.isDualLayerActive;
@@ -3486,10 +3531,13 @@ export class GigHudUI {
 
     closeBtn?.addEventListener("click", closeSheet);
 
-    overlay.querySelectorAll(".triton-sheet-cat").forEach((btn) => {
+    const layerCatBtns = Array.from(overlay.querySelectorAll(".triton-sheet-cat"));
+    layerCatBtns.forEach((btn, idx) => {
       btn.addEventListener("click", () => {
+        const prevIdx = layerCatBtns.findIndex((b) => b.classList.contains("active"));
+        const dir = idx >= prevIdx ? 1 : -1;
         activeTab = btn.getAttribute("data-layer-tab") || "warm_pads";
-        overlay.querySelectorAll(".triton-sheet-cat").forEach((b) => {
+        layerCatBtns.forEach((b) => {
           const active = b === btn;
           b.classList.toggle("active", active);
           b.setAttribute("aria-pressed", active ? "true" : "false");
@@ -3497,7 +3545,7 @@ export class GigHudUI {
         if (window.matchMedia?.("(pointer: coarse)")?.matches) {
           input?.blur();
         }
-        renderResults();
+        renderResults(dir);
       });
     });
 
@@ -3590,14 +3638,23 @@ export class GigHudUI {
 
     overlay.innerHTML = `
       <div class="triton-search-sheet-panel hud-layer-picker-panel" id="hud-sound-picker-panel">
+        <div class="triton-search-sheet-titlebar">
+          <div class="triton-search-sheet-heading">
+            <span class="triton-search-sheet-badge-ico" aria-hidden="true">${sgIcon("music", 13)}</span>
+            <span class="triton-search-sheet-title">PERFORMANCE SOUNDS</span>
+            <span class="triton-search-sheet-subtitle">Quick-switch Combis, Splits, Pianos, EPs &amp; Synths</span>
+          </div>
+          <div class="triton-search-sheet-titlebar-right">
+            <span class="triton-sheet-count" id="hud-sound-sheet-count"></span>
+            <button type="button" class="triton-sheet-close" id="hud-sound-sheet-close" aria-label="Close sound picker" title="Close (Esc)">${sgIcon("close", 14)}</button>
+          </div>
+        </div>
         <div class="triton-search-sheet-header">
           <div class="triton-search-sheet-input-wrap">
             <span class="search-ico" aria-hidden="true">${sgIcon("search", 14)}</span>
             <input type="text" inputmode="search" id="hud-sound-sheet-input" class="triton-sheet-input" placeholder="Search combis, splits, pianos, EPs, pads & synths…" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
             <button type="button" class="triton-search-clear" id="hud-sound-sheet-clear" aria-label="Clear sound search" title="Clear search">${sgIcon("close", 12)}</button>
           </div>
-          <span class="triton-sheet-count" id="hud-sound-sheet-count"></span>
-          <button type="button" class="triton-sheet-close" id="hud-sound-sheet-close" aria-label="Close sound picker" title="Close (Esc)">${sgIcon("close", 14)}</button>
         </div>
         <div class="triton-sheet-cats" role="tablist" aria-label="Sound categories">
           ${tabs
@@ -3612,6 +3669,7 @@ export class GigHudUI {
       </div>
     `;
 
+    overlay.style.pointerEvents = "";
     overlay.classList.add("open");
 
     const panel = document.getElementById("hud-sound-picker-panel");
@@ -3621,6 +3679,8 @@ export class GigHudUI {
     const countEl = document.getElementById("hud-sound-sheet-count");
     const resultsEl = document.getElementById("hud-sound-sheet-results");
 
+    animateDrawerIn(overlay, panel);
+
     const syncViewportHeight = () => {
       if (!panel) return;
       const vh = window.visualViewport?.height || window.innerHeight || 600;
@@ -3628,16 +3688,22 @@ export class GigHudUI {
     };
     syncViewportHeight();
 
+    let isClosing = false;
     const closeSheet = () => {
+      if (isClosing) return;
+      isClosing = true;
       query = "";
       if (input) input.value = "";
       clearBtn?.classList.remove("visible");
       input?.blur();
-      overlay.classList.remove("open");
       if (this._soundPickerCleanup) {
         this._soundPickerCleanup();
         this._soundPickerCleanup = null;
       }
+      animateDrawerOut(overlay, panel, () => {
+        overlay.style.pointerEvents = "";
+        overlay.classList.remove("open");
+      });
     };
 
     const pickSound = (soundId) => {
@@ -3650,7 +3716,7 @@ export class GigHudUI {
       closeSheet();
     };
 
-    const renderResults = () => {
+    const renderResults = (animateDir = null) => {
       const q = query.trim().toLowerCase();
       const filtered = items.filter((item) => {
         if (activeTab !== "all" && item.tabId !== activeTab) return false;
@@ -3663,23 +3729,38 @@ export class GigHudUI {
       if (countEl) countEl.textContent = `${filtered.length}`;
       if (!resultsEl) return;
       if (!filtered.length) {
-        resultsEl.innerHTML = `<div class="triton-sheet-empty">No matching sounds or presets</div>`;
+        resultsEl.innerHTML = `<div class="triton-sheet-empty">
+          <span class="triton-sheet-empty-ico" aria-hidden="true">${sgIcon("search", 22)}</span>
+          <div class="triton-sheet-empty-title">No matching sounds or presets</div>
+          <div class="triton-sheet-empty-sub">Try another search term or tap ALL to view every preset.</div>
+        </div>`;
         return;
       }
       const currentId = this.getActiveSoundId() || activeSoundId;
       resultsEl.innerHTML = filtered
-        .map(
-          (item) => `
-          <button type="button" class="hud-layer-tile ${item.id === currentId ? "active" : ""}" data-sound-id="${escapeAttr(item.id)}" role="option" aria-selected="${item.id === currentId ? "true" : "false"}" title="${escapeAttr(item.name)}">
-            <span class="hud-layer-tile-name">${escapeHtml(item.name)}</span>
+        .map((item) => {
+          const tone = getPatchTone(`${item.tabLabel || ""} ${item.name || ""}`);
+          const isActive = item.id === currentId;
+          return `
+          <button type="button" class="hud-layer-tile ${isActive ? "active" : ""}" data-cat-tone="${tone}" data-sound-id="${escapeAttr(item.id)}" role="option" aria-selected="${isActive ? "true" : "false"}" title="${escapeAttr(item.name)}">
+            <span class="hud-layer-tile-top">
+              <span class="hud-layer-tile-ico" aria-hidden="true">${sgIcon(getPatchToneIcon(tone), 13)}</span>
+              <span class="hud-layer-tile-name">${highlightMatchHtml(item.name, query)}</span>
+              ${isActive ? `<span class="sg-active-dot" aria-hidden="true"></span>` : ""}
+            </span>
             <span class="hud-layer-tile-cat">${escapeHtml(item.tabLabel)}</span>
           </button>
-        `,
-        )
+        `;
+        })
         .join("");
+      if (animateDir === "open") {
+        animateGridRipple(resultsEl, ".hud-layer-tile", 20);
+      } else if (typeof animateDir === "number") {
+        animateGridDirectionalSweep(resultsEl, animateDir, ".hud-layer-tile", 24);
+      }
     };
 
-    renderResults();
+    renderResults("open");
 
     input?.addEventListener("input", (e) => {
       query = e.target.value;
@@ -3710,8 +3791,11 @@ export class GigHudUI {
 
     closeBtn?.addEventListener("click", closeSheet);
 
-    overlay.querySelectorAll(".triton-sheet-cat").forEach((btn) => {
+    const soundCatBtns = Array.from(overlay.querySelectorAll(".triton-sheet-cat"));
+    soundCatBtns.forEach((btn, idx) => {
       btn.addEventListener("click", () => {
+        const prevIdx = soundCatBtns.findIndex((b) => b.classList.contains("active"));
+        const dir = idx >= prevIdx ? 1 : -1;
         activeTab = btn.getAttribute("data-sound-tab") || "all";
         const matchedTab = tabs.find((t) => t.id === activeTab);
         try {
@@ -3727,7 +3811,7 @@ export class GigHudUI {
             Math.max(0, Number(activeTab.slice(4)) || 0),
           );
         }
-        overlay.querySelectorAll(".triton-sheet-cat").forEach((b) => {
+        soundCatBtns.forEach((b) => {
           const active = b === btn;
           b.classList.toggle("active", active);
           b.setAttribute("aria-pressed", active ? "true" : "false");
@@ -3735,7 +3819,7 @@ export class GigHudUI {
         if (window.matchMedia?.("(pointer: coarse)")?.matches) {
           input?.blur();
         }
-        renderResults();
+        renderResults(dir);
       });
     });
 

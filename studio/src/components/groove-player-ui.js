@@ -15,7 +15,7 @@ import { audioCore } from "../audio/audio-core.js";
 import { MULTISAMPLE_BANKS } from "../audio/multisample-manifest.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
-import { animatePadRecoil } from "../utils/motion.js";
+import { animateGridRipple, animatePadRecoil } from "../utils/motion.js";
 
 export const SFX_CATEGORIES = [
   { id: "drums", icon: "disc", label: "DRUM KITS" },
@@ -1073,6 +1073,11 @@ export class GroovePlayerUI {
           this.activeSfxCategory = cat;
           safeSetStorage("midikey_groove_sfx_cat", cat);
           this.render();
+          animateGridRipple(
+            this.container?.querySelector?.("#sfx-pads-container"),
+            ".sfx-pad-card",
+            16,
+          );
         }
         return;
       }
@@ -1090,6 +1095,11 @@ export class GroovePlayerUI {
               ?.catch?.(() => {});
           } catch (e) {}
           this.render();
+          animateGridRipple(
+            this.container?.querySelector?.("#sfx-pads-container"),
+            ".sfx-pad-card",
+            16,
+          );
         }
         return;
       }
@@ -1102,6 +1112,11 @@ export class GroovePlayerUI {
           this.activePercFamily = newFam;
           safeSetStorage("midikey_groove_perc_family", newFam);
           this.render();
+          animateGridRipple(
+            this.container?.querySelector?.("#sfx-pads-container"),
+            ".sfx-pad-card",
+            16,
+          );
         }
         return;
       }

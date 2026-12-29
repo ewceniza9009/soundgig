@@ -11,6 +11,17 @@
 import { COMBI_TIMBRES } from "../audio/multi-layer-engine.js";
 import { escapeHtml as esc } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
+import {
+  animateDrawerIn,
+  animateDrawerOut,
+  animateGridDirectionalSweep,
+  animateGridRipple,
+} from "../utils/motion.js";
+import {
+  getPatchTone,
+  getPatchToneIcon,
+  highlightMatchHtml,
+} from "../utils/search-ui.js";
 
 const CATEGORY_TABS = [
   { id: "ALL", label: "ALL" },
@@ -53,7 +64,7 @@ export class TimbreSearchModal {
               <h3 class="timbre-modal-title" id="timbre-modal-title">SELECT TIMBRE</h3>
               <span class="timbre-modal-sub" id="timbre-modal-sub">Browse PCM Multi-Samples & VA Synthesizer Voices</span>
             </div>
-            <button type="button" class="timbre-modal-close" id="timbre-modal-close" aria-label="Close dialog">✕</button>
+            <button type="button" class="timbre-modal-close" id="timbre-modal-close" aria-label="Close dialog">${sgIcon("close", 14)}</button>
           </div>
 
           <div class="timbre-modal-search-row">
@@ -64,12 +75,12 @@ export class TimbreSearchModal {
               </svg>
               <input type="text" id="timbre-modal-input" class="timbre-modal-search-input"
                      placeholder="Search by preset name, bank, or code..." autocomplete="off" spellcheck="false" />
-              <button type="button" class="timbre-modal-clear" id="timbre-modal-clear" style="display:none;" title="Clear search">✕</button>
+              <button type="button" class="timbre-modal-clear" id="timbre-modal-clear" style="display:none;" title="Clear search" aria-label="Clear search">${sgIcon("close", 12)}</button>
             </div>
           </div>
 
           <div class="timbre-category-bar">
-            <button type="button" class="timbre-pills-arrow prev" id="timbre-pills-prev" title="Scroll left" aria-label="Previous categories">‹</button>
+            <button type="button" class="timbre-pills-arrow prev" id="timbre-pills-prev" title="Scroll left" aria-label="Previous categories">${sgIcon("chevronLeft", 14)}</button>
             <div class="timbre-category-pills" id="timbre-category-pills">
               ${CATEGORY_TABS.map(
                 (cat) => `
@@ -79,7 +90,7 @@ export class TimbreSearchModal {
               `
               ).join("")}
             </div>
-            <button type="button" class="timbre-pills-arrow next" id="timbre-pills-next" title="Scroll right" aria-label="Next categories">›</button>
+            <button type="button" class="timbre-pills-arrow next" id="timbre-pills-next" title="Scroll right" aria-label="Next categories">${sgIcon("chevronRight", 14)}</button>
           </div>
 
           <div class="timbre-modal-meta-row">
@@ -95,6 +106,7 @@ export class TimbreSearchModal {
     `;
 
     this.backdrop = this.container.querySelector("#timbre-modal-backdrop");
+    this.dialog = this.container.querySelector(".timbre-search-dialog");
     this.titleEl = this.container.querySelector("#timbre-modal-title");
     this.subEl = this.container.querySelector("#timbre-modal-sub");
     this.inputEl = this.container.querySelector("#timbre-modal-input");
@@ -191,12 +203,18 @@ export class TimbreSearchModal {
       if (hasDragged) return; // Prevent selecting a category when ending a drag scroll
       const chip = e.target.closest(".timbre-cat-chip");
       if (!chip) return;
+      const chips = Array.from(
+        this.pillsContainer.querySelectorAll(".timbre-cat-chip"),
+      );
+      const prevIdx = chips.findIndex((c) => c.classList.contains("active"));
+      const nextIdx = chips.indexOf(chip);
+      const dir = nextIdx >= prevIdx ? 1 : -1;
       const cat = chip.getAttribute("data-category");
       this.activeCategory = cat || "ALL";
-      this.pillsContainer.querySelectorAll(".timbre-cat-chip").forEach((c) => {
+      chips.forEach((c) => {
         c.classList.toggle("active", c === chip);
       });
-      this.renderResults();
+      this.renderResults(dir);
     });
 
     window.addEventListener("keydown", (e) => {
@@ -251,23 +269,32 @@ export class TimbreSearchModal {
       );
     });
 
-    this.renderResults();
-
-    this.backdrop?.classList.add("open");
+    if (this.backdrop) {
+      this.backdrop.style.pointerEvents = "";
+      this.backdrop.classList.add("open");
+    }
+    this.renderResults("open");
+    animateDrawerIn(this.backdrop, this.dialog);
     if (this.scrollEl) this.scrollEl.scrollTop = 0;
   }
 
   close() {
+    if (!this.isOpen) return;
     this.isOpen = false;
-    this.backdrop?.classList.remove("open");
     // Ensure keyboard is dismissed on Android
     if (this.inputEl) this.inputEl.blur();
     if (typeof document !== "undefined" && document.activeElement && typeof document.activeElement.blur === "function") {
       document.activeElement.blur();
     }
+    animateDrawerOut(this.backdrop, this.dialog, () => {
+      if (!this.isOpen && this.backdrop) {
+        this.backdrop.style.pointerEvents = "";
+        this.backdrop.classList.remove("open");
+      }
+    });
   }
 
-  renderResults() {
+  renderResults(animateDir = null) {
     if (!this.gridEl) return;
     const q = (this.searchQuery || "").toLowerCase();
     const cat = this.activeCategory;
@@ -332,9 +359,10 @@ export class TimbreSearchModal {
     if (isZone) {
       const isStackSelected = !currentInst || currentInst === "current_stack";
       stackCardHtml = `
-        <div class="timbre-card special-stack-card ${isStackSelected ? "selected" : ""}" data-val="current_stack" data-name="Follow Current Stack">
+        <div class="timbre-card special-stack-card ${isStackSelected ? "selected" : ""}" data-cat-tone="combi" data-val="current_stack" data-name="Follow Current Stack">
           <div class="timbre-card-top">
-            <span class="timbre-card-name">▸ Follow Current Stack</span>
+            <span class="timbre-card-ico" aria-hidden="true">${sgIcon(getPatchToneIcon("combi"), 13)}</span>
+            <span class="timbre-card-name">Follow Current Stack</span>
             <span class="timbre-kind-badge badge-auto">AUTO</span>
           </div>
           <div class="timbre-card-sub">Plays active combi / single program across zone keys</div>
@@ -357,17 +385,19 @@ export class TimbreSearchModal {
       .map((t) => {
         const isSelected = t.value === currentInst || (currentName && t.name === currentName);
         const isVa = t.kind === "va";
+        const tone = getPatchTone(`${t.category || ""} ${t.bank || ""} ${t.name || ""}`);
         return `
-          <div class="timbre-card ${isSelected ? "selected" : ""}" data-val="${esc(t.value)}" data-name="${esc(t.name)}">
+          <div class="timbre-card ${isSelected ? "selected" : ""}" data-cat-tone="${tone}" data-val="${esc(t.value)}" data-name="${esc(t.name)}">
             <div class="timbre-card-top">
-              <span class="timbre-card-name" title="${esc(t.name)}">${esc(t.name)}</span>
+              <span class="timbre-card-ico" aria-hidden="true">${sgIcon(getPatchToneIcon(tone), 13)}</span>
+              <span class="timbre-card-name" title="${esc(t.name)}">${highlightMatchHtml(t.name, this.searchQuery)}</span>
               <span class="timbre-kind-badge ${isVa ? "badge-va" : "badge-pcm"}">${isVa ? "VA SYNTH" : "PCM"}</span>
             </div>
             <div class="timbre-card-sub">
               <span class="timbre-card-bank">${esc(t.bank)}</span>
               ${t.code ? `<span class="timbre-card-code">${esc(t.code)}</span>` : ""}
               <span class="timbre-card-cat">${esc(t.category || "Workstation")}</span>
-              ${isSelected ? `<span class="timbre-selected-check">✓ ACTIVE</span>` : ""}
+              ${isSelected ? `<span class="timbre-selected-check">${sgIcon("check", 11)} ACTIVE</span>` : ""}
             </div>
           </div>
         `;
@@ -375,6 +405,11 @@ export class TimbreSearchModal {
       .join("");
 
     this.gridEl.innerHTML = stackCardHtml + cardsHtml;
+    if (animateDir === "open") {
+      animateGridRipple(this.gridEl, ".timbre-card", 20);
+    } else if (typeof animateDir === "number") {
+      animateGridDirectionalSweep(this.gridEl, animateDir, ".timbre-card", 24);
+    }
 
     // Attach click handlers
     this.gridEl.querySelectorAll(".timbre-card").forEach((card) => {

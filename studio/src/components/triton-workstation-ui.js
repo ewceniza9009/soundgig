@@ -34,11 +34,22 @@ import { sgIcon } from "../utils/icons.js";
 import { renderAdsrCurveSvg } from "../utils/fx-curve-svg.js";
 import {
   animateDragLift,
+  animateDrawerIn,
+  animateDrawerOut,
   animateFavPop,
+  animateGridDirectionalSweep,
   animateGridRipple,
   animateLcdSwap,
+  animateRibbonFan,
+  animateTabIconPop,
+  animateTritonSubTab,
   syncSlidingTabIndicator,
 } from "../utils/motion.js";
+import {
+  getPatchTone,
+  getPatchToneIcon,
+  highlightMatchHtml,
+} from "../utils/search-ui.js";
 import { CustomModal } from "./custom-modal.js";
 import { userSoundImportModal } from "./user-sound-import-modal.js";
 import { getComponent } from "./component-registry.js";
@@ -1348,8 +1359,14 @@ export class TritonWorkstationUI {
         const now = performance.now();
         if (now - lastTap < 120) return;
         lastTap = now;
+        const prevTab = this.activeSubTab;
+        const nextTab = btn.getAttribute("data-tab");
+        if (nextTab === prevTab) return;
+        const SUBTAB_ORDER = { BROWSER: 0, EASY: 1, "IFX/MFX": 2, ARP: 3 };
+        const dir =
+          (SUBTAB_ORDER[nextTab] ?? 0) >= (SUBTAB_ORDER[prevTab] ?? 0) ? 1 : -1;
         try { multiLayerEngine.allNotesOff(); } catch (err) {}
-        this.activeSubTab = btn.getAttribute("data-tab");
+        this.activeSubTab = nextTab;
         // Don't full render - just update sub-tab buttons and content area
         this.container.querySelectorAll(".triton-subtab").forEach(b => {
           b.classList.toggle("active", b.getAttribute("data-tab") === this.activeSubTab);
@@ -1365,6 +1382,7 @@ export class TritonWorkstationUI {
           this.bindIfxMfxControls();
           this.bindEasyEditControls();
           this.bindArpControls();
+          animateTritonSubTab(screen, this.activeSubTab, dir);
         }
       };
       btn.addEventListener("touchstart", (e) => {
@@ -1387,7 +1405,11 @@ export class TritonWorkstationUI {
         e.stopPropagation();
         const nextMode = btn.getAttribute("data-browse-mode");
         if (nextMode !== "BANKS" && nextMode !== "INSTRUMENTS" && nextMode !== "FAV") return;
-        const modeChanged = this.browseMode !== nextMode;
+        const prevMode = this.browseMode;
+        const MODE_ORDER = { BANKS: 0, INSTRUMENTS: 1, FAV: 2 };
+        const dir =
+          (MODE_ORDER[nextMode] ?? 0) >= (MODE_ORDER[prevMode] ?? 0) ? 1 : -1;
+        const modeChanged = prevMode !== nextMode;
         this.browseMode = nextMode;
         if (nextMode !== "FAV") {
           this.favArrangeMode = false;
@@ -1401,7 +1423,24 @@ export class TritonWorkstationUI {
           b.classList.toggle("active", active);
           b.setAttribute("aria-pressed", active ? "true" : "false");
         });
+        if (nextMode === "FAV") {
+          animateFavPop(btn.querySelector?.("svg"), true);
+        } else {
+          animateTabIconPop(btn);
+        }
         this._syncSubTabSliders();
+
+        const animateBrowseModeScreen = (screenEl) => {
+          if (!screenEl) return;
+          const grid = screenEl.querySelector?.(".touchview-program-grid");
+          if (this.browseMode === "FAV") {
+            animateLcdSwap(screenEl.querySelector?.(".triton-fav-bar"));
+            animateGridDirectionalSweep(grid, dir, ".triton-prog-cell", 24);
+          } else {
+            animateRibbonFan(screenEl, dir, ".triton-bank-card", 12);
+            animateGridDirectionalSweep(grid, dir, ".triton-prog-cell", 24);
+          }
+        };
 
         if (this.activeSubTab !== "BROWSER") {
           this.activeSubTab = "BROWSER";
@@ -1414,6 +1453,7 @@ export class TritonWorkstationUI {
             this.bindBankButtons();
             this.bindProgramGrid();
             this.bindFastScroll();
+            animateBrowseModeScreen(screen);
           }
           return;
         }
@@ -1425,6 +1465,7 @@ export class TritonWorkstationUI {
           this.bindBankButtons();
           this.bindProgramGrid();
           this.bindFastScroll();
+          animateBrowseModeScreen(screen);
         }
       });
     });
@@ -1444,6 +1485,16 @@ export class TritonWorkstationUI {
         const instCat = btn.getAttribute("data-inst-cat");
         if (instCat) {
           if (this.activeInstrumentCat !== instCat && isValidInstrumentCategory(instCat)) {
+            const instCards = Array.from(
+              this.container.querySelectorAll(".triton-inst-card[data-inst-cat]"),
+            );
+            const prevIdx = instCards.findIndex(
+              (b) => b.getAttribute("data-inst-cat") === this.activeInstrumentCat,
+            );
+            const nextIdx = instCards.findIndex(
+              (b) => b.getAttribute("data-inst-cat") === instCat,
+            );
+            const dir = nextIdx >= prevIdx ? 1 : -1;
             this.activeInstrumentCat = instCat;
             try {
               localStorage.setItem(
@@ -1451,18 +1502,35 @@ export class TritonWorkstationUI {
                 this.activeInstrumentCat
               );
             } catch (_e) {}
-            this.container.querySelectorAll(".triton-inst-card[data-inst-cat]").forEach(b => {
+            instCards.forEach(b => {
               const active = b.getAttribute("data-inst-cat") === this.activeInstrumentCat;
               b.classList.toggle("active", active);
               b.setAttribute("aria-pressed", active ? "true" : "false");
             });
+            animateTabIconPop(btn);
             this._syncProgramGrid(this.getGridPrograms());
+            animateGridDirectionalSweep(
+              this.container?.querySelector?.(".touchview-program-grid"),
+              dir,
+              ".triton-prog-cell",
+              24,
+            );
           }
           return;
         }
         const newBank = btn.getAttribute("data-bank");
         if (newBank && this.activeBankId !== newBank) {
           const prevBank = this.activeBankId;
+          const bankCards = Array.from(
+            this.container.querySelectorAll(".triton-bank-card[data-bank]"),
+          );
+          const prevIdx = bankCards.findIndex(
+            (b) => b.getAttribute("data-bank") === prevBank,
+          );
+          const nextIdx = bankCards.findIndex(
+            (b) => b.getAttribute("data-bank") === newBank,
+          );
+          const dir = nextIdx >= prevIdx ? 1 : -1;
           this.activeBankId = newBank;
           // Decouple bank browsing from preset recall:
           // Selecting a bank tab only displays that bank's programs in the TouchView grid.
@@ -1472,17 +1540,24 @@ export class TritonWorkstationUI {
             localStorage.setItem("soundgig_triton_active_bank", this.activeBankId);
           } catch (_e) {}
           // Don't full render - just update bank cards and program grid
-          this.container.querySelectorAll(".triton-bank-card[data-bank]").forEach(b => {
+          bankCards.forEach(b => {
             const active = b.getAttribute("data-bank") === this.activeBankId;
             b.classList.toggle("active", active);
             b.setAttribute("aria-pressed", active ? "true" : "false");
           });
+          animateTabIconPop(btn);
           // Switching to/from MY_USER needs the hint bar, delete buttons, and MY USER grid class.
           if (newBank === "MY_USER" || prevBank === "MY_USER") {
             this._refreshTouchViewGrid();
           } else {
             this._syncProgramGrid(this.getGridPrograms());
           }
+          animateGridDirectionalSweep(
+            this.container?.querySelector?.(".touchview-program-grid"),
+            dir,
+            ".triton-prog-cell",
+            24,
+          );
         }
       };
       btn.addEventListener("touchstart", (e) => {
@@ -3667,14 +3742,23 @@ export class TritonWorkstationUI {
 
     overlay.innerHTML = `
       <div class="triton-search-sheet-panel" id="triton-search-sheet-panel">
+        <div class="triton-search-sheet-titlebar">
+          <div class="triton-search-sheet-heading">
+            <span class="triton-search-sheet-badge-ico" aria-hidden="true">${sgIcon("search", 13)}</span>
+            <span class="triton-search-sheet-title">PATCH FINDER</span>
+            <span class="triton-search-sheet-subtitle">All Soundbanks, Combis &amp; User Patches</span>
+          </div>
+          <div class="triton-search-sheet-titlebar-right">
+            <span class="triton-sheet-count" id="triton-sheet-count"></span>
+            <button type="button" class="triton-sheet-close" id="triton-sheet-close" aria-label="Close patch search" title="Close (Esc)">${sgIcon("close", 14)}</button>
+          </div>
+        </div>
         <div class="triton-search-sheet-header">
           <div class="triton-search-sheet-input-wrap">
             <span class="search-ico" aria-hidden="true">${sgIcon("search", 14)}</span>
             <input type="text" inputmode="search" id="triton-sheet-input" class="triton-sheet-input" placeholder="Search all banks & combis…" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
             <button type="button" class="triton-search-clear" id="triton-sheet-clear" aria-label="Clear search" title="Clear search">${sgIcon("close", 12)}</button>
           </div>
-          <span class="triton-sheet-count" id="triton-sheet-count"></span>
-          <button type="button" class="triton-sheet-close" id="triton-sheet-close" aria-label="Close patch search" title="Close (Esc)">${sgIcon("close", 14)}</button>
         </div>
         <div class="triton-sheet-cats" role="tablist" aria-label="Patch categories">
           ${categories
@@ -3689,6 +3773,7 @@ export class TritonWorkstationUI {
       </div>
     `;
 
+    overlay.style.pointerEvents = "";
     overlay.classList.add("open");
 
     const panel = document.getElementById("triton-search-sheet-panel");
@@ -3698,6 +3783,8 @@ export class TritonWorkstationUI {
     const countEl = document.getElementById("triton-sheet-count");
     const resultsEl = document.getElementById("triton-sheet-results");
 
+    animateDrawerIn(overlay, panel);
+
     const syncViewportHeight = () => {
       if (!panel) return;
       const vh = window.visualViewport?.height || window.innerHeight || 600;
@@ -3705,7 +3792,10 @@ export class TritonWorkstationUI {
     };
     syncViewportHeight();
 
+    let isClosing = false;
     const closeSheet = () => {
+      if (isClosing) return;
+      isClosing = true;
       sheetQuery = "";
       sheetCategory = "all";
       this.searchQuery = "";
@@ -3713,11 +3803,14 @@ export class TritonWorkstationUI {
       if (input) input.value = "";
       clearBtn?.classList.remove("visible");
       input?.blur();
-      overlay.classList.remove("open");
       if (this._searchSheetCleanup) {
         this._searchSheetCleanup();
         this._searchSheetCleanup = null;
       }
+      animateDrawerOut(overlay, panel, () => {
+        overlay.style.pointerEvents = "";
+        overlay.classList.remove("open");
+      });
     };
 
     const pickPatch = (progId) => {
@@ -3727,18 +3820,22 @@ export class TritonWorkstationUI {
       closeSheet();
     };
 
-    const renderResults = () => {
+    const renderResults = (animateDir = null) => {
       const filtered = this.filterSearchPatches(
         allPatches,
         sheetQuery,
         sheetCategory,
       );
       if (countEl) {
-        countEl.textContent = `${filtered.length}`;
+        countEl.textContent = `${filtered.length} patch${filtered.length === 1 ? "" : "es"}`;
       }
       if (!resultsEl) return;
       if (!filtered.length) {
-        resultsEl.innerHTML = `<div class="triton-sheet-empty">No matching patches</div>`;
+        resultsEl.innerHTML = `<div class="triton-sheet-empty">
+          <span class="triton-sheet-empty-ico" aria-hidden="true">${sgIcon("search", 22)}</span>
+          <div class="triton-sheet-empty-title">No matching patches</div>
+          <div class="triton-sheet-empty-sub">Try another keyword or tap All to browse every soundbank.</div>
+        </div>`;
         return;
       }
       const activeId = this.activeProg?.id;
@@ -3747,8 +3844,8 @@ export class TritonWorkstationUI {
           ? (() => {
               const recents = this._loadRecentProgs();
               if (!recents.length) return "";
-              return `<div class="triton-sheet-cats" aria-label="Recent sounds" style="padding:4px 10px 6px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <span style="font-size:10px;font-weight:700;letter-spacing:0.06em;opacity:0.65">RECENT</span>
+              return `<div class="triton-sheet-recents" aria-label="Recent sounds">
+                <span class="triton-sheet-recents-label">RECENT</span>
                 ${recents
                   .map(
                     (r) =>
@@ -3761,19 +3858,32 @@ export class TritonWorkstationUI {
       resultsEl.innerHTML =
         recentHtml +
         filtered
-          .map(
-            (p) => `
-          <button type="button" class="triton-sheet-item ${p.id === activeId ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}" role="option" aria-selected="${p.id === activeId ? "true" : "false"}">
-            <span class="triton-sheet-bank">${escapeHtml(p.bankLabel)}</span>
-            <span class="triton-sheet-name">${escapeHtml(p.name)}</span>
-            <span class="triton-sheet-cat-tag">${escapeHtml(p.category)}</span>
+          .map((p) => {
+            const tone = getPatchTone(`${p.category || ""} ${p.bankLabel || ""} ${p.name || ""}`);
+            const isActive = p.id === activeId;
+            return `
+          <button type="button" class="triton-sheet-item ${isActive ? "active" : ""}" data-cat-tone="${tone}" data-prog-id="${escapeAttr(p.id)}" role="option" aria-selected="${isActive ? "true" : "false"}">
+            <span class="triton-sheet-item-ico" aria-hidden="true">${sgIcon(getPatchToneIcon(tone), 13)}</span>
+            <span class="triton-sheet-item-body">
+              <span class="triton-sheet-name">${highlightMatchHtml(p.name, sheetQuery)}</span>
+              <span class="triton-sheet-meta">
+                <span class="triton-sheet-bank">${escapeHtml(p.bankLabel)}</span>
+                <span class="triton-sheet-cat-tag">${escapeHtml(p.category)}</span>
+              </span>
+            </span>
+            ${isActive ? `<span class="sg-active-dot" aria-hidden="true"></span>` : ""}
           </button>
-        `,
-          )
+        `;
+          })
           .join("");
+      if (animateDir === "open") {
+        animateGridRipple(resultsEl, ".triton-sheet-item", 20);
+      } else if (typeof animateDir === "number") {
+        animateGridDirectionalSweep(resultsEl, animateDir, ".triton-sheet-item", 24);
+      }
     };
 
-    renderResults();
+    renderResults("open");
 
     input?.addEventListener("input", (e) => {
       sheetQuery = e.target.value;
@@ -3804,11 +3914,14 @@ export class TritonWorkstationUI {
 
     closeBtn?.addEventListener("click", closeSheet);
 
-    overlay.querySelectorAll(".triton-sheet-cat").forEach((btn) => {
+    const catButtons = Array.from(overlay.querySelectorAll(".triton-sheet-cat"));
+    catButtons.forEach((btn, idx) => {
       btn.addEventListener("click", () => {
+        const prevIdx = catButtons.findIndex((b) => b.classList.contains("active"));
+        const dir = idx >= prevIdx ? 1 : -1;
         sheetCategory = btn.getAttribute("data-cat") || "all";
         this._searchSheetCategory = sheetCategory;
-        overlay.querySelectorAll(".triton-sheet-cat").forEach((b) => {
+        catButtons.forEach((b) => {
           const active = b === btn;
           b.classList.toggle("active", active);
           b.setAttribute("aria-pressed", active ? "true" : "false");
@@ -3817,7 +3930,7 @@ export class TritonWorkstationUI {
         if (window.matchMedia?.("(pointer: coarse)")?.matches) {
           input?.blur();
         }
-        renderResults();
+        renderResults(dir);
       });
     });
 

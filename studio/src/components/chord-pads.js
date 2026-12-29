@@ -10,6 +10,7 @@ import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { audioCore as _audioCore } from "../audio/audio-core.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
+import { animateGridRipple, animatePadRecoil } from "../utils/motion.js";
 
 const PITCH_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 
@@ -383,6 +384,11 @@ export class ChordPadsUI {
         } catch (e) {}
         this.render();
         this.bindEvents();
+        animateGridRipple(
+          this.container?.querySelector?.(".chord-pads-grid"),
+          ".chord-pad",
+          16,
+        );
       };
       btn.addEventListener("click", handleBank);
     });
@@ -412,6 +418,7 @@ export class ChordPadsUI {
           this._activePadPointers.set(pointerId, idx);
         }
         this.playChord(idx);
+        animatePadRecoil(pad);
         pad.classList.add("active");
         pad.setAttribute("aria-pressed", "true");
       };

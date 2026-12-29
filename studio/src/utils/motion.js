@@ -262,7 +262,9 @@ export function animateSvgStrokeDraw(boxEl) {
   if (!boxEl || prefersReducedMotion() || typeof boxEl.querySelectorAll !== "function") {
     return;
   }
-  const paths = boxEl.querySelectorAll(".fx-graph-box svg path");
+  const paths = boxEl.querySelectorAll(
+    ".fx-graph-box svg path, .easy-adsr-graph-box svg path",
+  );
   paths.forEach((node) => {
     const stroke = node.getAttribute?.("stroke");
     if (!stroke || stroke === "none") return;
@@ -575,4 +577,237 @@ export function animateDrawerOut(backdrop, panel, onDone) {
   } catch {
     finish();
   }
+}
+
+/**
+ * Directional grid sweep for bank/category/sub-tab switches.
+ * Uses `fill: "backwards"` so zero residual transform traps fixed descendants.
+ * @param {ParentNode | null | undefined} container
+ * @param {number} [direction] positive sweeps in from right, negative from left
+ * @param {string} [itemSelector]
+ * @param {number} [maxItems]
+ */
+export function animateGridDirectionalSweep(
+  container,
+  direction = 1,
+  itemSelector = ".triton-prog-cell",
+  maxItems = 24,
+) {
+  if (!container || prefersReducedMotion() || typeof container.querySelectorAll !== "function") {
+    return;
+  }
+  const items = container.querySelectorAll(itemSelector);
+  const count = Math.min(items.length, maxItems);
+  const dx = direction >= 0 ? 14 : -14;
+  for (let i = 0; i < count; i++) {
+    const el = items[i];
+    if (!el || typeof el.animate !== "function") continue;
+    const prev = elementAnimations.get(el);
+    if (prev) {
+      try {
+        prev.cancel();
+      } catch {}
+    }
+    const col = i % 4;
+    const row = Math.floor(i / 4);
+    const delay = Math.min(110, (row + col) * 11);
+    try {
+      const anim = el.animate(
+        [
+          { opacity: 0.01, transform: `translateX(${dx}px) scale(0.985)` },
+          { opacity: 1, transform: "none" },
+        ],
+        {
+          duration: 195,
+          delay,
+          easing: EASE_OUT_QUINT,
+          fill: "backwards",
+        },
+      );
+      elementAnimations.set(el, anim);
+    } catch {
+      // Graceful no-op
+    }
+  }
+}
+
+/**
+ * Directional fan-in for horizontal bank / instrument category strips.
+ * @param {ParentNode | null | undefined} container
+ * @param {number} [direction]
+ * @param {string} [itemSelector]
+ * @param {number} [maxItems]
+ */
+export function animateRibbonFan(
+  container,
+  direction = 1,
+  itemSelector = ".triton-bank-card",
+  maxItems = 12,
+) {
+  if (!container || prefersReducedMotion() || typeof container.querySelectorAll !== "function") {
+    return;
+  }
+  const items = container.querySelectorAll(itemSelector);
+  const count = Math.min(items.length, maxItems);
+  const dx = direction >= 0 ? 12 : -12;
+  for (let i = 0; i < count; i++) {
+    const el = items[i];
+    if (!el || typeof el.animate !== "function") continue;
+    const prev = elementAnimations.get(el);
+    if (prev) {
+      try {
+        prev.cancel();
+      } catch {}
+    }
+    const delay = Math.min(120, i * 14);
+    try {
+      const anim = el.animate(
+        [
+          { opacity: 0.01, transform: `translateX(${dx}px)` },
+          { opacity: 1, transform: "none" },
+        ],
+        {
+          duration: 185,
+          delay,
+          easing: EASE_OUT_QUINT,
+          fill: "backwards",
+        },
+      );
+      elementAnimations.set(el, anim);
+    } catch {
+      // Graceful no-op
+    }
+  }
+}
+
+/**
+ * Bespoke entrance choreography for MAIN workstation sub-tabs
+ * (BROWSE | EASY EDIT | IFX / MFX | ARP).
+ * @param {ParentNode | null | undefined} screen
+ * @param {string} tabId
+ * @param {number} [direction]
+ */
+export function animateTritonSubTab(screen, tabId, direction = 1) {
+  if (!screen || prefersReducedMotion() || typeof screen.querySelectorAll !== "function") {
+    return;
+  }
+  const dx = direction >= 0 ? 16 : -16;
+
+  if (tabId === "EASY") {
+    const groups = screen.querySelectorAll(".easy-group-card");
+    const count = Math.min(groups.length, 10);
+    for (let i = 0; i < count; i++) {
+      const el = groups[i];
+      if (!el || typeof el.animate !== "function") continue;
+      const prev = elementAnimations.get(el);
+      if (prev) {
+        try {
+          prev.cancel();
+        } catch {}
+      }
+      try {
+        const anim = el.animate(
+          [
+            { opacity: 0.01, transform: `translateX(${dx}px)` },
+            { opacity: 1, transform: "none" },
+          ],
+          {
+            duration: 210,
+            delay: Math.min(140, i * 42),
+            easing: EASE_OUT_QUINT,
+            fill: "backwards",
+          },
+        );
+        elementAnimations.set(el, anim);
+      } catch {}
+    }
+    animateSvgStrokeDraw(screen);
+    return;
+  }
+
+  if (tabId === "IFX/MFX") {
+    const slots = screen.querySelectorAll(".ifx-slot-card, .mfx-slot-card, .meq-slot-card");
+    const count = Math.min(slots.length, 16);
+    for (let i = 0; i < count; i++) {
+      const el = slots[i];
+      if (!el || typeof el.animate !== "function") continue;
+      const prev = elementAnimations.get(el);
+      if (prev) {
+        try {
+          prev.cancel();
+        } catch {}
+      }
+      try {
+        const anim = el.animate(
+          [
+            { opacity: 0.01, transform: "translateY(8px) scale(0.965)" },
+            { opacity: 1, transform: "none" },
+          ],
+          {
+            duration: 200,
+            delay: Math.min(140, i * 14),
+            easing: EASE_OUT_QUINT,
+            fill: "backwards",
+          },
+        );
+        elementAnimations.set(el, anim);
+      } catch {}
+    }
+    return;
+  }
+
+  if (tabId === "ARP") {
+    const box = screen.querySelector?.(".arp-setup-box");
+    const arpDx = direction >= 0 ? 14 : -14;
+    if (box && typeof box.animate === "function") {
+      const prev = elementAnimations.get(box);
+      if (prev) {
+        try {
+          prev.cancel();
+        } catch {}
+      }
+      try {
+        const anim = box.animate(
+          [
+            { opacity: 0.01, transform: `translateX(${arpDx}px)` },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 195, easing: EASE_OUT_QUINT, fill: "backwards" },
+        );
+        elementAnimations.set(box, anim);
+      } catch {}
+    }
+    const cards = screen.querySelectorAll(".arp-setup-box .easy-slider-card");
+    const count = Math.min(cards.length, 12);
+    for (let i = 0; i < count; i++) {
+      const el = cards[i];
+      if (!el || typeof el.animate !== "function") continue;
+      const prev = elementAnimations.get(el);
+      if (prev) {
+        try {
+          prev.cancel();
+        } catch {}
+      }
+      try {
+        const anim = el.animate(
+          [
+            { opacity: 0.01, transform: "translateY(7px)" },
+            { opacity: 1, transform: "none" },
+          ],
+          {
+            duration: 190,
+            delay: Math.min(140, i * 22),
+            easing: EASE_OUT_QUINT,
+            fill: "backwards",
+          },
+        );
+        elementAnimations.set(el, anim);
+      } catch {}
+    }
+    return;
+  }
+
+  // Default: BROWSER
+  animateRibbonFan(screen, direction, ".triton-bank-card", 12);
+  animateGridDirectionalSweep(screen, direction, ".triton-prog-cell", 24);
 }

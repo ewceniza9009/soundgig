@@ -22,7 +22,11 @@ import { channelDspModal } from "./channel-dsp-modal.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
 import { licenseManager } from "../security/license-manager.js";
-import { animateLcdSwap, syncSlidingTabIndicator } from "../utils/motion.js";
+import {
+  animateGridRipple,
+  animateLcdSwap,
+  syncSlidingTabIndicator,
+} from "../utils/motion.js";
 import {
   gainToDb,
   gainToPct,
@@ -315,7 +319,7 @@ export class MultiLayerUI {
                   : "";
               const sidebarToggleHtml =
                 this.viewMode !== "stage"
-                  ? `<button type="button" class="combi-sidebar-toggle-btn ${this.sidebarCollapsed ? "" : "active"}" id="combi-sidebar-toggle" aria-expanded="${!this.sidebarCollapsed}" title="${this.sidebarCollapsed ? "Show Setlist & Tonic Pad sidebar" : "Hide Setlist & Tonic Pad sidebar"}">${this.sidebarCollapsed ? "▶ SETLIST" : "◀ SETLIST"}</button>`
+                  ? `<button type="button" class="combi-sidebar-toggle-btn ${this.sidebarCollapsed ? "" : "active"}" id="combi-sidebar-toggle" aria-expanded="${!this.sidebarCollapsed}" title="${this.sidebarCollapsed ? "Show Setlist & Tonic Pad sidebar" : "Hide Setlist & Tonic Pad sidebar"}"><span class="sidebar-toggle-chevron" aria-hidden="true">${sgIcon("chevronRight", 12)}</span><span class="sidebar-toggle-label">SETLIST</span></button>`
                   : "";
               return `${sidebarToggleHtml}${pagerHtml}
                 <button type="button" class="stage-add-layer-btn" id="btn-add-combi-layer" ${totalLayers >= 8 ? "disabled" : ""} title="Add an extra layer (up to 8 layers)">+ LAYER ${totalLayers}/8</button>`;
@@ -1249,10 +1253,16 @@ export class MultiLayerUI {
         if (btn) {
           btn.classList.toggle("active", !this.sidebarCollapsed);
           btn.setAttribute("aria-expanded", String(!this.sidebarCollapsed));
-          btn.textContent = this.sidebarCollapsed ? "▶ SETLIST" : "◀ SETLIST";
           btn.title = this.sidebarCollapsed
             ? "Show Setlist & Tonic Pad sidebar"
             : "Hide Setlist & Tonic Pad sidebar";
+        }
+        if (!this.sidebarCollapsed) {
+          animateGridRipple(
+            sidebar,
+            ".custom-patch-item, .setlist-item, .drone-key-btn",
+            14,
+          );
         }
       });
 

@@ -11,19 +11,27 @@ import {
   animateDrawerIn,
   animateDrawerOut,
   animateFavPop,
+  animateGridDirectionalSweep,
   animateGridRipple,
   animateInputShake,
   animateLcdSwap,
   animateModalIn,
   animateNumericValues,
   animatePadRecoil,
+  animateRibbonFan,
   animateStageDeckEnter,
   animateSvgStrokeDraw,
   animateTabIconPop,
+  animateTritonSubTab,
   prefersReducedMotion,
   preloadMotion,
   syncSlidingTabIndicator,
 } from "../src/utils/motion.js";
+import {
+  getPatchTone,
+  getPatchToneIcon,
+  highlightMatchHtml,
+} from "../src/utils/search-ui.js";
 
 const readSrc = (rel) => readFileSync(resolve(process.cwd(), "src", rel), "utf8");
 
@@ -414,5 +422,61 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
 
     expect(cockpitSrc).toContain('id="sg-cp-stream-meta"');
     expect(cockpitSrc).toContain("_formatStreamMeta(");
+  });
+
+  it("wires bespoke MAIN sub-tab/mode motion, living dual-theme search modals, smooth STAGE Setlist slide, and pad recoil", () => {
+    for (const fn of [animateGridDirectionalSweep, animateRibbonFan, animateTritonSubTab]) {
+      expect(typeof fn).toBe("function");
+      expect(() => fn(null)).not.toThrow();
+    }
+
+    expect(getPatchTone("Grand Piano")).toBe("piano");
+    expect(getPatchTone("DX7 Tine EP")).toBe("ep");
+    expect(getPatchTone("My User Bank")).toBe("user");
+    expect(getPatchTone("Acoustic Drum Kit")).toBe("drum");
+    expect(getPatchToneIcon("piano")).toBe("piano");
+    expect(getPatchToneIcon("user")).toBe("spark");
+    expect(highlightMatchHtml("<script>Grand</script> Piano", "grand")).toBe(
+      '&lt;script&gt;<mark class="sg-search-hit">Grand</mark>&lt;/script&gt; Piano',
+    );
+    expect(highlightMatchHtml("Warm <Pad>", "")).toBe("Warm &lt;Pad&gt;");
+
+    const tritonSrc = readSrc("components/triton-workstation-ui.js");
+    const hudSrc = readSrc("components/gig-hud.js");
+    const timbreSrc = readSrc("components/timbre-search-modal.js");
+    const multiSrc = readSrc("components/multi-layer-ui.js");
+    const chordSrc = readSrc("components/chord-pads.js");
+    const grooveSrc = readSrc("components/groove-player-ui.js");
+    const akord = readSrc("css/akord-theme.css");
+
+    expect(tritonSrc).toContain("animateTritonSubTab(screen, this.activeSubTab, dir);");
+    expect(tritonSrc).toContain("animateRibbonFan(screenEl, dir,");
+    expect(tritonSrc).toContain("animateGridDirectionalSweep(");
+    expect(tritonSrc).toContain("animateDrawerIn(overlay, panel);");
+    expect(tritonSrc).toContain("animateDrawerOut(overlay, panel,");
+    expect(tritonSrc).toContain('data-cat-tone="${tone}"');
+
+    expect(hudSrc).toContain("animateDrawerIn(overlay, panel);");
+    expect(hudSrc).toContain("animateDrawerOut(overlay, panel,");
+    expect(hudSrc).toContain('data-cat-tone="${tone}"');
+    expect(hudSrc).toContain("highlightMatchHtml(item.name, query)");
+
+    expect(timbreSrc).toContain("animateDrawerIn(this.backdrop, this.dialog);");
+    expect(timbreSrc).toContain("animateDrawerOut(this.backdrop, this.dialog,");
+    expect(timbreSrc).toContain('data-cat-tone="${tone}"');
+    expect(timbreSrc).toContain("highlightMatchHtml(t.name, this.searchQuery)");
+
+    expect(multiSrc).toContain('class="sidebar-toggle-chevron"');
+    expect(multiSrc).toContain('sgIcon("chevronRight", 12)');
+    expect(multiSrc).toContain("animateGridRipple(");
+
+    expect(chordSrc).toMatch(/this\.playChord\(idx\);\s*animatePadRecoil\(pad\);/);
+    expect(chordSrc).toContain('animateGridRipple(\n          this.container?.querySelector?.(".chord-pads-grid")');
+    expect(grooveSrc).toContain('animateGridRipple(\n            this.container?.querySelector?.("#sfx-pads-container")');
+
+    expect(akord).toContain(".combi-split-body:not(.is-stage) .combi-sidebar-mount");
+    expect(akord).toContain('html[data-theme="light"] .triton-sheet-cat.active');
+    expect(akord).toContain('[data-cat-tone="piano"]');
+    expect(akord).toContain(".sg-search-hit {");
   });
 });

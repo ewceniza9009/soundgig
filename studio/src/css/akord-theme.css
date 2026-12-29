@@ -2503,7 +2503,7 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
   animation: sg-view-enter 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.triton-search-sheet,
+.triton-search-sheet-panel,
 .license-dialog,
 #sg-native-cockpit-popover.open,
 .sg-lm-modal {
@@ -2518,20 +2518,41 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
 .stage-rig-slot-btn,
 .rig-slot-btn,
 .dev-power-btn,
-.hud-btn {
+.hud-btn,
+.snapshot-btn,
+.drumkit-pill-btn,
+.perc-pill-btn,
+.bank-btn,
+.combi-sidebar-toggle-btn,
+.stage-pad-key-btn,
+.triton-sheet-item,
+.hud-layer-tile,
+.timbre-card {
   transition:
     background-color 140ms ease,
     border-color 140ms ease,
     color 140ms ease,
-    transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .triton-prog-cell:active,
 .triton-bank-card:active,
 .triton-inst-card:active,
 .stage-rig-slot-btn:active,
-.rig-slot-btn:active {
+.rig-slot-btn:active,
+.triton-sheet-item:active,
+.hud-layer-tile:active,
+.timbre-card:active {
   transform: scale(0.985);
+}
+
+.snapshot-btn:active,
+.drumkit-pill-btn:active,
+.perc-pill-btn:active,
+.bank-btn:active,
+.combi-sidebar-toggle-btn:active,
+.stage-pad-key-btn:active {
+  transform: scale(0.96);
 }
 
 .ws-tabs-buttons,
@@ -2647,7 +2668,8 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
   #app-root.view-demo #demo-station-mount,
   #app-root.view-player #media-player-mount,
   .setlist-drawer-panel,
-  .triton-search-sheet,
+  .triton-search-sheet-panel,
+  .timbre-search-dialog,
   .license-dialog,
   #sg-native-cockpit-popover.open,
   .sg-lm-modal,
@@ -2660,6 +2682,9 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
   .setlist-subtabs .sg-tab-slider,
   .combi-view-mode-toggle .sg-tab-slider,
   .combi-view-mode-toggle .view-mode-btn,
+  .combi-split-body:not(.is-stage) .combi-sidebar-mount,
+  .combi-sidebar-toggle-btn,
+  .combi-sidebar-toggle-btn .sidebar-toggle-chevron,
   .hud-tools-drawer,
   .hud-rec-btn.recording .rec-dot,
   .lcd-arp-indicator,
@@ -2677,8 +2702,543 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
   .stage-rig-slot-btn,
   .rig-slot-btn,
   .dev-power-btn,
-  .hud-btn {
+  .hud-btn,
+  .snapshot-btn,
+  .drumkit-pill-btn,
+  .perc-pill-btn,
+  .bank-btn,
+  .stage-pad-key-btn,
+  .triton-sheet-item,
+  .hud-layer-tile,
+  .timbre-card {
     animation: none !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   28. SMOOTH COLLAPSIBLE STAGE LEFT SETLIST PANE & TOGGLE BUTTON
+   ========================================================================== */
+#combi-sidebar-toggle,
+.combi-sidebar-toggle-btn {
+  width: 86px !important;
+  min-width: 86px !important;
+  max-width: 86px !important;
+  height: 28px !important;
+  flex: 0 0 86px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 0 9px !important;
+  border-radius: 7px !important;
+  font-size: 0.64rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.05em !important;
+  white-space: nowrap !important;
+  cursor: pointer;
+}
+
+html:not([data-theme="light"]) #combi-sidebar-toggle,
+html:not([data-theme="light"]) .combi-sidebar-toggle-btn {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #cbd5e1 !important;
+}
+
+html:not([data-theme="light"]) #combi-sidebar-toggle.active,
+html:not([data-theme="light"]) .combi-sidebar-toggle-btn.active {
+  background: rgba(2, 132, 199, 0.22) !important;
+  border-color: #38bdf8 !important;
+  color: #e0f2fe !important;
+}
+
+html[data-theme="light"] #combi-sidebar-toggle,
+html[data-theme="light"] .combi-sidebar-toggle-btn {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+html[data-theme="light"] #combi-sidebar-toggle.active,
+html[data-theme="light"] .combi-sidebar-toggle-btn.active {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+}
+
+.combi-sidebar-toggle-btn .sidebar-toggle-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.combi-sidebar-toggle-btn.active .sidebar-toggle-chevron {
+  transform: rotate(180deg);
+}
+
+.combi-split-body:not(.is-stage) .combi-sidebar-mount {
+  display: flex !important;
+  flex: 0 0 212px !important;
+  width: 212px !important;
+  max-width: 212px !important;
+  opacity: 1 !important;
+  transform: translateX(0) !important;
+  visibility: visible !important;
+  margin-right: 0 !important;
+  overflow: hidden;
+  transition:
+    flex-basis 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 190ms ease,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-right 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+
+.combi-split-body:not(.is-stage) .combi-sidebar-mount.collapsed {
+  display: flex !important;
+  flex: 0 0 0px !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  padding: 0 !important;
+  border-width: 0 !important;
+  margin-right: -8px !important;
+  opacity: 0 !important;
+  transform: translateX(-16px) !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  transition:
+    flex-basis 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-right 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 240ms;
+}
+
+.combi-sidebar-mount.collapsed * {
+  pointer-events: none !important;
+}
+
+.combi-split-body.is-stage .combi-sidebar-mount {
+  display: none !important;
+}
+
+/* ==========================================================================
+   29. AKORD DUAL-THEME LIVING PATCH / SOUND / LAYER / TIMBRE SEARCH MODALS
+   ========================================================================== */
+.triton-search-sheet-backdrop:not(.open),
+.timbre-modal-backdrop:not(.open) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.triton-search-sheet-backdrop:not(.open) *,
+.timbre-modal-backdrop:not(.open) * {
+  pointer-events: none !important;
+}
+
+.triton-search-sheet-backdrop.open,
+.timbre-modal-backdrop.open {
+  visibility: visible;
+}
+
+/* Semantic patch category accent tokens (Dark mode) */
+[data-cat-tone="piano"]   { --sg-cat-color: #f59e0b; }
+[data-cat-tone="ep"]      { --sg-cat-color: #38bdf8; }
+[data-cat-tone="organ"]   { --sg-cat-color: #fb7185; }
+[data-cat-tone="brass"]   { --sg-cat-color: #f97316; }
+[data-cat-tone="wind"]    { --sg-cat-color: #34d399; }
+[data-cat-tone="strings"] { --sg-cat-color: #a78bfa; }
+[data-cat-tone="synth"]   { --sg-cat-color: #818cf8; }
+[data-cat-tone="bell"]    { --sg-cat-color: #2dd4bf; }
+[data-cat-tone="drum"]    { --sg-cat-color: #f43f5e; }
+[data-cat-tone="combi"]   { --sg-cat-color: #c084fc; }
+[data-cat-tone="split"]   { --sg-cat-color: #0ea5e9; }
+[data-cat-tone="user"]    { --sg-cat-color: #10b981; }
+
+/* Semantic patch category accent tokens (Light mode high contrast) */
+html[data-theme="light"] [data-cat-tone="piano"]   { --sg-cat-color: #d97706; }
+html[data-theme="light"] [data-cat-tone="ep"]      { --sg-cat-color: #0284c7; }
+html[data-theme="light"] [data-cat-tone="organ"]   { --sg-cat-color: #e11d48; }
+html[data-theme="light"] [data-cat-tone="brass"]   { --sg-cat-color: #ea580c; }
+html[data-theme="light"] [data-cat-tone="wind"]    { --sg-cat-color: #059669; }
+html[data-theme="light"] [data-cat-tone="strings"] { --sg-cat-color: #7c3aed; }
+html[data-theme="light"] [data-cat-tone="synth"]   { --sg-cat-color: #4f46e5; }
+html[data-theme="light"] [data-cat-tone="bell"]    { --sg-cat-color: #0d9488; }
+html[data-theme="light"] [data-cat-tone="drum"]    { --sg-cat-color: #be123c; }
+html[data-theme="light"] [data-cat-tone="combi"]   { --sg-cat-color: #9333ea; }
+html[data-theme="light"] [data-cat-tone="split"]   { --sg-cat-color: #0369a1; }
+html[data-theme="light"] [data-cat-tone="user"]    { --sg-cat-color: #047857; }
+
+/* Unified Dark Mode modal shell */
+html:not([data-theme="light"]) .triton-search-sheet-panel,
+html:not([data-theme="light"]) .hud-layer-picker-panel,
+html:not([data-theme="light"]) .timbre-search-dialog {
+  background: #151821 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72) !important;
+  border-radius: 12px !important;
+}
+
+html:not([data-theme="light"]) .triton-search-sheet-titlebar,
+html:not([data-theme="light"]) .timbre-modal-header {
+  background: #1c202c !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+html:not([data-theme="light"]) .triton-search-sheet-input-wrap,
+html:not([data-theme="light"]) .timbre-modal-input-wrap {
+  background: #11141c !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+html:not([data-theme="light"]) .triton-search-sheet-input-wrap:focus-within,
+html:not([data-theme="light"]) .timbre-modal-input-wrap:focus-within {
+  border-color: #38bdf8 !important;
+  box-shadow: none !important;
+}
+
+/* Unified Light Mode modal shell */
+html[data-theme="light"] .triton-search-sheet-panel,
+html[data-theme="light"] .hud-layer-picker-panel,
+html[data-theme="light"] .timbre-search-dialog {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18) !important;
+  border-radius: 12px !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .triton-search-sheet-titlebar,
+html[data-theme="light"] .timbre-modal-header {
+  background: #f4f6fa !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+html[data-theme="light"] .triton-search-sheet-input-wrap,
+html[data-theme="light"] .timbre-modal-input-wrap {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+html[data-theme="light"] .triton-search-sheet-input-wrap:focus-within,
+html[data-theme="light"] .timbre-modal-input-wrap:focus-within {
+  border-color: #0284c7 !important;
+  box-shadow: none !important;
+}
+
+/* Titlebar layout shared by Patch Finder, Sound Picker, and 2nd Layer Picker */
+.triton-search-sheet-panel {
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+.triton-search-sheet-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  flex-shrink: 0;
+}
+
+.triton-search-sheet-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.triton-search-sheet-badge-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+}
+
+html[data-theme="light"] .triton-search-sheet-badge-ico {
+  background: #e0f2fe;
+  color: #0284c7;
+}
+
+.triton-search-sheet-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: #f8fafc;
+}
+
+html[data-theme="light"] .triton-search-sheet-title {
+  color: #0f172a;
+}
+
+.triton-search-sheet-subtitle {
+  font-size: 0.66rem;
+  font-weight: 500;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-theme="light"] .triton-search-sheet-subtitle {
+  color: #64748b;
+}
+
+.triton-search-sheet-titlebar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.triton-search-sheet-header {
+  padding: 9px 12px 4px;
+}
+
+.triton-sheet-cats {
+  padding: 6px 12px 8px;
+}
+
+.triton-sheet-results,
+.hud-layer-picker-grid {
+  padding: 6px 12px 12px !important;
+}
+
+/* Category chips — high-specificity active override beats light-app.css */
+html:not([data-theme="light"]) .triton-sheet-cat.active,
+html:not([data-theme="light"]) .timbre-cat-chip.active {
+  background: #0284c7 !important;
+  border-color: #38bdf8 !important;
+  color: #f8fafc !important;
+}
+
+html[data-theme="light"] .triton-sheet-cat.active,
+html[data-theme="light"] .timbre-cat-chip.active {
+  background: #0284c7 !important;
+  border-color: #0284c7 !important;
+  color: #ffffff !important;
+}
+
+/* Recents strip (no dark-only inline border) */
+.triton-sheet-recents {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 2px 10px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="light"] .triton-sheet-recents {
+  border-bottom-color: #e2e8f0;
+}
+
+.triton-sheet-recents-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  margin-right: 2px;
+}
+
+html[data-theme="light"] .triton-sheet-recents-label {
+  color: #64748b;
+}
+
+/* Living result cards across all 4 search modals */
+.triton-sheet-item,
+.hud-layer-tile,
+.timbre-card {
+  position: relative;
+  border-left: 3px solid var(--sg-cat-color, #38bdf8) !important;
+  border-radius: 8px !important;
+}
+
+html:not([data-theme="light"]) .triton-sheet-item,
+html:not([data-theme="light"]) .hud-layer-tile,
+html:not([data-theme="light"]) .timbre-card {
+  background: #1a1e29 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  color: #f1f5f9 !important;
+}
+
+html:not([data-theme="light"]) .triton-sheet-item:hover,
+html:not([data-theme="light"]) .hud-layer-tile:hover,
+html:not([data-theme="light"]) .timbre-card:hover {
+  background: #222736 !important;
+  border-top-color: rgba(255, 255, 255, 0.16) !important;
+  border-right-color: rgba(255, 255, 255, 0.16) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.16) !important;
+  transform: translateY(-1px);
+}
+
+html:not([data-theme="light"]) .triton-sheet-item.active,
+html:not([data-theme="light"]) .hud-layer-tile.active,
+html:not([data-theme="light"]) .timbre-card.selected {
+  background: rgba(56, 189, 248, 0.12) !important;
+  border-top-color: var(--sg-cat-color, #38bdf8) !important;
+  border-right-color: var(--sg-cat-color, #38bdf8) !important;
+  border-bottom-color: var(--sg-cat-color, #38bdf8) !important;
+}
+
+html[data-theme="light"] .triton-sheet-item,
+html[data-theme="light"] .hud-layer-tile,
+html[data-theme="light"] .timbre-card {
+  background: #f8fafc !important;
+  border-top: 1px solid #e2e8f0 !important;
+  border-right: 1px solid #e2e8f0 !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .triton-sheet-item:hover,
+html[data-theme="light"] .hud-layer-tile:hover,
+html[data-theme="light"] .timbre-card:hover {
+  background: #f1f5f9 !important;
+  border-top-color: #cbd5e1 !important;
+  border-right-color: #cbd5e1 !important;
+  border-bottom-color: #cbd5e1 !important;
+  transform: translateY(-1px);
+}
+
+html[data-theme="light"] .triton-sheet-item.active,
+html[data-theme="light"] .hud-layer-tile.active,
+html[data-theme="light"] .timbre-card.selected {
+  background: #e0f2fe !important;
+  border-top-color: var(--sg-cat-color, #0284c7) !important;
+  border-right-color: var(--sg-cat-color, #0284c7) !important;
+  border-bottom-color: var(--sg-cat-color, #0284c7) !important;
+}
+
+.triton-sheet-item {
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 7px 9px !important;
+}
+
+.triton-sheet-item-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.triton-sheet-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.triton-sheet-item-ico,
+.hud-layer-tile-ico,
+.timbre-card-ico {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--sg-cat-color, #38bdf8);
+  background: rgba(148, 163, 184, 0.12);
+}
+
+html[data-theme="light"] .triton-sheet-item-ico,
+html[data-theme="light"] .hud-layer-tile-ico,
+html[data-theme="light"] .timbre-card-ico {
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.hud-layer-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  width: 100%;
+}
+
+.hud-layer-tile-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sg-active-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--sg-cat-color, #10b981);
+}
+
+.sg-search-hit {
+  background: rgba(245, 158, 11, 0.28);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+html[data-theme="light"] .sg-search-hit {
+  background: #fef08a;
+  color: #0f172a;
+}
+
+.triton-sheet-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 28px 16px;
+  text-align: center;
+  color: #94a3b8;
+}
+
+html[data-theme="light"] .triton-sheet-empty {
+  color: #475569;
+}
+
+.triton-sheet-empty-ico {
+  opacity: 0.6;
+}
+
+.triton-sheet-empty-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+html[data-theme="light"] .triton-sheet-empty-title {
+  color: #0f172a;
+}
+
+.triton-sheet-empty-sub {
+  font-size: 0.72rem;
+  opacity: 0.8;
+}
+
+@media (max-width: 600px) {
+  .triton-search-sheet-subtitle {
+    display: none;
   }
 }
