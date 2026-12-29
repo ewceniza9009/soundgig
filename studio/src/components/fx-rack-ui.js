@@ -141,6 +141,7 @@ export class FxRackUI {
     this.bindKnobs();
     this._bindEqCurveDrag();
     this._bindCompressorCurveDrag();
+    this._bindAllFxGraphDrags();
     this.bindToggles();
     this._bindDeviceFilter();
 
@@ -766,8 +767,8 @@ export class FxRackUI {
               <span class="dev-name">RHODES STEREO AUTO-PAN</span>
             </div>
             <div class="dev-body">
-              <div class="fx-graph-box">
-                <svg id="fx-autopan-curve-svg" viewBox="0 0 180 50" width="100%" height="50" aria-hidden="true"></svg>
+              <div class="fx-graph-box fx-graph-interactive">
+                <svg id="fx-autopan-curve-svg" viewBox="0 0 180 50" width="100%" height="50" aria-label="Auto-Pan rate and depth curve"></svg>
               </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="autopan-rate" data-min="0.2" data-max="8" data-val="2.1" data-unit="Hz">
@@ -796,8 +797,8 @@ export class FxRackUI {
               <span class="dev-name">KORG ENSEMBLE CHORUS</span>
             </div>
             <div class="dev-body">
-              <div class="fx-graph-box">
-                <svg id="fx-chorus-curve-svg" viewBox="0 0 180 50" width="100%" height="50" aria-hidden="true"></svg>
+              <div class="fx-graph-box fx-graph-interactive">
+                <svg id="fx-chorus-curve-svg" viewBox="0 0 180 50" width="100%" height="50" aria-label="Chorus rate and depth curve"></svg>
               </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="chorus-mix" data-min="0" data-max="1" data-val="0.4" data-unit="%">
@@ -826,8 +827,8 @@ export class FxRackUI {
               <span class="dev-name">STUDIO CONVOLUTION HALL</span>
             </div>
             <div class="dev-body">
-              <div class="fx-graph-box">
-                <svg id="fx-reverb-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-hidden="true"></svg>
+              <div class="fx-graph-box fx-graph-interactive">
+                <svg id="fx-reverb-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-label="Convolution Hall decay and mix envelope"></svg>
               </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="reverb-mix" data-min="0" data-max="1" data-val="0.15" data-unit="%">
@@ -866,8 +867,8 @@ export class FxRackUI {
               <span class="dev-name">SHIMMER REVERB</span>
             </div>
             <div class="dev-body">
-              <div class="fx-graph-box">
-                <svg id="fx-shimmer-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-hidden="true"></svg>
+              <div class="fx-graph-box fx-graph-interactive">
+                <svg id="fx-shimmer-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-label="Shimmer Reverb decay and mix envelope"></svg>
               </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="shimmer-mix" data-min="0" data-max="0.55" data-val="0.28" data-unit="%">
@@ -896,8 +897,8 @@ export class FxRackUI {
               <span class="dev-name">PING-PONG TAPE DELAY</span>
             </div>
             <div class="dev-body">
-              <div class="fx-graph-box">
-                <svg id="fx-delay-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-hidden="true"></svg>
+              <div class="fx-graph-box fx-graph-interactive">
+                <svg id="fx-delay-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-label="Ping-Pong Delay time and feedback taps"></svg>
               </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="delay-mix" data-min="0" data-max="1" data-val="0.25" data-unit="%">
@@ -944,8 +945,8 @@ export class FxRackUI {
               <span class="dev-name">TUBE WARMTH & DRIVE</span>
             </div>
             <div class="dev-body">
-              <div class="fx-graph-box">
-                <svg id="fx-tube-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-hidden="true"></svg>
+              <div class="fx-graph-box fx-graph-interactive">
+                <svg id="fx-tube-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-label="Tube drive and tone saturation curve"></svg>
               </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="tube-drive" data-min="0" data-max="1" data-val="0.35" data-unit="%">
@@ -1028,8 +1029,8 @@ export class FxRackUI {
               <span class="dev-name">6-STAGE PHASER</span>
             </div>
             <div class="dev-body">
-              <div class="fx-graph-box">
-                <svg id="fx-phaser-curve-svg" viewBox="0 0 180 50" width="100%" height="50" aria-hidden="true"></svg>
+              <div class="fx-graph-box fx-graph-interactive">
+                <svg id="fx-phaser-curve-svg" viewBox="0 0 180 50" width="100%" height="50" aria-label="Phaser rate and mix curve"></svg>
               </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="phaser-mix" data-min="0" data-max="1" data-val="0.5" data-unit="%">
@@ -1053,8 +1054,8 @@ export class FxRackUI {
               <span class="dev-name">VINTAGE SPRING REVERB (SURF DRIP)</span>
             </div>
             <div class="dev-body">
-              <div class="fx-graph-box">
-                <svg id="fx-spring-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-hidden="true"></svg>
+              <div class="fx-graph-box fx-graph-interactive">
+                <svg id="fx-spring-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-label="Spring Reverb decay and mix envelope"></svg>
               </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="spring-mix" data-min="0" data-max="1" data-val="0.35" data-unit="%">
@@ -1083,8 +1084,8 @@ export class FxRackUI {
               <span class="dev-name">SLAPBACK TAPE DELAY</span>
             </div>
             <div class="dev-body">
-              <div class="fx-graph-box">
-                <svg id="fx-slapback-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-hidden="true"></svg>
+              <div class="fx-graph-box fx-graph-interactive">
+                <svg id="fx-slapback-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-label="Slapback Delay time and mix taps"></svg>
               </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="slapback-mix" data-min="0" data-max="1" data-val="0.35" data-unit="%">
@@ -1113,8 +1114,8 @@ export class FxRackUI {
               <span class="dev-name">80s GATED REVERB (CANNON)</span>
             </div>
             <div class="dev-body">
-              <div class="fx-graph-box">
-                <svg id="fx-gated-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-hidden="true"></svg>
+              <div class="fx-graph-box fx-graph-interactive">
+                <svg id="fx-gated-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-label="Gated Reverb hold time and mix envelope"></svg>
               </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="gated-mix" data-min="0" data-max="1" data-val="0.45" data-unit="%">
@@ -1138,8 +1139,8 @@ export class FxRackUI {
               <span class="dev-name">OPTICAL TREMOLO PULSE</span>
             </div>
             <div class="dev-body">
-              <div class="fx-graph-box">
-                <svg id="fx-tremolo-curve-svg" viewBox="0 0 180 50" width="100%" height="50" aria-hidden="true"></svg>
+              <div class="fx-graph-box fx-graph-interactive">
+                <svg id="fx-tremolo-curve-svg" viewBox="0 0 180 50" width="100%" height="50" aria-label="Tremolo rate and depth curve"></svg>
               </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="tremolo-mix" data-min="0" data-max="1" data-val="0.60" data-unit="%">
@@ -1168,8 +1169,8 @@ export class FxRackUI {
               <span class="dev-name">MASTER TAPE SATURATION</span>
             </div>
             <div class="dev-body">
-              <div class="fx-graph-box">
-                <svg id="fx-tape-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-hidden="true"></svg>
+              <div class="fx-graph-box fx-graph-interactive">
+                <svg id="fx-tape-curve-svg" viewBox="0 0 180 54" width="100%" height="54" aria-label="Tape saturation drive and warmth curve"></svg>
               </div>
               <div class="knob-group">
                 <div class="rotary-knob" data-param="tape-drive" data-min="0.05" data-max="1" data-val="0.35" data-unit="%">
@@ -1650,6 +1651,7 @@ export class FxRackUI {
         break;
       case "tube-tone":
         fx.tube.setTone(val);
+        this._updateSatGraphs();
         break;
 
       case "phaser-mix":
@@ -2104,6 +2106,110 @@ export class FxRackUI {
     };
     svg.addEventListener("pointerup", end);
     svg.addEventListener("pointercancel", end);
+  }
+
+  _bindAllFxGraphDrags() {
+    const specs = [
+      { id: "fx-autopan-curve-svg", devId: "dev-autopan", rackKey: "autopan", x: { param: "autopan-rate", min: 0.2, max: 8, def: 2.1, step: 0.1 }, y: { param: "autopan-depth", min: 0, max: 1, def: 0.85, step: 0.01 } },
+      { id: "fx-chorus-curve-svg", devId: "dev-chorus", rackKey: "chorus", x: { param: "chorus-rate", min: 0.1, max: 8, def: 1.4, step: 0.1 }, y: { param: "chorus-depth", min: 0.1, max: 1, def: 0.6, step: 0.01 } },
+      { id: "fx-reverb-curve-svg", devId: "dev-reverb", rackKey: "reverb", x: { param: "reverb-decay", min: 0.4, max: 7, def: 1.8, step: 0.1 }, y: { param: "reverb-mix", min: 0, max: 1, def: 0.15, step: 0.01 } },
+      { id: "fx-shimmer-curve-svg", devId: "dev-shimmer-reverb", rackKey: "shimmerReverb", x: { param: "shimmer-decay", min: 0.5, max: 4, def: 2.0, step: 0.1 }, y: { param: "shimmer-mix", min: 0, max: 0.55, def: 0.28, step: 0.01 } },
+      { id: "fx-delay-curve-svg", devId: "dev-delay", rackKey: "delay", x: { param: "delay-time", min: 0.125, max: 1.0, def: 0.375, step: 0.0625 }, y: { param: "delay-feedback", min: 0, max: 0.85, def: 0.45, step: 0.01 } },
+      { id: "fx-tube-curve-svg", devId: "dev-tube", rackKey: "tube", x: { param: "tube-drive", min: 0, max: 1, def: 0.35, step: 0.01 }, y: { param: "tube-tone", min: 1000, max: 16000, def: 12000, step: 100 } },
+      { id: "fx-phaser-curve-svg", devId: "dev-phaser", rackKey: "phaser", x: { param: "phaser-rate", min: 0.1, max: 5, def: 0.6, step: 0.05 }, y: { param: "phaser-mix", min: 0, max: 1, def: 0.5, step: 0.01 } },
+      { id: "fx-spring-curve-svg", devId: "dev-spring-reverb", rackKey: "springReverb", x: { param: "spring-decay", min: 0.6, max: 4.5, def: 2.2, step: 0.1 }, y: { param: "spring-mix", min: 0, max: 1, def: 0.35, step: 0.01 } },
+      { id: "fx-slapback-curve-svg", devId: "dev-slapback", rackKey: "slapback", x: { param: "slapback-time", min: 0.065, max: 0.14, def: 0.095, step: 0.005 }, y: { param: "slapback-mix", min: 0, max: 1, def: 0.35, step: 0.01 } },
+      { id: "fx-gated-curve-svg", devId: "dev-gated-reverb", rackKey: "gatedReverb", x: { param: "gated-time", min: 80, max: 300, def: 180, step: 5 }, y: { param: "gated-mix", min: 0, max: 1, def: 0.45, step: 0.01 } },
+      { id: "fx-tremolo-curve-svg", devId: "dev-tremolo", rackKey: "tremolo", x: { param: "tremolo-rate", min: 0.5, max: 12, def: 4.5, step: 0.1 }, y: { param: "tremolo-depth", min: 0, max: 1, def: 0.55, step: 0.01 } },
+      { id: "fx-tape-curve-svg", devId: "dev-tape-sat", rackKey: "tapeSat", x: { param: "tape-drive", min: 0.05, max: 1, def: 0.35, step: 0.01 }, y: { param: "tape-warmth", min: 0.1, max: 1, def: 0.6, step: 0.01 } },
+    ];
+
+    const snap = (value, axis) => {
+      const clamped = Math.max(axis.min, Math.min(axis.max, value));
+      const stepped = Math.round(clamped / axis.step) * axis.step;
+      const decimals = axis.step < 0.01 ? 4 : axis.step < 0.1 ? 3 : axis.step < 1 ? 2 : 0;
+      return Math.max(axis.min, Math.min(axis.max, Number(stepped.toFixed(decimals))));
+    };
+
+    for (const spec of specs) {
+      const svg = this.container?.querySelector(`#${spec.id}`);
+      if (!svg || svg.dataset.dragBound === "1") continue;
+      svg.dataset.dragBound = "1";
+      const box = svg.closest?.(".fx-graph-box");
+
+      let dragging = false;
+      let pointerId = null;
+      let lastTapAt = 0;
+
+      const enableDevice = () => {
+        if (!audioCore.fxRack) audioCore.init();
+        const fxNode = audioCore.fxRack?.[spec.rackKey];
+        if (fxNode && fxNode.enabled === false) {
+          fxNode.setBypass?.(false);
+          const pwr = this.container?.querySelector(`#${spec.devId} .dev-power-btn`);
+          if (pwr) {
+            pwr.classList.add("active");
+            pwr.textContent = "ON";
+          }
+        }
+      };
+
+      const applyValues = (xv, yv, flush = false) => {
+        enableDevice();
+        this.updateKnobVisual(spec.x.param, xv);
+        this.updateKnobVisual(spec.y.param, yv);
+        this.dispatchParam(spec.x.param, xv);
+        this.dispatchParam(spec.y.param, yv);
+        if (flush) {
+          flushPendingLiveFxEdit();
+          if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
+        }
+      };
+
+      const applyFromPoint = (clientX, clientY, flush = false) => {
+        const rect = svg.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const nx = Math.max(0, Math.min(1, (clientX - rect.left - 6) / Math.max(1, rect.width - 12)));
+        const ny = Math.max(0, Math.min(1, (clientY - rect.top - 6) / Math.max(1, rect.height - 12)));
+        const xv = snap(spec.x.min + nx * (spec.x.max - spec.x.min), spec.x);
+        const yv = snap(spec.y.min + (1 - ny) * (spec.y.max - spec.y.min), spec.y);
+        applyValues(xv, yv, flush);
+      };
+
+      svg.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        const now = Date.now();
+        if (now - lastTapAt < 320) {
+          lastTapAt = 0;
+          applyValues(spec.x.def, spec.y.def, true);
+          return;
+        }
+        lastTapAt = now;
+        dragging = true;
+        pointerId = e.pointerId;
+        box?.classList.add("is-dragging");
+        svg.setPointerCapture?.(e.pointerId);
+        applyFromPoint(e.clientX, e.clientY, false);
+      });
+
+      svg.addEventListener("pointermove", (e) => {
+        if (!dragging || e.pointerId !== pointerId) return;
+        applyFromPoint(e.clientX, e.clientY, false);
+      });
+
+      const end = (e) => {
+        if (!dragging) return;
+        if (pointerId !== null && e?.pointerId !== undefined && e.pointerId !== pointerId) return;
+        dragging = false;
+        pointerId = null;
+        box?.classList.remove("is-dragging");
+        flushPendingLiveFxEdit();
+        if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
+      };
+
+      svg.addEventListener("pointerup", end);
+      svg.addEventListener("pointercancel", end);
+    }
   }
 
   _updateCompressorCurveSvg(override = null) {

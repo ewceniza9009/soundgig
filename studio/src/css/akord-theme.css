@@ -1517,6 +1517,47 @@ html:not([data-theme="light"]) .fx-memory-bar .fx-patch-chip.modified {
   color: #b45309 !important;
 }
 
+.ableton-device-box.fx-card-with-graph {
+  height: auto !important;
+  min-height: 100%;
+}
+
+.ableton-device-box.fx-card-with-graph .dev-body {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  padding: 8px 10px 10px !important;
+}
+
+.ableton-device-box.fx-card-with-graph .fx-graph-box {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: 58px !important;
+  min-height: 58px !important;
+  max-height: 58px !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.ableton-device-box.fx-card-with-graph .fx-graph-box svg {
+  width: 100% !important;
+  height: 50px !important;
+}
+
+.ableton-device-box.fx-card-with-graph .knob-group {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-evenly !important;
+  gap: 4px 6px !important;
+  padding: 2px 0 0 !important;
+}
+
 .fx-graph-box {
   width: 100%;
   min-height: 50px;
@@ -1544,9 +1585,38 @@ html:not([data-theme="light"]) .fx-graph-box {
   height: auto;
 }
 
+.fx-graph-interactive {
+  cursor: crosshair;
+  touch-action: none;
+  transition: border-color 140ms ease;
+}
+
+html:not([data-theme="light"]) .fx-graph-interactive:hover,
+html:not([data-theme="light"]) .fx-graph-interactive.is-dragging {
+  border-color: #38bdf8 !important;
+}
+
+[data-theme="light"] .fx-graph-interactive:hover,
+[data-theme="light"] .fx-graph-interactive.is-dragging {
+  border-color: #0284c7 !important;
+}
+
 .fx-graph-interactive svg {
   cursor: crosshair;
   touch-action: none;
+  user-select: none;
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .ableton-device-box.fx-card-with-graph .fx-graph-box {
+    height: 44px !important;
+    min-height: 44px !important;
+    max-height: 44px !important;
+  }
+
+  .ableton-device-box.fx-card-with-graph .fx-graph-box svg {
+    height: 38px !important;
+  }
 }
 
 .easy-adsr-graph-box {

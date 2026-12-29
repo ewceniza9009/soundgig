@@ -20,16 +20,22 @@ describe("FX Tab Upgrades, Live SVG Graphs, Patch Chip Parity & Easy Edit ADSR",
       );
       expect(
         renderReverbEnvelopeSvg({ mode: "hall", decay: 2.5, preDelayMs: 40, dampingHz: 3200, isLight }),
-      ).toContain("<path");
+      ).toContain('data-fx-handle="1"');
       expect(
         renderReverbEnvelopeSvg({ mode: "shimmer", decay: 3.0, shimmerAmount: 0.7, isLight }),
       ).toContain('stroke-dasharray="3 2"');
-      expect(renderReverbEnvelopeSvg({ mode: "gated", gateHoldMs: 220, isLight })).toContain("<path");
+      expect(renderReverbEnvelopeSvg({ mode: "gated", gateHoldMs: 220, isLight })).toContain(
+        'data-fx-handle="1"',
+      );
       expect(renderDelayTapsSvg({ mix: 0.4, feedback: 0.55, division: 0.375, isLight })).toContain(
         "<circle",
       );
-      expect(renderLfoWaveSvg({ rate: 2.2, depth: 0.7, mode: "autopan", isLight })).toContain("<path");
-      expect(renderSaturationCurveSvg({ drive: 0.65, warmth: 0.7, isLight })).toContain("<path");
+      expect(renderLfoWaveSvg({ rate: 2.2, depth: 0.7, mode: "autopan", isLight })).toContain(
+        'data-fx-handle="1"',
+      );
+      expect(renderSaturationCurveSvg({ drive: 0.65, warmth: 0.7, isLight })).toContain(
+        'data-fx-handle="1"',
+      );
       expect(
         renderAdsrCurveSvg({ attack: 0.02, decay: 0.5, sustain: 0.6, release: 0.4, isLight }),
       ).toContain("<circle");
@@ -59,6 +65,27 @@ describe("FX Tab Upgrades, Live SVG Graphs, Patch Chip Parity & Easy Edit ADSR",
     expect(fxUi).toContain('id="fx-tape-curve-svg"');
     expect(fxUi).toContain("fx-memory-sep");
     expect(fxUi).toContain("_bindCompressorCurveDrag");
+    expect(fxUi).toContain("this._bindAllFxGraphDrags()");
+    for (const id of [
+      "fx-autopan-curve-svg",
+      "fx-chorus-curve-svg",
+      "fx-reverb-curve-svg",
+      "fx-shimmer-curve-svg",
+      "fx-delay-curve-svg",
+      "fx-tube-curve-svg",
+      "fx-phaser-curve-svg",
+      "fx-spring-curve-svg",
+      "fx-slapback-curve-svg",
+      "fx-gated-curve-svg",
+      "fx-tremolo-curve-svg",
+      "fx-tape-curve-svg",
+    ]) {
+      expect(fxUi).toContain(`{ id: "${id}"`);
+    }
+    const akordCss = readSrc("css/akord-theme.css");
+    expect(akordCss).toMatch(
+      /\.ableton-device-box\.fx-card-with-graph\s+\.dev-body\s*\{[\s\S]*?flex-direction:\s*column !important;/,
+    );
   });
 
   it("serializes reverb_predelay_ms, reverb_damping, and comp_release_ms to Rust native bridge", () => {

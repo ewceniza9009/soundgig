@@ -104,9 +104,13 @@ export function renderReverbEnvelopeSvg({
   let path = "";
   let fill = "";
   let extra = "";
+  let handleX = xStart;
+  let handleY = baseY - amp;
   if (mode === "gated") {
     const holdW = (clamp(gateHoldMs, 80, 300, 180) / 300) * (tailMax * 0.85);
     const xEnd = xStart + holdW;
+    handleX = xEnd;
+    handleY = baseY - amp * 0.82;
     path = `M 6 ${baseY} L ${xStart.toFixed(1)} ${baseY} L ${xStart.toFixed(1)} ${(baseY - amp).toFixed(1)} L ${xEnd.toFixed(1)} ${(baseY - amp * 0.82).toFixed(1)} L ${(xEnd + 6).toFixed(1)} ${baseY} L ${w - 6} ${baseY}`;
     fill = `${path} Z`;
   } else {
@@ -122,6 +126,10 @@ export function renderReverbEnvelopeSvg({
       const env = Math.exp(-k * t) * (mode === "spring" ? 0.85 + 0.15 * Math.sin(t * 28) : 1);
       const y = baseY - amp * env;
       pts.push(`L ${x.toFixed(1)} ${y.toFixed(1)}`);
+      if (i === 9) {
+        handleX = x;
+        handleY = y;
+      }
       if (mode === "shimmer") {
         const sAmt = clamp(shimmerAmount, 0, 1, 0.35);
         const sEnv = env * (0.45 + 0.55 * sAmt) * (0.78 + 0.22 * Math.sin(t * 16 + 0.8));
@@ -142,6 +150,7 @@ export function renderReverbEnvelopeSvg({
     <path d="${fill}" fill="${fillCol}"/>
     <path d="${path}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>
     ${extra}
+    <circle data-fx-handle="1" cx="${handleX.toFixed(1)}" cy="${handleY.toFixed(1)}" r="4.2" fill="${col}" stroke="${p.nodeStroke}" stroke-width="1.4"/>
   `;
 }
 
@@ -199,11 +208,15 @@ export function renderLfoWaveSvg({ rate = 1.4, depth = 0.6, mix = 0.5, mode = "c
   }
   const path = pts.join(" ");
   const fill = `${path} L ${w - 6} ${midY} L 6 ${midY} Z`;
+  const clampedCycles = Math.max(0.8, Math.min(5.5, cycles));
+  const peakX = Math.max(14, Math.min(w - 14, 6 + (0.25 / clampedCycles) * (w - 12)));
+  const peakY = midY - amp;
   return `
     <line x1="6" y1="${midY}" x2="${w - 6}" y2="${midY}" stroke="${p.zero}" stroke-width="1" stroke-dasharray="3 3"/>
     <path d="${fill}" fill="${fillCol}"/>
     <path d="${path}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/>
     ${pts2.length ? `<path d="${pts2.join(" ")}" fill="none" stroke="${p.muted}" stroke-width="1.1" stroke-dasharray="2 2"/>` : ""}
+    <circle data-fx-handle="1" cx="${peakX.toFixed(1)}" cy="${peakY.toFixed(1)}" r="4.2" fill="${col}" stroke="${p.nodeStroke}" stroke-width="1.4"/>
   `;
 }
 
@@ -224,11 +237,17 @@ export function renderSaturationCurveSvg({ drive = 0.35, warmth = 0.6, isLight =
     const py = h / 2 - yOut * (h / 2 - pad);
     pts.push(`${i === 0 ? "M" : "L"} ${px.toFixed(1)} ${py.toFixed(1)}`);
   }
+  const ht = 0.72;
+  const hIn = -1 + ht * 2;
+  const hOut = Math.tanh(hIn * k) / norm;
+  const hx = pad + ht * (w - pad * 2);
+  const hy = h / 2 - hOut * (h / 2 - pad);
   return `
     <line x1="${pad}" y1="${(h / 2).toFixed(1)}" x2="${w - pad}" y2="${(h / 2).toFixed(1)}" stroke="${p.grid}" stroke-width="1"/>
     <line x1="${(w / 2).toFixed(1)}" y1="${pad}" x2="${(w / 2).toFixed(1)}" y2="${h - pad}" stroke="${p.grid}" stroke-width="1"/>
     <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${pad}" stroke="${p.zero}" stroke-width="1" stroke-dasharray="3 3"/>
     <path d="${pts.join(" ")}" fill="none" stroke="${p.amber}" stroke-width="1.8" stroke-linecap="round"/>
+    <circle data-fx-handle="1" cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="4.2" fill="${p.amber}" stroke="${p.nodeStroke}" stroke-width="1.4"/>
   `;
 }
 
