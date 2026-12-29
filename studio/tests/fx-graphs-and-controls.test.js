@@ -83,6 +83,10 @@ describe("FX Tab Upgrades, Live SVG Graphs, Patch Chip Parity & Easy Edit ADSR",
       expect(fxUi).toContain(`{ id: "${id}"`);
     }
     const akordCss = readSrc("css/akord-theme.css");
+    expect(akordCss).toContain("grid-auto-rows: max-content !important;");
+    expect(akordCss).toMatch(
+      /\.ableton-device-box\.fx-card-with-graph\s*\{[\s\S]*?overflow:\s*visible !important;/,
+    );
     expect(akordCss).toMatch(
       /\.ableton-device-box\.fx-card-with-graph\s+\.dev-body\s*\{[\s\S]*?flex-direction:\s*column !important;/,
     );
