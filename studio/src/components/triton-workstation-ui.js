@@ -49,6 +49,7 @@ import {
   getPatchTone,
   getPatchToneIcon,
   highlightMatchHtml,
+  shouldAutoFocusSearchInput,
 } from "../utils/search-ui.js";
 import { CustomModal } from "./custom-modal.js";
 import { userSoundImportModal } from "./user-sound-import-modal.js";
@@ -3773,6 +3774,7 @@ export class TritonWorkstationUI {
       </div>
     `;
 
+    const openedAt = Date.now();
     overlay.style.pointerEvents = "";
     overlay.classList.add("open");
 
@@ -3940,6 +3942,7 @@ export class TritonWorkstationUI {
     });
 
     const onBackdropClick = (e) => {
+      if (Date.now() - openedAt < 260) return;
       if (e.target === overlay) closeSheet();
     };
     const onKeyDown = (e) => {
@@ -3958,8 +3961,8 @@ export class TritonWorkstationUI {
       window.visualViewport?.removeEventListener("resize", syncViewportHeight);
     };
 
-    // Focus input on desktop; on coarse touch devices let user tap a category chip OR tap the input
-    if (!window.matchMedia?.("(pointer: coarse)")?.matches) {
+    // Focus input only on non-touch desktop so Android tablets never auto-pop the soft keyboard
+    if (shouldAutoFocusSearchInput()) {
       requestAnimationFrame(() => input?.focus());
     }
   }

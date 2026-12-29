@@ -31,6 +31,7 @@ import {
   getPatchTone,
   getPatchToneIcon,
   highlightMatchHtml,
+  shouldAutoFocusSearchInput,
 } from "../src/utils/search-ui.js";
 
 const readSrc = (rel) => readFileSync(resolve(process.cwd(), "src", rel), "utf8");
@@ -478,5 +479,65 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     expect(akord).toContain('html[data-theme="light"] .triton-sheet-cat.active');
     expect(akord).toContain('[data-cat-tone="piano"]');
     expect(akord).toContain(".sg-search-hit {");
+  });
+
+  it("cancels WAAPI fill:forwards animations after animateDrawerOut completes, prevents Android auto-focus, and unclips .hud-layer-tile", () => {
+    const order = [];
+    const makeAnim = (name) => {
+      const listeners = new Map();
+      const anim = {
+        cancel: vi.fn(() => order.push(`cancel:${name}`)),
+        addEventListener: (type, fn) => listeners.set(type, fn),
+        trigger: (type) => listeners.get(type)?.(),
+      };
+      return anim;
+    };
+    const backdropAnim = makeAnim("backdrop");
+    const panelAnim = makeAnim("panel");
+    const backdrop = makeNode("div", {
+      isConnected: true,
+      animate: vi.fn(() => backdropAnim),
+      getAnimations: () => [],
+    });
+    const panel = makeNode("div", {
+      isConnected: true,
+      animate: vi.fn(() => panelAnim),
+      getAnimations: () => [],
+    });
+    vi.stubGlobal("window", {
+      matchMedia: () => ({ matches: false }),
+    });
+    vi.stubGlobal("document", {
+      documentElement: { classList: { contains: () => false } },
+      body: { classList: { contains: () => false } },
+    });
+
+    animateDrawerOut(backdrop, panel, () => order.push("onDone"));
+    panelAnim.trigger("finish");
+    expect(order).toEqual(["onDone", "cancel:backdrop", "cancel:panel"]);
+    expect(backdrop.style.pointerEvents).toBe("");
+
+    // Touch-safe auto-focus guard
+    vi.stubGlobal("navigator", { maxTouchPoints: 5, userAgent: "Mozilla/5.0 X11; Linux" });
+    expect(shouldAutoFocusSearchInput()).toBe(false);
+    vi.stubGlobal("navigator", { maxTouchPoints: 0, userAgent: "Mozilla/5.0 Android 14" });
+    expect(shouldAutoFocusSearchInput()).toBe(false);
+    vi.stubGlobal("navigator", { maxTouchPoints: 0, userAgent: "Mozilla/5.0 Windows NT 10.0" });
+    expect(shouldAutoFocusSearchInput()).toBe(true);
+
+    const gigHudSrc = readSrc("components/gig-hud.js");
+    const tritonSrc = readSrc("components/triton-workstation-ui.js");
+    const timbreSrc = readSrc("components/timbre-search-modal.js");
+    const akord = readSrc("css/akord-theme.css");
+
+    expect(gigHudSrc).toMatch(/id="hud-perf-select"[^>]*data-native-select="1"/);
+    expect(gigHudSrc).toContain("layerOpenedAt < 260");
+    expect(gigHudSrc).toContain("soundOpenedAt < 260");
+    expect(tritonSrc).toContain("openedAt < 260");
+    expect(timbreSrc).toContain("_openedAt || 0) < 260");
+    expect(akord).toMatch(
+      /\.hud-layer-tile\s*\{[\s\S]*?height:\s*auto !important;[\s\S]*?max-height:\s*none !important;/,
+    );
+    expect(akord).not.toMatch(/\.triton-search-sheet-panel,\s*\.license-dialog,/);
   });
 });

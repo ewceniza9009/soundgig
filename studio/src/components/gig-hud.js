@@ -44,6 +44,7 @@ import {
   getPatchTone,
   getPatchToneIcon,
   highlightMatchHtml,
+  shouldAutoFocusSearchInput,
 } from "../utils/search-ui.js";
 import { latencyMeter, runLoopbackBench } from "../audio/latency-meter.js";
 import { LoggerUI } from "./logger-ui.js";
@@ -455,7 +456,7 @@ export class GigHudUI {
             <div class="hud-sound-cockpit" id="hud-sound-cockpit" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Choose Active Sound or Performance Preset" title="Tap to search Signature Combis, Keyboard Splits & Solo Rigs">
               <span class="sound-cockpit-icon" id="hud-live-icon" aria-hidden="true">${sgIcon(soundIcon, 13)}</span>
               <span class="sound-cockpit-text" id="hud-live-text">${escapeHtml(activeSoundName)}</span>
-              <select class="hud-perf-select" id="hud-perf-select" aria-label="Active Sound and Performance Preset" title="Switch Signature Combis, Keyboard Splits & Solo Rigs">
+              <select class="hud-perf-select" id="hud-perf-select" data-native-select="1" aria-label="Active Sound and Performance Preset" title="Switch Signature Combis, Keyboard Splits & Solo Rigs">
                 ${presetGroups
                   .map(
                     (grp) => `
@@ -3390,6 +3391,7 @@ export class GigHudUI {
       </div>
     `;
 
+    const layerOpenedAt = Date.now();
     overlay.style.pointerEvents = "";
     overlay.classList.add("open");
 
@@ -3555,6 +3557,7 @@ export class GigHudUI {
     });
 
     const onBackdropClick = (e) => {
+      if (Date.now() - layerOpenedAt < 260) return;
       if (e.target === overlay) closeSheet();
     };
     const onKeyDown = (e) => {
@@ -3573,7 +3576,7 @@ export class GigHudUI {
       window.visualViewport?.removeEventListener("resize", syncViewportHeight);
     };
 
-    if (!window.matchMedia?.("(pointer: coarse)")?.matches) {
+    if (shouldAutoFocusSearchInput()) {
       requestAnimationFrame(() => input?.focus());
     }
   }
@@ -3669,6 +3672,7 @@ export class GigHudUI {
       </div>
     `;
 
+    const soundOpenedAt = Date.now();
     overlay.style.pointerEvents = "";
     overlay.classList.add("open");
 
@@ -3829,6 +3833,7 @@ export class GigHudUI {
     });
 
     const onBackdropClick = (e) => {
+      if (Date.now() - soundOpenedAt < 260) return;
       if (e.target === overlay) closeSheet();
     };
     const onKeyDown = (e) => {
@@ -3847,7 +3852,7 @@ export class GigHudUI {
       window.visualViewport?.removeEventListener("resize", syncViewportHeight);
     };
 
-    if (!window.matchMedia?.("(pointer: coarse)")?.matches) {
+    if (shouldAutoFocusSearchInput()) {
       requestAnimationFrame(() => input?.focus());
     }
   }

@@ -2503,7 +2503,6 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
   animation: sg-view-enter 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.triton-search-sheet-panel,
 .license-dialog,
 #sg-native-cockpit-popover.open,
 .sg-lm-modal {
@@ -3131,7 +3130,10 @@ html[data-theme="light"] .timbre-card.selected {
 .triton-sheet-item {
   align-items: center !important;
   gap: 8px !important;
-  padding: 7px 9px !important;
+  padding: 8px 10px !important;
+  min-height: 50px !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 .triton-sheet-item-body {
@@ -3147,6 +3149,22 @@ html[data-theme="light"] .timbre-card.selected {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  line-height: 1.35 !important;
+}
+
+.hud-layer-tile {
+  height: auto !important;
+  min-height: 56px !important;
+  max-height: none !important;
+  padding: 8px 10px !important;
+  gap: 4px !important;
+  justify-content: center !important;
+}
+
+.hud-layer-tile-cat {
+  line-height: 1.35 !important;
+  padding-left: 29px;
+  padding-bottom: 1px;
 }
 
 .triton-sheet-item-ico,

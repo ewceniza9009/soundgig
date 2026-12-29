@@ -514,28 +514,69 @@ export function animateDirectionalSlide(el, direction = 1, key = "dir-slide") {
 }
 
 /**
+ * @param {Element | null | undefined} el
+ */
+function cancelElAnimations(el) {
+  if (!el) return;
+  const prev = elementAnimations.get(el);
+  if (prev) {
+    try {
+      prev.cancel();
+    } catch {}
+    elementAnimations.delete(el);
+  }
+  if (typeof el.getAnimations === "function") {
+    try {
+      for (const anim of el.getAnimations()) {
+        try {
+          anim.cancel();
+        } catch {}
+      }
+    } catch {}
+  }
+}
+
+/**
  * Smooth entrance for the Live Setlist drawer backdrop + panel.
  * @param {HTMLElement | null | undefined} backdrop
  * @param {HTMLElement | null | undefined} panel
  */
 export function animateDrawerIn(backdrop, panel) {
   if (backdrop && canAnimateEl(backdrop)) {
+    cancelElAnimations(backdrop);
     try {
-      backdrop.animate(
+      const anim = backdrop.animate(
         [{ opacity: 0 }, { opacity: 1 }],
         { duration: 200, easing: "ease-out" },
       );
+      elementAnimations.set(backdrop, anim);
+      const cleanup = () => {
+        if (elementAnimations.get(backdrop) === anim) {
+          elementAnimations.delete(backdrop);
+        }
+      };
+      anim.addEventListener("finish", cleanup, { once: true });
+      anim.addEventListener("cancel", cleanup, { once: true });
     } catch {}
   }
   if (panel && canAnimateEl(panel)) {
+    cancelElAnimations(panel);
     try {
-      panel.animate(
+      const anim = panel.animate(
         [
           { opacity: 0, transform: "translateY(22px) scale(0.96)" },
           { opacity: 1, transform: "none" },
         ],
         { duration: 260, easing: EASE_OUT_QUINT },
       );
+      elementAnimations.set(panel, anim);
+      const cleanup = () => {
+        if (elementAnimations.get(panel) === anim) {
+          elementAnimations.delete(panel);
+        }
+      };
+      anim.addEventListener("finish", cleanup, { once: true });
+      anim.addEventListener("cancel", cleanup, { once: true });
     } catch {}
   }
 }
@@ -543,36 +584,65 @@ export function animateDrawerIn(backdrop, panel) {
 /**
  * Smooth exit for the Live Setlist drawer backdrop + panel.
  * Calls `onDone` synchronously in headless/reduced-motion contexts.
+ * Cancels `fill: "forwards"` animations right after `onDone()` so reused
+ * modal DOM elements never retain a stale `opacity: 0` effect on next open.
  * @param {HTMLElement | null | undefined} backdrop
  * @param {HTMLElement | null | undefined} panel
  * @param {() => void} onDone
  */
 export function animateDrawerOut(backdrop, panel, onDone) {
   if (!backdrop || !panel || !canAnimateEl(panel)) {
+    cancelElAnimations(backdrop);
+    cancelElAnimations(panel);
+    if (backdrop?.style) backdrop.style.pointerEvents = "";
     if (typeof onDone === "function") onDone();
     return;
   }
+  cancelElAnimations(backdrop);
+  cancelElAnimations(panel);
   let finished = false;
+  /** @type {Animation | null} */
+  let backdropAnim = null;
+  /** @type {Animation | null} */
+  let panelAnim = null;
   const finish = () => {
     if (finished) return;
     finished = true;
-    if (typeof onDone === "function") onDone();
+    try {
+      if (typeof onDone === "function") onDone();
+    } finally {
+      try {
+        backdropAnim?.cancel();
+      } catch {}
+      try {
+        panelAnim?.cancel();
+      } catch {}
+      if (backdropAnim && elementAnimations.get(backdrop) === backdropAnim) {
+        elementAnimations.delete(backdrop);
+      }
+      if (panelAnim && elementAnimations.get(panel) === panelAnim) {
+        elementAnimations.delete(panel);
+      }
+      if (backdrop.style) backdrop.style.pointerEvents = "";
+    }
   };
   backdrop.style.pointerEvents = "none";
   try {
-    backdrop.animate(
+    backdropAnim = backdrop.animate(
       [{ opacity: 1 }, { opacity: 0 }],
       { duration: 165, easing: "ease-in", fill: "forwards" },
     );
-    const anim = panel.animate(
+    elementAnimations.set(backdrop, backdropAnim);
+    panelAnim = panel.animate(
       [
         { opacity: 1, transform: "none" },
         { opacity: 0, transform: "translateY(14px) scale(0.97)" },
       ],
       { duration: 165, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" },
     );
-    anim.addEventListener("finish", finish, { once: true });
-    anim.addEventListener("cancel", finish, { once: true });
+    elementAnimations.set(panel, panelAnim);
+    panelAnim.addEventListener("finish", finish, { once: true });
+    panelAnim.addEventListener("cancel", finish, { once: true });
     setTimeout(finish, 210);
   } catch {
     finish();

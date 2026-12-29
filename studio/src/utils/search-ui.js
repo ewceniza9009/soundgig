@@ -97,3 +97,23 @@ export function highlightMatchHtml(text, query) {
 
   return out;
 }
+
+/**
+ * Returns true only on non-touch desktop environments so Android tablets
+ * (including those with USB-OTG/stylus reporting fine pointer) never auto-pop
+ * the soft keyboard when opening a patch/sound search modal.
+ * @returns {boolean}
+ */
+export function shouldAutoFocusSearchInput() {
+  if (typeof window === "undefined") return false;
+  try {
+    if (window.matchMedia?.("(pointer: coarse)")?.matches) return false;
+  } catch {}
+  if (typeof navigator !== "undefined") {
+    if ((navigator.maxTouchPoints || 0) > 0) return false;
+    if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "")) {
+      return false;
+    }
+  }
+  return true;
+}

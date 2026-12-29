@@ -123,6 +123,7 @@ export class TimbreSearchModal {
   bindEvents() {
     this.container.querySelector("#timbre-modal-close")?.addEventListener("click", () => this.close());
     this.backdrop?.addEventListener("click", (e) => {
+      if (Date.now() - (this._openedAt || 0) < 260) return;
       if (e.target === this.backdrop) this.close();
     });
 
@@ -269,6 +270,7 @@ export class TimbreSearchModal {
       );
     });
 
+    this._openedAt = Date.now();
     if (this.backdrop) {
       this.backdrop.style.pointerEvents = "";
       this.backdrop.classList.add("open");
