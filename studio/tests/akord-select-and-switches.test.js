@@ -5,6 +5,7 @@ import {
   closeAkordSelectSheet,
   openAkordSelectSheet,
 } from "../src/components/akord-select-sheet.js";
+import { animateLcdSwap, preloadMotion } from "../src/utils/motion.js";
 
 const readSrc = (rel) => readFileSync(resolve(process.cwd(), "src", rel), "utf8");
 
@@ -183,5 +184,36 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     expect(akord).toMatch(
       /html\[data-theme="light"\]\s+body\s+select:not\(\[multiple\]\)\s*\{[\s\S]*?background-image:[\s\S]*?background-repeat:\s*no-repeat !important;/,
     );
+  });
+
+  it("enforces high-contrast dark/light ink on stripped bare telemetry, compact velocity select spacing, and subtle UI motion", () => {
+    const akord = readSrc("css/akord-theme.css");
+    expect(akord).toMatch(/\.triton-lcd-display\s+\.lcd-badge,\s*\.lcd-badge\s*\{[\s\S]*?color:\s*#38bdf8 !important;/);
+    expect(akord).toMatch(
+      /html:not\(\[data-theme="light"\]\)\s+\.keyboard-controls-bar\s+\.velocity-accent-unit\s+\.accent-badge[\s\S]*?\.logger-badge[\s\S]*?color:\s*#38bdf8 !important;/,
+    );
+    expect(akord).toMatch(
+      /html:not\(\[data-theme="light"\]\)\s+\.loop-slot-card\.state-playing\s+\.slot-status-pill\s*\{[\s\S]*?color:\s*#34d399 !important;/,
+    );
+    expect(akord).toMatch(
+      /html\[data-theme="light"\]\s+\.split-status-badge\.on[\s\S]*?color:\s*#047857 !important;/,
+    );
+    expect(akord).toMatch(
+      /html\[data-theme="light"\]\s+\.split-status-badge\s+\.split-label\s*\{[\s\S]*?color:\s*inherit !important;/,
+    );
+    expect(akord).toMatch(
+      /html\[data-theme="light"\]\s+\.loop-slot-card\.state-recording\s+\.slot-status-pill\s*\{[\s\S]*?color:\s*#b91c1c !important;/,
+    );
+    expect(akord).toMatch(
+      /#hud-velocity-select\s*\{[\s\S]*?padding-right:\s*16px !important;/,
+    );
+    expect(akord).toContain("@keyframes sg-view-enter");
+    expect(akord).toContain("@keyframes sg-pop-in");
+    expect(akord).toContain("@media (prefers-reduced-motion: reduce)");
+
+    expect(typeof preloadMotion).toBe("function");
+    expect(typeof animateLcdSwap).toBe("function");
+    expect(() => preloadMotion()).not.toThrow();
+    expect(() => animateLcdSwap(null)).not.toThrow();
   });
 });

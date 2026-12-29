@@ -32,7 +32,7 @@ import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
 import { renderAdsrCurveSvg } from "../utils/fx-curve-svg.js";
-import { animateDragLift } from "../utils/motion.js";
+import { animateDragLift, animateLcdSwap } from "../utils/motion.js";
 import { CustomModal } from "./custom-modal.js";
 import { userSoundImportModal } from "./user-sound-import-modal.js";
 import { getComponent } from "./component-registry.js";
@@ -254,7 +254,11 @@ export class TritonWorkstationUI {
     const lcdTitle = document.getElementById("triton-lcd-title");
     const lcdBankCat = document.getElementById("triton-lcd-bank-cat");
     const lcdCat = document.getElementById("triton-lcd-category");
-    if (lcdTitle && title) lcdTitle.innerText = title;
+    const prevTitle = lcdTitle?.innerText;
+    if (lcdTitle && title) {
+      lcdTitle.innerText = title;
+      if (prevTitle !== title) animateLcdSwap(lcdTitle);
+    }
     if (lcdBankCat && bankStr) lcdBankCat.innerText = bankStr.startsWith("BANK:") ? bankStr : `BANK: ${bankStr}`;
     if (lcdCat && catStr) lcdCat.innerText = catStr.startsWith("CATEGORY:") ? catStr : `CATEGORY: ${catStr.toUpperCase()}`;
 
@@ -305,7 +309,11 @@ export class TritonWorkstationUI {
     const lcdTitle = document.getElementById("triton-lcd-title");
     const lcdBankCat = document.getElementById("triton-lcd-bank-cat");
     const lcdCat = document.getElementById("triton-lcd-category");
-    if (lcdTitle && name) lcdTitle.innerText = name;
+    const prevTitle = lcdTitle?.innerText;
+    if (lcdTitle && name) {
+      lcdTitle.innerText = name;
+      if (prevTitle !== name) animateLcdSwap(lcdTitle);
+    }
     if (lcdBankCat && bankStr) lcdBankCat.innerText = bankStr;
     if (lcdCat && catStr) lcdCat.innerText = `CATEGORY: ${String(catStr).toUpperCase()}`;
 

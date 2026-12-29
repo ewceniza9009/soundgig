@@ -474,9 +474,10 @@ class MidiKeyEliteApp {
     // 9. Non-blocking Web MIDI API Background Connect
     midiManager.init().catch(err => console.warn("MIDI init:", err));
 
-    // 9b. Idle-prefetch the Media Player chunk so switching to PLAYER is instant
+    // 9b. Idle-prefetch the Media Player chunk and motion helper so first interaction is instant
     const prefetchPlayerChunk = () => {
       import("./components/media-player-ui.js").catch(() => {});
+      import("./utils/motion.js").then(m => m.preloadMotion()).catch(() => {});
     };
     if (typeof window.requestIdleCallback === "function") {
       window.requestIdleCallback(prefetchPlayerChunk, { timeout: 2500 });

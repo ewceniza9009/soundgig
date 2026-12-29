@@ -1650,7 +1650,6 @@ html:not([data-theme="light"]) .slot-status-pill,
 html:not([data-theme="light"]) .ifx-chip,
 html:not([data-theme="light"]) .combi-pill,
 html:not([data-theme="light"]) .chord-display-pill,
-html:not([data-theme="light"]) .octave-readout,
 html:not([data-theme="light"]) .track-bpm-pill,
 html:not([data-theme="light"]) .track-genre-pill {
   color: #94a3b8 !important;
@@ -1669,7 +1668,6 @@ html:not([data-theme="light"]) .track-genre-pill {
 [data-theme="light"] .ifx-chip,
 [data-theme="light"] .combi-pill,
 [data-theme="light"] .chord-display-pill,
-[data-theme="light"] .octave-readout,
 [data-theme="light"] .track-bpm-pill,
 [data-theme="light"] .track-genre-pill {
   color: #475569 !important;
@@ -1695,6 +1693,158 @@ html:not([data-theme="light"]) .media-np-status-playing {
 
 [data-theme="light"] .media-np-status-playing {
   color: #0e7490 !important;
+}
+
+/* Always-dark OLED LCD badge — stays bright cyan in BOTH Dark and Light themes */
+.triton-lcd-display .lcd-badge,
+.lcd-badge {
+  color: #38bdf8 !important;
+}
+
+/* Complete high-contrast ink for remaining bare telemetry readouts (Dark Mode) */
+html:not([data-theme="light"]) .keyboard-controls-bar .velocity-accent-unit .accent-badge,
+html:not([data-theme="light"]) .accent-badge,
+html:not([data-theme="light"]) .octave-readout,
+html:not([data-theme="light"]) .dsp-badge,
+html:not([data-theme="light"]) .eq-val-badge,
+html:not([data-theme="light"]) .hw-badge,
+html:not([data-theme="light"]) .tier-badge,
+html:not([data-theme="light"]) .standard-badge,
+html:not([data-theme="light"]) .logger-badge,
+html:not([data-theme="light"]) .logger-chip,
+html:not([data-theme="light"]) .timbre-current-badge,
+html:not([data-theme="light"]) .timbre-trigger-badge,
+html:not([data-theme="light"]) .timbre-kind-badge,
+html:not([data-theme="light"]) .sg-ui-bank-badge,
+html:not([data-theme="light"]) .slot-tag,
+html:not([data-theme="light"]) .split-map-point-badge,
+html:not([data-theme="light"]) .split-card-upper .split-card-tag {
+  color: #38bdf8 !important;
+}
+
+html:not([data-theme="light"]) .pro-badge,
+html:not([data-theme="light"]) .fav-order-badge,
+html:not([data-theme="light"]) .perform-layer-badge,
+html:not([data-theme="light"]) .side-wheel-badge,
+html:not([data-theme="light"]) .looper-tempo-badge,
+html:not([data-theme="light"]) .bar-count-badge,
+html:not([data-theme="light"]) .mfx-tag,
+html:not([data-theme="light"]) .status-tag,
+html:not([data-theme="light"]) .split-card-lower .split-card-tag,
+html:not([data-theme="light"]) .loop-slot-card.state-armed .slot-status-pill,
+html:not([data-theme="light"]) .loop-slot-card.state-counting .slot-status-pill,
+html:not([data-theme="light"]) .loop-slot-card.is-muted .slot-status-pill {
+  color: #fbbf24 !important;
+}
+
+html:not([data-theme="light"]) .badge-auto,
+html:not([data-theme="light"]) .meq-tag {
+  color: #c4b5fd !important;
+}
+
+html:not([data-theme="light"]) .demo-custom-badge,
+html:not([data-theme="light"]) .media-pl-status,
+html:not([data-theme="light"]) .tutor-badge,
+html:not([data-theme="light"]) .split-status-badge.on,
+html:not([data-theme="light"]) .loop-slot-card.state-playing .slot-status-pill {
+  color: #34d399 !important;
+}
+
+html:not([data-theme="light"]) .logger-badge-crash,
+html:not([data-theme="light"]) .loop-slot-card.state-recording .slot-status-pill {
+  color: #f87171 !important;
+}
+
+html:not([data-theme="light"]) .split-status-badge,
+html:not([data-theme="light"]) .media-pl-badge,
+html:not([data-theme="light"]) .media-np-tag,
+html:not([data-theme="light"]) .split-map-range,
+html:not([data-theme="light"]) .triton-sheet-count,
+html:not([data-theme="light"]) .triton-sheet-cat-tag,
+html:not([data-theme="light"]) .logger-count-pill,
+html:not([data-theme="light"]) .strip-role-tag,
+html:not([data-theme="light"]) .genre-tag,
+html:not([data-theme="light"]) .groove-pad-badge {
+  color: #94a3b8 !important;
+}
+
+html:not([data-theme="light"]) .split-status-badge .split-label {
+  color: inherit !important;
+}
+
+/* Complete high-contrast ink for remaining bare telemetry readouts (Light Mode) */
+html[data-theme="light"] .keyboard-controls-bar .velocity-accent-unit .accent-badge,
+html[data-theme="light"] .accent-badge,
+html[data-theme="light"] .octave-readout,
+html[data-theme="light"] .dsp-badge,
+html[data-theme="light"] .eq-val-badge,
+html[data-theme="light"] .hw-badge,
+html[data-theme="light"] .tier-badge,
+html[data-theme="light"] .standard-badge,
+html[data-theme="light"] .logger-badge,
+html[data-theme="light"] .logger-chip,
+html[data-theme="light"] .timbre-current-badge,
+html[data-theme="light"] .timbre-trigger-badge,
+html[data-theme="light"] .timbre-kind-badge,
+html[data-theme="light"] .sg-ui-bank-badge,
+html[data-theme="light"] .slot-tag,
+html[data-theme="light"] .split-card-upper .split-card-tag,
+html[data-theme="light"] .station-badge {
+  color: #0369a1 !important;
+}
+
+html[data-theme="light"] .pro-badge,
+html[data-theme="light"] .fav-order-badge,
+html[data-theme="light"] .perform-layer-badge,
+html[data-theme="light"] .side-wheel-badge,
+html[data-theme="light"] .looper-tempo-badge,
+html[data-theme="light"] .bar-count-badge,
+html[data-theme="light"] .mfx-tag,
+html[data-theme="light"] .status-tag,
+html[data-theme="light"] .split-card-lower .split-card-tag,
+html[data-theme="light"] .loop-slot-card.state-armed .slot-status-pill,
+html[data-theme="light"] .loop-slot-card.state-counting .slot-status-pill,
+html[data-theme="light"] .loop-slot-card.is-muted .slot-status-pill {
+  color: #b45309 !important;
+}
+
+html[data-theme="light"] .badge-auto,
+html[data-theme="light"] .meq-tag {
+  color: #6d28d9 !important;
+}
+
+html[data-theme="light"] .demo-custom-badge,
+html[data-theme="light"] .media-pl-status,
+html[data-theme="light"] .tutor-badge,
+html[data-theme="light"] .split-status-badge.on,
+html[data-theme="light"] .loop-slot-card.state-playing .slot-status-pill {
+  color: #047857 !important;
+}
+
+html[data-theme="light"] .logger-badge-crash,
+html[data-theme="light"] .loop-slot-card.state-recording .slot-status-pill {
+  color: #b91c1c !important;
+}
+
+html[data-theme="light"] .split-status-badge,
+html[data-theme="light"] .media-pl-badge,
+html[data-theme="light"] .media-np-tag,
+html[data-theme="light"] .split-map-range,
+html[data-theme="light"] .triton-sheet-count,
+html[data-theme="light"] .triton-sheet-cat-tag,
+html[data-theme="light"] .logger-count-pill,
+html[data-theme="light"] .strip-role-tag,
+html[data-theme="light"] .genre-tag,
+html[data-theme="light"] .groove-pad-badge {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .split-map-point-badge {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .split-status-badge .split-label {
+  color: inherit !important;
 }
 
 /* Clean hardware spec-strip separators on Setlist metadata */
@@ -1959,6 +2109,12 @@ html[data-theme="light"] body select:not([multiple]) {
   background-size: 9px 6px !important;
 }
 
+html:not([data-theme="light"]) body #hud-velocity-select,
+html[data-theme="light"] body #hud-velocity-select {
+  padding-right: 16px !important;
+  background-position: right 4px center !important;
+}
+
 .ak-select-backdrop {
   position: fixed;
   inset: 0;
@@ -2127,4 +2283,100 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
   font-weight: 800;
   color: var(--akord-accent, #10b981);
   flex-shrink: 0;
+}
+
+/* ==========================================================================
+   27. SUBTLE GPU-COMPOSITED UI MOTION (ZERO AUDIO / KEY / MIDI OVERHEAD)
+   ========================================================================== */
+@keyframes sg-view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sg-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+#app-root.view-triton #triton-workstation-mount,
+#app-root.view-combi #multi-layer-mount,
+#app-root.view-split #split-console-mount,
+#app-root.view-fx #fx-rack-mount,
+#app-root.view-chords #middle-grid-section,
+#app-root.view-grooves #groove-station-mount,
+#app-root.view-demo #demo-station-mount,
+#app-root.view-player #media-player-mount {
+  animation: sg-view-enter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.setlist-drawer-panel,
+.triton-search-sheet,
+.license-dialog,
+#sg-native-cockpit-popover.open,
+.sg-lm-modal {
+  animation: sg-pop-in 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ws-tab-btn,
+.triton-prog-cell,
+.triton-bank-card,
+.triton-inst-card,
+.triton-subtab-btn,
+.stage-rig-slot-btn,
+.rig-slot-btn,
+.dev-power-btn,
+.hud-btn {
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.triton-prog-cell:active,
+.triton-bank-card:active,
+.triton-inst-card:active,
+.stage-rig-slot-btn:active,
+.rig-slot-btn:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app-root.view-triton #triton-workstation-mount,
+  #app-root.view-combi #multi-layer-mount,
+  #app-root.view-split #split-console-mount,
+  #app-root.view-fx #fx-rack-mount,
+  #app-root.view-chords #middle-grid-section,
+  #app-root.view-grooves #groove-station-mount,
+  #app-root.view-demo #demo-station-mount,
+  #app-root.view-player #media-player-mount,
+  .setlist-drawer-panel,
+  .triton-search-sheet,
+  .license-dialog,
+  #sg-native-cockpit-popover.open,
+  .sg-lm-modal,
+  .ws-tab-btn,
+  .triton-prog-cell,
+  .triton-bank-card,
+  .triton-inst-card,
+  .triton-subtab-btn,
+  .stage-rig-slot-btn,
+  .rig-slot-btn,
+  .dev-power-btn,
+  .hud-btn {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
 }

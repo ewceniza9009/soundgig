@@ -40,8 +40,12 @@ export function prefersReducedMotion() {
   }
 }
 
+export function preloadMotion() {
+  void loadAnime();
+}
+
 /**
- * Crisp 160ms spring entrance for modals/dialogs.
+ * Crisp spring entrance for modals/dialogs.
  * @param {HTMLElement | null | undefined} el
  */
 export function animateModalIn(el) {
@@ -51,11 +55,48 @@ export function animateModalIn(el) {
     try {
       mod.animate(el, {
         opacity: [0, 1],
-        scale: [0.96, 1],
-        y: [6, 0],
-        duration: 180,
-        ease: mod.spring({ bounce: 0.16, duration: 240 }),
+        scale: [0.95, 1],
+        y: [8, 0],
+        ease: mod.spring({ bounce: 0.18, duration: 260 }),
+        onComplete: () => {
+          if (el.style) el.style.transform = "";
+        },
       });
+    } catch {
+      // Graceful no-op
+    }
+  });
+}
+
+/**
+ * Subtle OLED LCD patch-title micro-reveal when the active program changes.
+ * Cancels any in-flight LCD swap so rapid bank/rig stepping stays crisp.
+ * @param {HTMLElement | null | undefined} el
+ */
+export function animateLcdSwap(el) {
+  if (!el || !el.isConnected || prefersReducedMotion()) return;
+  const prev = activeTweens.get("lcd-swap");
+  if (prev) {
+    try {
+      if (typeof prev.cancel === "function") prev.cancel();
+      else if (typeof prev.pause === "function") prev.pause();
+    } catch {}
+    activeTweens.delete("lcd-swap");
+  }
+  void loadAnime().then((mod) => {
+    if (!mod || !el.isConnected) return;
+    try {
+      const anim = mod.animate(el, {
+        opacity: [0.35, 1],
+        y: [4, 0],
+        duration: 180,
+        ease: "outCubic",
+        onComplete: () => {
+          activeTweens.delete("lcd-swap");
+          if (el.style) el.style.transform = "";
+        },
+      });
+      activeTweens.set("lcd-swap", anim);
     } catch {
       // Graceful no-op
     }
