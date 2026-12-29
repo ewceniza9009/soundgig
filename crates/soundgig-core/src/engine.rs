@@ -1007,12 +1007,14 @@ impl Engine {
             self.shimmer_mix_smooth += (sanitize_unit_mix(fx.shimmer_mix)
                 - self.shimmer_mix_smooth)
                 * self.fx_mix_smoothing_coeff;
-            let (rl, rr) = self.reverb.process(
+            let (rl, rr) = self.reverb.process_with_params(
                 dl,
                 dr,
                 fx.reverb_decay,
                 self.reverb_mix_smooth,
                 self.shimmer_mix_smooth,
+                fx.reverb_predelay_ms,
+                fx.reverb_damping,
             );
             let (loop_l, loop_r) = self.looper.process_sample(rl, rr);
             let (med_l, med_r) = self.media.render_sample(self.sample_rate);

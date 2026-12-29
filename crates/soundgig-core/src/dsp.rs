@@ -38,6 +38,8 @@ pub fn sanitize_fx(cfg: &mut FxConfig) {
     cfg.delay_feedback = finite_clamp(cfg.delay_feedback, 0.0, 0.92, 0.30);
     cfg.reverb_mix = finite_clamp(cfg.reverb_mix, 0.0, 1.0, 0.12);
     cfg.reverb_decay = finite_clamp(cfg.reverb_decay, 0.1, 0.96, 0.72);
+    cfg.reverb_predelay_ms = finite_clamp(cfg.reverb_predelay_ms, 0.0, 100.0, 18.0);
+    cfg.reverb_damping = finite_clamp(cfg.reverb_damping, 0.05, 0.85, 0.42);
     cfg.shimmer_mix = finite_clamp(cfg.shimmer_mix, 0.0, 1.0, 0.0);
     cfg.stereo_width = finite_clamp(cfg.stereo_width, 0.0, 2.0, 1.0);
     cfg.master_gain = finite_clamp(cfg.master_gain, 0.0, MAX_MASTER_GAIN, 2.85056);
@@ -51,6 +53,7 @@ pub fn sanitize_fx(cfg: &mut FxConfig) {
     cfg.tape_sat = finite_clamp(cfg.tape_sat, 0.0, 1.0, 0.0);
     cfg.lofi_amount = finite_clamp(cfg.lofi_amount, 0.0, 1.0, 0.0);
     cfg.comp_amount = finite_clamp(cfg.comp_amount, 0.0, 1.0, 0.0);
+    cfg.comp_release_ms = finite_clamp(cfg.comp_release_ms, 20.0, 1000.0, 140.0);
     cfg.formant_mix = finite_clamp(cfg.formant_mix, 0.0, 1.0, 0.0);
 }
 
@@ -255,6 +258,18 @@ fn default_autopan_hz() -> f32 {
     1.2
 }
 
+fn default_reverb_predelay_ms() -> f32 {
+    18.0
+}
+
+fn default_reverb_damping() -> f32 {
+    0.42
+}
+
+fn default_comp_release_ms() -> f32 {
+    140.0
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct FxConfig {
@@ -267,6 +282,10 @@ pub struct FxConfig {
     pub delay_feedback: f32,
     pub reverb_mix: f32,
     pub reverb_decay: f32,
+    #[serde(default = "default_reverb_predelay_ms")]
+    pub reverb_predelay_ms: f32,
+    #[serde(default = "default_reverb_damping")]
+    pub reverb_damping: f32,
     pub shimmer_mix: f32,
     pub stereo_width: f32,
     pub master_gain: f32,
@@ -291,6 +310,8 @@ pub struct FxConfig {
     pub lofi_amount: f32,
     #[serde(default)]
     pub comp_amount: f32,
+    #[serde(default = "default_comp_release_ms")]
+    pub comp_release_ms: f32,
     #[serde(default)]
     pub formant_mix: f32,
 }
@@ -307,6 +328,8 @@ impl Default for FxConfig {
             delay_feedback: 0.30,
             reverb_mix: 0.12,
             reverb_decay: 0.72,
+            reverb_predelay_ms: 18.0,
+            reverb_damping: 0.42,
             shimmer_mix: 0.0,
             stereo_width: 1.0,
             master_gain: 0.92,
@@ -320,6 +343,7 @@ impl Default for FxConfig {
             tape_sat: 0.0,
             lofi_amount: 0.0,
             comp_amount: 0.0,
+            comp_release_ms: 140.0,
             formant_mix: 0.0,
         }
     }
@@ -832,11 +856,12 @@ impl MasterInsertFx {
         // 11. Transparent Studio Glue Compressor (gentle punch + makeup)
         if fx.comp_amount > 0.01 {
             let amt = fx.comp_amount.clamp(0.0, 1.0);
+            let rel_s = fx.comp_release_ms.clamp(20.0, 1000.0) * 0.001;
             let level = l.abs().max(r.abs());
             let coeff = if level > self.comp_env {
                 1.0 - (-1.0 / (0.012 * self.sample_rate)).exp()
             } else {
-                1.0 - (-1.0 / (0.140 * self.sample_rate)).exp()
+                1.0 - (-1.0 / (rel_s * self.sample_rate)).exp()
             };
             self.comp_env += coeff * (level - self.comp_env);
             let thresh = 0.52 - amt * 0.24;
@@ -1149,7 +1174,7 @@ impl StereoReverb {
     pub fn new(sample_rate: f32) -> Self {
         let scale = sample_rate / 44100.0;
         let s = |n: usize| ((n as f32 * scale) as usize).max(1);
-        let pre_len = ((0.018 * sample_rate) as usize).max(16);
+        let pre_len = ((0.105 * sample_rate) as usize).max(64);
         let shim_len = ((0.085 * sample_rate) as usize).max(512);
         let pre_hp_c = (1.0 - (-TAU * 30.0 / sample_rate).exp()).clamp(0.001, 0.05);
         let pre_lp_c = (1.0 - (-TAU * 7200.0 / sample_rate).exp()).clamp(0.1, 0.9);
@@ -1223,6 +1248,20 @@ impl StereoReverb {
         mix: f32,
         shimmer_mix: f32,
     ) -> (f32, f32) {
+        self.process_with_params(l, r, decay, mix, shimmer_mix, 18.0, 0.42)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn process_with_params(
+        &mut self,
+        l: f32,
+        r: f32,
+        decay: f32,
+        mix: f32,
+        shimmer_mix: f32,
+        predelay_ms: f32,
+        damping: f32,
+    ) -> (f32, f32) {
         if mix <= 0.002 && shimmer_mix <= 0.002 {
             if self.dirty {
                 self.clear_buffers();
@@ -1252,18 +1291,25 @@ impl StereoReverb {
             self.pre_lp_r = 0.0;
         }
 
-        // 18ms pre-delay preserves crisp piano/pluck attack transients
-        let pre_l = self.predelay_l[self.predelay_pos];
-        let pre_r = self.predelay_r[self.predelay_pos];
+        // Configurable 0-100ms pre-delay preserves crisp piano/pluck attack transients (zero RT alloc)
+        let pre_len = self.predelay_l.len();
+        let delay_samples = ((predelay_ms.clamp(0.0, 100.0) * 0.001 * self.sample_rate) as usize)
+            .min(pre_len.saturating_sub(1));
         self.predelay_l[self.predelay_pos] = self.pre_lp_l;
         self.predelay_r[self.predelay_pos] = self.pre_lp_r;
+        let (pre_l, pre_r) = if delay_samples == 0 {
+            (self.pre_lp_l, self.pre_lp_r)
+        } else {
+            let read_idx = (self.predelay_pos + pre_len - delay_samples) % pre_len;
+            (self.predelay_l[read_idx], self.predelay_r[read_idx])
+        };
         self.predelay_pos += 1;
-        if self.predelay_pos >= self.predelay_l.len() {
+        if self.predelay_pos >= pre_len {
             self.predelay_pos = 0;
         }
 
         let fb = (0.58 + decay.clamp(0.1, 0.94) * 0.34).clamp(0.58, 0.92);
-        let damp = 0.42; // Warm ~4.2kHz acoustic hall damping (zero tinny metallic sheen)
+        let damp = damping.clamp(0.05, 0.85);
         let mut mono_in = (pre_l + pre_r) * 0.017;
 
         // +1 Octave Shimmer feedback injector (Sunday Keys / Valhalla style angelic halo)

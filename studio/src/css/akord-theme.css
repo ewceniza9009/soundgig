@@ -1302,3 +1302,287 @@ html:not([data-theme="light"]) .media-time {
   background: #e2e8f0 !important;
   border-color: #cbd5e1 !important;
 }
+
+/* ==========================================================================
+   19. FX BAR PARITY, LIVE SVG GRAPH BOXES & EASY EDIT ADSR CURVE
+   ========================================================================== */
+.fx-memory-bar .fx-memory-btn {
+  height: 26px !important;
+  min-height: 26px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 8px !important;
+  font-size: 10px !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+}
+
+.fx-memory-bar .fx-patch-chip {
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 10px !important;
+  border: none !important;
+  box-shadow: none !important;
+  cursor: default !important;
+  user-select: none !important;
+}
+
+html:not([data-theme="light"]) .fx-memory-bar .fx-patch-chip {
+  background: #1a2130 !important;
+  color: #67e8f9 !important;
+}
+
+html:not([data-theme="light"]) .fx-memory-bar .fx-patch-chip.modified {
+  background: #2b2113 !important;
+  color: #fbbf24 !important;
+}
+
+[data-theme="light"] .fx-memory-bar .fx-patch-chip {
+  background: #e6f4f1 !important;
+  color: #0f766e !important;
+}
+
+[data-theme="light"] .fx-memory-bar .fx-patch-chip.modified {
+  background: #fef3c7 !important;
+  color: #92400e !important;
+}
+
+.fx-graph-box {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 7px;
+  padding: 3px 4px;
+  margin-bottom: 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) .fx-graph-box {
+  background: #11131b !important;
+  border: 1px solid #262938 !important;
+}
+
+[data-theme="light"] .fx-graph-box {
+  background: #f5f7fc !important;
+  border: 1px solid #dde2ef !important;
+}
+
+.fx-graph-box svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.fx-graph-interactive svg {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.easy-adsr-graph-box {
+  margin: 4px 0 8px;
+}
+
+/* ==========================================================================
+   20. MY USER DELETION & ANDROID FAV DIRECT LONG-PRESS DRAG
+   ========================================================================== */
+.triton-my-user-hint {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted, #94a3b8);
+  padding: 3px 8px;
+  margin: 2px 0 4px;
+  border-radius: 6px;
+  border: none;
+  background: rgba(148, 163, 184, 0.08);
+  line-height: 1.3;
+}
+
+.is-fav-grid .triton-prog-cell,
+.triton-prog-cell[data-user-deletable="1"] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.touchview-program-grid.is-fav-dragging-active {
+  touch-action: none !important;
+}
+
+.prog-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  color: #94a3b8;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.prog-delete-btn:hover,
+.prog-delete-btn:focus-visible {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.triton-prog-cell.is-hold-deleting {
+  outline: 2px solid rgba(239, 68, 68, 0.65);
+  outline-offset: -2px;
+  transform: scale(0.985);
+  transition: transform 0.18s ease, outline-color 0.18s ease;
+}
+
+/* ==========================================================================
+   21. COMPACT PLAYER PLAYLIST HEADER (2 SLIM ROWS, MAXIMIZES VISIBLE TRACKS)
+   ========================================================================== */
+.media-playlist {
+  padding: 6px 8px !important;
+  gap: 5px !important;
+}
+
+.media-pl-header.media-pl-header-compact {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  padding: 0 0 4px 0 !important;
+  min-height: 24px !important;
+  flex-wrap: wrap !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+}
+
+.media-pl-header-compact .media-pl-title {
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.1em !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+
+.media-pl-header-compact .media-folder-tabs {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  flex-wrap: nowrap !important;
+}
+
+.media-pl-header-compact .media-folder-tab {
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 7px !important;
+  font-size: 9.5px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  border-radius: 5px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+}
+
+.media-pl-header-compact .media-folder-count {
+  font-variant-numeric: tabular-nums !important;
+  font-size: 9.5px !important;
+  padding: 0 !important;
+  min-width: auto !important;
+}
+
+.media-pl-search-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-height: 26px !important;
+}
+
+.media-pl-search-row .media-pl-search-wrap {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+
+.media-pl-search-row .media-pl-search {
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 8px 0 26px !important;
+  font-size: 11px !important;
+  border-radius: 6px !important;
+  box-sizing: border-box !important;
+}
+
+.media-pl-search-row .media-pl-count {
+  font-size: 10px !important;
+  font-variant-numeric: tabular-nums !important;
+  min-width: 28px !important;
+  text-align: center !important;
+  padding: 0 4px !important;
+  height: 22px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 5px !important;
+  border: none !important;
+  cursor: default !important;
+  user-select: none !important;
+  flex-shrink: 0 !important;
+}
+
+.media-pl-search-row .media-pl-tools {
+  padding: 0 !important;
+  gap: 3px !important;
+  flex-shrink: 0 !important;
+}
+
+.media-pl-search-row .media-pl-tool {
+  width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 5px !important;
+}
+
+/* ==========================================================================
+   22. APP-WIDE CLICKABLE VS. READ-ONLY VISUAL AFFORDANCE STANDARD
+   Read-only status/telemetry pills: borderless flat tint + cursor: default.
+   Clickable buttons/toggles/selects: crisp 1px border + cursor: pointer.
+   ========================================================================== */
+.rack-tag,
+.rack-preset-tag,
+.media-header-badge,
+.media-np-status,
+.groove-header-badge,
+.groove-bpm-badge,
+.station-badge,
+.combi-pill,
+.chord-display-pill,
+.kb-range-badge,
+.looper-slot-status,
+.ifx-chip,
+.slot-tag,
+.media-pl-count {
+  border-color: transparent !important;
+  box-shadow: none !important;
+  cursor: default !important;
+  user-select: none !important;
+}
+
+button:not(:disabled),
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+button:not(:disabled):active {
+  transform: translateY(0.5px);
+}

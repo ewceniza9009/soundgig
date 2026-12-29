@@ -15,10 +15,13 @@ export class AlgorithmicReverb {
     this.wetGain = ctx.createGain();
 
     this.decay = 2.0; // seconds
+    this.preDelayMs = 18; // ms (0 to 100)
+    this.dampingHz = 4400; // Hz (1000 to 12000)
     this.mix = 0.22;
     this.enabled = false;
 
     this.tapGains = [];
+    this.combDampFilters = [];
     this.buildNetwork();
   }
 
@@ -42,6 +45,11 @@ export class AlgorithmicReverb {
     this.input.connect(this.preHp);
     this.preHp.connect(this.preLp);
 
+    // Pre-delay line (0-100 ms) preserves crisp attack transients before early reflections & late tail
+    this.preDelayNode = ctx.createDelay(0.12);
+    this.preDelayNode.delayTime.value = this.preDelayMs / 1000;
+    this.preLp.connect(this.preDelayNode);
+
     // 3. Multi-Tap Prime Spatial Reflection Network (Zero feedback loops = 0% denormals, 0% static crackle)
     const leftTaps = [0.019, 0.038, 0.067, 0.098, 0.137, 0.183];
     const rightTaps = [0.023, 0.044, 0.076, 0.109, 0.151, 0.197];
@@ -59,7 +67,7 @@ export class AlgorithmicReverb {
       dL.delayTime.value = leftTaps[i];
       const gL = ctx.createGain();
       gL.gain.value = baseWeights[i];
-      this.preLp.connect(dL);
+      this.preDelayNode.connect(dL);
       dL.connect(gL);
       gL.connect(sumL);
       this.tapGains.push(gL);
@@ -68,7 +76,7 @@ export class AlgorithmicReverb {
       dR.delayTime.value = rightTaps[i];
       const gR = ctx.createGain();
       gR.gain.value = baseWeights[i];
-      this.preLp.connect(dR);
+      this.preDelayNode.connect(dR);
       dR.connect(gR);
       gR.connect(sumR);
       this.tapGains.push(gR);
@@ -78,6 +86,7 @@ export class AlgorithmicReverb {
     const combTimesL = [0.0297, 0.0371, 0.0411, 0.0437];
     const combTimesR = [0.0313, 0.0389, 0.0429, 0.0461];
     this.combFeedbackGains = [];
+    this.combDampFilters = [];
 
     for (let i = 0; i < combTimesL.length; i++) {
       // Left Hall Comb
@@ -85,38 +94,40 @@ export class AlgorithmicReverb {
       cDelayL.delayTime.value = combTimesL[i];
       const cDampL = ctx.createBiquadFilter();
       cDampL.type = "lowpass";
-      cDampL.frequency.value = 4400;
+      cDampL.frequency.value = this.dampingHz;
       const cFbL = ctx.createGain();
       cFbL.gain.value = 0.78;
       const cOutL = ctx.createGain();
       cOutL.gain.value = 0.22;
 
-      this.preLp.connect(cDelayL);
+      this.preDelayNode.connect(cDelayL);
       cDelayL.connect(cDampL);
       cDampL.connect(cFbL);
       cFbL.connect(cDelayL);
       cDampL.connect(cOutL);
       cOutL.connect(sumL);
       this.combFeedbackGains.push(cFbL);
+      this.combDampFilters.push(cDampL);
 
       // Right Hall Comb (decorrelated prime delay lengths)
       const cDelayR = ctx.createDelay(0.1);
       cDelayR.delayTime.value = combTimesR[i];
       const cDampR = ctx.createBiquadFilter();
       cDampR.type = "lowpass";
-      cDampR.frequency.value = 4200;
+      cDampR.frequency.value = Math.max(1000, this.dampingHz * 0.95);
       const cFbR = ctx.createGain();
       cFbR.gain.value = 0.78;
       const cOutR = ctx.createGain();
       cOutR.gain.value = 0.22;
 
-      this.preLp.connect(cDelayR);
+      this.preDelayNode.connect(cDelayR);
       cDelayR.connect(cDampR);
       cDampR.connect(cFbR);
       cFbR.connect(cDelayR);
       cDampR.connect(cOutR);
       cOutR.connect(sumR);
       this.combFeedbackGains.push(cFbR);
+      this.combDampFilters.push(cDampR);
     }
 
     // 5. Cascaded Allpass Diffusers on Left & Right Channels (Rich spatial bloom)
@@ -164,6 +175,25 @@ export class AlgorithmicReverb {
         g.gain.setTargetAtTime(fb, now, 0.03);
       });
     }
+  }
+
+  setPreDelay(ms) {
+    this.preDelayMs = Math.max(0, Math.min(100, Number(ms) || 0));
+    if (this.preDelayNode) {
+      this.preDelayNode.delayTime.setTargetAtTime(this.preDelayMs / 1000, this.ctx.currentTime, 0.02);
+    }
+  }
+
+  setDamping(hz) {
+    this.dampingHz = Math.max(1000, Math.min(12000, Number(hz) || 4400));
+    const now = this.ctx.currentTime;
+    if (this.preLp) {
+      this.preLp.frequency.setTargetAtTime(Math.min(12000, this.dampingHz * 1.4), now, 0.03);
+    }
+    this.combDampFilters.forEach((f, idx) => {
+      const target = idx % 2 === 1 ? Math.max(1000, this.dampingHz * 0.95) : this.dampingHz;
+      f.frequency.setTargetAtTime(target, now, 0.03);
+    });
   }
 
   setRoomSize(val) {

@@ -144,9 +144,20 @@ export class UserSoundImportModal {
       const registered = registerUserBank({ id: res.id, name: res.name });
       if (registered) {
         this._activateUserBankWithFxReset(registered.id);
+        try {
+          localStorage.setItem("soundgig_triton_browse_mode", "BANKS");
+          localStorage.setItem("soundgig_triton_active_bank", "MY_USER");
+        } catch (_e) {}
+        const triton = getComponent("tritonConsole");
+        if (triton) {
+          triton.browseMode = "BANKS";
+          triton.activeBankId = "MY_USER";
+          triton._gridCellCache = null;
+          triton.render?.();
+        }
       }
       this._setStatus(
-        `Imported "${res.name}" — now loaded and ready to play (also in STAGE & SPLIT).`,
+        `Imported "${res.name}" to MY USER — ready to play (also in STAGE & SPLIT).`,
         "ok",
       );
     } catch (err) {

@@ -487,7 +487,9 @@ class MainActivity : ComponentActivity() {
                 mediaPlaybackRequiresUserGesture = false
                 allowFileAccess = false
                 allowContentAccess = true
-                cacheMode = WebSettings.LOAD_DEFAULT
+                // Studio UI is served locally from the APK via WebViewAssetLoader; disable
+                // HTTP disk caching so reinstalling a same-versionCode APK always loads fresh UI.
+                cacheMode = WebSettings.LOAD_NO_CACHE
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 builtInZoomControls = false
@@ -578,6 +580,7 @@ class MainActivity : ComponentActivity() {
         webView = wv
         setContentView(wv)
         trustedOriginActive.set(true)
+        wv.clearCache(true)
         wv.loadUrl("${TRUSTED_STUDIO_PREFIX}index.html")
     }
 

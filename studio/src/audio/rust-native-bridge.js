@@ -1007,6 +1007,12 @@ class RustNativeBridge {
       delay_feedback: Math.max(0, Math.min(0.85, delayFeedback)),
       reverb_mix: Math.max(0, Math.min(0.95, reverbMix)),
       reverb_decay: reverbDecayNorm,
+      reverb_predelay_ms: Math.max(0, Math.min(100, num(fxRack.reverb?.preDelayMs, 18))),
+      reverb_damping: (() => {
+        const hz = Math.max(1000, Math.min(12000, num(fxRack.reverb?.dampingHz, 4400)));
+        // Map 1000Hz (dark/warm -> 0.78) to 12000Hz (bright/open -> 0.08), 4400Hz -> ~0.42
+        return Math.max(0.05, Math.min(0.85, 0.85 - ((hz - 1000) / 11000) * 0.77));
+      })(),
       shimmer_mix: Math.max(0, Math.min(0.95, shimmerAmt)),
       stereo_width: Math.max(1.0, Math.min(2.0, widthVal)),
       master_gain: masterGainFromPercent(this._engineRef?._masterPct ?? 80),
@@ -1022,6 +1028,10 @@ class RustNativeBridge {
       tape_sat: Math.max(0.0, Math.min(1.0, tapeSatVal)),
       lofi_amount: Math.max(0.0, Math.min(1.0, lofiVal)),
       comp_amount: Math.max(0.0, Math.min(1.0, compVal)),
+      comp_release_ms: Math.max(
+        20,
+        Math.min(1000, Math.round(num(fxRack.compressor?.release, 0.14) * 1000)),
+      ),
       formant_mix: Math.max(0.0, Math.min(1.0, formantVal)),
     };
 

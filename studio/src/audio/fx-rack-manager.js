@@ -342,7 +342,7 @@ export class FxRackManager {
     this.compressor?.setKnee?.(12);
     this.compressor?.setRatio(4);
     this.compressor?.setAttack(0.003);
-    this.compressor?.setRelease(0.1);
+    this.compressor?.setRelease(0.14);
     this.compressor?.setMakeup?.(0);
     this.compressor?.setMix?.(0);
 
@@ -394,6 +394,8 @@ export class FxRackManager {
 
     // Reset reverbs — zero wet gains to kill tails instantly
     this.reverb?.setDecay?.(1.6);
+    this.reverb?.setPreDelay?.(18);
+    this.reverb?.setDamping?.(4400);
     this.reverb?.setMix(0);
     this.springReverb?.setTone?.(3200);
     this.springReverb?.setDecay?.(2.2);

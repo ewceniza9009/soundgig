@@ -2340,6 +2340,7 @@ mod security_tests {
             lofi_amount: f32::INFINITY,
             comp_amount: f32::NAN,
             formant_mix: f32::NEG_INFINITY,
+            ..FxConfig::default()
         };
         sanitize_fx(&mut fx);
         for v in [

@@ -55,17 +55,28 @@ function fmtSize(bytes) {
   return `${Math.round(bytes / 1024)} KB`;
 }
 
-const VIZ_MODES = ["rta", "scope", "mirror", "trance"];
+const VIZ_MODES = ["scope", "trance"];
 const VIZ_MODE_LABELS = {
-  rta: "ANALYZER · 48-BAND RTA",
   scope: "OSCILLOSCOPE · TRIGGERED",
-  mirror: "STAGE SPECTRUM · MIRROR",
-  trance: "TRANCE · ALCHEMY WAVE",
+  trance: "TRANCE · CYBERDRIVE",
 };
-const TRANCE_PRESETS = ["alchemy", "tunnel", "kaleido", "aurora", "nebula", "laser"];
+const TRANCE_PRESETS = [
+  "cyberdrive",
+  "disco",
+  "neoncity",
+  "alchemy",
+  "tunnel",
+  "kaleido",
+  "aurora",
+  "nebula",
+  "laser",
+];
 const TRANCE_PRESET_OPTIONS = ["random", ...TRANCE_PRESETS];
 const TRANCE_PRESET_LABELS = {
   random: "RANDOM",
+  cyberdrive: "CYBERDRIVE HIGHWAY",
+  disco: "DISCO CLUB LIGHTS",
+  neoncity: "NEON CITY FLYTHROUGH",
   alchemy: "ALCHEMY WAVE",
   tunnel: "NEON HYPERSPACE",
   kaleido: "PRISM KALEIDOSCOPE",
@@ -74,7 +85,6 @@ const TRANCE_PRESET_LABELS = {
   laser: "CYBER LASER MATRIX",
 };
 const TRANCE_RANDOM_INTERVAL_MS = 12000;
-const RTA_BAND_COUNT = 48;
 
 export class MediaPlayerUI {
   constructor(containerId) {
@@ -90,9 +100,6 @@ export class MediaPlayerUI {
     this._activeRandomTrance = TRANCE_PRESETS[Math.floor(Math.random() * TRANCE_PRESETS.length)];
     this._lastTranceSwitchMs = 0;
     this._lastTranceTrackId = null;
-    this._barLevels = new Float32Array(RTA_BAND_COUNT);
-    this._barPeaks = new Float32Array(RTA_BAND_COUNT);
-    this._peakHoldFrames = new Uint8Array(RTA_BAND_COUNT);
     this._meterPeakL = 0;
     this._meterPeakR = 0;
     this._meterHoldL = 0;
@@ -106,8 +113,10 @@ export class MediaPlayerUI {
     try {
       const saved = localStorage.getItem("soundgig_media_viz_mode");
       if (saved && VIZ_MODES.includes(saved)) return saved;
+      // Migrate removed RTA / Mirror modes smoothly to Trance
+      if (saved === "rta" || saved === "mirror") return "trance";
     } catch {}
-    return "rta";
+    return "trance";
   }
 
   _saveVizMode(mode) {
@@ -225,12 +234,13 @@ export class MediaPlayerUI {
                 <div class="media-oled-bar">
                   <span class="media-oled-tag" id="media-oled-tag">${this._getOledTagText()}</span>
                   <div class="media-viz-switch" role="group" aria-label="Visualizer mode">
-                    <button type="button" class="media-viz-btn ${this.vizMode === "rta" ? "active" : ""}" data-viz-mode="rta" aria-pressed="${this.vizMode === "rta"}">RTA</button>
                     <button type="button" class="media-viz-btn ${this.vizMode === "scope" ? "active" : ""}" data-viz-mode="scope" aria-pressed="${this.vizMode === "scope"}">SCOPE</button>
-                    <button type="button" class="media-viz-btn ${this.vizMode === "mirror" ? "active" : ""}" data-viz-mode="mirror" aria-pressed="${this.vizMode === "mirror"}">MIRROR</button>
                     <button type="button" class="media-viz-btn ${this.vizMode === "trance" ? "active" : ""}" data-viz-mode="trance" aria-pressed="${this.vizMode === "trance"}">TRANCE</button>
                     <select id="media-trance-preset" class="media-trance-select" aria-label="Trance visualizer style" style="display:${this.vizMode === "trance" ? "inline-block" : "none"}">
                       <option value="random" ${this.trancePreset === "random" ? "selected" : ""}>RANDOM</option>
+                      <option value="cyberdrive" ${this.trancePreset === "cyberdrive" ? "selected" : ""}>CYBERDRIVE</option>
+                      <option value="disco" ${this.trancePreset === "disco" ? "selected" : ""}>DISCO</option>
+                      <option value="neoncity" ${this.trancePreset === "neoncity" ? "selected" : ""}>NEON CITY</option>
                       <option value="alchemy" ${this.trancePreset === "alchemy" ? "selected" : ""}>ALCHEMY</option>
                       <option value="tunnel" ${this.trancePreset === "tunnel" ? "selected" : ""}>HYPERSPACE</option>
                       <option value="kaleido" ${this.trancePreset === "kaleido" ? "selected" : ""}>KALEIDO</option>
@@ -301,24 +311,24 @@ export class MediaPlayerUI {
           </div>
 
           <div class="media-playlist">
-            <div class="media-pl-header">
-              <span>PLAYLIST</span>
-              <div class="media-pl-header-right">
-                <span class="media-pl-count" id="media-pl-count">0 TRACKS</span>
-                <div class="media-pl-tools">
-                  <button class="media-pl-tool" id="btn-media-move-up" aria-label="Move track up" title="Move up" disabled>${sgIcon("chevronUp", 12)}</button>
-                  <button class="media-pl-tool" id="btn-media-move-down" aria-label="Move track down" title="Move down" disabled>${sgIcon("chevronDown", 12)}</button>
-                </div>
+            <div class="media-pl-header media-pl-header-compact">
+              <span class="media-pl-title">PLAYLIST</span>
+              <div class="media-folder-tabs" id="media-folder-tabs" role="tablist" aria-label="Playlist folders">
+                <button type="button" class="media-folder-tab active" data-group="all" role="tab" aria-selected="true">ALL <span class="media-folder-count" id="media-folder-count-all">0</span></button>
+                <button type="button" class="media-folder-tab" data-group="backing" role="tab" aria-selected="false">BACKING <span class="media-folder-count" id="media-folder-count-backing">0</span></button>
+                <button type="button" class="media-folder-tab" data-group="songs" role="tab" aria-selected="false">SONGS <span class="media-folder-count" id="media-folder-count-songs">0</span></button>
               </div>
             </div>
-            <div class="media-folder-tabs" id="media-folder-tabs" role="tablist" aria-label="Playlist folders">
-              <button type="button" class="media-folder-tab active" data-group="all" role="tab" aria-selected="true">ALL <span class="media-folder-count" id="media-folder-count-all">0</span></button>
-              <button type="button" class="media-folder-tab" data-group="backing" role="tab" aria-selected="false">BACKING <span class="media-folder-count" id="media-folder-count-backing">0</span></button>
-              <button type="button" class="media-folder-tab" data-group="songs" role="tab" aria-selected="false">SONGS <span class="media-folder-count" id="media-folder-count-songs">0</span></button>
-            </div>
-            <div class="media-pl-search-wrap">
-              <span class="media-pl-search-icon" aria-hidden="true">${sgIcon("search", 13)}</span>
-              <input type="search" class="media-pl-search" id="media-pl-search" placeholder="Search tracks..." />
+            <div class="media-pl-search-row">
+              <div class="media-pl-search-wrap">
+                <span class="media-pl-search-icon" aria-hidden="true">${sgIcon("search", 12)}</span>
+                <input type="search" class="media-pl-search" id="media-pl-search" placeholder="Search tracks..." />
+              </div>
+              <span class="media-pl-count" id="media-pl-count">0</span>
+              <div class="media-pl-tools">
+                <button class="media-pl-tool" id="btn-media-move-up" aria-label="Move track up" title="Move up" disabled>${sgIcon("chevronUp", 11)}</button>
+                <button class="media-pl-tool" id="btn-media-move-down" aria-label="Move track down" title="Move down" disabled>${sgIcon("chevronDown", 11)}</button>
+              </div>
             </div>
             <div class="media-pl-list" id="media-pl-list"></div>
           </div>
@@ -1027,6 +1037,15 @@ export class MediaPlayerUI {
 
     const active = this.trancePreset === "random" ? this._activeRandomTrance : this.trancePreset;
     switch (active) {
+      case "cyberdrive":
+        this._drawTranceCyberdrive(ctx, w, h, freq, state);
+        break;
+      case "disco":
+        this._drawTranceDisco(ctx, w, h, freq, state);
+        break;
+      case "neoncity":
+        this._drawTranceNeonCity(ctx, w, h, freq, state);
+        break;
       case "tunnel":
         this._drawTranceTunnel(ctx, w, h, freq, state);
         break;
@@ -1043,9 +1062,295 @@ export class MediaPlayerUI {
         this._drawTranceLaser(ctx, w, h, freq, state);
         break;
       default:
-        this._drawTranceAlchemy(ctx, w, h, freq, state);
+        this._drawTranceCyberdrive(ctx, w, h, freq, state);
         break;
     }
+  }
+
+  /** Synthwave / Cyberpunk 3D neon highway rushing toward the viewer. */
+  _drawTranceCyberdrive(ctx, w, h, freq, s) {
+    const { now, cx, bass, mid, high, len } = s;
+    const horizonY = h * 0.46;
+
+    // Deep synthwave twilight sky
+    const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+    sky.addColorStop(0, "#050214");
+    sky.addColorStop(0.6, "#160630");
+    sky.addColorStop(1, "#3b0a4d");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, horizonY);
+
+    // Twinkling stars
+    ctx.fillStyle = `rgba(226, 232, 240, ${0.45 + high * 0.4})`;
+    for (let i = 0; i < 24; i++) {
+      const sx = ((i * 197.3) % w);
+      const sy = ((i * 61.7) % Math.max(12, horizonY - 12));
+      ctx.fillRect(sx, sy, i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1);
+    }
+
+    // Pulsing sliced Outrun neon sun
+    const sunR = Math.min(w, h) * (0.24 + bass * 0.05);
+    const sunGrad = ctx.createLinearGradient(cx, horizonY - sunR, cx, horizonY + sunR * 0.2);
+    sunGrad.addColorStop(0, "#fde047");
+    sunGrad.addColorStop(0.48, "#fb7185");
+    sunGrad.addColorStop(1, "#c026d3");
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, horizonY - sunR * 0.14, sunR, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(cx - sunR, horizonY - sunR * 1.2, sunR * 2, sunR * 1.4);
+    ctx.fillStyle = "#1a0635";
+    for (let b = 0; b < 5; b++) {
+      const bandY = horizonY - sunR * (0.04 - b * 0.09) + ((now * 10 + b * 7) % 10) * 0.4;
+      const bandH = 1.5 + b * 1.1;
+      ctx.fillRect(cx - sunR, bandY, sunR * 2, bandH);
+    }
+    ctx.restore();
+
+    // Wireframe neon mountain silhouette pulsing with FFT bins
+    ctx.strokeStyle = "#f472b6";
+    ctx.fillStyle = "rgba(18, 5, 38, 0.9)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    const peaks = 18;
+    for (let i = 0; i <= peaks; i++) {
+      const px = (i / peaks) * w;
+      const distCenter = Math.abs(i / peaks - 0.5) * 2;
+      const bin = Math.min(len - 1, Math.floor((i / peaks) * len * 0.45) + 2);
+      const spec = freq[bin] / 255;
+      const ridge = (14 + distCenter * 28) * (0.55 + spec * 0.75 + mid * 0.25);
+      ctx.lineTo(px, horizonY - Math.max(2, ridge * (0.35 + distCenter * 0.65)));
+    }
+    ctx.lineTo(w, horizonY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Ground plane
+    const ground = ctx.createLinearGradient(0, horizonY, 0, h);
+    ground.addColorStop(0, "#120324");
+    ground.addColorStop(1, "#05020d");
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, horizonY, w, h - horizonY);
+
+    // 3D perspective rushing neon grid lines
+    const speed = now * (2.4 + bass * 2.2);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    // Horizontal depth bars rushing toward viewer
+    const rows = 11;
+    for (let r = 0; r < rows; r++) {
+      const z = ((r + (speed % 1)) / rows);
+      const persp = z * z;
+      const y = horizonY + persp * (h - horizonY);
+      ctx.strokeStyle = `rgba(232, 121, 249, ${0.18 + persp * 0.72})`;
+      ctx.lineWidth = 0.8 + persp * 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    // Converging perspective highway lanes
+    const cols = 12;
+    for (let c = -cols; c <= cols; c++) {
+      const xBot = cx + c * (w * 0.085);
+      const isCenterLane = Math.abs(c) === 2 || c === 0;
+      ctx.strokeStyle = isCenterLane
+        ? `rgba(34, 211, 238, ${0.42 + bass * 0.45})`
+        : "rgba(192, 38, 211, 0.36)";
+      ctx.lineWidth = isCenterLane ? 1.8 : 1.0;
+      ctx.beginPath();
+      ctx.moveTo(cx, horizonY);
+      ctx.lineTo(xBot, h);
+      ctx.stroke();
+    }
+
+    // Rushing roadside neon light pillars / arches
+    for (let p = 0; p < 5; p++) {
+      const z = ((p + (speed * 0.55) % 1) / 5);
+      const persp = z * z;
+      const roadHalfW = (w * 0.14) + persp * (w * 0.38);
+      const baseY = horizonY + persp * (h - horizonY);
+      const pillarH = (12 + persp * 52) * (0.85 + mid * 0.45);
+      const alpha = Math.min(1, 0.25 + persp * 0.75);
+      ctx.strokeStyle = p % 2 === 0 ? `rgba(34, 211, 238, ${alpha})` : `rgba(251, 113, 133, ${alpha})`;
+      ctx.lineWidth = 1.6 + persp * 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - roadHalfW, baseY);
+      ctx.lineTo(cx - roadHalfW, baseY - pillarH);
+      ctx.moveTo(cx + roadHalfW, baseY);
+      ctx.lineTo(cx + roadHalfW, baseY - pillarH);
+      ctx.stroke();
+    }
+
+    // Bright horizon glow line
+    ctx.strokeStyle = `rgba(34, 211, 238, ${0.65 + bass * 0.35})`;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    ctx.lineTo(w, horizonY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Spinning faceted disco ball, sweeping club beams & beat-synced dance floor. */
+  _drawTranceDisco(ctx, w, h, freq, s) {
+    const { now, cx, bass, mid, high, baseHue, len } = s;
+    ctx.fillStyle = "rgba(5, 4, 14, 0.28)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    // Sweeping club light cones from ceiling corners
+    for (let i = 0; i < 6; i++) {
+      const originX = i < 3 ? w * (0.08 + i * 0.14) : w * (0.58 + (i - 3) * 0.14);
+      const sweep = Math.sin(now * (1.1 + i * 0.23) + i * 1.4) * (w * 0.28);
+      const beamHue = (baseHue + i * 58) % 360;
+      const g = ctx.createLinearGradient(originX, 0, originX + sweep, h);
+      g.addColorStop(0, `hsla(${beamHue}, 100%, 72%, ${0.24 + bass * 0.28})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(originX - 4, 0);
+      ctx.lineTo(originX + 4, 0);
+      ctx.lineTo(originX + sweep + 26 + bass * 22, h);
+      ctx.lineTo(originX + sweep - 26 - bass * 22, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Pulsing disco dance floor tiles at bottom
+    const floorY = h * 0.66;
+    const cols = 10;
+    const rows = 3;
+    for (let r = 0; r < rows; r++) {
+      const y0 = floorY + (r / rows) * (h - floorY);
+      const y1 = floorY + ((r + 1) / rows) * (h - floorY);
+      for (let c = 0; c < cols; c++) {
+        const bin = Math.min(len - 1, (r * cols + c) * 2 + 1);
+        const energy = Math.min(1, freq[bin] / 210);
+        const hue = (baseHue + c * 28 + r * 55) % 360;
+        const spread0 = 0.72 + (r / rows) * 0.28;
+        const spread1 = 0.72 + ((r + 1) / rows) * 0.28;
+        const x0L = cx + (c / cols - 0.5) * w * spread0;
+        const x0R = cx + ((c + 1) / cols - 0.5) * w * spread0;
+        const x1L = cx + (c / cols - 0.5) * w * spread1;
+        const x1R = cx + ((c + 1) / cols - 0.5) * w * spread1;
+        ctx.fillStyle = `hsla(${hue}, 95%, 60%, ${0.08 + energy * 0.42})`;
+        ctx.beginPath();
+        ctx.moveTo(x0L, y0);
+        ctx.lineTo(x0R, y0);
+        ctx.lineTo(x1R, y1);
+        ctx.lineTo(x1L, y1);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Center rotating disco ball & sparkling flecks
+    const ballY = h * 0.30;
+    const ballR = Math.min(w, h) * (0.14 + bass * 0.03);
+    ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, 0);
+    ctx.lineTo(cx, ballY - ballR);
+    ctx.stroke();
+
+    const ballGrad = ctx.createRadialGradient(cx - ballR * 0.3, ballY - ballR * 0.3, 2, cx, ballY, ballR);
+    ballGrad.addColorStop(0, "#ffffff");
+    ballGrad.addColorStop(0.55, "#94a3b8");
+    ballGrad.addColorStop(1, "#1e293b");
+    ctx.fillStyle = ballGrad;
+    ctx.beginPath();
+    ctx.arc(cx, ballY, ballR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sparkling orbiting mirror dots
+    for (let i = 0; i < 20; i++) {
+      const ang = now * 0.9 + i * 0.72;
+      const dist = ballR * (1.8 + (i % 5) * 0.95) * (1 + mid * 0.25);
+      const sx = cx + Math.cos(ang) * dist * 1.45;
+      const sy = ballY + Math.sin(ang * 1.2) * dist * 0.65;
+      const twinkle = 0.25 + 0.75 * Math.abs(Math.sin(now * 4.2 + i * 1.7));
+      ctx.fillStyle = `hsla(${(baseHue + i * 32) % 360}, 100%, 82%, ${twinkle * (0.4 + high * 0.6)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.5 + twinkle * (1.5 + bass * 1.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /** 3D cyberpunk skyscraper corridor with equalizer-lit windows & neon rings. */
+  _drawTranceNeonCity(ctx, w, h, freq, s) {
+    const { now, cx, cy, bass, mid, high, baseHue, len } = s;
+    ctx.fillStyle = "rgba(4, 6, 18, 0.24)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    const horizonY = cy * 0.96;
+    const towers = 7;
+    const speed = now * 1.45;
+
+    // Rushing neon corridor rings
+    for (let i = 0; i < 6; i++) {
+      const z = ((i + (speed % 1)) / 6);
+      const p = z * z;
+      const rw = (w * 0.08) + p * (w * 0.95);
+      const rh = (h * 0.1) + p * (h * 1.1);
+      ctx.strokeStyle = `hsla(${(baseHue + i * 40) % 360}, 95%, 64%, ${0.12 + p * (0.4 + bass * 0.35)})`;
+      ctx.lineWidth = 1 + p * 2.2;
+      ctx.strokeRect(cx - rw * 0.5, horizonY - rh * 0.5, rw, rh);
+    }
+
+    // Left & right cyberpunk skyscraper silhouettes with EQ-reactive windows
+    for (let side = -1; side <= 1; side += 2) {
+      for (let t = 0; t < towers; t++) {
+        const depth = (t + 0.3) / towers;
+        const bw = w * (0.045 + depth * 0.04);
+        const bh = h * (0.28 + ((t * 37) % 10) * 0.04 + mid * 0.12);
+        const bx = side < 0 ? cx - w * (0.08 + depth * 0.43) - bw : cx + w * (0.08 + depth * 0.43);
+        const by = h - bh;
+        ctx.fillStyle = "rgba(10, 14, 34, 0.85)";
+        ctx.fillRect(bx, by, bw, bh);
+        const edgeCol = side < 0 ? "rgba(34, 211, 238, 0.65)" : "rgba(232, 121, 249, 0.65)";
+        ctx.strokeStyle = edgeCol;
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(bx, by, bw, bh);
+
+        // Glowing EQ windows
+        const bin = Math.min(len - 1, t * 4 + (side < 0 ? 1 : 6));
+        const litRows = Math.floor((freq[bin] / 255) * 6) + 1;
+        for (let r = 0; r < litRows; r++) {
+          ctx.fillStyle = side < 0
+            ? `rgba(34, 211, 238, ${0.3 + high * 0.5})`
+            : `rgba(251, 113, 133, ${0.3 + high * 0.5})`;
+          ctx.fillRect(bx + 3, h - 8 - r * 9, Math.max(2, bw - 6), 3);
+        }
+      }
+    }
+
+    // Diagonal neon rain / speed streaks
+    ctx.strokeStyle = `rgba(103, 232, 249, ${0.2 + high * 0.35})`;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 16; i++) {
+      const rx = ((i * 83 + now * 220) % w);
+      const ry = ((i * 47 + now * 310) % h);
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 4, ry + 14 + bass * 8);
+      ctx.stroke();
+    }
+
+    ctx.restore();
   }
 
   _drawTranceAlchemy(ctx, w, h, freq, s) {
@@ -1532,95 +1837,10 @@ export class MediaPlayerUI {
       return;
     }
 
+    // Only SCOPE and TRANCE modes remain (RTA & Mirror removed)
     const freq = mediaPlayer.getFrequencyData();
-    if (!freq || !freq.length) return;
-
-    if (this.vizMode === "trance") {
+    if (freq && freq.length) {
       this._drawTranceVisualizer(ctx, w, h, freq);
-      return;
-    }
-
-    const count = RTA_BAND_COUNT;
-    const minBin = 1;
-    const maxBin = Math.max(minBin + count, Math.floor(freq.length * 0.72));
-    for (let b = 0; b < count; b++) {
-      const t0 = b / count;
-      const t1 = (b + 1) / count;
-      const lo = Math.floor(minBin * Math.pow(maxBin / minBin, t0));
-      const hi = Math.max(lo + 1, Math.floor(minBin * Math.pow(maxBin / minBin, t1)));
-      let sum = 0;
-      for (let k = lo; k < hi && k < freq.length; k++) {
-        sum += freq[k];
-      }
-      const raw = Math.min(1, sum / Math.max(1, hi - lo) / 235);
-      const shaped = Math.pow(raw, 0.85);
-      const prev = this._barLevels[b];
-      const next = shaped > prev ? prev + (shaped - prev) * 0.55 : Math.max(0, prev - 0.045);
-      this._barLevels[b] = next;
-
-      if (next >= this._barPeaks[b]) {
-        this._barPeaks[b] = next;
-        this._peakHoldFrames[b] = 14;
-      } else if (this._peakHoldFrames[b] > 0) {
-        this._peakHoldFrames[b] -= 1;
-      } else {
-        this._barPeaks[b] = Math.max(next, this._barPeaks[b] - 0.018);
-      }
-    }
-
-    const padX = 10;
-    const innerW = Math.max(48, w - padX * 2);
-    const slotW = innerW / count;
-    const barW = Math.max(3, slotW - 3);
-    const barGrad = ctx.createLinearGradient(0, topPad, 0, h - bottomPad);
-    barGrad.addColorStop(0, "#f59e0b");
-    barGrad.addColorStop(0.28, "#22d3ee");
-    barGrad.addColorStop(1, "rgba(6, 182, 212, 0.25)");
-
-    if (this.vizMode === "mirror") {
-      const midY = topPad + usableH * 0.5;
-      const halfH = usableH * 0.46;
-      for (let b = 0; b < count; b++) {
-        const x = padX + b * slotW + (slotW - barW) * 0.5;
-        const barH = Math.max(2, this._barLevels[b] * halfH);
-        const peakH = this._barPeaks[b] * halfH;
-        ctx.fillStyle = barGrad;
-        ctx.fillRect(x, midY - barH, barW, barH);
-        ctx.fillRect(x, midY, barW, barH);
-
-        ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
-        ctx.fillRect(x, midY - peakH - 2, barW, 1.5);
-        ctx.fillRect(x, midY + peakH + 0.5, barW, 1.5);
-      }
-      return;
-    }
-
-    // Default: Studio 48-Band RTA Spectrum with Floating Peak Caps & Freq Labels
-    const baseY = h - bottomPad;
-    for (let b = 0; b < count; b++) {
-      const x = padX + b * slotW + (slotW - barW) * 0.5;
-      const barH = Math.max(2, this._barLevels[b] * usableH);
-      const y = baseY - barH;
-      ctx.fillStyle = barGrad;
-      ctx.fillRect(x, y, barW, barH);
-
-      const peakY = baseY - this._barPeaks[b] * usableH - 2;
-      ctx.fillStyle = this._barPeaks[b] > 0.82 ? "#fbbf24" : "#67e8f9";
-      ctx.fillRect(x, peakY, barW, 2);
-    }
-
-    ctx.fillStyle = "rgba(148, 163, 184, 0.48)";
-    ctx.font = '700 9px "JetBrains Mono", ui-monospace, monospace';
-    ctx.textAlign = "center";
-    const labels = [
-      { pos: 0.08, text: "60" },
-      { pos: 0.26, text: "250" },
-      { pos: 0.5, text: "1k" },
-      { pos: 0.74, text: "4k" },
-      { pos: 0.92, text: "12k" },
-    ];
-    for (const lbl of labels) {
-      ctx.fillText(lbl.text, padX + lbl.pos * innerW, h - 3);
     }
   }
 
@@ -1630,9 +1850,6 @@ export class MediaPlayerUI {
     if (!isPlaying) {
       this._syncTimeReadout();
       this._updatePlayButtonState();
-      this._barLevels.fill(0);
-      this._barPeaks.fill(0);
-      this._peakHoldFrames.fill(0);
       this._meterPeakL = 0;
       this._meterPeakR = 0;
       this._meterHoldL = 0;

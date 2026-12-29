@@ -56,14 +56,19 @@ describe("Tablet UI Polish (Demo Station, FX Rack, Media Player)", () => {
     expect(fxUi).not.toContain('btn.addEventListener("touchstart"');
   });
 
-  it("Media Player UI exposes rta/scope/mirror OLED visualizer modes and drives animation via rAF tick", () => {
+  it("Media Player UI exposes scope/trance OLED visualizer modes with cyberpunk/disco scenes and drives animation via rAF tick", () => {
     const mpUi = readSrc("components/media-player-ui.js");
     const mpCss = readSrc("css/media-player.css");
 
-    expect(mpUi).toContain('const VIZ_MODES = ["rta", "scope", "mirror", "trance"]');
-    expect(mpUi).toContain(
-      'const TRANCE_PRESETS = ["alchemy", "tunnel", "kaleido", "aurora", "nebula", "laser"]',
-    );
+    expect(mpUi).toContain('const VIZ_MODES = ["scope", "trance"]');
+    expect(mpUi).toContain('"cyberdrive"');
+    expect(mpUi).toContain('"disco"');
+    expect(mpUi).toContain('"neoncity"');
+    expect(mpUi).toContain("_drawTranceCyberdrive");
+    expect(mpUi).toContain("_drawTranceDisco");
+    expect(mpUi).toContain("_drawTranceNeonCity");
+    expect(mpUi).toContain("media-pl-header-compact");
+    expect(mpUi).toContain("media-pl-search-row");
     expect(mpUi).toContain('id="media-trance-preset"');
     expect(mpUi).toContain('<option value="random"');
     expect(mpUi).toContain("_pickNextRandomTrance");

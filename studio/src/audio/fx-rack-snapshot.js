@@ -70,7 +70,7 @@ const EFFECT_ADAPTERS = [
   ["springReverb", [["toneFreq", "setTone"], ["decay", "setDecay"], ["mix", "setMix"]]],
   ["shimmerReverb", [["decay", "setDecay"], ["shimmerAmount", "setShimmer"], ["mix", "setMix"]]],
   ["gatedReverb", [["gateHoldMs", "setGateTime"], ["mix", "setMix"]]],
-  ["reverb", [["decay", "setDecay"], ["mix", "setMix"]]],
+  ["reverb", [["decay", "setDecay"], ["preDelayMs", "setPreDelay"], ["dampingHz", "setDamping"], ["mix", "setMix"]]],
   ["tapeSat", [["drive", "setDrive"], ["warmth", "setWarmth"], ["mix", "setMix"]]],
 ];
 

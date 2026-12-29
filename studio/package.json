@@ -17,5 +17,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "animejs": "^5.1.0"
   }
 }

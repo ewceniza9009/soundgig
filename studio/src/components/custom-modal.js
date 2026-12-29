@@ -1,4 +1,5 @@
 import { escapeHtml } from "../utils/escape-html.js";
+import { animateModalIn } from "../utils/motion.js";
 
 export class CustomModal {
   static createOverlay() {
@@ -32,6 +33,7 @@ export class CustomModal {
           </div>
         </div>
       `;
+      animateModalIn(overlay.querySelector(".custom-modal-card"));
 
       const input = overlay.querySelector("#custom-modal-input");
       const cancelBtn = overlay.querySelector("#custom-modal-cancel");
@@ -60,29 +62,46 @@ export class CustomModal {
     });
   }
 
-  static confirm(title, message) {
+  static confirm(title, message, options = {}) {
+    const confirmLabel = typeof options?.confirmLabel === "string" && options.confirmLabel.trim()
+      ? options.confirmLabel.trim()
+      : "CONFIRM";
+    const cancelLabel = typeof options?.cancelLabel === "string" && options.cancelLabel.trim()
+      ? options.cancelLabel.trim()
+      : "CANCEL";
     return new Promise((resolve) => {
       const overlay = this.createOverlay();
       
       overlay.innerHTML = `
-        <div class="custom-modal-card">
+        <div class="custom-modal-card" role="dialog" aria-modal="true">
           <h3 class="custom-modal-title">${escapeHtml(title)}</h3>
           <p class="custom-modal-message">${escapeHtml(message)}</p>
           <div class="custom-modal-actions">
-            <button class="custom-modal-btn secondary" id="custom-modal-cancel">CANCEL</button>
-            <button class="custom-modal-btn danger" id="custom-modal-ok">CONFIRM</button>
+            <button class="custom-modal-btn secondary" id="custom-modal-cancel">${escapeHtml(cancelLabel)}</button>
+            <button class="custom-modal-btn danger" id="custom-modal-ok">${escapeHtml(confirmLabel)}</button>
           </div>
         </div>
       `;
+      animateModalIn(overlay.querySelector(".custom-modal-card"));
 
-      overlay.querySelector("#custom-modal-ok").addEventListener("click", () => {
+      let settled = false;
+      const done = (result) => {
+        if (settled) return;
+        settled = true;
+        window.removeEventListener("keydown", onKeyDown);
         this.close();
-        resolve(true);
+        resolve(result);
+      };
+      const onKeyDown = (e) => {
+        if (e.key === "Escape") done(false);
+      };
+      window.addEventListener("keydown", onKeyDown);
+
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) done(false);
       });
-      overlay.querySelector("#custom-modal-cancel").addEventListener("click", () => {
-        this.close();
-        resolve(false);
-      });
+      overlay.querySelector("#custom-modal-ok").addEventListener("click", () => done(true));
+      overlay.querySelector("#custom-modal-cancel").addEventListener("click", () => done(false));
     });
   }
 

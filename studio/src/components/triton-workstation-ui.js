@@ -21,6 +21,7 @@ import {
   COMBI_PRESETS,
   getTimbreDisplayName,
   getUserBanks,
+  unregisterUserBank,
 } from "../audio/multi-layer-engine.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import { patchStorage } from "../storage/patch-storage-manager.js";
@@ -30,6 +31,9 @@ import { HD_SOUNDBANKS } from "../audio/soundbanks.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
+import { renderAdsrCurveSvg } from "../utils/fx-curve-svg.js";
+import { animateDragLift } from "../utils/motion.js";
+import { CustomModal } from "./custom-modal.js";
 import { userSoundImportModal } from "./user-sound-import-modal.js";
 import { getComponent } from "./component-registry.js";
 import {
@@ -698,13 +702,19 @@ export class TritonWorkstationUI {
     `
         : "";
 
+    const isMyUserBank = !isFavMode && this.browseMode === "BANKS" && this.activeBankId === "MY_USER";
+    const myUserHintHtml = isMyUserBank
+      ? `<div class="triton-my-user-hint" role="note">Hold any patch or tap the trash icon to delete · Imported SF2/WAV files appear here</div>`
+      : "";
+
     return `
       <!-- Bank / Instrument Selectors Row (omitted in FAV mode for a single flat list) -->
       ${this.renderBanksOrInstrumentsRow()}
       ${favToolbarHtml}
+      ${myUserHintHtml}
 
       <!-- TouchView Program Grid -->
-      <div class="touchview-program-grid ${isFavMode ? "is-fav-grid" : ""} ${isArrangingFav ? "is-fav-arranging" : ""}">
+      <div class="touchview-program-grid ${isFavMode ? "is-fav-grid" : ""} ${isArrangingFav ? "is-fav-arranging" : ""} ${isMyUserBank ? "is-my-user-grid" : ""}">
         ${
           programs.length === 0 && isFavMode
             ? `<div class="triton-fav-empty" style="grid-column:1/-1;padding:18px 12px;text-align:center;color:var(--text-muted,#94a3b8);font-size:0.74rem;font-weight:700;">No pinned favorites yet — tap the star on any patch in BANKS or INSTRUMENTS.</div>`
@@ -712,6 +722,11 @@ export class TritonWorkstationUI {
                 .map((p, idx) => {
                   const cellBankId = p._sourceBankId || this.activeBankId;
                   const isCombiCell = cellBankId === "COMBI";
+                  const isUserDeletable =
+                    typeof p.id === "string" &&
+                    (p.id.startsWith("user_bank:") ||
+                      p.id.startsWith("user_stage:") ||
+                      p.id.startsWith("user_split:"));
                   const cellBadge = isCombiCell
                     ? `${sgIcon(this._getCombiIconName(p), 10)} COMBI`
                     : escapeHtml(p._sourceBankLabel || cellBankId.replace("_", " "));
@@ -721,7 +736,7 @@ export class TritonWorkstationUI {
                   const cellIcon = this._getPatchIconInfo(p);
                   const displayName = this._stripLeadingEmoji(p.name);
                   return `
-          <button type="button" class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""} ${justMovedClass}" data-prog-id="${escapeAttr(p.id)}" data-fav-index="${idx}" tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(displayName)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
+          <button type="button" class="triton-prog-cell ${this.isGridCellActive(p) ? "active" : ""} ${justMovedClass}" data-prog-id="${escapeAttr(p.id)}" data-fav-index="${idx}" ${isUserDeletable ? 'data-user-deletable="1"' : ""} tabindex="${p.id === this.focusedProgramId ? "0" : "-1"}" aria-label="Program ${escapeAttr(p.num)}: ${escapeAttr(displayName)}" aria-pressed="${this.isGridCellActive(p) ? "true" : "false"}">
             ${isArrangingFav ? `<span class="fav-drag-grip" aria-hidden="true">${sgIcon("grip", 11)}</span>` : ""}
             ${isFavMode ? `<span class="fav-order-badge" aria-hidden="true">#${idx + 1}</span>` : ""}
             <span class="prog-bank-code">${cellBadge}</span>
@@ -734,6 +749,11 @@ export class TritonWorkstationUI {
                     <span role="button" tabindex="0" class="fav-nudge-btn ${isFirst ? "is-disabled" : ""}" data-fav-move="-1" data-fav-id="${escapeAttr(p.id)}" aria-label="Move ${escapeAttr(p.name)} earlier" aria-disabled="${isFirst ? "true" : "false"}" title="Move earlier">${sgIcon("chevronLeft", 11)}</span>
                     <span role="button" tabindex="0" class="fav-nudge-btn ${isLast ? "is-disabled" : ""}" data-fav-move="1" data-fav-id="${escapeAttr(p.id)}" aria-label="Move ${escapeAttr(p.name)} later" aria-disabled="${isLast ? "true" : "false"}" title="Move later">${sgIcon("chevronRight", 11)}</span>
                   </span>`
+                : ""
+            }
+            ${
+              isMyUserBank && isUserDeletable
+                ? `<span role="button" tabindex="0" class="prog-delete-btn" data-delete-prog-id="${escapeAttr(p.id)}" aria-label="Delete ${escapeAttr(displayName)}" title="Delete patch">${sgIcon("trash", 11)}</span>`
                 : ""
             }
             <span class="prog-star ${this.favoriteIds?.has(p.id) ? "is-fav" : ""}" data-fav-id="${escapeAttr(p.id)}" title="Pin or unpin favorite patch">${sgIcon("spark", 10)}</span>
@@ -1141,9 +1161,15 @@ export class TritonWorkstationUI {
     const cutoff = this.activeProg?.cutoff ?? 6000;
     const reso = this.activeProg?.Q ?? 1.2;
     const attack = this.activeProg?.attack ?? 0.002;
+    const decay = this.activeProg?.decay ?? 0.65;
+    const sustain = this.activeProg?.sustain ?? 0.72;
     const release = this.activeProg?.release ?? 0.35;
+    const isLight =
+      typeof document !== "undefined" &&
+      document.documentElement?.getAttribute("data-theme") === "light";
     const fmtFreq = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`);
     const fmtTime = (v) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(2)} s`);
+    const fmtPct = (v) => `${Math.round(Math.max(0, Math.min(1, Number(v) || 0)) * 100)}%`;
 
     return `
       <div class="easy-edit-workspace">
@@ -1181,7 +1207,10 @@ export class TritonWorkstationUI {
           <section class="easy-group-card">
             <div class="easy-group-head">
               <span class="slot-tag mfx-tag">AMP EG</span>
-              <span class="easy-group-title">Envelope Response</span>
+              <span class="easy-group-title">Envelope Response (ADSR)</span>
+            </div>
+            <div class="fx-graph-box easy-adsr-graph-box">
+              <svg id="easy-adsr-svg" viewBox="0 0 240 58" width="100%" height="58" aria-label="ADSR envelope curve">${renderAdsrCurveSvg({ attack, decay, sustain, release, isLight })}</svg>
             </div>
             <div class="easy-sliders-stack">
               <div class="easy-slider-card">
@@ -1191,6 +1220,22 @@ export class TritonWorkstationUI {
                   <button type="button" class="easy-reset-btn" data-easy-reset="attack" title="Reset Attack to 2 ms">RST</button>
                 </div>
                 <input type="range" class="fx-slider easy-range" min="0.001" max="1.5" step="0.01" value="${attack}" id="easy-attack-slider"/>
+              </div>
+              <div class="easy-slider-card">
+                <div class="easy-slider-head">
+                  <label for="easy-decay-slider">DECAY</label>
+                  <span class="easy-slider-val" id="easy-decay-val">${fmtTime(decay)}</span>
+                  <button type="button" class="easy-reset-btn" data-easy-reset="decay" title="Reset Decay to 650 ms">RST</button>
+                </div>
+                <input type="range" class="fx-slider easy-range" min="0.05" max="4.0" step="0.05" value="${decay}" id="easy-decay-slider"/>
+              </div>
+              <div class="easy-slider-card">
+                <div class="easy-slider-head">
+                  <label for="easy-sustain-slider">SUSTAIN</label>
+                  <span class="easy-slider-val" id="easy-sustain-val">${fmtPct(sustain)}</span>
+                  <button type="button" class="easy-reset-btn" data-easy-reset="sustain" title="Reset Sustain to 72%">RST</button>
+                </div>
+                <input type="range" class="fx-slider easy-range" min="0" max="1" step="0.01" value="${sustain}" id="easy-sustain-slider"/>
               </div>
               <div class="easy-slider-card">
                 <div class="easy-slider-head">
@@ -1389,6 +1434,7 @@ export class TritonWorkstationUI {
         }
         const newBank = btn.getAttribute("data-bank");
         if (newBank && this.activeBankId !== newBank) {
+          const prevBank = this.activeBankId;
           this.activeBankId = newBank;
           // Decouple bank browsing from preset recall:
           // Selecting a bank tab only displays that bank's programs in the TouchView grid.
@@ -1403,8 +1449,12 @@ export class TritonWorkstationUI {
             b.classList.toggle("active", active);
             b.setAttribute("aria-pressed", active ? "true" : "false");
           });
-          // Re-render only the program grid via keyed DOM reconciliation (no innerHTML wipe)
-          this._syncProgramGrid(this.getGridPrograms());
+          // Switching to/from MY_USER needs the hint bar, delete buttons, and MY USER grid class.
+          if (newBank === "MY_USER" || prevBank === "MY_USER") {
+            this._refreshTouchViewGrid();
+          } else {
+            this._syncProgramGrid(this.getGridPrograms());
+          }
         }
       };
       btn.addEventListener("touchstart", (e) => {
@@ -1554,6 +1604,10 @@ export class TritonWorkstationUI {
   _syncProgramGrid(programs) {
     const grid = this.container?.querySelector(".touchview-program-grid");
     if (!grid) return;
+    grid.classList?.toggle?.(
+      "is-my-user-grid",
+      this.browseMode === "BANKS" && this.activeBankId === "MY_USER",
+    );
 
     const focusedProgram = programs.find(
       p => p.id === this.focusedProgramId,
@@ -1645,6 +1699,7 @@ export class TritonWorkstationUI {
   _refreshTouchViewGrid() {
     const screen = this.container?.querySelector(".touchview-screen");
     if (!screen) return;
+    this._gridCellCache = null;
     screen.innerHTML = this.renderTouchViewContent(this.getGridPrograms());
     this.bindBankButtons();
     this.bindProgramGrid();
@@ -1652,15 +1707,175 @@ export class TritonWorkstationUI {
   }
 
   _bindFavPointerDrag(grid) {
-    if (!grid.classList.contains("is-fav-grid")) return;
+    if (!grid?.classList?.contains("is-fav-grid")) return;
     const DRAG_THRESHOLD_PX = 8;
+    const TOUCH_SCROLL_CANCEL_PX = 10;
+    const TOUCH_LONG_PRESS_MS = 350;
 
+    grid.addEventListener("contextmenu", (e) => {
+      if (this.browseMode === "FAV" && e.target.closest?.(".triton-prog-cell")) {
+        e.preventDefault();
+      }
+    });
+
+    const createGhostForCell = (sourceCell, sourceId, rect, clientX, clientY, offsetX, offsetY) => {
+      const ghost = document.createElement("div");
+      ghost.className = "triton-fav-drag-ghost";
+      ghost.style.width = `${rect.width}px`;
+      ghost.style.height = `${rect.height}px`;
+      const nameText =
+        sourceCell.querySelector(".prog-name-label")?.textContent || sourceId;
+      const badgeText =
+        sourceCell.querySelector(".fav-order-badge")?.textContent || "";
+      const numSpan = document.createElement("span");
+      numSpan.className = "fav-ghost-badge";
+      numSpan.textContent = badgeText;
+      const titleSpan = document.createElement("span");
+      titleSpan.className = "fav-ghost-title";
+      titleSpan.textContent = nameText;
+      ghost.append(numSpan, titleSpan);
+      document.body.appendChild(ghost);
+      ghost.style.transform = `translate3d(${Math.round(clientX - offsetX)}px, ${Math.round(clientY - offsetY)}px, 0) scale(1.04)`;
+      animateDragLift(ghost);
+      return ghost;
+    };
+
+    const updateDropTarget = (sourceCell, currentTargetCell, clientX, clientY) => {
+      const gridRect = grid.getBoundingClientRect();
+      if (clientY < gridRect.top + 44) {
+        grid.scrollTop -= 10;
+      } else if (clientY > gridRect.bottom - 44) {
+        grid.scrollTop += 10;
+      }
+      const under = document.elementFromPoint(clientX, clientY);
+      const overCell = under?.closest?.(".triton-prog-cell");
+      const validTarget =
+        overCell && grid.contains(overCell) && overCell !== sourceCell ? overCell : null;
+      if (currentTargetCell !== validTarget) {
+        if (currentTargetCell) currentTargetCell.classList.remove("is-drop-target");
+        if (validTarget) validTarget.classList.add("is-drop-target");
+      }
+      return validTarget;
+    };
+
+    // Dedicated Android/touch long-press drag path using touch events so
+    // calling preventDefault() in non-passive touchmove cleanly locks scrolling
+    // only after the 350ms hold triggers (and never fights normal swipe scrolling).
+    grid.addEventListener(
+      "touchstart",
+      (e) => {
+        if (this.browseMode !== "FAV" || this.favArrangeMode) return;
+        if (e.touches.length !== 1) return;
+        if (e.target.closest?.(".prog-star, .fav-nudge-btn, .prog-delete-btn")) return;
+
+        const sourceCell = e.target.closest?.(".triton-prog-cell");
+        if (!sourceCell || !grid.contains(sourceCell)) return;
+        const sourceId = sourceCell.getAttribute("data-prog-id");
+        if (!sourceId || this.getOrderedFavoriteIds().length < 2) return;
+
+        const touch = e.changedTouches?.[0] || e.touches[0];
+        if (!touch) return;
+        const touchId = touch.identifier;
+        const startX = touch.clientX;
+        const startY = touch.clientY;
+        const rect = sourceCell.getBoundingClientRect();
+        const offsetX = startX - rect.left;
+        const offsetY = startY - rect.top;
+
+        let dragging = false;
+        let holdTimer = null;
+        let ghost = null;
+        let currentTargetCell = null;
+
+        const findTouch = (ev) => {
+          for (const t of ev.changedTouches || []) {
+            if (t.identifier === touchId) return t;
+          }
+          for (const t of ev.touches || []) {
+            if (t.identifier === touchId) return t;
+          }
+          return null;
+        };
+
+        const cleanup = () => {
+          if (holdTimer) {
+            clearTimeout(holdTimer);
+            holdTimer = null;
+          }
+          window.removeEventListener("touchmove", onTouchMove);
+          window.removeEventListener("touchend", onTouchEnd);
+          window.removeEventListener("touchcancel", onTouchCancel);
+          if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+          ghost = null;
+          sourceCell.classList.remove("is-dragging-source");
+          if (currentTargetCell) {
+            currentTargetCell.classList.remove("is-drop-target");
+            currentTargetCell = null;
+          }
+          grid.classList.remove("is-fav-dragging-active");
+        };
+
+        holdTimer = setTimeout(() => {
+          holdTimer = null;
+          dragging = true;
+          grid.classList.add("is-fav-dragging-active");
+          sourceCell.classList.add("is-dragging-source");
+          try {
+            navigator.vibrate?.(18);
+          } catch {}
+          ghost = createGhostForCell(sourceCell, sourceId, rect, startX, startY, offsetX, offsetY);
+        }, TOUCH_LONG_PRESS_MS);
+
+        const onTouchMove = (ev) => {
+          const pt = findTouch(ev);
+          if (!pt) return;
+          if (!dragging) {
+            if (Math.hypot(pt.clientX - startX, pt.clientY - startY) > TOUCH_SCROLL_CANCEL_PX) {
+              cleanup();
+            }
+            return;
+          }
+          if (ev.cancelable) ev.preventDefault();
+          if (ghost) {
+            ghost.style.transform = `translate3d(${Math.round(pt.clientX - offsetX)}px, ${Math.round(pt.clientY - offsetY)}px, 0) scale(1.04)`;
+          }
+          currentTargetCell = updateDropTarget(sourceCell, currentTargetCell, pt.clientX, pt.clientY);
+        };
+
+        const onTouchEnd = (ev) => {
+          if (!findTouch(ev)) return;
+          const targetId = currentTargetCell?.getAttribute("data-prog-id") || null;
+          const didDrag = dragging;
+          cleanup();
+          if (didDrag) {
+            this._suppressNextGridClick = true;
+            setTimeout(() => {
+              this._suppressNextGridClick = false;
+            }, 250);
+            if (targetId && targetId !== sourceId && this.reorderFavorite(sourceId, targetId)) {
+              this._refreshTouchViewGrid();
+            }
+          }
+        };
+
+        const onTouchCancel = (ev) => {
+          if (!findTouch(ev)) return;
+          cleanup();
+        };
+
+        window.addEventListener("touchmove", onTouchMove, { passive: false });
+        window.addEventListener("touchend", onTouchEnd);
+        window.addEventListener("touchcancel", onTouchCancel);
+      },
+      { passive: true },
+    );
+
+    // Desktop mouse drag + explicit ARRANGE mode instant pointer drag
     grid.addEventListener("pointerdown", (e) => {
       if (this.browseMode !== "FAV") return;
       if (e.button !== 0 && e.pointerType === "mouse") return;
-      // On touchscreens, only drag when Arrange Mode is active so normal tapping/scrolling stays effortless
       if (e.pointerType !== "mouse" && !this.favArrangeMode) return;
-      if (e.target.closest?.(".prog-star, .fav-nudge-btn")) return;
+      if (e.target.closest?.(".prog-star, .fav-nudge-btn, .prog-delete-btn")) return;
 
       const sourceCell = e.target.closest?.(".triton-prog-cell");
       if (!sourceCell || !grid.contains(sourceCell)) return;
@@ -1702,40 +1917,14 @@ export class TritonWorkstationUI {
           dragging = true;
           grid.classList.add("is-fav-dragging-active");
           sourceCell.classList.add("is-dragging-source");
-
-          ghost = document.createElement("div");
-          ghost.className = "triton-fav-drag-ghost";
-          ghost.style.width = `${rect.width}px`;
-          ghost.style.height = `${rect.height}px`;
-          const nameText =
-            sourceCell.querySelector(".prog-name-label")?.textContent || sourceId;
-          const badgeText =
-            sourceCell.querySelector(".fav-order-badge")?.textContent || "";
-          const numSpan = document.createElement("span");
-          numSpan.className = "fav-ghost-badge";
-          numSpan.textContent = badgeText;
-          const titleSpan = document.createElement("span");
-          titleSpan.className = "fav-ghost-title";
-          titleSpan.textContent = nameText;
-          ghost.append(numSpan, titleSpan);
-          document.body.appendChild(ghost);
+          ghost = createGhostForCell(sourceCell, sourceId, rect, ev.clientX, ev.clientY, offsetX, offsetY);
         }
 
-        ev.preventDefault();
+        if (ev.cancelable) ev.preventDefault();
         if (ghost) {
           ghost.style.transform = `translate3d(${Math.round(ev.clientX - offsetX)}px, ${Math.round(ev.clientY - offsetY)}px, 0) scale(1.04)`;
         }
-
-        const under = document.elementFromPoint(ev.clientX, ev.clientY);
-        const overCell = under?.closest?.(".triton-prog-cell");
-        const validTarget =
-          overCell && grid.contains(overCell) && overCell !== sourceCell ? overCell : null;
-
-        if (currentTargetCell !== validTarget) {
-          if (currentTargetCell) currentTargetCell.classList.remove("is-drop-target");
-          currentTargetCell = validTarget;
-          if (currentTargetCell) currentTargetCell.classList.add("is-drop-target");
-        }
+        currentTargetCell = updateDropTarget(sourceCell, currentTargetCell, ev.clientX, ev.clientY);
       };
 
       const onUp = (ev) => {
@@ -1765,6 +1954,213 @@ export class TritonWorkstationUI {
     });
   }
 
+  _bindMyUserDeleteGestures(grid) {
+    if (!grid) return;
+    const HOLD_MS = 500;
+    const MOVE_CANCEL_PX = 10;
+
+    const isMyUserActive = () =>
+      (this.browseMode === "BANKS" && this.activeBankId === "MY_USER") ||
+      Boolean(grid.classList?.contains("is-my-user-grid"));
+
+    const triggerHoldDelete = (progId) => {
+      try {
+        navigator.vibrate?.(18);
+      } catch {}
+      this._suppressNextGridClick = true;
+      setTimeout(() => {
+        this._suppressNextGridClick = false;
+      }, 250);
+      void this._confirmAndDeleteMyUserProgram(progId);
+    };
+
+    grid.addEventListener("contextmenu", (e) => {
+      if (!isMyUserActive()) return;
+      const cell = e.target.closest?.('.triton-prog-cell[data-user-deletable="1"]');
+      if (!cell || !grid.contains(cell)) return;
+      e.preventDefault();
+      const progId = cell.getAttribute("data-prog-id");
+      if (progId) void this._confirmAndDeleteMyUserProgram(progId);
+    });
+
+    // Dedicated touch long-press so Android WebView pointer cancellation never interrupts a 500ms hold
+    grid.addEventListener(
+      "touchstart",
+      (e) => {
+        if (!isMyUserActive()) return;
+        if (e.touches.length !== 1) return;
+        if (e.target.closest?.(".prog-star, .prog-delete-btn")) return;
+        const cell = e.target.closest?.('.triton-prog-cell[data-user-deletable="1"]');
+        if (!cell || !grid.contains(cell)) return;
+        const progId = cell.getAttribute("data-prog-id");
+        if (!progId) return;
+
+        const touch = e.changedTouches?.[0] || e.touches[0];
+        if (!touch) return;
+        const touchId = touch.identifier;
+        const startX = touch.clientX;
+        const startY = touch.clientY;
+        cell.classList.add("is-hold-deleting");
+
+        const findTouch = (ev) => {
+          for (const t of ev.changedTouches || []) {
+            if (t.identifier === touchId) return t;
+          }
+          for (const t of ev.touches || []) {
+            if (t.identifier === touchId) return t;
+          }
+          return null;
+        };
+
+        const cleanup = () => {
+          clearTimeout(timer);
+          cell.classList.remove("is-hold-deleting");
+          window.removeEventListener("touchmove", onMove);
+          window.removeEventListener("touchend", onEnd);
+          window.removeEventListener("touchcancel", onEnd);
+        };
+
+        const timer = setTimeout(() => {
+          cleanup();
+          triggerHoldDelete(progId);
+        }, HOLD_MS);
+
+        const onMove = (ev) => {
+          const pt = findTouch(ev);
+          if (!pt) return;
+          if (Math.hypot(pt.clientX - startX, pt.clientY - startY) > MOVE_CANCEL_PX) {
+            cleanup();
+          }
+        };
+
+        const onEnd = (ev) => {
+          if (!findTouch(ev)) return;
+          cleanup();
+        };
+
+        window.addEventListener("touchmove", onMove, { passive: true });
+        window.addEventListener("touchend", onEnd);
+        window.addEventListener("touchcancel", onEnd);
+      },
+      { passive: true },
+    );
+
+    // Mouse long-press support
+    grid.addEventListener("pointerdown", (e) => {
+      if (!isMyUserActive()) return;
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      if (e.target.closest?.(".prog-star, .prog-delete-btn")) return;
+      const cell = e.target.closest?.('.triton-prog-cell[data-user-deletable="1"]');
+      if (!cell || !grid.contains(cell)) return;
+      const progId = cell.getAttribute("data-prog-id");
+      if (!progId) return;
+
+      const pointerId = e.pointerId;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      cell.classList.add("is-hold-deleting");
+
+      const cleanup = () => {
+        clearTimeout(timer);
+        cell.classList.remove("is-hold-deleting");
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onEnd);
+        window.removeEventListener("pointercancel", onEnd);
+      };
+
+      const timer = setTimeout(() => {
+        cleanup();
+        triggerHoldDelete(progId);
+      }, HOLD_MS);
+
+      const onMove = (ev) => {
+        if (ev.pointerId !== pointerId) return;
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > MOVE_CANCEL_PX) {
+          cleanup();
+        }
+      };
+
+      const onEnd = (ev) => {
+        if (ev.pointerId !== pointerId) return;
+        cleanup();
+      };
+
+      window.addEventListener("pointermove", onMove, { passive: true });
+      window.addEventListener("pointerup", onEnd);
+      window.addEventListener("pointercancel", onEnd);
+    });
+  }
+
+  async _confirmAndDeleteMyUserProgram(progId) {
+    const item = this._findMyUserProgramById(progId);
+    if (!item) return false;
+
+    const kindLabel =
+      item._userKind === "bank"
+        ? "Imported SF2/WAV"
+        : item._userKind === "stage_combi"
+          ? "My Combi"
+          : "My Split";
+
+    const ok = await CustomModal.confirm(
+      "Delete Patch?",
+      `Delete "${item.name}" (${kindLabel})? This cannot be undone.`,
+      { confirmLabel: "DELETE", cancelLabel: "CANCEL" },
+    );
+    if (!ok) return false;
+
+    let deleted = false;
+    try {
+      if (item._userKind === "bank") {
+        const bankId = progId.slice("user_bank:".length);
+        const res = await rustBridge.deleteUserBank(bankId);
+        if (res && res.ok === false) {
+          announceStatus(`Could not delete ${item.name}`);
+          return false;
+        }
+        unregisterUserBank(bankId);
+        window.dispatchEvent(new CustomEvent("sg-user-banks-changed"));
+        deleted = true;
+      } else if (item._userKind === "stage_combi") {
+        const patchId = progId.slice("user_stage:".length);
+        await patchStorage.deletePatch(patchId);
+        this._userStagePatches = (this._userStagePatches || []).filter((p) => p?.id !== patchId);
+        window.dispatchEvent(new CustomEvent("sg-user-patches-changed"));
+        deleted = true;
+      } else if (item._userKind === "split") {
+        const splitId = progId.slice("user_split:".length);
+        deleted = Boolean(splitPresetStore.deletePreset(splitId));
+        if (deleted) window.dispatchEvent(new CustomEvent("sg-split-presets-changed"));
+      }
+    } catch (err) {
+      console.warn("[Triton] Failed to delete MY USER item:", err);
+      return false;
+    }
+
+    if (!deleted) return false;
+
+    // Remove deleted patch from favorites if starred
+    if (this.favoriteIds?.has(progId)) {
+      this.favoriteIds.delete(progId);
+      if (Array.isArray(this.favoriteOrder)) {
+        this.favoriteOrder = this.favoriteOrder.filter((id) => id !== progId);
+      }
+      this._saveFavorites();
+    }
+
+    // Safe fallback if currently active patch was deleted
+    const fallbackProg = TRITON_BANKS.USER_A?.programs?.[0];
+    if (this.activeProg?.id === progId && fallbackProg) {
+      this.selectProgramById?.(fallbackProg.id);
+    }
+
+    this._gridCellCache = null;
+    await this._refreshMyUserBank(false);
+    this.render();
+    announceStatus(`Deleted "${item.name}"`);
+    return true;
+  }
+
   bindProgramGrid() {
     const arrangeBtn = this.container?.querySelector("#triton-fav-arrange-btn");
     if (arrangeBtn && arrangeBtn.dataset.bound !== "1") {
@@ -1782,8 +2178,17 @@ export class TritonWorkstationUI {
     grid.dataset.delegatedBound = "1";
 
     this._bindFavPointerDrag(grid);
+    this._bindMyUserDeleteGestures(grid);
 
     grid.addEventListener("keydown", (e) => {
+      const delBtn = e.target.closest?.(".prog-delete-btn");
+      if (delBtn && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        e.stopPropagation();
+        const progId = delBtn.getAttribute("data-delete-prog-id");
+        if (progId) void this._confirmAndDeleteMyUserProgram(progId);
+        return;
+      }
       const nudgeBtn = e.target.closest?.(".fav-nudge-btn");
       if (nudgeBtn && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
@@ -1797,6 +2202,15 @@ export class TritonWorkstationUI {
         this._suppressNextGridClick = false;
         e.preventDefault();
         e.stopPropagation();
+        return;
+      }
+
+      const deleteEl = e.target.closest?.(".prog-delete-btn");
+      if (deleteEl && grid.contains(deleteEl)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const delId = deleteEl.getAttribute("data-delete-prog-id");
+        if (delId) void this._confirmAndDeleteMyUserProgram(delId);
         return;
       }
 
@@ -2873,12 +3287,46 @@ export class TritonWorkstationUI {
       const el = document.getElementById("easy-attack-val");
       if (el) el.textContent = fmtTime(val);
     };
+    const fmtPct = (v) => `${Math.round(Math.max(0, Math.min(1, Number(v) || 0)) * 100)}%`;
+    const updateAdsrSvg = () => {
+      const svg = document.getElementById("easy-adsr-svg");
+      if (!svg) return;
+      const isLight =
+        typeof document !== "undefined" &&
+        document.documentElement?.getAttribute("data-theme") === "light";
+      svg.innerHTML = renderAdsrCurveSvg({
+        attack: this.activeProg?.attack ?? 0.002,
+        decay: this.activeProg?.decay ?? 0.65,
+        sustain: this.activeProg?.sustain ?? 0.72,
+        release: this.activeProg?.release ?? 0.35,
+        isLight,
+      });
+    };
+    const applyDecay = (val) => {
+      if (this.activeProg) this.activeProg.decay = val;
+      if (multiLayerEngine.activeTritonVaProg) multiLayerEngine.activeTritonVaProg.decay = val;
+      if (synthEngine.activePatch) synthEngine.activePatch.decay = val;
+      const el = document.getElementById("easy-decay-val");
+      if (el) el.textContent = fmtTime(val);
+      updateAdsrSvg();
+      if (rustBridge.enabled) rustBridge.queuePatchSync?.(multiLayerEngine);
+    };
+    const applySustain = (val) => {
+      if (this.activeProg) this.activeProg.sustain = val;
+      if (multiLayerEngine.activeTritonVaProg) multiLayerEngine.activeTritonVaProg.sustain = val;
+      if (synthEngine.activePatch) synthEngine.activePatch.sustain = val;
+      const el = document.getElementById("easy-sustain-val");
+      if (el) el.textContent = fmtPct(val);
+      updateAdsrSvg();
+      if (rustBridge.enabled) rustBridge.queuePatchSync?.(multiLayerEngine);
+    };
     const applyRelease = (val) => {
       if (this.activeProg) this.activeProg.release = val;
       if (multiLayerEngine.activeTritonVaProg) multiLayerEngine.activeTritonVaProg.release = val;
       if (synthEngine.activePatch) synthEngine.activePatch.release = val;
       const el = document.getElementById("easy-release-val");
       if (el) el.textContent = fmtTime(val);
+      updateAdsrSvg();
     };
 
     const cutoff = document.getElementById("easy-cutoff-slider");
@@ -2888,7 +3336,16 @@ export class TritonWorkstationUI {
     reso?.addEventListener("input", e => applyReso(parseFloat(e.target.value)));
 
     const attack = document.getElementById("easy-attack-slider");
-    attack?.addEventListener("input", e => applyAttack(parseFloat(e.target.value)));
+    attack?.addEventListener("input", e => {
+      applyAttack(parseFloat(e.target.value));
+      updateAdsrSvg();
+    });
+
+    const decay = document.getElementById("easy-decay-slider");
+    decay?.addEventListener("input", e => applyDecay(parseFloat(e.target.value)));
+
+    const sustain = document.getElementById("easy-sustain-slider");
+    sustain?.addEventListener("input", e => applySustain(parseFloat(e.target.value)));
 
     const release = document.getElementById("easy-release-slider");
     release?.addEventListener("input", e => applyRelease(parseFloat(e.target.value)));
@@ -2905,6 +3362,13 @@ export class TritonWorkstationUI {
         } else if (key === "attack" && attack) {
           attack.value = "0.002";
           applyAttack(0.002);
+          updateAdsrSvg();
+        } else if (key === "decay" && decay) {
+          decay.value = "0.65";
+          applyDecay(0.65);
+        } else if (key === "sustain" && sustain) {
+          sustain.value = "0.72";
+          applySustain(0.72);
         } else if (key === "release" && release) {
           release.value = "0.35";
           applyRelease(0.35);
