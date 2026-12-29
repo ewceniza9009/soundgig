@@ -114,6 +114,55 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     expect(bodyChildren[0].removed).toBe(true);
   });
 
+  it("ignores trailing backdrop click (<260ms), stops propagation, and repositions on resize instead of closing", () => {
+    vi.useFakeTimers();
+    const bodyChildren = [];
+    const winListeners = new Map();
+    vi.stubGlobal("window", {
+      innerWidth: 1024,
+      innerHeight: 768,
+      addEventListener: (t, fn) => {
+        if (!winListeners.has(t)) winListeners.set(t, []);
+        winListeners.get(t).push(fn);
+      },
+      removeEventListener: (t, fn) => {
+        const arr = winListeners.get(t);
+        if (!arr) return;
+        const i = arr.indexOf(fn);
+        if (i >= 0) arr.splice(i, 1);
+      },
+    });
+    vi.stubGlobal("document", {
+      createElement: (tag) => makeNode(tag),
+      querySelector: () => null,
+      body: { appendChild: (el) => bodyChildren.push(el) },
+    });
+
+    const opt = makeNode("option", { value: "x", textContent: "One", selected: true });
+    const selectEl = makeNode("select", { value: "x" });
+    selectEl.children = [opt];
+    selectEl.options = [opt];
+
+    openAkordSelectSheet(selectEl);
+    const backdrop = bodyChildren[0];
+    const stopSpy = vi.fn();
+
+    // Immediate trailing click (<260ms) does NOT close sheet
+    backdrop.dispatchEvent({ type: "click", target: backdrop, stopPropagation: stopSpy });
+    expect(stopSpy).toHaveBeenCalledTimes(1);
+    expect(backdrop.removed).toBeUndefined();
+
+    // Resize keeps sheet open
+    for (const fn of winListeners.get("resize") || []) fn();
+    expect(backdrop.removed).toBeUndefined();
+
+    // Later backdrop click (>=260ms) closes sheet cleanly
+    vi.advanceTimersByTime(300);
+    backdrop.dispatchEvent({ type: "click", target: backdrop, stopPropagation: stopSpy });
+    expect(backdrop.removed).toBe(true);
+    vi.useRealTimers();
+  });
+
   it("styles bare engraved telemetry, pro toggle switches, Light Mode Setlist contrast, License modal fixed height, and flat ARP/MIX-ADV", () => {
     const akord = readSrc("css/akord-theme.css");
     const fxCss = readSrc("css/fx-rack.css");

@@ -240,15 +240,15 @@ export function openAkordSelectSheet(selectEl) {
     } catch {}
   }
   animateModalIn(panel);
-  if (searchInput) {
-    setTimeout(() => {
-      try {
-        searchInput.focus();
-      } catch {}
-    }, 30);
-  }
 
+  const openedAt = Date.now();
+  const stopEvent = (e) => {
+    e.stopPropagation();
+  };
   const onBackdropClick = (e) => {
+    e.stopPropagation();
+    // Ignore trailing mouseup/click synthesized from the same tap that opened the sheet
+    if (Date.now() - openedAt < 260) return;
     if (e.target === backdrop) closeAkordSelectSheet();
   };
   const onKeyDown = (e) => {
@@ -272,8 +272,11 @@ export function openAkordSelectSheet(selectEl) {
       visible[nextIdx].focus();
     }
   };
-  const onResize = () => closeAkordSelectSheet();
+  // Reposition instead of closing on resize (Android WebView fires resize on soft-keyboard / bar shifts)
+  const onResize = () => positionPanel();
 
+  backdrop.addEventListener("pointerdown", stopEvent);
+  backdrop.addEventListener("mousedown", stopEvent);
   backdrop.addEventListener("click", onBackdropClick);
   window.addEventListener("keydown", onKeyDown, true);
   window.addEventListener("resize", onResize);
@@ -283,6 +286,8 @@ export function openAkordSelectSheet(selectEl) {
     panel,
     selectEl,
     cleanup: () => {
+      backdrop.removeEventListener("pointerdown", stopEvent);
+      backdrop.removeEventListener("mousedown", stopEvent);
       backdrop.removeEventListener("click", onBackdropClick);
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("resize", onResize);
