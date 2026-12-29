@@ -3041,17 +3041,39 @@ html[data-theme="light"] .timbre-cat-chip.active {
   color: #ffffff !important;
 }
 
-/* Recents strip (single-line horizontal swipeable row, no dark-only inline border) */
+/* Recents strip (fixed label + single-line horizontal swipeable row above results grid) */
+.triton-sheet-recents-mount {
+  flex-shrink: 0;
+  display: block;
+}
+
+.triton-sheet-recents-mount[hidden] {
+  display: none !important;
+}
+
 .triton-sheet-recents {
-  grid-column: 1 / -1;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 5px 12px 7px;
+  box-sizing: border-box;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="light"] .triton-sheet-recents {
+  border-bottom-color: #e2e8f0;
+}
+
+.triton-sheet-recents-scroll {
+  flex: 1 1 auto;
   min-width: 0;
-  max-width: 100%;
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
   gap: 6px;
-  padding: 4px 16px 8px 2px;
-  margin-bottom: 2px;
+  padding: 2px 16px 2px 0;
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
@@ -3060,15 +3082,10 @@ html[data-theme="light"] .timbre-cat-chip.active {
   scroll-snap-type: x proximity;
   -webkit-mask-image: linear-gradient(to right, #000 94%, transparent 100%);
   mask-image: linear-gradient(to right, #000 94%, transparent 100%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.triton-sheet-recents::-webkit-scrollbar {
+.triton-sheet-recents-scroll::-webkit-scrollbar {
   display: none;
-}
-
-html[data-theme="light"] .triton-sheet-recents {
-  border-bottom-color: #e2e8f0;
 }
 
 .triton-sheet-recents-label {
@@ -3078,7 +3095,6 @@ html[data-theme="light"] .triton-sheet-recents {
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #f59e0b;
-  margin-right: 2px;
 }
 
 .triton-sheet-recent-btn {
@@ -3086,51 +3102,7 @@ html[data-theme="light"] .triton-sheet-recents {
   white-space: nowrap !important;
   scroll-snap-align: start;
   height: 24px !important;
-  padding: 0 9px !important;
-  font-size: 0.64rem !important;
-}
-
-html:not([data-theme="light"]) .triton-sheet-recent-btn {
-  background: rgba(245, 158, 11, 0.12) !important;
-  border-color: rgba(245, 158, 11, 0.34) !important;
-  color: #fcd34d !important;
-}
-
-html:not([data-theme="light"]) .triton-sheet-recent-btn:hover {
-  background: rgba(245, 158, 11, 0.22) !important;
-  border-color: rgba(245, 158, 11, 0.55) !important;
-  color: #fef3c7 !important;
-}
-
-html:not([data-theme="light"]) .triton-sheet-recent-btn.active {
-  background: #d97706 !important;
-  border-color: #f59e0b !important;
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .triton-sheet-recent-btn {
-  background: #fef3c7 !important;
-  border-color: #f59e0b !important;
-  color: #92400e !important;
-}
-
-html[data-theme="light"] .triton-sheet-recent-btn:hover {
-  background: #fde68a !important;
-  border-color: #d97706 !important;
-  color: #78350f !important;
-}
-
-html[data-theme="light"] .triton-sheet-recent-btn.active {
-  background: #d97706 !important;
-  border-color: #b45309 !important;
-  color: #ffffff !important;
-}
-
-.triton-sheet-recent-btn {
-  flex: 0 0 auto !important;
-  white-space: nowrap !important;
-  scroll-snap-align: start;
-  height: 24px !important;
+  line-height: 22px !important;
   padding: 0 9px !important;
   font-size: 0.64rem !important;
 }

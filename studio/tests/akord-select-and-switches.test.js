@@ -433,6 +433,8 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
 
     expect(getPatchTone("Grand Piano")).toBe("piano");
     expect(getPatchTone("DX7 Tine EP")).toBe("ep");
+    expect(getPatchTone("USER A Fat Brass")).toBe("brass");
+    expect(getPatchTone("USER A Abletunes Upright Studio")).toBe("piano");
     expect(getPatchTone("My User Bank")).toBe("user");
     expect(getPatchTone("Acoustic Drum Kit")).toBe("drum");
     expect(getPatchToneIcon("piano")).toBe("piano");
@@ -456,6 +458,10 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     expect(tritonSrc).toContain("animateDrawerIn(overlay, panel);");
     expect(tritonSrc).toContain("animateDrawerOut(overlay, panel,");
     expect(tritonSrc).toContain('data-cat-tone="${tone}"');
+    expect(tritonSrc).toContain('id="triton-sheet-recents-mount"');
+    expect(tritonSrc.indexOf('id="triton-sheet-recents-mount"')).toBeLessThan(
+      tritonSrc.indexOf('id="triton-sheet-results"'),
+    );
 
     expect(hudSrc).toContain("animateDrawerIn(overlay, panel);");
     expect(hudSrc).toContain("animateDrawerOut(overlay, panel,");

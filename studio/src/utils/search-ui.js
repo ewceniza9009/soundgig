@@ -14,7 +14,7 @@ import { escapeHtml } from "./escape-html.js";
  */
 export function getPatchTone(text = "") {
   const s = String(text || "").toLowerCase();
-  if (/\buser\b|my user|imported/.test(s)) return "user";
+  if (/my user|user_bank|imported/.test(s)) return "user";
   if (/\bsplit\b/.test(s)) return "split";
   if (/\bcombi\b|\blayer/.test(s)) return "combi";
   if (/drum|perc|kit|\bsfx\b|fx|chaos|tabla|conga|bongo|timpani/.test(s)) return "drum";

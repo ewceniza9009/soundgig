@@ -3770,6 +3770,7 @@ export class TritonWorkstationUI {
             )
             .join("")}
         </div>
+        <div id="triton-sheet-recents-mount" class="triton-sheet-recents-mount" hidden></div>
         <div class="triton-sheet-results" id="triton-sheet-results" role="listbox" aria-label="Matching patches"></div>
       </div>
     `;
@@ -3783,6 +3784,7 @@ export class TritonWorkstationUI {
     const clearBtn = document.getElementById("triton-sheet-clear");
     const closeBtn = document.getElementById("triton-sheet-close");
     const countEl = document.getElementById("triton-sheet-count");
+    const recentsMount = document.getElementById("triton-sheet-recents-mount");
     const resultsEl = document.getElementById("triton-sheet-results");
 
     animateDrawerIn(overlay, panel);
@@ -3841,25 +3843,30 @@ export class TritonWorkstationUI {
         return;
       }
       const activeId = this.activeProg?.id;
-      const recentHtml =
-        !sheetQuery.trim() && sheetCategory === "all"
-          ? (() => {
-              const recents = this._loadRecentProgs();
-              if (!recents.length) return "";
-              return `<div class="triton-sheet-recents" aria-label="Recent sounds">
-                <span class="triton-sheet-recents-label">RECENT</span>
-                ${recents
-                  .map(
-                    (r) =>
-                      `<button type="button" class="triton-sheet-cat triton-sheet-recent-btn ${r.id === activeId ? "active" : ""}" data-prog-id="${escapeAttr(r.id)}">${escapeHtml(r.name)}</button>`,
-                  )
-                  .join("")}
-              </div>`;
-            })()
-          : "";
-      resultsEl.innerHTML =
-        recentHtml +
-        filtered
+      if (recentsMount) {
+        const recents =
+          !sheetQuery.trim() && sheetCategory === "all"
+            ? this._loadRecentProgs()
+            : [];
+        if (recents.length) {
+          recentsMount.innerHTML = `<div class="triton-sheet-recents" aria-label="Recent sounds">
+            <span class="triton-sheet-recents-label">RECENT</span>
+            <div class="triton-sheet-recents-scroll">
+              ${recents
+                .map(
+                  (r) =>
+                    `<button type="button" class="triton-sheet-cat triton-sheet-recent-btn ${r.id === activeId ? "active" : ""}" data-prog-id="${escapeAttr(r.id)}">${escapeHtml(r.name)}</button>`,
+                )
+                .join("")}
+            </div>
+          </div>`;
+          recentsMount.hidden = false;
+        } else {
+          recentsMount.innerHTML = "";
+          recentsMount.hidden = true;
+        }
+      }
+      resultsEl.innerHTML = filtered
           .map((p) => {
             const tone = getPatchTone(`${p.category || ""} ${p.bankLabel || ""} ${p.name || ""}`);
             const isActive = p.id === activeId;
@@ -3916,7 +3923,7 @@ export class TritonWorkstationUI {
 
     closeBtn?.addEventListener("click", closeSheet);
 
-    const catButtons = Array.from(overlay.querySelectorAll(".triton-sheet-cat"));
+    const catButtons = Array.from(overlay.querySelectorAll(".triton-sheet-cats .triton-sheet-cat"));
     catButtons.forEach((btn, idx) => {
       btn.addEventListener("click", () => {
         const prevIdx = catButtons.findIndex((b) => b.classList.contains("active"));
@@ -3936,8 +3943,13 @@ export class TritonWorkstationUI {
       });
     });
 
+    recentsMount?.addEventListener("click", (e) => {
+      const btn = e.target.closest?.(".triton-sheet-recent-btn");
+      if (btn) pickPatch(btn.getAttribute("data-prog-id"));
+    });
+
     resultsEl?.addEventListener("click", (e) => {
-      const item = e.target.closest?.(".triton-sheet-item, .triton-sheet-recent-btn");
+      const item = e.target.closest?.(".triton-sheet-item");
       if (item) pickPatch(item.getAttribute("data-prog-id"));
     });
 
