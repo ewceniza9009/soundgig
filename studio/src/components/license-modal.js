@@ -12,6 +12,7 @@ import { batterySaver } from "../utils/battery-saver.js";
 import { ACCENT_PRESETS, getAccent, setAccent } from "../utils/accent-theme.js";
 import { getComponent } from "./component-registry.js";
 import { CustomModal } from "./custom-modal.js";
+import { animateInputShake } from "../utils/motion.js";
 import { APP_VERSION, BUILD_NUMBER, getFullVersionString } from "../version.js";
 import {
   GEMINI_MODELS,
@@ -745,6 +746,8 @@ export class LicenseModalUI {
       } else {
         resultEl.className = "activation-msg error";
         resultEl.innerText = `✗ ${res.error}`;
+        animateInputShake(resultEl);
+        animateInputShake(codeInput);
       }
     };
 

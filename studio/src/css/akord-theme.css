@@ -2353,6 +2353,67 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
   transform: scale(0.985);
 }
 
+.ws-tabs-buttons {
+  position: relative !important;
+}
+
+.ws-tabs-buttons .sg-tab-slider {
+  position: absolute;
+  left: 0;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--akord-accent, #7c5cff);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
+  z-index: 2;
+}
+
+[data-theme="light"] .ws-tabs-buttons .sg-tab-slider {
+  background: var(--akord-accent-light, #0284c7);
+}
+
+@keyframes sg-ai-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+
+.setlist-ai-btn.is-generating {
+  animation: sg-ai-pulse 1.1s ease-in-out infinite;
+  cursor: progress !important;
+}
+
+#btn-hud-tools-toggle svg,
+.hud-stage-lock-btn svg,
+.kb-hide-btn svg {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes sg-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+#hud-bridge-error-toast:not([hidden]),
+.diag-toast,
+.sg-toast {
+  animation: sg-toast-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   #app-root.view-triton #triton-workstation-mount,
   #app-root.view-combi #multi-layer-mount,
@@ -2368,6 +2429,14 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
   #sg-native-cockpit-popover.open,
   .sg-lm-modal,
   .ws-tab-btn,
+  .ws-tabs-buttons .sg-tab-slider,
+  .setlist-ai-btn.is-generating,
+  #hud-bridge-error-toast:not([hidden]),
+  .diag-toast,
+  .sg-toast,
+  #btn-hud-tools-toggle svg,
+  .hud-stage-lock-btn svg,
+  .kb-hide-btn svg,
   .triton-prog-cell,
   .triton-bank-card,
   .triton-inst-card,

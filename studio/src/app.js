@@ -18,6 +18,7 @@ import { initMobileDevice } from "./mobile/device.js";
 import { batterySaver } from "./utils/battery-saver.js";
 import { applyStoredAccent } from "./utils/accent-theme.js";
 import { installAkordSelectSheets } from "./components/akord-select-sheet.js";
+import { animateTabIconPop, syncSlidingTabIndicator } from "./utils/motion.js";
 import { initMemoryMonitor, emergencyFlushAll, onMemoryPressure } from "./audio/memory-manager.js";
 import { rustBridge } from "./audio/rust-native-bridge.js";
 import { onboardingModal, shouldShowOnboarding } from "./components/onboarding-modal.js";
@@ -474,10 +475,9 @@ class MidiKeyEliteApp {
     // 9. Non-blocking Web MIDI API Background Connect
     midiManager.init().catch(err => console.warn("MIDI init:", err));
 
-    // 9b. Idle-prefetch the Media Player chunk and motion helper so first interaction is instant
+    // 9b. Idle-prefetch the Media Player chunk so switching to PLAYER is instant
     const prefetchPlayerChunk = () => {
       import("./components/media-player-ui.js").catch(() => {});
-      import("./utils/motion.js").then(m => m.preloadMotion()).catch(() => {});
     };
     if (typeof window.requestIdleCallback === "function") {
       window.requestIdleCallback(prefetchPlayerChunk, { timeout: 2500 });
@@ -496,11 +496,20 @@ class MidiKeyEliteApp {
     }
 
     // 11. Workspace View Switcher (Delegated — survives HUD re-renders)
+    let activeViewId = null;
     const switchView = (view) => {
       if (!view) return;
       document.querySelectorAll(".ws-tab-btn[data-view]").forEach(b => {
         b.classList.toggle("active", b.getAttribute("data-view") === view);
       });
+
+      const tablist = document.querySelector(".ws-tabs-buttons");
+      const activeTab = tablist?.querySelector(`.ws-tab-btn[data-view="${view}"]`);
+      syncSlidingTabIndicator(tablist, activeTab);
+      if (activeViewId !== null && activeViewId !== view) {
+        animateTabIconPop(activeTab);
+      }
+      activeViewId = view;
 
       const wsSelect = document.getElementById("hud-ws-tabs-select");
       if (wsSelect && wsSelect.value !== view) {
@@ -609,6 +618,21 @@ class MidiKeyEliteApp {
       if (!lastTab || lastTab === "keys") lastTab = "triton";
       switchView(lastTab);
     }
+
+    const syncActiveTabSlider = () => {
+      const tablist = document.querySelector(".ws-tabs-buttons");
+      const activeTab = tablist?.querySelector(".ws-tab-btn.active");
+      syncSlidingTabIndicator(tablist, activeTab);
+    };
+    requestAnimationFrame(syncActiveTabSlider);
+    let tabSliderRaf = 0;
+    window.addEventListener("resize", () => {
+      if (tabSliderRaf) cancelAnimationFrame(tabSliderRaf);
+      tabSliderRaf = requestAnimationFrame(() => {
+        tabSliderRaf = 0;
+        syncActiveTabSlider();
+      });
+    });
 
     // 13. Fullscreen state sync from fullscreenchange
     const syncFullscreenState = () => {

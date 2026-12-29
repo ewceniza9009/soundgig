@@ -32,6 +32,7 @@ import {
 } from "../version.js";
 import { getComponent } from "./component-registry.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
+import { animateInputShake, animateStageDeckEnter } from "../utils/motion.js";
 import { latencyMeter, runLoopbackBench } from "../audio/latency-meter.js";
 import { LoggerUI } from "./logger-ui.js";
 import { CustomModal } from "./custom-modal.js";
@@ -769,6 +770,7 @@ export class GigHudUI {
       .getElementById("hud-rig-save-btn")
       ?.addEventListener("click", () => {
         if (isStageLocked()) {
+          animateInputShake(document.getElementById("hud-stage-lock-btn"));
           announceStatus("Stage Lock active — unlock to store rig");
           return;
         }
@@ -847,6 +849,7 @@ export class GigHudUI {
       .getElementById("hud-setlist-export")
       ?.addEventListener("click", () => {
         if (isStageLocked()) {
+          animateInputShake(document.getElementById("hud-stage-lock-btn"));
           announceStatus("Stage Lock active — unlock to export rig backup");
           return;
         }
@@ -862,6 +865,7 @@ export class GigHudUI {
       .getElementById("hud-setlist-import-btn")
       ?.addEventListener("click", () => {
         if (isStageLocked()) {
+          animateInputShake(document.getElementById("hud-stage-lock-btn"));
           announceStatus("Stage Lock active — unlock to import rig backup");
           return;
         }
@@ -2116,6 +2120,7 @@ export class GigHudUI {
     if (isOpen) {
       this._syncPerformStageDeck();
       this._startStageMeterLoop();
+      animateStageDeckEnter(deck);
     } else {
       this._stopStageMeterLoop();
     }

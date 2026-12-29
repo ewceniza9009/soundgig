@@ -1,106 +1,93 @@
 // @ts-check
 /**
- * Safe lazy-loaded Anime.js v4 motion helper for SoundGig Studio.
+ * Zero-dependency native UI motion engine for SoundGig Studio.
  *
- * Only used for control-plane visual choreography (modal entrances, drag-lift
- * springs, and FX SVG curve morphing on preset recall/reset). NEVER used on
- * keyboard notes, MIDI callbacks, live meters, or active finger drags.
- *
- * Lazy-imports `animejs` only in browser environments so Node/headless tests
- * and cold audio boot never execute DOM-only module initialization.
+ * Powered solely by Web Animations API (`element.animate()`), `requestAnimationFrame`,
+ * and GPU-composited transforms — zero third-party runtime dependencies and zero cold-load
+ * chunk overhead. Strictly control-plane only: NEVER touches piano keys, MIDI callbacks,
+ * audio rendering, or live meters.
  */
 
-/** @type {Promise<{ animate: any, spring: any } | null> | null} */
-let animeModPromise = null;
+/** @type {Map<string, Animation>} */
+const activeAnimations = new Map();
 
-/** @type {Map<string, { pause?: () => void, cancel?: () => void }>} */
-const activeTweens = new Map();
+/** @type {Map<string, number>} */
+const activeRafs = new Map();
 
-function loadAnime() {
-  if (typeof document === "undefined" || typeof requestAnimationFrame !== "function") {
-    return Promise.resolve(null);
-  }
-  if (!animeModPromise) {
-    animeModPromise = import("animejs")
-      .then((mod) => (mod && typeof mod.animate === "function" ? mod : null))
-      .catch(() => null);
-  }
-  return animeModPromise;
-}
+/** @type {WeakMap<Element, Animation>} */
+const elementAnimations = new WeakMap();
+
+const EASE_OUT_QUINT = "cubic-bezier(0.22, 1, 0.36, 1)";
+const EASE_SPRING = "cubic-bezier(0.34, 1.56, 0.64, 1)";
 
 export function prefersReducedMotion() {
   try {
-    return (
+    if (
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    );
+    ) {
+      return true;
+    }
+    if (typeof document !== "undefined") {
+      if (document.documentElement?.classList?.contains("battery-saver")) return true;
+      if (document.body?.classList?.contains("battery-saver")) return true;
+    }
   } catch {
     return false;
   }
-}
-
-export function preloadMotion() {
-  void loadAnime();
+  return false;
 }
 
 /**
- * Crisp spring entrance for modals/dialogs.
+ * @param {Element | null | undefined} el
+ * @returns {boolean}
+ */
+function canAnimateEl(el) {
+  return Boolean(
+    el &&
+      el.isConnected &&
+      typeof el.animate === "function" &&
+      !prefersReducedMotion(),
+  );
+}
+
+/**
+ * @param {string} key
+ */
+function cancelTrackedAnimation(key) {
+  const prev = activeAnimations.get(key);
+  if (prev) {
+    try {
+      prev.cancel();
+    } catch {}
+    activeAnimations.delete(key);
+  }
+}
+
+/**
+ * Retained lightweight no-op export for API compatibility.
+ * Native Web Animations need no lazy preload.
+ */
+export function preloadMotion() {}
+
+/**
+ * Subtle spring entrance for modals, dialogs, and custom select popovers.
  * @param {HTMLElement | null | undefined} el
  */
 export function animateModalIn(el) {
-  if (!el || prefersReducedMotion()) return;
-  void loadAnime().then((mod) => {
-    if (!mod || !el.isConnected) return;
-    try {
-      mod.animate(el, {
-        opacity: [0, 1],
-        scale: [0.95, 1],
-        y: [8, 0],
-        ease: mod.spring({ bounce: 0.18, duration: 260 }),
-        onComplete: () => {
-          if (el.style) el.style.transform = "";
-        },
-      });
-    } catch {
-      // Graceful no-op
-    }
-  });
-}
-
-/**
- * Subtle OLED LCD patch-title micro-reveal when the active program changes.
- * Cancels any in-flight LCD swap so rapid bank/rig stepping stays crisp.
- * @param {HTMLElement | null | undefined} el
- */
-export function animateLcdSwap(el) {
-  if (!el || !el.isConnected || prefersReducedMotion()) return;
-  const prev = activeTweens.get("lcd-swap");
-  if (prev) {
-    try {
-      if (typeof prev.cancel === "function") prev.cancel();
-      else if (typeof prev.pause === "function") prev.pause();
-    } catch {}
-    activeTweens.delete("lcd-swap");
+  if (!canAnimateEl(el) || !el) return;
+  try {
+    el.animate(
+      [
+        { opacity: 0, transform: "translateY(8px) scale(0.96)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 210, easing: EASE_OUT_QUINT },
+    );
+  } catch {
+    // Graceful no-op
   }
-  void loadAnime().then((mod) => {
-    if (!mod || !el.isConnected) return;
-    try {
-      const anim = mod.animate(el, {
-        opacity: [0.35, 1],
-        y: [4, 0],
-        duration: 180,
-        ease: "outCubic",
-        onComplete: () => {
-          activeTweens.delete("lcd-swap");
-          if (el.style) el.style.transform = "";
-        },
-      });
-      activeTweens.set("lcd-swap", anim);
-    } catch {
-      // Graceful no-op
-    }
-  });
 }
 
 /**
@@ -108,24 +95,50 @@ export function animateLcdSwap(el) {
  * @param {HTMLElement | null | undefined} el
  */
 export function animateDragLift(el) {
-  if (!el || prefersReducedMotion()) return;
-  void loadAnime().then((mod) => {
-    if (!mod || !el.isConnected) return;
-    try {
-      mod.animate(el, {
-        scale: [0.98, 1.04],
-        duration: 140,
-        ease: mod.spring({ bounce: 0.28, duration: 200 }),
-      });
-    } catch {
-      // Graceful no-op
-    }
-  });
+  if (!canAnimateEl(el) || !el) return;
+  try {
+    el.animate(
+      [{ transform: "scale(0.98)" }, { transform: "scale(1.04)" }],
+      { duration: 160, easing: EASE_SPRING },
+    );
+  } catch {
+    // Graceful no-op
+  }
+}
+
+/**
+ * Subtle OLED LCD patch-title or chart micro-reveal on content swap.
+ * Cancels any in-flight swap so rapid bank/rig stepping stays crisp.
+ * @param {HTMLElement | null | undefined} el
+ */
+export function animateLcdSwap(el) {
+  if (!canAnimateEl(el) || !el) return;
+  cancelTrackedAnimation("lcd-swap");
+  try {
+    const anim = el.animate(
+      [
+        { opacity: 0.35, transform: "translateY(4px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 170, easing: EASE_OUT_QUINT },
+    );
+    activeAnimations.set("lcd-swap", anim);
+    const cleanup = () => {
+      if (activeAnimations.get("lcd-swap") === anim) {
+        activeAnimations.delete("lcd-swap");
+      }
+    };
+    anim.addEventListener("finish", cleanup, { once: true });
+    anim.addEventListener("cancel", cleanup, { once: true });
+  } catch {
+    // Graceful no-op
+  }
 }
 
 /**
  * Smoothly morphs a map of numeric FX SVG parameters on preset recall or reset.
- * Cancels any previous tween for the same `key` so rapid switches stay clean.
+ * Uses native `requestAnimationFrame` with ease-out cubic interpolation and
+ * cancels any previous tween for the same `key` so rapid switches stay clean.
  * @param {string} key
  * @param {Record<string, number>} fromMap
  * @param {Record<string, number>} toMap
@@ -133,55 +146,333 @@ export function animateDragLift(el) {
  * @param {number} [durationMs]
  */
 export function animateNumericValues(key, fromMap, toMap, onFrame, durationMs = 190) {
-  const prev = activeTweens.get(key);
-  if (prev) {
+  const prevRaf = activeRafs.get(key);
+  if (prevRaf !== undefined && typeof cancelAnimationFrame === "function") {
     try {
-      if (typeof prev.cancel === "function") prev.cancel();
-      else if (typeof prev.pause === "function") prev.pause();
+      cancelAnimationFrame(prevRaf);
     } catch {}
-    activeTweens.delete(key);
+    activeRafs.delete(key);
   }
 
-  if (prefersReducedMotion() || typeof document === "undefined" || typeof requestAnimationFrame !== "function") {
-    onFrame({ ...toMap });
-    return;
-  }
-
+  const keys = Object.keys(toMap);
   let changed = false;
-  for (const k of Object.keys(toMap)) {
+  for (const k of keys) {
     if (Math.abs((toMap[k] ?? 0) - (fromMap[k] ?? 0)) > 1e-4) {
       changed = true;
       break;
     }
   }
-  if (!changed) {
+
+  if (
+    !changed ||
+    durationMs <= 0 ||
+    prefersReducedMotion() ||
+    typeof document === "undefined" ||
+    typeof requestAnimationFrame !== "function"
+  ) {
     onFrame({ ...toMap });
     return;
   }
 
-  // Render target immediately if anime hasn't loaded yet, otherwise morph smoothly
-  void loadAnime().then((mod) => {
-    if (!mod) {
+  const nowFn = () =>
+    typeof performance !== "undefined" && typeof performance.now === "function"
+      ? performance.now()
+      : Date.now();
+  const start = nowFn();
+  /** @type {Record<string, number>} */
+  const current = {};
+
+  const step = () => {
+    const t = Math.min(1, (nowFn() - start) / durationMs);
+    const eased = 1 - Math.pow(1 - t, 3);
+    for (const k of keys) {
+      const a = fromMap[k] ?? 0;
+      const b = toMap[k] ?? 0;
+      current[k] = a + (b - a) * eased;
+    }
+    if (t >= 1) {
+      activeRafs.delete(key);
       onFrame({ ...toMap });
       return;
     }
-    const state = { ...fromMap };
+    onFrame(current);
+    activeRafs.set(key, requestAnimationFrame(step));
+  };
+
+  activeRafs.set(key, requestAnimationFrame(step));
+}
+
+/**
+ * 2D diagonal wave stagger when switching program banks, categories, or Favorites.
+ * Uses `fill: "backwards"` so zero residual transform traps fixed descendants.
+ * @param {ParentNode | null | undefined} container
+ * @param {string} [itemSelector]
+ * @param {number} [maxItems]
+ */
+export function animateGridRipple(
+  container,
+  itemSelector = ".triton-prog-cell",
+  maxItems = 24,
+) {
+  if (!container || prefersReducedMotion() || typeof container.querySelectorAll !== "function") {
+    return;
+  }
+  const items = container.querySelectorAll(itemSelector);
+  const count = Math.min(items.length, maxItems);
+  for (let i = 0; i < count; i++) {
+    const el = items[i];
+    if (!el || typeof el.animate !== "function") continue;
+    const prev = elementAnimations.get(el);
+    if (prev) {
+      try {
+        prev.cancel();
+      } catch {}
+    }
+    const col = i % 4;
+    const row = Math.floor(i / 4);
+    const delay = Math.min(140, (row + col) * 14);
     try {
-      const anim = mod.animate(state, {
-        ...toMap,
-        duration: durationMs,
-        ease: "outCubic",
-        onUpdate: () => {
-          onFrame(state);
+      const anim = el.animate(
+        [
+          { opacity: 0.01, transform: "translateY(6px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        {
+          duration: 185,
+          delay,
+          easing: EASE_OUT_QUINT,
+          fill: "backwards",
         },
-        onComplete: () => {
-          activeTweens.delete(key);
-          onFrame({ ...toMap });
-        },
-      });
-      activeTweens.set(key, anim);
+      );
+      elementAnimations.set(el, anim);
     } catch {
-      onFrame({ ...toMap });
+      // Graceful no-op
+    }
+  }
+}
+
+/**
+ * Draws active FX curve SVG strokes smoothly into view when powering an FX unit ON.
+ * @param {ParentNode | null | undefined} boxEl
+ */
+export function animateSvgStrokeDraw(boxEl) {
+  if (!boxEl || prefersReducedMotion() || typeof boxEl.querySelectorAll !== "function") {
+    return;
+  }
+  const paths = boxEl.querySelectorAll(".fx-graph-box svg path");
+  paths.forEach((node) => {
+    const stroke = node.getAttribute?.("stroke");
+    if (!stroke || stroke === "none") return;
+    const path = /** @type {SVGPathElement} */ (node);
+    if (typeof path.getTotalLength !== "function" || typeof path.animate !== "function") {
+      return;
+    }
+    let len = 0;
+    try {
+      len = path.getTotalLength();
+    } catch {
+      return;
+    }
+    if (!Number.isFinite(len) || len <= 1) return;
+    const prev = elementAnimations.get(path);
+    if (prev) {
+      try {
+        prev.cancel();
+      } catch {}
+    }
+    path.style.strokeDasharray = String(len);
+    try {
+      const anim = path.animate(
+        [{ strokeDashoffset: len }, { strokeDashoffset: 0 }],
+        { duration: 280, easing: EASE_OUT_QUINT },
+      );
+      elementAnimations.set(path, anim);
+      const resetDash = () => {
+        path.style.strokeDasharray = "";
+      };
+      anim.addEventListener("finish", resetDash, { once: true });
+      anim.addEventListener("cancel", resetDash, { once: true });
+    } catch {
+      path.style.strokeDasharray = "";
     }
   });
+}
+
+/**
+ * Crisp tactile hardware-pad recoil for MPC drum and SFX pads.
+ * Always invoke AFTER audio trigger so pad latency stays 0 ms.
+ * @param {HTMLElement | null | undefined} el
+ */
+export function animatePadRecoil(el) {
+  if (!canAnimateEl(el) || !el) return;
+  const prev = elementAnimations.get(el);
+  if (prev) {
+    try {
+      prev.cancel();
+    } catch {}
+  }
+  try {
+    const anim = el.animate(
+      [
+        { transform: "scale(0.94)" },
+        { transform: "scale(1.015)", offset: 0.65 },
+        { transform: "none" },
+      ],
+      { duration: 175, easing: EASE_OUT_QUINT },
+    );
+    elementAnimations.set(el, anim);
+  } catch {
+    // Graceful no-op
+  }
+}
+
+/**
+ * Staggered entrance cascade for the STAGE Perform Deck sections.
+ * @param {ParentNode | null | undefined} deck
+ */
+export function animateStageDeckEnter(deck) {
+  if (!deck || prefersReducedMotion() || typeof deck.querySelector !== "function") {
+    return;
+  }
+  const selectors = [
+    ".stage-perform-hero",
+    ".stage-rig-bar",
+    ".stage-perform-grid, .stage-perform-lower",
+  ];
+  let idx = 0;
+  for (const sel of selectors) {
+    const el = deck.querySelector(sel);
+    if (!el || typeof el.animate !== "function") continue;
+    try {
+      el.animate(
+        [
+          { opacity: 0, transform: "translateY(8px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        {
+          duration: 210,
+          delay: idx * 40,
+          easing: EASE_OUT_QUINT,
+          fill: "backwards",
+        },
+      );
+      idx++;
+    } catch {
+      // Graceful no-op
+    }
+  }
+}
+
+/**
+ * Slides a GPU-composited underline bar smoothly beneath the active tab button.
+ * @param {HTMLElement | null | undefined} tablistEl
+ * @param {HTMLElement | null | undefined} activeBtn
+ */
+export function syncSlidingTabIndicator(tablistEl, activeBtn) {
+  if (!tablistEl || typeof document === "undefined") return;
+  /** @type {HTMLElement | null} */
+  let slider =
+    typeof tablistEl.querySelector === "function"
+      ? tablistEl.querySelector(".sg-tab-slider")
+      : null;
+  if (!slider) {
+    slider = document.createElement("span");
+    slider.className = "sg-tab-slider";
+    slider.setAttribute("aria-hidden", "true");
+    if (typeof tablistEl.appendChild === "function") {
+      tablistEl.appendChild(slider);
+    }
+  }
+  if (!activeBtn || typeof activeBtn.getBoundingClientRect !== "function" || typeof tablistEl.getBoundingClientRect !== "function") {
+    slider.style.opacity = "0";
+    return;
+  }
+  const tabRect = activeBtn.getBoundingClientRect();
+  const listRect = tablistEl.getBoundingClientRect();
+  if (!tabRect || tabRect.width <= 0) {
+    slider.style.opacity = "0";
+    return;
+  }
+  const inset = tabRect.width > 20 ? 6 : 2;
+  const width = Math.max(8, Math.round(tabRect.width - inset * 2));
+  const x = Math.round(tabRect.left - listRect.left + inset);
+  slider.style.width = `${width}px`;
+  slider.style.transform = `translateX(${x}px)`;
+  slider.style.opacity = "1";
+}
+
+/**
+ * Subtle icon micro-pop inside navigation tabs when switching views.
+ * @param {Element | null | undefined} tabBtn
+ */
+export function animateTabIconPop(tabBtn) {
+  const svg =
+    tabBtn && typeof tabBtn.querySelector === "function"
+      ? tabBtn.querySelector("svg")
+      : null;
+  if (!svg || !canAnimateEl(svg)) return;
+  try {
+    svg.animate(
+      [
+        { transform: "scale(0.84)" },
+        { transform: "scale(1.16)", offset: 0.55 },
+        { transform: "none" },
+      ],
+      { duration: 250, easing: EASE_SPRING },
+    );
+  } catch {
+    // Graceful no-op
+  }
+}
+
+/**
+ * Delightful star pop when favoriting/unfavoriting a program.
+ * @param {Element | null | undefined} el
+ * @param {boolean} [isFav]
+ */
+export function animateFavPop(el, isFav = true) {
+  if (!el || !canAnimateEl(el)) return;
+  try {
+    if (isFav) {
+      el.animate(
+        [
+          { transform: "scale(0.62)" },
+          { transform: "scale(1.34) rotate(-12deg)", offset: 0.52 },
+          { transform: "scale(0.94) rotate(4deg)", offset: 0.78 },
+          { transform: "none" },
+        ],
+        { duration: 310, easing: EASE_SPRING },
+      );
+    } else {
+      el.animate(
+        [{ transform: "scale(0.82)" }, { transform: "none" }],
+        { duration: 170, easing: EASE_OUT_QUINT },
+      );
+    }
+  } catch {
+    // Graceful no-op
+  }
+}
+
+/**
+ * Gentle horizontal shake for invalid inputs or Stage Lock blocked actions.
+ * @param {Element | null | undefined} el
+ */
+export function animateInputShake(el) {
+  if (!el || !canAnimateEl(el)) return;
+  try {
+    el.animate(
+      [
+        { transform: "translateX(0)" },
+        { transform: "translateX(-6px)", offset: 0.2 },
+        { transform: "translateX(5px)", offset: 0.42 },
+        { transform: "translateX(-4px)", offset: 0.64 },
+        { transform: "translateX(2px)", offset: 0.84 },
+        { transform: "none" },
+      ],
+      { duration: 290, easing: "ease-in-out" },
+    );
+  } catch {
+    // Graceful no-op
+  }
 }

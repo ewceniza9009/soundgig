@@ -15,6 +15,7 @@ import { audioCore } from "../audio/audio-core.js";
 import { MULTISAMPLE_BANKS } from "../audio/multisample-manifest.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
+import { animatePadRecoil } from "../utils/motion.js";
 
 export const SFX_CATEGORIES = [
   { id: "drums", icon: "disc", label: "DRUM KITS" },
@@ -1172,6 +1173,7 @@ export class GroovePlayerUI {
     setTimeout(() => pad.classList.remove("firing"), 250);
 
     this.triggerSfx(sfxId);
+    animatePadRecoil(pad);
   }
 
   _isNative() {

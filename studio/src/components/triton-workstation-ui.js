@@ -32,7 +32,7 @@ import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
 import { renderAdsrCurveSvg } from "../utils/fx-curve-svg.js";
-import { animateDragLift, animateLcdSwap } from "../utils/motion.js";
+import { animateDragLift, animateFavPop, animateGridRipple, animateLcdSwap } from "../utils/motion.js";
 import { CustomModal } from "./custom-modal.js";
 import { userSoundImportModal } from "./user-sound-import-modal.js";
 import { getComponent } from "./component-registry.js";
@@ -1712,6 +1712,7 @@ export class TritonWorkstationUI {
     this.bindBankButtons();
     this.bindProgramGrid();
     this.bindFastScroll();
+    animateGridRipple(screen, ".triton-prog-cell", 24);
   }
 
   _bindFavPointerDrag(grid) {
@@ -2245,6 +2246,7 @@ export class TritonWorkstationUI {
         if (favId) {
           const isNowFav = this.toggleFavorite(favId);
           starEl.classList.toggle("is-fav", isNowFav);
+          animateFavPop(starEl, isNowFav);
           if (this.browseMode === "FAV") {
             this._refreshTouchViewGrid();
           }

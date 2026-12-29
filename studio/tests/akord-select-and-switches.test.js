@@ -5,7 +5,22 @@ import {
   closeAkordSelectSheet,
   openAkordSelectSheet,
 } from "../src/components/akord-select-sheet.js";
-import { animateLcdSwap, preloadMotion } from "../src/utils/motion.js";
+import {
+  animateDragLift,
+  animateFavPop,
+  animateGridRipple,
+  animateInputShake,
+  animateLcdSwap,
+  animateModalIn,
+  animateNumericValues,
+  animatePadRecoil,
+  animateStageDeckEnter,
+  animateSvgStrokeDraw,
+  animateTabIconPop,
+  prefersReducedMotion,
+  preloadMotion,
+  syncSlidingTabIndicator,
+} from "../src/utils/motion.js";
 
 const readSrc = (rel) => readFileSync(resolve(process.cwd(), "src", rel), "utf8");
 
@@ -215,5 +230,82 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     expect(typeof animateLcdSwap).toBe("function");
     expect(() => preloadMotion()).not.toThrow();
     expect(() => animateLcdSwap(null)).not.toThrow();
+  });
+
+  it("uses zero-dependency native motion (no animejs) with working numeric morphing and sliding tab indicator", () => {
+    const pkg = JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8"));
+    expect(pkg.dependencies?.animejs).toBeUndefined();
+    expect(pkg.devDependencies?.animejs).toBeUndefined();
+
+    const motionSrc = readSrc("utils/motion.js");
+    expect(motionSrc).not.toContain("animejs");
+
+    const akord = readSrc("css/akord-theme.css");
+    expect(akord).toContain(".ws-tabs-buttons .sg-tab-slider");
+    expect(akord).toContain(".setlist-ai-btn.is-generating");
+    expect(akord).toContain("@keyframes sg-toast-in");
+
+    for (const fn of [
+      prefersReducedMotion,
+      animateModalIn,
+      animateDragLift,
+      animateLcdSwap,
+      animateNumericValues,
+      animateGridRipple,
+      animateSvgStrokeDraw,
+      animatePadRecoil,
+      animateStageDeckEnter,
+      syncSlidingTabIndicator,
+      animateTabIconPop,
+      animateFavPop,
+      animateInputShake,
+    ]) {
+      expect(typeof fn).toBe("function");
+    }
+
+    expect(() => animateTabIconPop(null)).not.toThrow();
+    expect(() => animateFavPop(null, true)).not.toThrow();
+    expect(() => animateInputShake(null)).not.toThrow();
+
+    // Headless Node numeric morph resolves synchronously to target values
+    const frames = [];
+    animateNumericValues("fx-test", { a: 0, b: 10 }, { a: 1, b: 2 }, (v) => frames.push(v), 190);
+    expect(frames).toEqual([{ a: 1, b: 2 }]);
+
+    // Sliding tab indicator creates bar, positions from rects, and hides when width is 0
+    const created = [];
+    let sliderEl = null;
+    vi.stubGlobal("document", {
+      createElement: (tag) => {
+        const node = makeNode(tag);
+        created.push(node);
+        return node;
+      },
+      documentElement: { classList: { contains: () => false } },
+      body: { classList: { contains: () => false } },
+    });
+    const tablist = makeNode("div", {
+      getBoundingClientRect: () => ({ left: 100, right: 500, top: 0, bottom: 32, width: 400, height: 32 }),
+      querySelector: (sel) => (sel === ".sg-tab-slider" ? sliderEl : null),
+      appendChild: (el) => {
+        sliderEl = el;
+        return el;
+      },
+    });
+    const activeTab = makeNode("button", {
+      getBoundingClientRect: () => ({ left: 180, right: 260, top: 0, bottom: 32, width: 80, height: 32 }),
+    });
+    syncSlidingTabIndicator(tablist, activeTab);
+    expect(created.length).toBe(1);
+    expect(sliderEl.className).toBe("sg-tab-slider");
+    expect(sliderEl.style.width).toBe("68px");
+    expect(sliderEl.style.transform).toBe("translateX(86px)");
+    expect(sliderEl.style.opacity).toBe("1");
+
+    const hiddenTab = makeNode("button", {
+      getBoundingClientRect: () => ({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }),
+    });
+    syncSlidingTabIndicator(tablist, hiddenTab);
+    expect(sliderEl.style.opacity).toBe("0");
   });
 });

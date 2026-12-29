@@ -24,7 +24,7 @@ import {
   renderLfoWaveSvg,
   renderSaturationCurveSvg,
 } from "../utils/fx-curve-svg.js";
-import { animateNumericValues } from "../utils/motion.js";
+import { animateNumericValues, animateSvgStrokeDraw } from "../utils/motion.js";
 
 /**
  * Formats a knob value for its unit, shared by both the global sync path
@@ -1732,6 +1732,9 @@ export class FxRackUI {
         const dev = btn.getAttribute("data-dev");
         const isActive = btn.classList.toggle("active");
         btn.innerText = isActive ? "ON" : "OFF";
+        if (isActive) {
+          animateSvgStrokeDraw(btn.closest(".ableton-device-box"));
+        }
         const bypassed = !isActive;
 
         if (!audioCore.fxRack) audioCore.init();

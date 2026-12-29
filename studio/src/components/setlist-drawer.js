@@ -22,6 +22,7 @@ import { escapeAttr, escapeHtml } from "../utils/escape-html.js";
 import { licenseManager } from "../security/license-manager.js";
 import { createSetlistUiStore } from "../state/ui-store.js";
 import { isStageLocked } from "../utils/stage-lock.js";
+import { animateLcdSwap } from "../utils/motion.js";
 
 const FONT_SIZE_KEY = "soundgig_setlist_font_px";
 const SECTION_CHIPS = ["[Intro]", "[Verse]", "[Chorus]", "[Bridge]", "[Outro]", "Cue: "];
@@ -1295,6 +1296,7 @@ export class SetlistDrawer {
       const active = setlistStore.getActiveSong();
       if (!active || !notesEl) return;
       aiGenBtn.disabled = true;
+      aiGenBtn.classList.add("is-generating");
       if (aiStatusEl) aiStatusEl.textContent = "Generating chart...";
       try {
         const promptText = aiPromptEl?.value?.trim() || "";
@@ -1305,11 +1307,13 @@ export class SetlistDrawer {
           style: promptText || "pop",
         });
         notesEl.value = res.text;
+        animateLcdSwap(notesEl);
         setlistStore.updateSong(active.id, { notes: res.text });
         this._flashSavedIndicator();
         if (aiStatusEl) aiStatusEl.textContent = res.note;
       } finally {
         aiGenBtn.disabled = false;
+        aiGenBtn.classList.remove("is-generating");
       }
     });
 
