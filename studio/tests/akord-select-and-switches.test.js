@@ -546,4 +546,45 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     );
     expect(akord).not.toMatch(/\.triton-search-sheet-panel,\s*\.license-dialog,/);
   });
+
+  it("enforces single-divider tekla borders, uniform STAGE|KEYS|TOOLS HUD, size-preserving Rig styling, and 3-digit BPM width", () => {
+    const akord = readSrc("css/akord-theme.css");
+    expect(akord).toMatch(
+      /\.piano-key\.white-key\s*\{[\s\S]*?border-left:\s*none !important;/,
+    );
+    expect(akord).toMatch(
+      /\.piano-key\.white-key\.active\s*\{[\s\S]*?border-bottom:\s*2px solid var\(--akord-accent\) !important;/,
+    );
+    expect(akord).toMatch(
+      /#btn-hud-perform-mode,\s*#btn-hud-toggle-keys,\s*#btn-hud-toggle-tools\s*\{/,
+    );
+    expect(akord).toContain("html[data-theme=\"light\"] .rig-bank-pill.active");
+    expect(akord).toContain("html[data-theme=\"light\"] .rig-slot-pill.active");
+    expect(akord).toMatch(
+      /\.bpm-edit-trigger\s+\.bpm-counter,\s*#bpm-val\s*\{[\s\S]*?width:\s*3\.8ch !important;/,
+    );
+    // Section 30d: Hardware silkscreen non-clickable telemetry readouts & dashed .hud-chord-live
+    expect(akord).toMatch(
+      /html\[data-theme="light"\]\s+\.rack-tag,[\s\S]*?border-left:\s*2px solid rgba\(100,\s*116,\s*139,\s*0\.45\) !important;/,
+    );
+    expect(akord).toMatch(
+      /html:not\(\[data-theme="light"\]\)\s+\.rack-preset-tag,[\s\S]*?border-left-color:\s*#38bdf8 !important;/,
+    );
+    expect(akord).toMatch(
+      /html:not\(\[data-theme="light"\]\)\s+\.hud-chord-live\s*\{[\s\S]*?border-bottom:\s*1px dashed/,
+    );
+    // Section 30e: Drumkit & Groove MPC pad dual-theme layout parity & breathing room
+    expect(akord).toMatch(
+      /\.sfx-pads-container\.drum-mpc-grid\s*\{[\s\S]*?gap:\s*10px !important;/,
+    );
+    expect(akord).toMatch(
+      /\.sfx-pad-card\.groove-mpc-pad,\s*\.sfx-pad-card\.groove-mpc-pad\.drum-mpc-pad\s*\{[\s\S]*?padding:\s*9px 11px 9px !important;/,
+    );
+    expect(akord).toMatch(
+      /html:not\(\[data-theme="light"\]\)\s+\.sfx-pad-card\.groove-mpc-pad,[\s\S]*?border-bottom:\s*3px solid var\(--pad-accent/,
+    );
+    expect(akord).toMatch(
+      /html\[data-theme="light"\]\s+\.sfx-pad-card\.groove-mpc-pad,[\s\S]*?border-bottom:\s*3px solid var\(--pad-accent/,
+    );
+  });
 });

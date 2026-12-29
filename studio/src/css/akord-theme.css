@@ -516,17 +516,29 @@ html:not([data-theme="light"]) .triton-lcd-panel {
   background-image: none !important;
 }
 
-/* 6. VIRTUAL KEYBOARD — Crisp Tekla Borders & Unmistakable Press Highlights */
-.piano-key.white-key:not(.active) {
-  border-left: 1px solid #cbd5e1 !important;
-  border-right: 1px solid #94a3b8 !important;
+/* 6. VIRTUAL KEYBOARD — Single-Divider Tekla Borders & Clean Press Highlights */
+.piano-key.white-key {
+  border-top: none !important;
+  border-left: none !important;
+  border-right: 1px solid #cbd5e1 !important;
   border-bottom: 2px solid #94a3b8 !important;
+}
+
+.piano-key.white-key:first-child {
+  border-left: 1px solid #cbd5e1 !important;
 }
 
 .piano-key.white-key.active {
   background: linear-gradient(180deg, var(--akord-accent) 0%, var(--akord-accent-light) 100%) !important;
-  border-color: var(--akord-accent-light) !important;
+  border-top: none !important;
+  border-left: none !important;
+  border-right: 1px solid rgba(15, 23, 42, 0.22) !important;
+  border-bottom: 2px solid var(--akord-accent) !important;
   color: #ffffff !important;
+}
+
+.piano-key.white-key.active:first-child {
+  border-left: 1px solid rgba(15, 23, 42, 0.22) !important;
 }
 
 .piano-key.white-key.active .key-note-name {
@@ -535,11 +547,15 @@ html:not([data-theme="light"]) .triton-lcd-panel {
 
 .piano-key.black-key:not(.active) {
   border: 1px solid #090a0f !important;
+  border-top: none !important;
+  border-bottom: 3px solid #090a0f !important;
 }
 
 .piano-key.black-key.active {
   background: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%) !important;
-  border-color: #34d399 !important;
+  border: 1px solid #065f46 !important;
+  border-top: none !important;
+  border-bottom: 3px solid #047857 !important;
 }
 
 /* 7. TOP HUD LAYER / PAD COMBOBOX — Clean Padding & Vertical Centering */
@@ -3559,4 +3575,1062 @@ html[data-theme="light"] .triton-sheet-empty-title {
   .triton-search-sheet-subtitle {
     display: none;
   }
+}
+
+/* ==========================================================================
+   30. UNIFORM STAGE | KEYS | TOOLS HUD, MACHINED RIG BUTTONS & 3-DIGIT BPM
+   ========================================================================== */
+
+/* 30a. Uniform STAGE | KEYS | TOOLS top HUD toggle buttons */
+#btn-hud-perform-mode,
+#btn-hud-toggle-keys,
+#btn-hud-toggle-tools {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  height: 28px !important;
+  padding: 0 9px !important;
+  border-radius: 7px !important;
+  font-size: 0.66rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.05em !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+#btn-hud-perform-mode span:not(.tools-active-dot),
+#btn-hud-toggle-keys span:not(.tools-active-dot),
+#btn-hud-toggle-tools span:not(.tools-active-dot) {
+  background: transparent !important;
+  color: inherit !important;
+}
+
+html:not([data-theme="light"]) #btn-hud-perform-mode,
+html:not([data-theme="light"]) #btn-hud-toggle-keys,
+html:not([data-theme="light"]) #btn-hud-toggle-tools {
+  background: #232531 !important;
+  border: 1px solid #323546 !important;
+  color: #cbd5e1 !important;
+}
+
+html:not([data-theme="light"]) #btn-hud-perform-mode svg,
+html:not([data-theme="light"]) #btn-hud-toggle-keys svg,
+html:not([data-theme="light"]) #btn-hud-toggle-tools svg {
+  color: #94a3b8 !important;
+  stroke: #94a3b8 !important;
+}
+
+html:not([data-theme="light"]) #btn-hud-perform-mode:hover,
+html:not([data-theme="light"]) #btn-hud-toggle-keys:hover,
+html:not([data-theme="light"]) #btn-hud-toggle-tools:hover {
+  background: #2b2e3d !important;
+  border-color: #45485c !important;
+  color: #f8fafc !important;
+}
+
+html:not([data-theme="light"]) #btn-hud-perform-mode.active,
+html:not([data-theme="light"]) #btn-hud-toggle-keys.active,
+html:not([data-theme="light"]) #btn-hud-toggle-tools.active {
+  background: rgba(14, 165, 233, 0.2) !important;
+  border: 1px solid #38bdf8 !important;
+  color: #e0f2fe !important;
+}
+
+html:not([data-theme="light"]) #btn-hud-perform-mode.active svg,
+html:not([data-theme="light"]) #btn-hud-toggle-keys.active svg,
+html:not([data-theme="light"]) #btn-hud-toggle-tools.active svg {
+  color: #38bdf8 !important;
+  stroke: #38bdf8 !important;
+}
+
+html[data-theme="light"] #btn-hud-perform-mode,
+html[data-theme="light"] #btn-hud-toggle-keys,
+html[data-theme="light"] #btn-hud-toggle-tools {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+html[data-theme="light"] #btn-hud-perform-mode svg,
+html[data-theme="light"] #btn-hud-toggle-keys svg,
+html[data-theme="light"] #btn-hud-toggle-tools svg {
+  color: #475569 !important;
+  stroke: #475569 !important;
+}
+
+html[data-theme="light"] #btn-hud-perform-mode:hover,
+html[data-theme="light"] #btn-hud-toggle-keys:hover,
+html[data-theme="light"] #btn-hud-toggle-tools:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] #btn-hud-perform-mode.active,
+html[data-theme="light"] #btn-hud-toggle-keys.active,
+html[data-theme="light"] #btn-hud-toggle-tools.active {
+  background: #e0f2fe !important;
+  border: 1px solid #0284c7 !important;
+  color: #0369a1 !important;
+}
+
+html[data-theme="light"] #btn-hud-perform-mode.active svg,
+html[data-theme="light"] #btn-hud-toggle-keys.active svg,
+html[data-theme="light"] #btn-hud-toggle-tools.active svg {
+  color: #0284c7 !important;
+  stroke: #0284c7 !important;
+}
+
+/* 30b. Machined Rig Buttons (A–D, 1–8, Save/Export/Import) — ZERO size changes */
+.rig-bank-pills,
+.rig-slot-pills,
+.rig-actions-capsule {
+  border-radius: 7px !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) .rig-bank-pills,
+html:not([data-theme="light"]) .rig-slot-pills,
+html:not([data-theme="light"]) .rig-actions-capsule {
+  background: #12141c !important;
+  border-color: #2b2e3d !important;
+}
+
+html[data-theme="light"] .rig-bank-pills,
+html[data-theme="light"] .rig-slot-pills,
+html[data-theme="light"] .rig-actions-capsule {
+  background: #e8edf5 !important;
+  border-color: #cbd5e1 !important;
+}
+
+.rig-bank-pill,
+.rig-slot-pill {
+  border-radius: 5px !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) .rig-bank-pill,
+html:not([data-theme="light"]) .rig-slot-pill {
+  background: #1f2230 !important;
+  border-color: #313548 !important;
+  color: #cbd5e1 !important;
+}
+
+html:not([data-theme="light"]) .rig-bank-pill:hover,
+html:not([data-theme="light"]) .rig-slot-pill:hover {
+  background: #292d40 !important;
+  border-color: #474d66 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .rig-bank-pill,
+html[data-theme="light"] .rig-slot-pill {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .rig-bank-pill:hover,
+html[data-theme="light"] .rig-slot-pill:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+html:not([data-theme="light"]) .rig-bank-pill.active {
+  background: #d97706 !important;
+  border-color: #f59e0b !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .rig-bank-pill.active {
+  background: #d97706 !important;
+  border-color: #b45309 !important;
+  color: #ffffff !important;
+}
+
+html:not([data-theme="light"]) .rig-slot-pill.active {
+  background: #0284c7 !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .rig-slot-pill.active {
+  background: #0284c7 !important;
+  border-color: #0369a1 !important;
+  color: #ffffff !important;
+}
+
+.rig-save-btn {
+  border-radius: 5px !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) .rig-save-btn {
+  color: #94a3b8 !important;
+}
+
+html:not([data-theme="light"]) .rig-save-btn:hover {
+  background: rgba(56, 189, 248, 0.14) !important;
+  color: #38bdf8 !important;
+}
+
+html[data-theme="light"] .rig-save-btn {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .rig-save-btn:hover {
+  background: #e0f2fe !important;
+  color: #0284c7 !important;
+}
+
+/* 30c. 3-Digit BPM Readout Fix (fixed width prevents HUD shifting and clipping) */
+.bpm-edit-trigger {
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  gap: 4px !important;
+}
+
+.bpm-edit-trigger .bpm-counter,
+#bpm-val {
+  display: inline-block !important;
+  width: 3.8ch !important;
+  min-width: 3.8ch !important;
+  max-width: 3.8ch !important;
+  flex: 0 0 3.8ch !important;
+  padding: 0 !important;
+  box-sizing: content-box !important;
+  text-align: right !important;
+  overflow: visible !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* 30d. Non-Clickable Label Pills — Hardware Silkscreen / Hairline-Ruled Telemetry Readouts */
+html:not([data-theme="light"]) .rack-tag,
+html:not([data-theme="light"]) .rack-preset-tag,
+html:not([data-theme="light"]) .fx-patch-chip,
+html:not([data-theme="light"]) .combi-pill,
+html:not([data-theme="light"]) .split-status-badge,
+html:not([data-theme="light"]) .hud-chord-live,
+html:not([data-theme="light"]) .media-header-badge,
+html:not([data-theme="light"]) .groove-header-badge,
+html:not([data-theme="light"]) .station-badge,
+html:not([data-theme="light"]) .setlist-count-pill,
+html:not([data-theme="light"]) .setlist-meta-pill,
+html:not([data-theme="light"]) .slot-status-pill,
+html:not([data-theme="light"]) .octave-readout,
+html:not([data-theme="light"]) .accent-badge,
+html:not([data-theme="light"]) .triton-sheet-count,
+html:not([data-theme="light"]) .triton-sheet-cat-tag,
+html:not([data-theme="light"]) .logger-count-pill,
+html:not([data-theme="light"]) .timbre-current-badge,
+html:not([data-theme="light"]) .timbre-kind-badge,
+html:not([data-theme="light"]) .badge-auto,
+html:not([data-theme="light"]) .sg-ui-bank-badge,
+html[data-theme="light"] .rack-tag,
+html[data-theme="light"] .rack-preset-tag,
+html[data-theme="light"] .fx-patch-chip,
+html[data-theme="light"] .combi-pill,
+html[data-theme="light"] .split-status-badge,
+html[data-theme="light"] .hud-chord-live,
+html[data-theme="light"] .media-header-badge,
+html[data-theme="light"] .groove-header-badge,
+html[data-theme="light"] .station-badge,
+html[data-theme="light"] .setlist-count-pill,
+html[data-theme="light"] .setlist-meta-pill,
+html[data-theme="light"] .slot-status-pill,
+html[data-theme="light"] .octave-readout,
+html[data-theme="light"] .accent-badge,
+html[data-theme="light"] .triton-sheet-count,
+html[data-theme="light"] .triton-sheet-cat-tag,
+html[data-theme="light"] .logger-count-pill,
+html[data-theme="light"] .timbre-current-badge,
+html[data-theme="light"] .timbre-kind-badge,
+html[data-theme="light"] .badge-auto,
+html[data-theme="light"] .sg-ui-bank-badge {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  cursor: default !important;
+  user-select: none !important;
+  font-family: "JetBrains Mono", ui-monospace, monospace !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: 0.07em !important;
+}
+
+/* Structural / header / status spec labels: 2px left hairline bar only (zero button box) */
+html:not([data-theme="light"]) .rack-tag,
+html:not([data-theme="light"]) .rack-preset-tag,
+html:not([data-theme="light"]) .fx-patch-chip,
+html:not([data-theme="light"]) .combi-pill,
+html:not([data-theme="light"]) .split-status-badge,
+html:not([data-theme="light"]) .media-header-badge,
+html:not([data-theme="light"]) .groove-header-badge,
+html:not([data-theme="light"]) .station-badge,
+html:not([data-theme="light"]) .timbre-current-badge {
+  border-left: 2px solid rgba(148, 163, 184, 0.45) !important;
+  padding: 1px 4px 1px 7px !important;
+  color: #94a3b8 !important;
+}
+
+html[data-theme="light"] .rack-tag,
+html[data-theme="light"] .rack-preset-tag,
+html[data-theme="light"] .fx-patch-chip,
+html[data-theme="light"] .combi-pill,
+html[data-theme="light"] .split-status-badge,
+html[data-theme="light"] .media-header-badge,
+html[data-theme="light"] .groove-header-badge,
+html[data-theme="light"] .station-badge,
+html[data-theme="light"] .timbre-current-badge {
+  border-left: 2px solid rgba(100, 116, 139, 0.45) !important;
+  padding: 1px 4px 1px 7px !important;
+  color: #475569 !important;
+}
+
+/* Semantic accent hairlines for active/spec telemetry */
+html:not([data-theme="light"]) .rack-preset-tag,
+html:not([data-theme="light"]) .timbre-current-badge {
+  border-left-color: #38bdf8 !important;
+  color: #bae6fd !important;
+}
+
+html[data-theme="light"] .rack-preset-tag,
+html[data-theme="light"] .timbre-current-badge {
+  border-left-color: #0284c7 !important;
+  color: #0369a1 !important;
+}
+
+html:not([data-theme="light"]) .split-status-badge.on {
+  border-left-color: #34d399 !important;
+  color: #34d399 !important;
+}
+
+html[data-theme="light"] .split-status-badge.on {
+  border-left-color: #059669 !important;
+  color: #047857 !important;
+}
+
+html:not([data-theme="light"]) .fx-patch-chip.modified {
+  border-left-color: #fbbf24 !important;
+  color: #fbbf24 !important;
+}
+
+html[data-theme="light"] .fx-patch-chip.modified {
+  border-left-color: #d97706 !important;
+  color: #b45309 !important;
+}
+
+/* Preserve .fx-patch-chip 26px height & ::before status dot contract */
+.fx-memory-bar .fx-patch-chip,
+.fx-patch-chip {
+  height: 26px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+/* Live chord LCD readout: dashed underline only (preserves fixed width per Rule 9) */
+html:not([data-theme="light"]) .hud-chord-live {
+  border: none !important;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.45) !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  cursor: default !important;
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .hud-chord-live {
+  border: none !important;
+  border-bottom: 1px dashed rgba(100, 116, 139, 0.5) !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  cursor: default !important;
+  color: #334155 !important;
+}
+
+/* 30e. Drumkit & Groove MPC Pads — Dual-Theme Layout Parity & Breathing Room (Dark = Light) */
+.sfx-pads-container {
+  display: grid !important;
+  gap: 10px !important;
+  padding: 6px 6px 12px 4px !important;
+  align-content: start !important;
+  box-sizing: border-box !important;
+}
+
+.sfx-pads-container.drum-mpc-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-rows: minmax(82px, auto) !important;
+  gap: 10px !important;
+  padding: 6px 6px 12px 4px !important;
+}
+
+@media (max-width: 900px) {
+  .sfx-pads-container.drum-mpc-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .sfx-pads-container.drum-mpc-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .sfx-pads-container.drum-mpc-grid .drum-mpc-pad {
+    min-height: 68px !important;
+    padding: 6px !important;
+  }
+}
+
+.drumkit-pill-row {
+  gap: 6px !important;
+  padding: 3px 0 6px !important;
+  margin-bottom: 4px !important;
+}
+
+.sfx-pad-card.groove-mpc-pad,
+.sfx-pad-card.groove-mpc-pad.drum-mpc-pad {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  align-items: stretch !important;
+  text-align: left !important;
+  box-sizing: border-box !important;
+  min-height: 82px !important;
+  padding: 9px 11px 9px !important;
+  gap: 6px !important;
+  border-radius: 10px !important;
+  margin: 0 !important;
+}
+
+.drum-pad-center {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  margin: 2px 0 !important;
+  min-width: 0 !important;
+}
+
+.drum-pad-icon {
+  color: var(--pad-accent, #38bdf8) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  flex-shrink: 0 !important;
+}
+
+.drum-pad-title {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  min-width: 0 !important;
+}
+
+.drum-pad-foot {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* Dark Mode Surface Separation & Contrast */
+html:not([data-theme="light"]) .groove-station-console {
+  background: #12141c !important;
+  background-image: none !important;
+  border-color: #262938 !important;
+}
+
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad,
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad.drum-mpc-pad {
+  background: #202330 !important;
+  border: 1px solid #353a4f !important;
+  border-bottom: 3px solid var(--pad-accent, #38bdf8) !important;
+  color: #f1f5f9 !important;
+}
+
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad:hover,
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad.drum-mpc-pad:hover {
+  background: #282c3d !important;
+  border-color: var(--pad-accent, #38bdf8) !important;
+}
+
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad.firing,
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad:active,
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad.drum-mpc-pad.firing,
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad.drum-mpc-pad:active {
+  background: color-mix(in srgb, var(--pad-accent, #38bdf8) 28%, #1e2230) !important;
+  border-color: var(--pad-accent, #38bdf8) !important;
+  color: #ffffff !important;
+}
+
+html:not([data-theme="light"]) .drum-pad-title {
+  color: #f8fafc !important;
+}
+
+html:not([data-theme="light"]) .drum-pad-foot {
+  color: #94a3b8 !important;
+}
+
+/* Light Mode Surface Separation & Contrast */
+html[data-theme="light"] .groove-station-console {
+  background: #f1f5f9 !important;
+  background-image: none !important;
+  border-color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .sfx-pad-card.groove-mpc-pad,
+html[data-theme="light"] .sfx-pad-card.groove-mpc-pad.drum-mpc-pad {
+  background: #ffffff !important;
+  border: 1px solid #d5dce8 !important;
+  border-bottom: 3px solid var(--pad-accent, #0284c7) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .sfx-pad-card.groove-mpc-pad:hover,
+html[data-theme="light"] .sfx-pad-card.groove-mpc-pad.drum-mpc-pad:hover {
+  background: #f8fafc !important;
+  border-color: var(--pad-accent, #0284c7) !important;
+}
+
+html[data-theme="light"] .drum-pad-title {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .drum-pad-foot {
+  color: #64748b !important;
+}
+
+/* ==========================================================================
+   30. UNIFORM STAGE | KEYS | TOOLS HUD, MACHINED RIG BUTTONS & 3-DIGIT BPM
+   ========================================================================== */
+
+/* 30a. Uniform STAGE | KEYS | TOOLS top HUD toggle buttons */
+#btn-hud-perform-mode,
+#btn-hud-toggle-keys,
+#btn-hud-toggle-tools {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  height: 28px !important;
+  padding: 0 9px !important;
+  border-radius: 7px !important;
+  font-size: 0.66rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.05em !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+#btn-hud-perform-mode span:not(.tools-active-dot),
+#btn-hud-toggle-keys span:not(.tools-active-dot),
+#btn-hud-toggle-tools span:not(.tools-active-dot) {
+  background: transparent !important;
+  color: inherit !important;
+}
+
+html:not([data-theme="light"]) #btn-hud-perform-mode,
+html:not([data-theme="light"]) #btn-hud-toggle-keys,
+html:not([data-theme="light"]) #btn-hud-toggle-tools {
+  background: #232531 !important;
+  border: 1px solid #323546 !important;
+  color: #cbd5e1 !important;
+}
+
+html:not([data-theme="light"]) #btn-hud-perform-mode svg,
+html:not([data-theme="light"]) #btn-hud-toggle-keys svg,
+html:not([data-theme="light"]) #btn-hud-toggle-tools svg {
+  color: #94a3b8 !important;
+  stroke: #94a3b8 !important;
+}
+
+html:not([data-theme="light"]) #btn-hud-perform-mode:hover,
+html:not([data-theme="light"]) #btn-hud-toggle-keys:hover,
+html:not([data-theme="light"]) #btn-hud-toggle-tools:hover {
+  background: #2b2e3d !important;
+  border-color: #45485c !important;
+  color: #f8fafc !important;
+}
+
+html:not([data-theme="light"]) #btn-hud-perform-mode.active,
+html:not([data-theme="light"]) #btn-hud-toggle-keys.active,
+html:not([data-theme="light"]) #btn-hud-toggle-tools.active {
+  background: rgba(14, 165, 233, 0.2) !important;
+  border: 1px solid #38bdf8 !important;
+  color: #e0f2fe !important;
+}
+
+html:not([data-theme="light"]) #btn-hud-perform-mode.active svg,
+html:not([data-theme="light"]) #btn-hud-toggle-keys.active svg,
+html:not([data-theme="light"]) #btn-hud-toggle-tools.active svg {
+  color: #38bdf8 !important;
+  stroke: #38bdf8 !important;
+}
+
+html[data-theme="light"] #btn-hud-perform-mode,
+html[data-theme="light"] #btn-hud-toggle-keys,
+html[data-theme="light"] #btn-hud-toggle-tools {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+html[data-theme="light"] #btn-hud-perform-mode svg,
+html[data-theme="light"] #btn-hud-toggle-keys svg,
+html[data-theme="light"] #btn-hud-toggle-tools svg {
+  color: #475569 !important;
+  stroke: #475569 !important;
+}
+
+html[data-theme="light"] #btn-hud-perform-mode:hover,
+html[data-theme="light"] #btn-hud-toggle-keys:hover,
+html[data-theme="light"] #btn-hud-toggle-tools:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] #btn-hud-perform-mode.active,
+html[data-theme="light"] #btn-hud-toggle-keys.active,
+html[data-theme="light"] #btn-hud-toggle-tools.active {
+  background: #e0f2fe !important;
+  border: 1px solid #0284c7 !important;
+  color: #0369a1 !important;
+}
+
+html[data-theme="light"] #btn-hud-perform-mode.active svg,
+html[data-theme="light"] #btn-hud-toggle-keys.active svg,
+html[data-theme="light"] #btn-hud-toggle-tools.active svg {
+  color: #0284c7 !important;
+  stroke: #0284c7 !important;
+}
+
+/* 30b. Machined Rig Buttons (A–D, 1–8, Save/Export/Import) — ZERO size changes */
+.rig-bank-pills,
+.rig-slot-pills,
+.rig-actions-capsule {
+  border-radius: 7px !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) .rig-bank-pills,
+html:not([data-theme="light"]) .rig-slot-pills,
+html:not([data-theme="light"]) .rig-actions-capsule {
+  background: #12141c !important;
+  border-color: #2b2e3d !important;
+}
+
+html[data-theme="light"] .rig-bank-pills,
+html[data-theme="light"] .rig-slot-pills,
+html[data-theme="light"] .rig-actions-capsule {
+  background: #e8edf5 !important;
+  border-color: #cbd5e1 !important;
+}
+
+.rig-bank-pill,
+.rig-slot-pill {
+  border-radius: 5px !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) .rig-bank-pill,
+html:not([data-theme="light"]) .rig-slot-pill {
+  background: #1f2230 !important;
+  border-color: #313548 !important;
+  color: #cbd5e1 !important;
+}
+
+html:not([data-theme="light"]) .rig-bank-pill:hover,
+html:not([data-theme="light"]) .rig-slot-pill:hover {
+  background: #292d40 !important;
+  border-color: #474d66 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .rig-bank-pill,
+html[data-theme="light"] .rig-slot-pill {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .rig-bank-pill:hover,
+html[data-theme="light"] .rig-slot-pill:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+html:not([data-theme="light"]) .rig-bank-pill.active {
+  background: #d97706 !important;
+  border-color: #f59e0b !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .rig-bank-pill.active {
+  background: #d97706 !important;
+  border-color: #b45309 !important;
+  color: #ffffff !important;
+}
+
+html:not([data-theme="light"]) .rig-slot-pill.active {
+  background: #0284c7 !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .rig-slot-pill.active {
+  background: #0284c7 !important;
+  border-color: #0369a1 !important;
+  color: #ffffff !important;
+}
+
+.rig-save-btn {
+  border-radius: 5px !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) .rig-save-btn {
+  color: #94a3b8 !important;
+}
+
+html:not([data-theme="light"]) .rig-save-btn:hover {
+  background: rgba(56, 189, 248, 0.14) !important;
+  color: #38bdf8 !important;
+}
+
+html[data-theme="light"] .rig-save-btn {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .rig-save-btn:hover {
+  background: #e0f2fe !important;
+  color: #0284c7 !important;
+}
+
+/* 30c. 3-Digit BPM Readout Fix (fixed width prevents HUD shifting and clipping) */
+.bpm-edit-trigger {
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  gap: 4px !important;
+}
+
+.bpm-edit-trigger .bpm-counter,
+#bpm-val {
+  display: inline-block !important;
+  width: 3.8ch !important;
+  min-width: 3.8ch !important;
+  max-width: 3.8ch !important;
+  flex: 0 0 3.8ch !important;
+  padding: 0 !important;
+  box-sizing: content-box !important;
+  text-align: right !important;
+  overflow: visible !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* 30d. Non-Clickable Label Pills — Hardware Silkscreen / Hairline-Ruled Telemetry Readouts */
+html:not([data-theme="light"]) .rack-tag,
+html:not([data-theme="light"]) .rack-preset-tag,
+html:not([data-theme="light"]) .fx-patch-chip,
+html:not([data-theme="light"]) .combi-pill,
+html:not([data-theme="light"]) .split-status-badge,
+html:not([data-theme="light"]) .hud-chord-live,
+html:not([data-theme="light"]) .media-header-badge,
+html:not([data-theme="light"]) .groove-header-badge,
+html:not([data-theme="light"]) .station-badge,
+html:not([data-theme="light"]) .setlist-count-pill,
+html:not([data-theme="light"]) .setlist-meta-pill,
+html:not([data-theme="light"]) .slot-status-pill,
+html:not([data-theme="light"]) .octave-readout,
+html:not([data-theme="light"]) .accent-badge,
+html:not([data-theme="light"]) .triton-sheet-count,
+html:not([data-theme="light"]) .triton-sheet-cat-tag,
+html:not([data-theme="light"]) .logger-count-pill,
+html:not([data-theme="light"]) .timbre-current-badge,
+html:not([data-theme="light"]) .timbre-kind-badge,
+html:not([data-theme="light"]) .badge-auto,
+html:not([data-theme="light"]) .sg-ui-bank-badge,
+html[data-theme="light"] .rack-tag,
+html[data-theme="light"] .rack-preset-tag,
+html[data-theme="light"] .fx-patch-chip,
+html[data-theme="light"] .combi-pill,
+html[data-theme="light"] .split-status-badge,
+html[data-theme="light"] .hud-chord-live,
+html[data-theme="light"] .media-header-badge,
+html[data-theme="light"] .groove-header-badge,
+html[data-theme="light"] .station-badge,
+html[data-theme="light"] .setlist-count-pill,
+html[data-theme="light"] .setlist-meta-pill,
+html[data-theme="light"] .slot-status-pill,
+html[data-theme="light"] .octave-readout,
+html[data-theme="light"] .accent-badge,
+html[data-theme="light"] .triton-sheet-count,
+html[data-theme="light"] .triton-sheet-cat-tag,
+html[data-theme="light"] .logger-count-pill,
+html[data-theme="light"] .timbre-current-badge,
+html[data-theme="light"] .timbre-kind-badge,
+html[data-theme="light"] .badge-auto,
+html[data-theme="light"] .sg-ui-bank-badge {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  cursor: default !important;
+  user-select: none !important;
+  font-family: "JetBrains Mono", ui-monospace, monospace !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: 0.07em !important;
+}
+
+/* Structural / header / status spec labels: 2px left hairline bar only (zero button box) */
+html:not([data-theme="light"]) .rack-tag,
+html:not([data-theme="light"]) .rack-preset-tag,
+html:not([data-theme="light"]) .fx-patch-chip,
+html:not([data-theme="light"]) .combi-pill,
+html:not([data-theme="light"]) .split-status-badge,
+html:not([data-theme="light"]) .media-header-badge,
+html:not([data-theme="light"]) .groove-header-badge,
+html:not([data-theme="light"]) .station-badge,
+html:not([data-theme="light"]) .timbre-current-badge {
+  border-left: 2px solid rgba(148, 163, 184, 0.45) !important;
+  padding: 1px 4px 1px 7px !important;
+  color: #94a3b8 !important;
+}
+
+html[data-theme="light"] .rack-tag,
+html[data-theme="light"] .rack-preset-tag,
+html[data-theme="light"] .fx-patch-chip,
+html[data-theme="light"] .combi-pill,
+html[data-theme="light"] .split-status-badge,
+html[data-theme="light"] .media-header-badge,
+html[data-theme="light"] .groove-header-badge,
+html[data-theme="light"] .station-badge,
+html[data-theme="light"] .timbre-current-badge {
+  border-left: 2px solid rgba(100, 116, 139, 0.45) !important;
+  padding: 1px 4px 1px 7px !important;
+  color: #475569 !important;
+}
+
+/* Semantic accent hairlines for active/spec telemetry */
+html:not([data-theme="light"]) .rack-preset-tag,
+html:not([data-theme="light"]) .timbre-current-badge {
+  border-left-color: #38bdf8 !important;
+  color: #bae6fd !important;
+}
+
+html[data-theme="light"] .rack-preset-tag,
+html[data-theme="light"] .timbre-current-badge {
+  border-left-color: #0284c7 !important;
+  color: #0369a1 !important;
+}
+
+html:not([data-theme="light"]) .split-status-badge.on {
+  border-left-color: #34d399 !important;
+  color: #34d399 !important;
+}
+
+html[data-theme="light"] .split-status-badge.on {
+  border-left-color: #059669 !important;
+  color: #047857 !important;
+}
+
+html:not([data-theme="light"]) .fx-patch-chip.modified {
+  border-left-color: #fbbf24 !important;
+  color: #fbbf24 !important;
+}
+
+html[data-theme="light"] .fx-patch-chip.modified {
+  border-left-color: #d97706 !important;
+  color: #b45309 !important;
+}
+
+/* Preserve .fx-patch-chip 26px height & ::before status dot contract */
+.fx-memory-bar .fx-patch-chip,
+.fx-patch-chip {
+  height: 26px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+/* Live chord LCD readout: dashed underline only (preserves fixed width per Rule 9) */
+html:not([data-theme="light"]) .hud-chord-live {
+  border: none !important;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.45) !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  cursor: default !important;
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .hud-chord-live {
+  border: none !important;
+  border-bottom: 1px dashed rgba(100, 116, 139, 0.5) !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  cursor: default !important;
+  color: #334155 !important;
+}
+
+/* 30e. Drumkit & Groove MPC Pads — Dual-Theme Layout Parity & Breathing Room (Dark = Light) */
+.sfx-pads-container {
+  display: grid !important;
+  gap: 10px !important;
+  padding: 6px 6px 12px 4px !important;
+  align-content: start !important;
+  box-sizing: border-box !important;
+}
+
+.sfx-pads-container.drum-mpc-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-rows: minmax(82px, auto) !important;
+  gap: 10px !important;
+  padding: 6px 6px 12px 4px !important;
+}
+
+@media (max-width: 900px) {
+  .sfx-pads-container.drum-mpc-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .sfx-pads-container.drum-mpc-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .sfx-pads-container.drum-mpc-grid .drum-mpc-pad {
+    min-height: 68px !important;
+    padding: 6px !important;
+  }
+}
+
+.drumkit-pill-row {
+  gap: 6px !important;
+  padding: 3px 0 6px !important;
+  margin-bottom: 4px !important;
+}
+
+.sfx-pad-card.groove-mpc-pad,
+.sfx-pad-card.groove-mpc-pad.drum-mpc-pad {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  align-items: stretch !important;
+  text-align: left !important;
+  box-sizing: border-box !important;
+  min-height: 82px !important;
+  padding: 9px 11px 9px !important;
+  gap: 6px !important;
+  border-radius: 10px !important;
+  margin: 0 !important;
+}
+
+.drum-pad-center {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  margin: 2px 0 !important;
+  min-width: 0 !important;
+}
+
+.drum-pad-icon {
+  color: var(--pad-accent, #38bdf8) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  flex-shrink: 0 !important;
+}
+
+.drum-pad-title {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  min-width: 0 !important;
+}
+
+.drum-pad-foot {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* Dark Mode Surface Separation & Contrast */
+html:not([data-theme="light"]) .groove-station-console {
+  background: #12141c !important;
+  background-image: none !important;
+  border-color: #262938 !important;
+}
+
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad,
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad.drum-mpc-pad {
+  background: #202330 !important;
+  border: 1px solid #353a4f !important;
+  border-bottom: 3px solid var(--pad-accent, #38bdf8) !important;
+  color: #f1f5f9 !important;
+}
+
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad:hover,
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad.drum-mpc-pad:hover {
+  background: #282c3d !important;
+  border-color: var(--pad-accent, #38bdf8) !important;
+}
+
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad.firing,
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad:active,
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad.drum-mpc-pad.firing,
+html:not([data-theme="light"]) .sfx-pad-card.groove-mpc-pad.drum-mpc-pad:active {
+  background: color-mix(in srgb, var(--pad-accent, #38bdf8) 28%, #1e2230) !important;
+  border-color: var(--pad-accent, #38bdf8) !important;
+  color: #ffffff !important;
+}
+
+html:not([data-theme="light"]) .drum-pad-title {
+  color: #f8fafc !important;
+}
+
+html:not([data-theme="light"]) .drum-pad-foot {
+  color: #94a3b8 !important;
+}
+
+/* Light Mode Surface Separation & Contrast */
+html[data-theme="light"] .groove-station-console {
+  background: #f1f5f9 !important;
+  background-image: none !important;
+  border-color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .sfx-pad-card.groove-mpc-pad,
+html[data-theme="light"] .sfx-pad-card.groove-mpc-pad.drum-mpc-pad {
+  background: #ffffff !important;
+  border: 1px solid #d5dce8 !important;
+  border-bottom: 3px solid var(--pad-accent, #0284c7) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .sfx-pad-card.groove-mpc-pad:hover,
+html[data-theme="light"] .sfx-pad-card.groove-mpc-pad.drum-mpc-pad:hover {
+  background: #f8fafc !important;
+  border-color: var(--pad-accent, #0284c7) !important;
+}
+
+html[data-theme="light"] .drum-pad-title {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .drum-pad-foot {
+  color: #64748b !important;
 }
