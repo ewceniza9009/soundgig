@@ -1953,9 +1953,9 @@ export class GigHudUI {
           </div>
           <div class="stage-perform-actions">
             <div class="stage-perform-stepper" role="group" aria-label="Stage Setlist Controls">
-              <button type="button" class="stage-perform-mini-btn" id="stage-setlist-prev" aria-label="Previous Setlist Song" title="Previous Song">‹</button>
-              <button type="button" class="stage-perform-mini-btn" id="stage-setlist-open" aria-label="Open Setlist" title="Open Setlist">SETLIST</button>
-              <button type="button" class="stage-perform-mini-btn" id="stage-setlist-next" aria-label="Next Setlist Song" title="Next Song">›</button>
+              <button type="button" class="stage-perform-mini-btn stage-stepper-arrow" id="stage-setlist-prev" aria-label="Previous Setlist Song" title="Previous Song">${sgIcon("chevronLeft", 13)}</button>
+              <button type="button" class="stage-perform-mini-btn stage-stepper-main" id="stage-setlist-open" aria-label="Open Setlist" title="Open Setlist">${sgIcon("music", 13)}<span>SETLIST</span></button>
+              <button type="button" class="stage-perform-mini-btn stage-stepper-arrow" id="stage-setlist-next" aria-label="Next Setlist Song" title="Next Song">${sgIcon("chevronRight", 13)}</button>
             </div>
             <button type="button" class="stage-perform-mini-btn" id="stage-pad-toggle" aria-pressed="false" title="Toggle Pad / 2nd Layer">PAD</button>
             <button type="button" class="stage-perform-mini-btn" id="stage-duck-toggle" aria-pressed="false" title="Toggle Pad Sidechain Ducking">DUCK</button>

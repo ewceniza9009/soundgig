@@ -22,7 +22,14 @@ import { escapeAttr, escapeHtml } from "../utils/escape-html.js";
 import { licenseManager } from "../security/license-manager.js";
 import { createSetlistUiStore } from "../state/ui-store.js";
 import { isStageLocked } from "../utils/stage-lock.js";
-import { animateDirectionalSlide, animateLcdSwap } from "../utils/motion.js";
+import {
+  animateDirectionalSlide,
+  animateDrawerIn,
+  animateDrawerOut,
+  animateGridRipple,
+  animateLcdSwap,
+  syncSlidingTabIndicator,
+} from "../utils/motion.js";
 
 const FONT_SIZE_KEY = "soundgig_setlist_font_px";
 const SECTION_CHIPS = ["[Intro]", "[Verse]", "[Chorus]", "[Bridge]", "[Outro]", "Cue: "];
@@ -117,8 +124,13 @@ export class SetlistDrawer {
     this._confirmDeleteId = null;
     window.removeEventListener("keydown", this._onKeyDown);
     if (this._backdrop) {
-      this._backdrop.remove();
+      const backdrop = this._backdrop;
       this._backdrop = null;
+      animateDrawerOut(
+        backdrop,
+        backdrop.querySelector(".setlist-drawer-panel"),
+        () => backdrop.remove(),
+      );
     }
   }
 
@@ -285,6 +297,9 @@ export class SetlistDrawer {
     document.body.appendChild(backdrop);
     this._backdrop = backdrop;
     this._renderContents();
+    const panel = backdrop.querySelector(".setlist-drawer-panel");
+    animateDrawerIn(backdrop, panel);
+    animateGridRipple(panel, ".setlist-song-row", 12);
   }
 
   _renderContents() {
@@ -585,6 +600,11 @@ export class SetlistDrawer {
         if (next === "chart" || next === "rig") {
           this._editSubTab = next;
           this._renderContents();
+          animateLcdSwap(
+            this._backdrop?.querySelector(".setlist-rig-panel, .setlist-notes-pane, .setlist-notes-editor"),
+          );
+          const subBar = this._backdrop?.querySelector(".setlist-subtabs");
+          syncSlidingTabIndicator(subBar, subBar?.querySelector(".setlist-subtab-btn.active"));
         }
       });
     });
@@ -868,6 +888,9 @@ export class SetlistDrawer {
         this._stageMode = !this._stageMode;
         this._confirmDeleteId = null;
         this._renderContents();
+        animateLcdSwap(
+          this._backdrop?.querySelector(".setlist-detail-pane, .setlist-notes-pane, .setlist-editor-pane"),
+        );
         this._backdrop?.querySelector("#btn-setlist-stage-mode")?.focus();
       });
 
@@ -1266,6 +1289,11 @@ export class SetlistDrawer {
         if (next === "chart" || next === "rig") {
           this._editSubTab = next;
           this._renderContents();
+          animateLcdSwap(
+            this._backdrop?.querySelector(".setlist-rig-panel, .setlist-notes-pane, .setlist-notes-editor"),
+          );
+          const subBar = this._backdrop?.querySelector(".setlist-subtabs");
+          syncSlidingTabIndicator(subBar, subBar?.querySelector(".setlist-subtab-btn.active"));
         }
       });
     });

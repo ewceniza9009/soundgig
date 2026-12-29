@@ -22,6 +22,7 @@ import { channelDspModal } from "./channel-dsp-modal.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
 import { licenseManager } from "../security/license-manager.js";
+import { animateLcdSwap, syncSlidingTabIndicator } from "../utils/motion.js";
 import {
   gainToDb,
   gainToPct,
@@ -681,6 +682,12 @@ export class MultiLayerUI {
         </div> <!-- End Flex Row -->
       </div>
     `;
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => {
+        const modeList = this.container?.querySelector(".combi-view-mode-toggle");
+        syncSlidingTabIndicator(modeList, modeList?.querySelector(".view-mode-btn.active"));
+      });
+    }
   }
 
   renderStageConsole(macros, activeSnap) {
@@ -1128,6 +1135,11 @@ export class MultiLayerUI {
         localStorage.setItem("soundgig_combi_view_mode", mode);
         this.render();
         this.bindEvents();
+        animateLcdSwap(
+          this.container?.querySelector(
+            ".combi-main-content, .stage-console-rack, .perform-layer-rack, .mixer-grid",
+          ),
+        );
       });
     });
 

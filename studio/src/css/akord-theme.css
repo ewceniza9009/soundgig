@@ -1232,6 +1232,172 @@ html:not([data-theme="light"]) .stage-rig-slot-btn {
   color: var(--akord-accent-ink) !important;
 }
 
+/* Unified Stage Action Bar Heights & Sleek Setlist Stepper Capsule */
+.stage-perform-actions .stage-perform-mini-btn,
+.stage-perform-actions .stage-perform-btn {
+  height: 36px !important;
+  min-height: 36px !important;
+  border-radius: 9px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 0 12px !important;
+  box-sizing: border-box !important;
+}
+
+.stage-perform-stepper {
+  display: inline-flex !important;
+  align-items: stretch !important;
+  gap: 0 !important;
+  height: 36px !important;
+  border-radius: 9px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+html:not([data-theme="light"]) .stage-perform-stepper {
+  background: #232531 !important;
+  border: 1px solid #35384c !important;
+}
+
+html[data-theme="light"] .stage-perform-stepper {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+.stage-perform-actions .stage-perform-stepper .stage-perform-mini-btn {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  height: 100% !important;
+  min-height: 34px !important;
+  padding: 0 11px !important;
+}
+
+.stage-perform-actions .stage-perform-stepper .stage-stepper-arrow {
+  width: 32px !important;
+  padding: 0 !important;
+}
+
+.stage-perform-stepper #stage-setlist-prev,
+.stage-perform-stepper #stage-setlist-open {
+  border-right: 1px solid rgba(148, 163, 184, 0.22) !important;
+}
+
+html:not([data-theme="light"]) .stage-perform-stepper #stage-setlist-open svg {
+  color: #fbbf24 !important;
+}
+
+html[data-theme="light"] .stage-perform-stepper #stage-setlist-open svg {
+  color: #d97706 !important;
+}
+
+html:not([data-theme="light"]) .stage-perform-stepper .stage-perform-mini-btn:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+}
+
+html[data-theme="light"] .stage-perform-stepper .stage-perform-mini-btn:hover {
+  background: #f1f5f9 !important;
+}
+
+/* Match STAGE | PERFORM | EDIT and PLAYER folder tabs to MAIN's .triton-subtab */
+.combi-view-mode-toggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  height: auto !important;
+  position: relative !important;
+}
+
+.combi-view-mode-toggle .view-mode-btn {
+  height: auto !important;
+  font-size: 0.68rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em !important;
+  line-height: 1.2 !important;
+  padding: 5px 12px !important;
+  border-radius: 5px !important;
+  box-shadow: none !important;
+  background-image: none !important;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+#media-folder-tabs {
+  gap: 5px !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+#media-folder-tabs .media-folder-tab {
+  height: 24px !important;
+  min-height: 24px !important;
+  font-size: 0.64rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em !important;
+  padding: 0 9px !important;
+  border-radius: 5px !important;
+  box-shadow: none !important;
+  background-image: none !important;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+html:not([data-theme="light"]) .combi-view-mode-toggle .view-mode-btn,
+html:not([data-theme="light"]) #media-folder-tabs .media-folder-tab {
+  background: #1f222e !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+html:not([data-theme="light"]) .combi-view-mode-toggle .view-mode-btn:hover,
+html:not([data-theme="light"]) #media-folder-tabs .media-folder-tab:hover {
+  background: #282c3c !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+html:not([data-theme="light"]) .combi-view-mode-toggle .view-mode-btn.active,
+html:not([data-theme="light"]) #media-folder-tabs .media-folder-tab.active {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #38bdf8 !important;
+}
+
+html[data-theme="light"] .combi-view-mode-toggle .view-mode-btn,
+html[data-theme="light"] #media-folder-tabs .media-folder-tab {
+  background: transparent !important;
+  color: #475569 !important;
+  border: 1px solid transparent !important;
+}
+
+html[data-theme="light"] .combi-view-mode-toggle .view-mode-btn:hover,
+html[data-theme="light"] #media-folder-tabs .media-folder-tab:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .combi-view-mode-toggle .view-mode-btn.active,
+html[data-theme="light"] #media-folder-tabs .media-folder-tab.active {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #0284c7 !important;
+}
+
+#media-folder-tabs .media-folder-tab.active .media-folder-count {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
 /* 17. TOP HUD ROW 2 — Flatten Nested Bay & Segmented Capsule Borders */
 #hud-tools-drawer .hud-drawer-bay {
   background: transparent !important;
@@ -1847,6 +2013,22 @@ html[data-theme="light"] .split-status-badge .split-label {
   color: inherit !important;
 }
 
+/* High-specificity bare background/border cleanup (beats light-app.css active pill boxes) */
+html[data-theme="light"] .split-status-badge,
+html[data-theme="light"] .split-status-badge.on,
+html:not([data-theme="light"]) .split-status-badge,
+html:not([data-theme="light"]) .split-status-badge.on,
+html[data-theme="light"] .station-badge,
+html[data-theme="light"] .combi-pill,
+html[data-theme="light"] .keyboard-controls-bar .octave-readout,
+html[data-theme="light"] .keyboard-controls-bar .velocity-accent-unit .accent-badge {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
 /* Clean hardware spec-strip separators on Setlist metadata */
 .setlist-now-meta .setlist-meta-pill:not(:last-child)::after {
   content: "·";
@@ -2321,7 +2503,6 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
   animation: sg-view-enter 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.setlist-drawer-panel,
 .triton-search-sheet,
 .license-dialog,
 #sg-native-cockpit-popover.open,
@@ -2356,14 +2537,17 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
 .ws-tabs-buttons,
 .nav-cluster-left,
 .triton-browse-mode-toggle,
-#media-folder-tabs {
+#media-folder-tabs,
+.setlist-subtabs {
   position: relative !important;
 }
 
 .ws-tabs-buttons .sg-tab-slider,
 .nav-cluster-left .sg-tab-slider,
 .triton-browse-mode-toggle .sg-tab-slider,
-#media-folder-tabs .sg-tab-slider {
+#media-folder-tabs .sg-tab-slider,
+.setlist-subtabs .sg-tab-slider,
+.combi-view-mode-toggle .sg-tab-slider {
   position: absolute;
   left: 0;
   bottom: 2px;
@@ -2382,7 +2566,9 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
 [data-theme="light"] .ws-tabs-buttons .sg-tab-slider,
 [data-theme="light"] .nav-cluster-left .sg-tab-slider,
 [data-theme="light"] .triton-browse-mode-toggle .sg-tab-slider,
-[data-theme="light"] #media-folder-tabs .sg-tab-slider {
+[data-theme="light"] #media-folder-tabs .sg-tab-slider,
+[data-theme="light"] .setlist-subtabs .sg-tab-slider,
+[data-theme="light"] .combi-view-mode-toggle .sg-tab-slider {
   background: var(--akord-accent-light, #0284c7);
 }
 
@@ -2470,6 +2656,10 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
   .nav-cluster-left .sg-tab-slider,
   .triton-browse-mode-toggle .sg-tab-slider,
   #media-folder-tabs .sg-tab-slider,
+  #media-folder-tabs .media-folder-tab,
+  .setlist-subtabs .sg-tab-slider,
+  .combi-view-mode-toggle .sg-tab-slider,
+  .combi-view-mode-toggle .view-mode-btn,
   .hud-tools-drawer,
   .hud-rec-btn.recording .rec-dot,
   .lcd-arp-indicator,

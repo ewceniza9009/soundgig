@@ -510,3 +510,69 @@ export function animateDirectionalSlide(el, direction = 1, key = "dir-slide") {
     // Graceful no-op
   }
 }
+
+/**
+ * Smooth entrance for the Live Setlist drawer backdrop + panel.
+ * @param {HTMLElement | null | undefined} backdrop
+ * @param {HTMLElement | null | undefined} panel
+ */
+export function animateDrawerIn(backdrop, panel) {
+  if (backdrop && canAnimateEl(backdrop)) {
+    try {
+      backdrop.animate(
+        [{ opacity: 0 }, { opacity: 1 }],
+        { duration: 200, easing: "ease-out" },
+      );
+    } catch {}
+  }
+  if (panel && canAnimateEl(panel)) {
+    try {
+      panel.animate(
+        [
+          { opacity: 0, transform: "translateY(22px) scale(0.96)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 260, easing: EASE_OUT_QUINT },
+      );
+    } catch {}
+  }
+}
+
+/**
+ * Smooth exit for the Live Setlist drawer backdrop + panel.
+ * Calls `onDone` synchronously in headless/reduced-motion contexts.
+ * @param {HTMLElement | null | undefined} backdrop
+ * @param {HTMLElement | null | undefined} panel
+ * @param {() => void} onDone
+ */
+export function animateDrawerOut(backdrop, panel, onDone) {
+  if (!backdrop || !panel || !canAnimateEl(panel)) {
+    if (typeof onDone === "function") onDone();
+    return;
+  }
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (typeof onDone === "function") onDone();
+  };
+  backdrop.style.pointerEvents = "none";
+  try {
+    backdrop.animate(
+      [{ opacity: 1 }, { opacity: 0 }],
+      { duration: 165, easing: "ease-in", fill: "forwards" },
+    );
+    const anim = panel.animate(
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: "translateY(14px) scale(0.97)" },
+      ],
+      { duration: 165, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" },
+    );
+    anim.addEventListener("finish", finish, { once: true });
+    anim.addEventListener("cancel", finish, { once: true });
+    setTimeout(finish, 210);
+  } catch {
+    finish();
+  }
+}

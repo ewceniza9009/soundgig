@@ -8,6 +8,8 @@ import {
 import {
   animateDirectionalSlide,
   animateDragLift,
+  animateDrawerIn,
+  animateDrawerOut,
   animateFavPop,
   animateGridRipple,
   animateInputShake,
@@ -354,5 +356,36 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     expect(grooveSrc).toContain("prevSfxTabsScrollLeft");
     expect(chordSrc).toContain("prevBankScrollLeft");
     expect(tritonSrc).toContain("prevBanksScrollLeft");
+  });
+
+  it("styles unified Stage Setlist capsule and wires Setlist drawer open/close/cascade animations", () => {
+    const gigHudSrc = readSrc("components/gig-hud.js");
+    const setlistSrc = readSrc("components/setlist-drawer.js");
+    const akord = readSrc("css/akord-theme.css");
+
+    expect(gigHudSrc).toMatch(/id="stage-setlist-open"[^>]*>\$\{sgIcon\("music",\s*13\)\}<span>SETLIST<\/span>/);
+    expect(akord).toMatch(/\.stage-perform-stepper\s*\{[\s\S]*?height:\s*36px !important;/);
+
+    expect(typeof animateDrawerIn).toBe("function");
+    expect(typeof animateDrawerOut).toBe("function");
+    const doneSpy = vi.fn();
+    animateDrawerOut(null, null, doneSpy);
+    expect(doneSpy).toHaveBeenCalledTimes(1);
+
+    expect(setlistSrc).toContain("animateDrawerIn(backdrop, panel);");
+    expect(setlistSrc).toContain("animateDrawerOut(");
+    expect(setlistSrc).toContain('animateGridRipple(panel, ".setlist-song-row", 12);');
+
+    const multiSrc = readSrc("components/multi-layer-ui.js");
+    expect(akord).toMatch(
+      /html\[data-theme="light"\]\s+\.split-status-badge\.on[\s\S]*?background:\s*transparent !important;/,
+    );
+    expect(akord).toMatch(
+      /\.combi-view-mode-toggle\s+\.view-mode-btn\s*\{[\s\S]*?font-size:\s*0\.68rem !important;[\s\S]*?padding:\s*5px 12px !important;/,
+    );
+    expect(akord).toMatch(
+      /html\[data-theme="light"\]\s+#media-folder-tabs\s+\.media-folder-tab\.active\s*\{[\s\S]*?background:\s*#0284c7 !important;/,
+    );
+    expect(multiSrc).toContain("syncSlidingTabIndicator(");
   });
 });
