@@ -906,8 +906,21 @@ html:not([data-theme="light"]) .keyboard-controls-bar .collapse-keys-unit .hud-b
 }
 
 .velocity-accent-unit {
-  gap: 3px !important;
-  padding: 0 4px !important;
+  gap: 4px !important;
+  padding: 2px 5px 2px 3px !important;
+}
+
+.keyboard-controls-bar .velocity-accent-unit .accent-badge {
+  height: 18px !important;
+  min-height: 18px !important;
+  max-height: 18px !important;
+  padding: 0 6px !important;
+  border-radius: 4px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
 }
 
 #hud-velocity-select {
@@ -1229,9 +1242,13 @@ html:not([data-theme="light"]) .stage-rig-slot-btn {
 
 #hud-tools-drawer .hud-layer-box,
 #hud-tools-drawer .tempo-control-box {
+  height: 28px !important;
+  min-height: 28px !important;
+  align-items: center !important;
   padding: 2px !important;
   gap: 2px !important;
   border-radius: 8px !important;
+  box-sizing: border-box !important;
   box-shadow: none !important;
 }
 
@@ -1250,70 +1267,15 @@ html:not([data-theme="light"]) #hud-tools-drawer .tempo-control-box {
 /* Inner buttons/triggers inside segmented capsules stay flush & borderless */
 #hud-tools-drawer .hud-layer-box > button,
 #hud-tools-drawer .tempo-control-box > button {
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  padding: 0 7px !important;
+  line-height: 1 !important;
   border: none !important;
   box-shadow: none !important;
-  border-radius: 6px !important;
-}
-
-#hud-tools-drawer .hud-layer-box > button:not(.active),
-#hud-tools-drawer .tempo-control-box > button:not(.active) {
-  background: transparent !important;
-}
-
-/* 18. MEDIA DECK TIME PILLS & METER TRACKS — Clean Light & Dark Theme */
-html:not([data-theme="light"]) .media-time {
-  background: #16171f !important;
-  border: 1px solid #2e3142 !important;
-  color: #38bdf8 !important;
   border-radius: 5px !important;
-}
-
-[data-theme="light"] .media-time {
-  background: #f1f5f9 !important;
-  border: 1px solid #cbd5e1 !important;
-  color: #334155 !important;
-  border-radius: 5px !important;
-}
-
-[data-theme="light"] .media-meter {
-  background: #e2e8f0 !important;
-  border-color: #cbd5e1 !important;
-}
-
-/* 17. TOP HUD ROW 2 — Flatten Nested Bay & Segmented Capsule Borders */
-#hud-tools-drawer .hud-drawer-bay {
-  background: transparent !important;
-  border: none !important;
-  padding: 0 !important;
-  box-shadow: none !important;
-}
-
-#hud-tools-drawer .hud-layer-box,
-#hud-tools-drawer .tempo-control-box {
-  padding: 2px !important;
-  gap: 2px !important;
-  border-radius: 8px !important;
-  box-shadow: none !important;
-}
-
-html:not([data-theme="light"]) #hud-tools-drawer .hud-layer-box,
-html:not([data-theme="light"]) #hud-tools-drawer .tempo-control-box {
-  background: #1e202b !important;
-  border: 1px solid #2e3142 !important;
-}
-
-[data-theme="light"] #hud-tools-drawer .hud-layer-box,
-[data-theme="light"] #hud-tools-drawer .tempo-control-box {
-  background: #ffffff !important;
-  border: 1px solid #dde1ec !important;
-}
-
-/* Inner buttons/triggers inside segmented capsules stay flush & borderless */
-#hud-tools-drawer .hud-layer-box > button,
-#hud-tools-drawer .tempo-control-box > button {
-  border: none !important;
-  box-shadow: none !important;
-  border-radius: 6px !important;
+  box-sizing: border-box !important;
 }
 
 #hud-tools-drawer .hud-layer-box > button:not(.active),
