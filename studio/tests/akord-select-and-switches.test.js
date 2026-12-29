@@ -1,0 +1,133 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  closeAkordSelectSheet,
+  openAkordSelectSheet,
+} from "../src/components/akord-select-sheet.js";
+
+const readSrc = (rel) => readFileSync(resolve(process.cwd(), "src", rel), "utf8");
+
+function makeNode(tagName, props = {}) {
+  const listeners = new Map();
+  const children = [];
+  const classSet = new Set();
+  const attrs = new Map();
+  const node = {
+    tagName: tagName.toUpperCase(),
+    className: "",
+    textContent: "",
+    disabled: false,
+    multiple: false,
+    size: 0,
+    value: "",
+    style: {},
+    children,
+    options: [],
+    classList: {
+      add: (...c) => c.forEach((x) => classSet.add(x)),
+      remove: (...c) => c.forEach((x) => classSet.delete(x)),
+      contains: (x) => classSet.has(x),
+    },
+    setAttribute: (k, v) => attrs.set(k, String(v)),
+    getAttribute: (k) => attrs.get(k) ?? null,
+    hasAttribute: (k) => attrs.has(k),
+    addEventListener: (type, fn) => {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    removeEventListener: (type, fn) => {
+      const arr = listeners.get(type);
+      if (!arr) return;
+      const i = arr.indexOf(fn);
+      if (i >= 0) arr.splice(i, 1);
+    },
+    dispatchEvent: (ev) => {
+      const arr = [...(listeners.get(ev.type) || [])];
+      arr.forEach((fn) => fn(ev));
+      return true;
+    },
+    appendChild: (ch) => {
+      children.push(ch);
+      return ch;
+    },
+    append: (...els) => children.push(...els),
+    remove: () => {
+      node.removed = true;
+    },
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getBoundingClientRect: () => ({ left: 10, right: 210, top: 80, bottom: 112, width: 200, height: 32 }),
+    scrollIntoView: vi.fn(),
+    focus: vi.fn(),
+    ...props,
+  };
+  return node;
+}
+
+describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV", () => {
+  afterEach(() => {
+    closeAkordSelectSheet();
+    vi.unstubAllGlobals();
+  });
+
+  it("opens custom select popover, selects an option, updates value, fires change, and respects data-native-select", () => {
+    const bodyChildren = [];
+    vi.stubGlobal("window", {
+      innerWidth: 1024,
+      innerHeight: 768,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    vi.stubGlobal("document", {
+      createElement: (tag) => makeNode(tag),
+      querySelector: () => null,
+      body: { appendChild: (el) => bodyChildren.push(el) },
+    });
+
+    const opt1 = makeNode("option", { value: "a", textContent: "Alpha", selected: true });
+    const opt2 = makeNode("option", { value: "b", textContent: "Beta", selected: false });
+    const grp = makeNode("optgroup", { label: "Group 1" });
+    grp.children = [opt1, opt2];
+
+    const selectEl = makeNode("select", { value: "a" });
+    selectEl.setAttribute("aria-label", "Test Picker");
+    selectEl.children = [grp];
+    selectEl.options = [opt1, opt2];
+    const changeSpy = vi.fn();
+    selectEl.addEventListener("change", changeSpy);
+
+    const nativeOnly = makeNode("select", { value: "a" });
+    nativeOnly.setAttribute("data-native-select", "1");
+    expect(openAkordSelectSheet(nativeOnly)).toBeNull();
+
+    const panel = openAkordSelectSheet(selectEl);
+    expect(panel).not.toBeNull();
+    // children: [header, list]
+    const list = panel.children[1];
+    expect(list.children[0].className).toBe("ak-select-group");
+    expect(list.children[1].classList.contains("is-selected")).toBe(true);
+    // Click Beta
+    list.children[2].dispatchEvent({ type: "click", stopPropagation: vi.fn() });
+    expect(selectEl.value).toBe("b");
+    expect(changeSpy).toHaveBeenCalledTimes(1);
+    expect(bodyChildren[0].removed).toBe(true);
+  });
+
+  it("styles bare engraved telemetry, pro toggle switches, Light Mode Setlist contrast, License modal fixed height, and flat ARP/MIX-ADV", () => {
+    const akord = readSrc("css/akord-theme.css");
+    const fxCss = readSrc("css/fx-rack.css");
+    expect(fxCss).toMatch(/\.fx-patch-chip\s*\{[\s\S]*?background:\s*transparent;/);
+    expect(akord).toContain("BARE ENGRAVED NON-CLICKABLE TELEMETRY READOUTS");
+    expect(akord).toContain(".setlist-now-meta .setlist-meta-pill:not(:last-child)::after");
+    expect(akord).toMatch(/\[data-theme="light"\]\s+\.setlist-ai-btn\s*\{[\s\S]*?background-color:\s*#d97706 !important;/);
+    expect(akord).toMatch(/\.license-dialog\s*\{[\s\S]*?height:\s*min\(640px,\s*86dvh\) !important;/);
+    expect(akord).toContain(".arp-setup-box,");
+    expect(akord).toContain(".sg-lm-section,");
+    expect(akord).toContain(".sg-lm-select,");
+    expect(akord).toContain('input[type="checkbox"]:not(.sr-only)');
+    expect(akord).toContain(".toggle-pill input[type=\"checkbox\"]");
+    expect(akord).toContain(".ak-select-panel");
+    expect(akord).toContain("select:not([multiple])");
+  });
+});

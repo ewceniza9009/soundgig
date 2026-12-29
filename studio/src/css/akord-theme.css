@@ -1321,31 +1321,34 @@ html:not([data-theme="light"]) .media-time {
 .fx-memory-bar .fx-patch-chip {
   height: 26px !important;
   min-height: 26px !important;
-  padding: 0 10px !important;
+  padding: 0 6px 0 2px !important;
+  background: transparent !important;
+  background-color: transparent !important;
   border: none !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
+  font-family: "JetBrains Mono", ui-monospace, monospace !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
   cursor: default !important;
   user-select: none !important;
 }
 
 html:not([data-theme="light"]) .fx-memory-bar .fx-patch-chip {
-  background: #1a2130 !important;
-  color: #67e8f9 !important;
+  color: #94a3b8 !important;
 }
 
 html:not([data-theme="light"]) .fx-memory-bar .fx-patch-chip.modified {
-  background: #2b2113 !important;
   color: #fbbf24 !important;
 }
 
 [data-theme="light"] .fx-memory-bar .fx-patch-chip {
-  background: #e6f4f1 !important;
-  color: #0f766e !important;
+  color: #475569 !important;
 }
 
 [data-theme="light"] .fx-memory-bar .fx-patch-chip.modified {
-  background: #fef3c7 !important;
-  color: #92400e !important;
+  color: #b45309 !important;
 }
 
 .fx-graph-box {
@@ -1554,28 +1557,151 @@ html:not([data-theme="light"]) .fx-graph-box {
 }
 
 /* ==========================================================================
-   22. APP-WIDE CLICKABLE VS. READ-ONLY VISUAL AFFORDANCE STANDARD
-   Read-only status/telemetry pills: borderless flat tint + cursor: default.
-   Clickable buttons/toggles/selects: crisp 1px border + cursor: pointer.
+   22. APP-WIDE BARE ENGRAVED NON-CLICKABLE TELEMETRY READOUTS
+   Every read-only status/meta badge is flat text with NO pill box, NO border,
+   and cursor: default — unmistakably non-clickable next to bordered buttons.
    ========================================================================== */
+.fx-patch-chip,
 .rack-tag,
 .rack-preset-tag,
+.setlist-count-pill,
+.setlist-meta-pill,
+.setlist-song-badge,
+.setlist-song-key,
+.setlist-saved-badge,
 .media-header-badge,
 .media-np-status,
+.media-np-tag,
+.media-pl-badge,
+.media-pl-count,
+.media-pl-status,
 .groove-header-badge,
-.groove-bpm-badge,
+.groove-pad-badge,
+.track-bpm-pill,
+.track-genre-pill,
 .station-badge,
-.combi-pill,
-.chord-display-pill,
-.kb-range-badge,
-.looper-slot-status,
+.genre-tag,
+.slot-status-pill,
+.bar-count-badge,
+.looper-tempo-badge,
 .ifx-chip,
 .slot-tag,
-.media-pl-count {
+.mfx-tag,
+.meq-tag,
+.lcd-badge,
+.combi-pill,
+.perform-layer-badge,
+.strip-role-tag,
+.timbre-trigger-badge,
+.split-status-badge,
+.split-card-tag,
+.split-map-point-badge,
+.split-map-range,
+.fav-order-badge,
+.triton-sheet-count,
+.triton-sheet-cat-tag,
+.octave-readout,
+.chord-display-pill,
+.accent-badge,
+.side-wheel-badge,
+.dsp-badge,
+.eq-val-badge,
+.demo-custom-badge,
+.tutor-badge,
+.pro-badge,
+.standard-badge,
+.tier-badge,
+.hw-badge,
+.sb-installed-badge,
+.status-tag,
+.logger-badge,
+.logger-badge-crash,
+.logger-chip,
+.logger-count-pill,
+.timbre-current-badge,
+.timbre-kind-badge,
+.badge-auto,
+.sg-ui-bank-badge {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
   border-color: transparent !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
+  padding: 0 4px !important;
+  font-family: "JetBrains Mono", ui-monospace, monospace !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: 0.06em !important;
   cursor: default !important;
   user-select: none !important;
+}
+
+/* Crisp readable ink for bare telemetry (Dark & Light modes) */
+html:not([data-theme="light"]) .rack-tag,
+html:not([data-theme="light"]) .rack-preset-tag,
+html:not([data-theme="light"]) .setlist-count-pill,
+html:not([data-theme="light"]) .setlist-meta-pill,
+html:not([data-theme="light"]) .setlist-song-badge,
+html:not([data-theme="light"]) .media-header-badge,
+html:not([data-theme="light"]) .media-pl-count,
+html:not([data-theme="light"]) .groove-header-badge,
+html:not([data-theme="light"]) .station-badge,
+html:not([data-theme="light"]) .slot-status-pill,
+html:not([data-theme="light"]) .ifx-chip,
+html:not([data-theme="light"]) .combi-pill,
+html:not([data-theme="light"]) .chord-display-pill,
+html:not([data-theme="light"]) .octave-readout,
+html:not([data-theme="light"]) .track-bpm-pill,
+html:not([data-theme="light"]) .track-genre-pill {
+  color: #94a3b8 !important;
+}
+
+[data-theme="light"] .rack-tag,
+[data-theme="light"] .rack-preset-tag,
+[data-theme="light"] .setlist-count-pill,
+[data-theme="light"] .setlist-meta-pill,
+[data-theme="light"] .setlist-song-badge,
+[data-theme="light"] .media-header-badge,
+[data-theme="light"] .media-pl-count,
+[data-theme="light"] .groove-header-badge,
+[data-theme="light"] .station-badge,
+[data-theme="light"] .slot-status-pill,
+[data-theme="light"] .ifx-chip,
+[data-theme="light"] .combi-pill,
+[data-theme="light"] .chord-display-pill,
+[data-theme="light"] .octave-readout,
+[data-theme="light"] .track-bpm-pill,
+[data-theme="light"] .track-genre-pill {
+  color: #475569 !important;
+}
+
+html:not([data-theme="light"]) .setlist-song-key,
+html:not([data-theme="light"]) .media-np-status-ready,
+html:not([data-theme="light"]) .setlist-saved-badge,
+html:not([data-theme="light"]) .sb-installed-badge {
+  color: #34d399 !important;
+}
+
+[data-theme="light"] .setlist-song-key,
+[data-theme="light"] .media-np-status-ready,
+[data-theme="light"] .setlist-saved-badge,
+[data-theme="light"] .sb-installed-badge {
+  color: #047857 !important;
+}
+
+html:not([data-theme="light"]) .media-np-status-playing {
+  color: #22d3ee !important;
+}
+
+[data-theme="light"] .media-np-status-playing {
+  color: #0e7490 !important;
+}
+
+/* Clean hardware spec-strip separators on Setlist metadata */
+.setlist-now-meta .setlist-meta-pill:not(:last-child)::after {
+  content: "·";
+  margin-left: 8px;
+  opacity: 0.35;
 }
 
 button:not(:disabled),
@@ -1585,4 +1711,413 @@ select:not(:disabled) {
 
 button:not(:disabled):active {
   transform: translateY(0.5px);
+}
+
+/* ==========================================================================
+   23. LIGHT MODE SETLIST BUTTON CONTRAST & LICENSE MODAL FIXED DIMENSIONS
+   ========================================================================== */
+[data-theme="light"] .setlist-ai-btn {
+  background-color: #d97706 !important;
+  border: 1px solid #b45309 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .setlist-ai-btn:hover:not(:disabled) {
+  background-color: #b45309 !important;
+}
+
+[data-theme="light"] .setlist-btn-primary {
+  background-color: #0284c7 !important;
+  border: 1px solid #0369a1 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .setlist-btn-primary:hover:not(:disabled) {
+  background-color: #0369a1 !important;
+}
+
+[data-theme="light"] .setlist-btn:not(.setlist-btn-primary):not(.setlist-btn-close) {
+  background-color: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .setlist-btn:disabled {
+  opacity: 0.48 !important;
+}
+
+[data-theme="light"] .setlist-btn-close {
+  background-color: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .setlist-chip-btn {
+  background-color: #fef3c7 !important;
+  border: 1px solid #f59e0b !important;
+  color: #92400e !important;
+}
+
+.license-dialog {
+  width: min(520px, calc(100vw - 24px)) !important;
+  height: min(640px, 86dvh) !important;
+  max-height: 88dvh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.license-dialog .dialog-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+}
+
+/* ==========================================================================
+   24. FLAT-MATTE ZERO-SHADOW OVERRIDES: ARP, EASY EDIT, IFX/MFX & MIX/ADV
+   ========================================================================== */
+.arp-setup-box,
+.easy-group-card,
+.easy-slider-card,
+.ifx-slot-card,
+.mfx-slot-card,
+.meq-slot-card,
+.easy-reset-btn,
+.workstation-select,
+.sg-lm-modal,
+.sg-lm-card,
+.sg-lm-section,
+.sg-lm-select,
+.sg-lm-num,
+.sg-ui-input,
+.sg-ui-btn,
+.strip-zone-controls,
+.layer-key-select,
+.layer-vel-input,
+.dsp-modal-window {
+  box-shadow: none !important;
+}
+
+.arp-setup-box,
+.easy-group-card,
+.easy-slider-card,
+.ifx-slot-card,
+.mfx-slot-card,
+.meq-slot-card,
+.sg-lm-section,
+.strip-zone-controls {
+  background-image: none !important;
+}
+
+html:not([data-theme="light"]) .arp-setup-box,
+html:not([data-theme="light"]) .easy-group-card,
+html:not([data-theme="light"]) .ifx-slot-card,
+html:not([data-theme="light"]) .mfx-slot-card,
+html:not([data-theme="light"]) .meq-slot-card,
+html:not([data-theme="light"]) .sg-lm-section {
+  background: #1e202b !important;
+  border: 1px solid #2e3142 !important;
+}
+
+html:not([data-theme="light"]) .easy-slider-card,
+html:not([data-theme="light"]) .strip-zone-controls {
+  background: #161822 !important;
+  border: 1px solid #2a2d3d !important;
+}
+
+html:not([data-theme="light"]) .ifx-slot-card.is-on,
+html:not([data-theme="light"]) .mfx-slot-card.is-on {
+  border-color: var(--akord-accent, #7c5cff) !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] .arp-setup-box,
+[data-theme="light"] .easy-group-card,
+[data-theme="light"] .ifx-slot-card,
+[data-theme="light"] .mfx-slot-card,
+[data-theme="light"] .meq-slot-card,
+[data-theme="light"] .sg-lm-section {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+}
+
+[data-theme="light"] .easy-slider-card,
+[data-theme="light"] .strip-zone-controls {
+  background: #f5f7fc !important;
+  border: 1px solid #dde2ef !important;
+}
+
+[data-theme="light"] .ifx-slot-card.is-on,
+[data-theme="light"] .mfx-slot-card.is-on {
+  border-color: var(--akord-accent, #0284c7) !important;
+  box-shadow: none !important;
+}
+
+/* ==========================================================================
+   25. PROFESSIONAL TOGGLE SWITCHES (REPLACING NATIVE CHECKBOXES APP-WIDE)
+   ========================================================================== */
+input[type="checkbox"]:not(.sr-only) {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  position: relative !important;
+  width: 36px !important;
+  height: 20px !important;
+  min-width: 36px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  box-shadow: none !important;
+  transition: background-color 0.16s ease, border-color 0.16s ease !important;
+}
+
+html:not([data-theme="light"]) input[type="checkbox"]:not(.sr-only) {
+  background-color: #2b2e3f !important;
+  border: 1px solid #3f435a !important;
+}
+
+[data-theme="light"] input[type="checkbox"]:not(.sr-only) {
+  background-color: #cbd5e1 !important;
+  border: 1px solid #94a3b8 !important;
+}
+
+input[type="checkbox"]:not(.sr-only)::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 2px !important;
+  left: 2px !important;
+  width: 14px !important;
+  height: 14px !important;
+  border-radius: 999px !important;
+  background-color: #ffffff !important;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+input[type="checkbox"]:not(.sr-only):checked {
+  background-color: var(--akord-accent, #7c5cff) !important;
+  border-color: var(--akord-accent, #7c5cff) !important;
+}
+
+[data-theme="light"] input[type="checkbox"]:not(.sr-only):checked {
+  background-color: var(--akord-accent, #0284c7) !important;
+  border-color: var(--akord-accent, #0284c7) !important;
+}
+
+input[type="checkbox"]:not(.sr-only):checked::after {
+  transform: translateX(16px) !important;
+}
+
+input[type="checkbox"]:not(.sr-only):focus-visible {
+  outline: 2px solid var(--akord-accent, #7c5cff) !important;
+  outline-offset: 2px !important;
+}
+
+/* Compact inline switch inside the 24px Virtual Keyboard HUD bar */
+.toggle-pill input[type="checkbox"] {
+  width: 26px !important;
+  min-width: 26px !important;
+  height: 14px !important;
+}
+
+.toggle-pill input[type="checkbox"]::after {
+  width: 10px !important;
+  height: 10px !important;
+  top: 1px !important;
+  left: 1px !important;
+}
+
+.toggle-pill input[type="checkbox"]:checked::after {
+  transform: translateX(12px) !important;
+}
+
+/* ==========================================================================
+   26. CUSTOM AKORD <SELECT> TRIGGERS & DROPDOWN POPOVER/SHEET
+   ========================================================================== */
+select:not([multiple]) {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  padding-right: 24px !important;
+  box-shadow: none !important;
+  background-repeat: no-repeat !important;
+  background-position: right 8px center !important;
+  background-size: 9px 6px !important;
+}
+
+html:not([data-theme="light"]) select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%2394a3b8' d='M1 1l4 4 4-4z'/%3E%3C/svg%3E") !important;
+}
+
+[data-theme="light"] select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23475569' d='M1 1l4 4 4-4z'/%3E%3C/svg%3E") !important;
+}
+
+.ak-select-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  background: rgba(6, 8, 14, 0.36);
+}
+
+.ak-select-panel {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  overflow: hidden;
+  box-sizing: border-box;
+  z-index: 12001;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+html:not([data-theme="light"]) .ak-select-panel {
+  background: #1c1e29;
+  border: 1px solid #32354a;
+  color: #e8e9f0;
+}
+
+[data-theme="light"] .ak-select-panel {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+
+.ak-select-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  flex-shrink: 0;
+}
+
+.ak-select-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ak-select-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ak-select-search-wrap {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  flex-shrink: 0;
+}
+
+.ak-select-search {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  box-sizing: border-box;
+  outline: none;
+}
+
+html:not([data-theme="light"]) .ak-select-search {
+  background: #12131b;
+  border: 1px solid #2e3142;
+  color: #e8e9f0;
+}
+
+[data-theme="light"] .ak-select-search {
+  background: #f5f7fc;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+
+.ak-select-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ak-select-group {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 7px 8px 3px;
+  opacity: 0.6;
+}
+
+.ak-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+html:not([data-theme="light"]) .ak-select-option:hover:not(:disabled) {
+  background: #272a39;
+}
+
+[data-theme="light"] .ak-select-option:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+html:not([data-theme="light"]) .ak-select-option.is-selected {
+  background: #2c2f44;
+  border-color: var(--akord-accent, #7c5cff);
+  color: #ffffff;
+}
+
+[data-theme="light"] .ak-select-option.is-selected {
+  background: #eff6ff;
+  border-color: var(--akord-accent, #0284c7);
+  color: #0f172a;
+}
+
+.ak-select-option.is-disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ak-select-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ak-select-option-check {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--akord-accent, #10b981);
+  flex-shrink: 0;
 }

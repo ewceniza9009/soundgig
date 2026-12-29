@@ -521,7 +521,7 @@ export class SetlistDrawer {
                           </div>
                         </div>
                         <div class="setlist-ai-bar">
-                          <input type="text" id="setlist-ai-prompt" class="setlist-ai-input" placeholder="${getGeminiApiKey() ? "Ask AI (e.g. lyrics with chords, acoustic ballad...)" : "Offline style (Pop, R&B, Worship) — add Gemini key in License for AI lyrics"}" />
+                          <input type="text" id="setlist-ai-prompt" class="setlist-ai-input" placeholder="${getGeminiApiKey() ? "Paste lyrics to add chords, or ask for chords & stage cues..." : "Offline style (Pop, R&B, Worship) — add Gemini key in License for AI chords"}" />
                           <button type="button" class="setlist-ai-btn" id="btn-setlist-ai-gen" title="Generate chord chart or lyrics with chords">✨ <span>AI GENERATE</span></button>
                         </div>
                         <div class="setlist-ai-status" id="setlist-ai-status"></div>

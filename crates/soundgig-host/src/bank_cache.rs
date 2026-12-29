@@ -231,10 +231,14 @@ impl BankCache {
                             }
                         }
                     }
+                    // Bump version before releasing loading_w so any observer seeing
+                    // !is_loading(id) strictly happens-after the version increment.
                     if let Ok(mut set) = loading_w.lock() {
                         set.remove(&entry.id);
+                        version_w.fetch_add(1, Ordering::Release);
+                    } else {
+                        version_w.fetch_add(1, Ordering::Release);
                     }
-                    version_w.fetch_add(1, Ordering::Release);
                 });
         }
 

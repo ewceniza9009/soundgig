@@ -17,6 +17,7 @@ import { registerComponent } from "./components/component-registry.js";
 import { initMobileDevice } from "./mobile/device.js";
 import { batterySaver } from "./utils/battery-saver.js";
 import { applyStoredAccent } from "./utils/accent-theme.js";
+import { installAkordSelectSheets } from "./components/akord-select-sheet.js";
 import { initMemoryMonitor, emergencyFlushAll, onMemoryPressure } from "./audio/memory-manager.js";
 import { rustBridge } from "./audio/rust-native-bridge.js";
 import { onboardingModal, shouldShowOnboarding } from "./components/onboarding-modal.js";
@@ -715,6 +716,7 @@ class MidiKeyEliteApp {
 function bootstrap() {
   const app = new MidiKeyEliteApp();
   applyStoredAccent();
+  installAkordSelectSheets();
   app.start();
 }
 

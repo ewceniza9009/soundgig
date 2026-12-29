@@ -190,7 +190,7 @@ export async function generateChordChart({
     `User Request: ${userInstructions}`,
     `IMPORTANT RULES:`,
     `1. Base the chord progression, structure, key changes/modulations, and cues STRICTLY on the real song "${cleanTitle}".`,
-    `2. NEVER invent fake or random lyrics. If full lyrics cannot be recited verbatim, provide accurate bar-by-bar chords with brief section entry cues (e.g. "(Vocal cue: ...)" or instrumental/dynamic cues like "Soft EP Rhodes", "Strings swell", "Key change +1").`,
+    `2. If the user pastes lyrics inside User Request, preserve every pasted lyric line verbatim and align exact chords cleanly above each line. Otherwise, NEVER invent fake or random lyrics — provide accurate bar-by-bar chords with brief section entry cues (e.g. "(Vocal cue: ...)" or instrumental/dynamic cues like "Soft EP Rhodes", "Strings swell", "Key change +1").`,
     `3. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
   ].join("\n");
 
@@ -214,12 +214,18 @@ export async function generateChordChart({
         throw new Error(`HTTP ${res.status}${detail}`);
       }
       const json = await res.json();
-      const aiText = json?.candidates?.[0]?.content?.parts
+      const candidate = json?.candidates?.[0];
+      const aiText = candidate?.content?.parts
         ?.map((p) => p?.text || "")
         .join("")
         .trim();
       if (!aiText) {
-        throw new Error("empty_response");
+        if (candidate?.finishReason === "RECITATION") {
+          throw new Error(
+            "Gemini blocked verbatim copyrighted lyrics — paste your lyrics to align chords, or ask for chords & cues",
+          );
+        }
+        throw new Error(candidate?.finishReason ? `empty_response (${candidate.finishReason})` : "empty_response");
       }
       return aiText;
     } catch (e) {
