@@ -27,6 +27,11 @@ import {
   syncActivePatchFxMemory,
 } from "./storage/fx-patch-memory-runtime.js";
 
+const BOOT_START_MS =
+  typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now();
+
 class MidiKeyEliteApp {
   constructor() {
     this.gigHud = null;
@@ -705,10 +710,8 @@ class MidiKeyEliteApp {
       window.addEventListener("pageshow", () => audioCore.resume());
     }
 
-    // Dismiss startup stage boot loader and reveal native maximized window only AFTER dark UI paints
+    // Reveal native maximized window immediately after UI paints so boot reveal renders cleanly
     if (rustBridge.enabled) {
-      const loader = document.getElementById("app-startup-loader");
-      if (loader) loader.remove();
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           Promise.resolve(rustBridge._invoke("sg_show_window")).finally(() => {
@@ -718,14 +721,48 @@ class MidiKeyEliteApp {
           });
         });
       });
-    } else {
-      setTimeout(() => {
-        const loader = document.getElementById("app-startup-loader");
-        if (loader) {
-          loader.classList.add("fade-out");
-          setTimeout(() => loader.remove(), 350);
+    }
+
+    // Choreographed Akord Hardware Boot Reveal (~0.92s total, tap anywhere to skip, zero post-boot overhead)
+    const loader = document.getElementById("app-startup-loader");
+    if (loader) {
+      let dismissed = false;
+      let revealTimer = null;
+      const statusEl = document.getElementById("loader-status-text");
+      const reduceMotion =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      const dismissLoader = (instant = false) => {
+        if (dismissed) return;
+        dismissed = true;
+        if (revealTimer !== null) {
+          clearTimeout(revealTimer);
+          revealTimer = null;
         }
-      }, 200);
+        if (statusEl) statusEl.textContent = "STAGE CONSOLE · ARMED";
+        loader.classList.add("fade-out");
+        setTimeout(() => loader.remove(), instant || reduceMotion ? 60 : 260);
+      };
+
+      loader.addEventListener("pointerdown", () => dismissLoader(true), { once: true });
+      loader.addEventListener("click", () => dismissLoader(true), { once: true });
+
+      const nowMs =
+        typeof performance !== "undefined" && typeof performance.now === "function"
+          ? performance.now()
+          : Date.now();
+      const remaining = reduceMotion ? 0 : Math.max(0, Math.round(920 - (nowMs - BOOT_START_MS)));
+      if (remaining === 0) {
+        dismissLoader(false);
+      } else {
+        if (statusEl) {
+          setTimeout(() => {
+            if (!dismissed && statusEl) statusEl.textContent = "STAGE CONSOLE · READY";
+          }, Math.max(0, remaining - 240));
+        }
+        revealTimer = setTimeout(() => dismissLoader(false), remaining);
+      }
     }
 
     // Show skippable Quick-Start Tour once on first launch
@@ -734,7 +771,7 @@ class MidiKeyEliteApp {
         if (shouldShowOnboarding() && !onboardingModal.isOpen) {
           onboardingModal.open();
         }
-      }, 650);
+      }, 1250);
     }
   }
 }

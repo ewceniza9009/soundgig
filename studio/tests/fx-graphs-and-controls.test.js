@@ -215,4 +215,21 @@ describe("FX Tab Upgrades, Live SVG Graphs, Patch Chip Parity & Easy Edit ADSR",
     expect(classes.has("is-two-finger-panning")).toBe(false);
     expect(fakeUi._twoFingerCooldownUntil).toBeGreaterThan(beforeEnd);
   });
+
+  it("wires FX undo pill, setlist chart transpose/auto-scroll/share controls, and Akord boot reveal", () => {
+    const fxUi = readSrc("components/fx-rack-ui.js");
+    expect(fxUi).toContain('id="fx-undo-btn"');
+    expect(fxUi).toContain("_pushUndoSnapshot");
+    expect(fxUi).toContain("this._undoStack = []");
+
+    const setlistUi = readSrc("components/setlist-drawer.js");
+    expect(setlistUi).toContain('id="btn-setlist-tr-down"');
+    expect(setlistUi).toContain('id="btn-setlist-tr-up"');
+    expect(setlistUi).toContain('id="btn-setlist-autoscroll"');
+    expect(setlistUi).toContain('id="btn-setlist-share-chart"');
+
+    const indexHtml = readFileSync(resolve(process.cwd(), "index.html"), "utf8");
+    expect(indexHtml).toContain('id="loader-telemetry"');
+    expect(indexHtml).toContain("loader-wave-bars");
+  });
 });

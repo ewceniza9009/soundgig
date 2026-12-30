@@ -4247,3 +4247,97 @@ html[data-theme="light"] .drum-pad-foot,
 html[data-theme="light"] .sfx-pad-card.groove-mpc-pad .sfx-pad-desc {
   color: #64748b !important;
 }
+
+/* =========================================================================
+   Full Akord Flat-Matte Pass — STAGE Tab Inner Strips, Macro Bar & Sidebar
+   ========================================================================= */
+html:not([data-theme="light"]) #multi-layer-mount .stage-console-rack,
+html:not([data-theme="light"]) #multi-layer-mount .combi-sidebar-mount {
+  background: #14151c !important;
+  border-color: #282b3b !important;
+}
+
+html:not([data-theme="light"]) #multi-layer-mount .stage-strip,
+html:not([data-theme="light"]) #multi-layer-mount .stage-return-strip,
+html:not([data-theme="light"]) #multi-layer-mount .combi-macro-strip,
+html:not([data-theme="light"]) #multi-layer-mount .perform-layer-row,
+html:not([data-theme="light"]) #multi-layer-mount .layer-channel-strip,
+html:not([data-theme="light"]) #multi-layer-mount .patch-browser-ui,
+html:not([data-theme="light"]) #multi-layer-mount .drone-player-ui {
+  background: #1c1e29 !important;
+  background-image: none !important;
+  border: 1px solid #282b3b !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="light"]) #multi-layer-mount .perform-layer-row.active,
+html:not([data-theme="light"]) #multi-layer-mount .layer-channel-strip.active {
+  background: #232635 !important;
+  border-color: var(--akord-accent, #7b5ce6) !important;
+}
+
+html[data-theme="light"] #multi-layer-mount .stage-console-rack,
+html[data-theme="light"] #multi-layer-mount .combi-sidebar-mount {
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] #multi-layer-mount .stage-strip,
+html[data-theme="light"] #multi-layer-mount .stage-return-strip,
+html[data-theme="light"] #multi-layer-mount .combi-macro-strip,
+html[data-theme="light"] #multi-layer-mount .perform-layer-row,
+html[data-theme="light"] #multi-layer-mount .layer-channel-strip,
+html[data-theme="light"] #multi-layer-mount .patch-browser-ui,
+html[data-theme="light"] #multi-layer-mount .drone-player-ui {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="light"] #multi-layer-mount .perform-layer-row.active,
+html[data-theme="light"] #multi-layer-mount .layer-channel-strip.active {
+  background: var(--akord-accent-soft, #f1f5f9) !important;
+  border-color: var(--akord-accent, #6366f1) !important;
+}
+
+/* Setlist Stage Chart Reader Controls — fixed-width readout (Rule 9) */
+.setlist-tr-readout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  min-width: 46px;
+  max-width: 46px;
+  flex: 0 0 46px;
+  height: 24px;
+  border-radius: 5px;
+  font-family: var(--font-family-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.25);
+  color: #cbd5e1;
+}
+
+html[data-theme="light"] .setlist-tr-readout {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+.setlist-mini-btn.active {
+  background: var(--akord-accent, #7b5ce6) !important;
+  border-color: var(--akord-accent, #7b5ce6) !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .setlist-mini-btn.active {
+  background: var(--akord-accent-light, #6366f1) !important;
+  border-color: var(--akord-accent-light, #6366f1) !important;
+  color: #ffffff !important;
+}

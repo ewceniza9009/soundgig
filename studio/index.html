@@ -37,22 +37,44 @@
   <link rel="stylesheet" href="/src/css/akord-theme.css" />
 </head>
 <body>
-  <!-- Stage Boot Loader Screen -->
-  <div id="app-startup-loader" class="app-startup-loader">
+  <!-- Stage Boot Loader Screen (Akord Hardware Reveal, ~0.95s, tap to skip) -->
+  <div id="app-startup-loader" class="app-startup-loader" role="status" aria-live="polite" aria-label="Starting SoundGig Studio">
     <div class="loader-content">
-      <div class="loader-logo-ring">
-        <svg class="loader-brand-icon" viewBox="0 0 100 100" width="56" height="56">
-          <rect width="100" height="100" rx="22" fill="#181b24" stroke="rgba(255,118,77,0.3)" stroke-width="2"/>
-          <path d="M22 32h11v36H22zm15 0h11v36H37zm15 0h11v36H52zm15 0h11v36H67z" fill="#ff764d"/>
+      <div class="loader-emblem" aria-hidden="true">
+        <svg class="loader-wave-bars" viewBox="0 0 64 40" width="64" height="40">
+          <rect class="loader-bar loader-bar-1" x="6"  y="12" width="10" height="24" rx="3" />
+          <rect class="loader-bar loader-bar-2" x="21" y="4"  width="10" height="32" rx="3" />
+          <rect class="loader-bar loader-bar-3" x="36" y="10" width="10" height="26" rx="3" />
+          <rect class="loader-bar loader-bar-4" x="51" y="16" width="10" height="20" rx="3" />
         </svg>
-        <div class="loader-spinner"></div>
       </div>
-      <div class="loader-brand-name"><span>SOUNDGIG</span> STUDIO</div>
-      <div class="loader-subtitle">LIVE PERFORMANCE WORKSTATION</div>
+      <div class="loader-brand-row">
+        <span class="loader-brand-name">SOUNDGIG</span>
+        <span class="loader-pro-badge">PRO</span>
+      </div>
+      <div class="loader-subtitle">BY EWC &middot; LIVE WORKSTATION</div>
       <div class="loader-progress-track">
         <div class="loader-progress-bar" id="loader-progress-bar"></div>
       </div>
-      <div class="loader-status" id="loader-status-text">STARTING AUDIO ENGINE...</div>
+      <div class="loader-telemetry" id="loader-telemetry">
+        <div class="loader-telemetry-row loader-tel-1">
+          <span class="loader-tel-dot"></span>
+          <span class="loader-tel-label">AUDIO ENGINE</span>
+          <span class="loader-tel-val">48 kHz LOW-LATENCY</span>
+        </div>
+        <div class="loader-telemetry-row loader-tel-2">
+          <span class="loader-tel-dot"></span>
+          <span class="loader-tel-label">MIDI &amp; TOUCH GUARD</span>
+          <span class="loader-tel-val">READY</span>
+        </div>
+        <div class="loader-telemetry-row loader-tel-3">
+          <span class="loader-tel-dot"></span>
+          <span class="loader-tel-label">STAGE CONSOLE</span>
+          <span class="loader-tel-val">ARMED</span>
+        </div>
+      </div>
+      <div class="loader-status" id="loader-status-text">INITIALIZING WORKSTATION...</div>
+      <div class="loader-skip-hint">TAP ANYWHERE TO SKIP</div>
     </div>
   </div>
 

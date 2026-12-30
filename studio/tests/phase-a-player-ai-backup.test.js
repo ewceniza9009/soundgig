@@ -21,6 +21,7 @@ import {
   exportFullGigBackup,
   importFullGigBackup,
 } from "../src/storage/full-gig-backup.js";
+import { transposeChartText } from "../src/storage/setlist-store.js";
 
 describe("Phase A: Playlist Folders, AI/Offline Chord Charts & Full Gig Backup", () => {
   beforeEach(() => {
@@ -245,5 +246,29 @@ describe("Phase A: Playlist Folders, AI/Offline Chord Charts & Full Gig Backup",
     expect(formatted).toContain("[VERSE 1]");
     expect(formatted).toContain('Cue: "Anyone who ever held you..."');
     expect(formatted).toContain("[CHORUS]");
+  });
+
+  it("transposes chord lines and slash chords without altering headers, cues, or lyrics", () => {
+    const chart = [
+      "[VERSE 1]",
+      "Patch: Warm EP + Pad",
+      "Cue: Bring strings up on chorus",
+      "Gmaj7 | Cmaj7 | D/F#",
+      "Dmaj7 | Em7 | F#m7 | Gmaj7 (2x, soft EP swells)",
+      "A million stars shine bright tonight",
+      "I wanna hold you close",
+    ].join("\n");
+
+    const up2 = transposeChartText(chart, 2);
+    expect(up2).toContain("[VERSE 1]");
+    expect(up2).toContain("Patch: Warm EP + Pad");
+    expect(up2).toContain("Cue: Bring strings up on chorus");
+    expect(up2).toContain("Amaj7 | Dmaj7 | E/G#");
+    expect(up2).toContain("Emaj7 | F#m7 | G#m7 | Amaj7 (2x, soft EP swells)");
+    expect(up2).toContain("A million stars shine bright tonight");
+    expect(up2).toContain("I wanna hold you close");
+
+    const down1 = transposeChartText("Bb | Eb/G | Cm7", -1);
+    expect(down1).toBe("A | D/F# | Bm7");
   });
 });

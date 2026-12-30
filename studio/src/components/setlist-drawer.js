@@ -9,7 +9,11 @@
  *   plus Edit mode with quick-insert section chips ([Intro], [Verse], [Chorus], [Bridge], [Outro])
  */
 
-import { formatSetlistNotesHtml, setlistStore } from "../storage/setlist-store.js";
+import {
+  formatSetlistNotesHtml,
+  setlistStore,
+  transposeChartText,
+} from "../storage/setlist-store.js";
 import { mediaPlayer } from "../audio/media-player-engine.js";
 import { generateChordChart, getKeyChordChips, getGeminiApiKey } from "../utils/ai-chord-chart.js";
 import { splitPresetStore } from "../storage/split-preset-store.js";
@@ -59,6 +63,11 @@ export class SetlistDrawer {
     this._notesFontPx = this._loadFontPx();
     this._editSubTab = "chart";
     this._savedCustomPatches = [];
+    this._chartTranspose = 0;
+    this._autoScrollActive = false;
+    this._autoScrollRaf = 0;
+    this._autoScrollLastTs = 0;
+    this._shareFlashTimer = null;
 
     this._onKeyDown = (e) => {
       if (!this.isOpen) return;
@@ -115,6 +124,8 @@ export class SetlistDrawer {
     this._stageMode = true;
     this._confirmDeleteId = null;
     setlistStore.songs = setlistStore.load();
+    this._chartTranspose = setlistStore.getActiveSong()?.transpose || 0;
+    this._stopAutoScroll();
     if (!getComponent("multiLayerConsole")?.customPatchBrowser?.patches?.length) {
       patchStorage
         .getAllPatches()
@@ -146,7 +157,22 @@ export class SetlistDrawer {
     }
   }
 
+  _stopAutoScroll() {
+    this._autoScrollActive = false;
+    this._autoScrollLastTs = 0;
+    if (this._autoScrollRaf) {
+      cancelAnimationFrame(this._autoScrollRaf);
+      this._autoScrollRaf = 0;
+    }
+    const btn = this._backdrop?.querySelector("#btn-setlist-autoscroll");
+    if (btn) {
+      btn.classList.remove("active");
+      btn.setAttribute("aria-pressed", "false");
+    }
+  }
+
   _clearTimers() {
+    this._stopAutoScroll();
     if (this._confirmDeleteTimer) {
       clearTimeout(this._confirmDeleteTimer);
       this._confirmDeleteTimer = null;
@@ -154,6 +180,10 @@ export class SetlistDrawer {
     if (this._savedFlashTimer) {
       clearTimeout(this._savedFlashTimer);
       this._savedFlashTimer = null;
+    }
+    if (this._shareFlashTimer) {
+      clearTimeout(this._shareFlashTimer);
+      this._shareFlashTimer = null;
     }
   }
 
@@ -189,6 +219,8 @@ export class SetlistDrawer {
     setlistStore.activeIndex = index;
     const song = setlistStore.songs[index];
     if (!song) return;
+    this._chartTranspose = song.transpose || 0;
+    this._stopAutoScroll();
 
     if (song.patchId) {
       try {
@@ -522,6 +554,15 @@ export class SetlistDrawer {
                                 ? `<button type="button" class="setlist-mini-btn" id="btn-setlist-stage-play-backing" title="Play/Pause linked backing track">▶ TRACK</button>`
                                 : ""
                             }
+                            ${
+                              this._stageMode && active
+                                ? `<button type="button" class="setlist-mini-btn" id="btn-setlist-tr-down" title="Transpose chart down 1 semitone" aria-label="Transpose chart down">TR−</button>
+                                   <span class="setlist-tr-readout" id="setlist-tr-readout" aria-live="polite">TR ${this._chartTranspose > 0 ? `+${this._chartTranspose}` : this._chartTranspose}</span>
+                                   <button type="button" class="setlist-mini-btn" id="btn-setlist-tr-up" title="Transpose chart up 1 semitone" aria-label="Transpose chart up">TR+</button>
+                                   <button type="button" class="setlist-mini-btn ${this._autoScrollActive ? "active" : ""}" id="btn-setlist-autoscroll" aria-pressed="${this._autoScrollActive ? "true" : "false"}" title="Toggle smooth hands-free chart auto-scroll">AUTO</button>
+                                   <button type="button" class="setlist-mini-btn" id="btn-setlist-share-chart" title="Share or copy transposed chord chart">SHARE</button>`
+                                : ""
+                            }
                             <span class="setlist-saved-badge" id="setlist-saved-badge">${sgIcon("check", 10)} Saved</span>
                             <button type="button" class="setlist-mini-btn setlist-font-btn" id="btn-setlist-font-down" title="Smaller text" aria-label="Decrease notes font size">A-</button>
                             <button type="button" class="setlist-mini-btn setlist-font-btn" id="btn-setlist-font-up" title="Larger text" aria-label="Increase notes font size">A+</button>
@@ -566,7 +607,7 @@ export class SetlistDrawer {
                       : this._stageMode
                         ? `
                           <div class="setlist-notes-reader" id="setlist-notes-reader" style="font-size:${this._notesFontPx}px">
-                            ${active ? formatSetlistNotesHtml(active.notes) : ""}
+                            ${active ? formatSetlistNotesHtml(transposeChartText(active.notes, this._chartTranspose)) : ""}
                           </div>
                         `
                         : ""
@@ -935,10 +976,9 @@ export class SetlistDrawer {
       });
 
     // Stage Mode: tap or press Enter/Space on any chart section to highlight & center it
-    const readerEl = this._backdrop.querySelector("#setlist-notes-reader");
-    if (readerEl) {
+    const bindReaderSections = (targetReader) => {
       const sections = Array.from(
-        readerEl.querySelectorAll(".setlist-note-section"),
+        targetReader.querySelectorAll(".setlist-note-section"),
       );
       const activateSection = (sec) => {
         for (const el of sections) {
@@ -960,7 +1000,117 @@ export class SetlistDrawer {
           }
         });
       }
+    };
+
+    const readerEl = this._backdrop.querySelector("#setlist-notes-reader");
+    if (readerEl) {
+      bindReaderSections(readerEl);
+      const pauseOnTouch = () => {
+        if (this._autoScrollActive) this._stopAutoScroll();
+      };
+      readerEl.addEventListener("pointerdown", pauseOnTouch, { passive: true });
+      readerEl.addEventListener("touchstart", pauseOnTouch, { passive: true });
     }
+
+    // Stage Mode reader controls (always unlocked during live gigs): TR-, TR+, AUTO, SHARE
+    const applyChartTranspose = (nextTr) => {
+      const active = setlistStore.getActiveSong();
+      if (!active) return;
+      this._chartTranspose = Math.max(-6, Math.min(6, nextTr));
+      const readout = this._backdrop?.querySelector("#setlist-tr-readout");
+      if (readout) {
+        readout.textContent = `TR ${this._chartTranspose > 0 ? `+${this._chartTranspose}` : this._chartTranspose}`;
+      }
+      const targetReader = this._backdrop?.querySelector("#setlist-notes-reader");
+      if (targetReader) {
+        const prevScroll = targetReader.scrollTop;
+        targetReader.innerHTML = formatSetlistNotesHtml(
+          transposeChartText(active.notes, this._chartTranspose),
+        );
+        targetReader.scrollTop = prevScroll;
+        bindReaderSections(targetReader);
+      }
+    };
+    this._backdrop
+      .querySelector("#btn-setlist-tr-down")
+      ?.addEventListener("click", () => applyChartTranspose(this._chartTranspose - 1));
+    this._backdrop
+      .querySelector("#btn-setlist-tr-up")
+      ?.addEventListener("click", () => applyChartTranspose(this._chartTranspose + 1));
+
+    const autoBtn = this._backdrop.querySelector("#btn-setlist-autoscroll");
+    autoBtn?.addEventListener("click", () => {
+      const targetReader = this._backdrop?.querySelector("#setlist-notes-reader");
+      if (!targetReader) return;
+      if (this._autoScrollActive) {
+        this._stopAutoScroll();
+        return;
+      }
+      this._autoScrollActive = true;
+      this._autoScrollLastTs = 0;
+      autoBtn.classList.add("active");
+      autoBtn.setAttribute("aria-pressed", "true");
+      const step = (ts) => {
+        if (!this._autoScrollActive || !this.isOpen) return;
+        const r = this._backdrop?.querySelector("#setlist-notes-reader");
+        if (!r) {
+          this._stopAutoScroll();
+          return;
+        }
+        if (this._autoScrollLastTs === 0) {
+          this._autoScrollLastTs = ts;
+        }
+        const dtSec = Math.min(0.1, Math.max(0, (ts - this._autoScrollLastTs) / 1000));
+        this._autoScrollLastTs = ts;
+        const maxScroll = Math.max(0, r.scrollHeight - r.clientHeight);
+        if (maxScroll <= 0 || r.scrollTop >= maxScroll - 0.5) {
+          this._stopAutoScroll();
+          return;
+        }
+        r.scrollTop = Math.min(maxScroll, r.scrollTop + dtSec * 18);
+        this._autoScrollRaf = requestAnimationFrame(step);
+      };
+      this._autoScrollRaf = requestAnimationFrame(step);
+    });
+
+    const shareBtn = this._backdrop.querySelector("#btn-setlist-share-chart");
+    shareBtn?.addEventListener("click", async () => {
+      const active = setlistStore.getActiveSong();
+      if (!active) return;
+      const chart = transposeChartText(active.notes || "", this._chartTranspose);
+      const trLabel =
+        this._chartTranspose !== 0
+          ? ` [TR ${this._chartTranspose > 0 ? `+${this._chartTranspose}` : this._chartTranspose}]`
+          : "";
+      const text = `${active.title} (${active.key || "C"})${trLabel}\n\n${chart}`;
+      const flashCopied = () => {
+        if (!shareBtn) return;
+        shareBtn.textContent = "COPIED";
+        if (this._shareFlashTimer) clearTimeout(this._shareFlashTimer);
+        this._shareFlashTimer = setTimeout(() => {
+          if (shareBtn.isConnected) shareBtn.textContent = "SHARE";
+          this._shareFlashTimer = null;
+        }, 1500);
+      };
+      try {
+        if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+          await navigator.share({ title: active.title, text });
+          return;
+        }
+      } catch (err) {
+        if (err && typeof err === "object" && "name" in err && err.name === "AbortError") {
+          return;
+        }
+      }
+      try {
+        if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          flashCopied();
+        }
+      } catch {
+        // Ignore clipboard errors in restricted contexts
+      }
+    });
 
     this._backdrop
       .querySelector("#btn-setlist-export")

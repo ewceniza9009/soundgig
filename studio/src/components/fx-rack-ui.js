@@ -143,6 +143,8 @@ export class FxRackUI {
     this._activeKnobAbort = null;
     this._activeGraphAbort = null;
     this._twoFingerMomentumRaf = 0;
+    this._undoStack = [];
+    this._suppressUndoPush = false;
     this.render();
     this._bindTwoFingerScroll();
     this.bindKnobs();
@@ -374,18 +376,53 @@ export class FxRackUI {
     return button;
   }
 
+  _pushUndoSnapshot() {
+    if (this._suppressUndoPush || !audioCore.fxRack) return;
+    try {
+      const snap = captureFxSnapshot(audioCore.fxRack);
+      if (!snap) return;
+      this._undoStack.push(snap);
+      if (this._undoStack.length > 15) this._undoStack.shift();
+      this._updateUndoButton();
+    } catch {
+      // Ignore snapshot failures
+    }
+  }
+
+  _updateUndoButton() {
+    const undoBtn = this.container?.querySelector("#fx-undo-btn");
+    if (undoBtn) {
+      undoBtn.disabled = this._undoStack.length === 0;
+    }
+  }
+
   _bindFxPatchMemoryControls() {
     const bindings = [
       ["fx-power-btn", (controller) => {
+        this._pushUndoSnapshot();
         controller.setEnabled(!controller.enabled);
         if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
         return controller.enabled ? "FX restored" : "FX bypassed for this patch";
       }],
       ["fx-reset-btn", (controller) => {
+        this._pushUndoSnapshot();
         cancelPendingLiveFxEdit();
         controller.reset();
         if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
         return "FX reset to factory baseline (saved settings kept)";
+      }],
+      ["fx-undo-btn", () => {
+        const rack = audioCore.fxRack;
+        if (!rack || this._undoStack.length === 0) return null;
+        const snap = this._undoStack.pop();
+        this._updateUndoButton();
+        if (!snap) return null;
+        applyFxSnapshot(rack, snap);
+        notifyLiveFxEdit({ immediate: true });
+        if (rustBridge.enabled) rustBridge.syncFxNow(rack);
+        this._syncUiFromRack();
+        this._syncFxPatchMemory();
+        return "Undid last FX tweak";
       }],
       ["fx-save-btn", async (controller) => {
         const targetKey = controller.key;
@@ -460,7 +497,13 @@ export class FxRackUI {
         if (!activeBtns || activeBtns.length === 0) {
           return "All FX devices are already bypassed";
         }
-        activeBtns.forEach((b) => b.click());
+        this._pushUndoSnapshot();
+        this._suppressUndoPush = true;
+        try {
+          activeBtns.forEach((b) => b.click());
+        } finally {
+          this._suppressUndoPush = false;
+        }
         notifyLiveFxEdit({ immediate: true });
         if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
         return `Bypassed ${activeBtns.length} active FX device${activeBtns.length === 1 ? "" : "s"}`;
@@ -677,6 +720,7 @@ export class FxRackUI {
           <button class="fx-memory-btn" id="fx-recall-btn" disabled title="Load the latest saved FX setting for this patch">RECALL</button>
           <button type="button" class="fx-memory-btn" id="fx-ab-btn" aria-pressed="false" title="Toggle A/B compare between current live edits and the last saved/baseline FX state">A/B</button>
           <button class="fx-memory-btn" id="fx-reset-btn" title="Reset knobs to clean factory baseline (keeps your saved settings)">FACTORY RESET</button>
+          <button type="button" class="fx-memory-btn" id="fx-undo-btn" disabled title="Undo last FX knob or bypass tweak">UNDO</button>
           <div class="fx-filter-group" role="group" aria-label="Filter FX devices">
             <button type="button" class="fx-memory-btn fx-filter-btn active" id="fx-filter-all" data-fx-filter="all" aria-pressed="true" title="Show all FX devices">ALL</button>
             <button type="button" class="fx-memory-btn fx-filter-btn" id="fx-filter-active" data-fx-filter="active" aria-pressed="false" title="Show only active FX devices on this patch">ACTIVE</button>
@@ -1390,6 +1434,7 @@ export class FxRackUI {
           this._activeKnobAbort = abortKnobDrag;
         }
         if (dragLocked) {
+          this._pushUndoSnapshot();
           knob.classList.add("is-dragging");
           document.body.classList.add("sg-knob-dragging");
         }
@@ -1431,6 +1476,7 @@ export class FxRackUI {
             return;
           }
           dragLocked = true;
+          this._pushUndoSnapshot();
           knob.classList.add("is-dragging");
           document.body.classList.add("sg-knob-dragging");
         }
@@ -1797,6 +1843,7 @@ export class FxRackUI {
     const powerBtns = this.container.querySelectorAll(".dev-power-btn");
     powerBtns.forEach(btn => {
       const handleToggle = () => {
+        this._pushUndoSnapshot();
         const dev = btn.getAttribute("data-dev");
         const isActive = btn.classList.toggle("active");
         btn.innerText = isActive ? "ON" : "OFF";

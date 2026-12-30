@@ -38,6 +38,106 @@ export function formatSetlistNotesHtml(raw) {
     .join("");
 }
 
+const SHARP_NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const FLAT_NOTES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+/** @type {Record<string, number>} */
+const NOTE_INDEX = {
+  C: 0, "B#": 0,
+  "C#": 1, Db: 1,
+  D: 2,
+  "D#": 3, Eb: 3,
+  E: 4, Fb: 4,
+  F: 5, "E#": 5,
+  "F#": 6, Gb: 6,
+  G: 7,
+  "G#": 8, Ab: 8,
+  A: 9,
+  "A#": 10, Bb: 10,
+  B: 11, Cb: 11,
+};
+
+const CHORD_TOKEN_RE =
+  /^([A-G][#b]?)((?:maj|min|m|M|dim|aug|sus|add)?\d*(?:[#b]\d+)*)(?:\/([A-G][#b]?))?$/;
+const SEPARATOR_TOKEN_RE = /^(\|+|-+|–+|—+|\/+|%|\(?\d+x\)?|,|\.|;|:)$/i;
+
+/**
+ * @param {string} note
+ * @param {number} semitones
+ * @returns {string}
+ */
+function transposeNoteName(note, semitones) {
+  const idx = NOTE_INDEX[note];
+  if (idx === undefined) return note;
+  const nextIdx = ((idx + semitones) % 12 + 12) % 12;
+  const scale = note.includes("b") ? FLAT_NOTES : SHARP_NOTES;
+  return scale[nextIdx];
+}
+
+/**
+ * Transpose chord lines (including slash chords) in a stage chord chart.
+ * Leaves section headers `[SECTION]`, cue/patch/tip lines, and lyric lines untouched.
+ * @param {string} raw
+ * @param {number} semitones
+ * @returns {string}
+ */
+export function transposeChartText(raw, semitones) {
+  const text = String(raw || "");
+  const shift = Math.trunc(Number(semitones) || 0);
+  if (!text || shift === 0) return text;
+
+  return text
+    .split(/\r?\n/)
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return line;
+      if (/^\[[^\]]{1,40}\]$/.test(trimmed)) return line;
+      if (/^(cue|note|patch|rig|tip)\s*:/i.test(trimmed)) return line;
+
+      // Preserve trailing parenthetical performance notes, e.g. "(2x, soft EP swells)"
+      const tailMatch = line.match(/(\s*\([^)]*\)\s*)$/);
+      const tail = tailMatch ? tailMatch[1] : "";
+      const head = tail ? line.slice(0, line.length - tail.length) : line;
+      const chunks = head.match(/(\s+|\S+)/g);
+      if (!chunks) return line;
+
+      let chordCount = 0;
+      let nonChordCount = 0;
+      let hasBar = false;
+      let onlyLoneA = true;
+
+      for (const chunk of chunks) {
+        if (/^\s+$/.test(chunk)) continue;
+        if (chunk.includes("|")) hasBar = true;
+        if (SEPARATOR_TOKEN_RE.test(chunk)) continue;
+        const m = chunk.match(CHORD_TOKEN_RE);
+        if (m) {
+          chordCount += 1;
+          if (chunk !== "A") onlyLoneA = false;
+        } else {
+          nonChordCount += 1;
+        }
+      }
+
+      if (chordCount === 0 || nonChordCount > 0 || (onlyLoneA && !hasBar)) {
+        return line;
+      }
+
+      const transposedHead = chunks
+        .map((chunk) => {
+          if (/^\s+$/.test(chunk) || SEPARATOR_TOKEN_RE.test(chunk)) return chunk;
+          const m = chunk.match(CHORD_TOKEN_RE);
+          if (!m) return chunk;
+          const [, root, suffix, bass] = m;
+          const nextRoot = transposeNoteName(root, shift);
+          const nextBass = bass ? `/${transposeNoteName(bass, shift)}` : "";
+          return `${nextRoot}${suffix}${nextBass}`;
+        })
+        .join("");
+      return `${transposedHead}${tail}`;
+    })
+    .join("\n");
+}
+
 /**
  * @typedef {{
  *   id: string,
