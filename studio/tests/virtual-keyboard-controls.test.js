@@ -391,15 +391,16 @@ describe("Virtual Keyboard Controls — Felt Pan Rail, Key-Width Popover & Deskt
     expect(akordCss).toContain("@keyframes vkWaterDropA");
     expect(akordCss).toContain("@keyframes vkWaterDropB");
     expect(akordCss).toContain(".vk-ripple-layer");
-    expect(akordCss).toMatch(/--akord-wave:\s*#[0-9a-f]{6}/i);
-    expect(akordCss).toMatch(/--akord-wave-light:\s*#[0-9a-f]{6}/i);
-    expect(akordCss).toContain("var(--akord-wave");
-    expect(akordCss).toContain("var(--akord-wave-light");
+    expect(akordCss).toMatch(/--akord-wave-border:\s*rgba\(/i);
+    expect(akordCss).toMatch(/--akord-wave-light-border:\s*rgba\(/i);
+    expect(akordCss).toContain("var(--akord-wave-border");
+    expect(akordCss).toContain("var(--akord-wave-light-border");
+    const rippleCssSlice = akordCss.slice(akordCss.indexOf(".vk-ripple-layer"));
+    expect(rippleCssSlice).not.toContain("color-mix(");
     expect(akordCss).toMatch(
-      /html\.sg-battery-saver\s+\.vk-ripple-layer,\s*html\.sg-key-ripple-off\s+\.vk-ripple-layer\s*\{\s*display:\s*none\s*!important;/,
+      /html\.sg-key-ripple-off\s+\.vk-ripple-layer\s*\{\s*display:\s*none\s*!important;/,
     );
-    expect(keyboardSrc).toContain('rootCls?.contains("sg-battery-saver")');
-    expect(keyboardSrc).toContain('rootCls?.contains("sg-key-ripple-off")');
+    expect(keyboardSrc).toContain('classList?.contains("sg-key-ripple-off")');
     expect(akordCss).toMatch(
       /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.vk-ripple-layer\s*\{\s*display:\s*none\s*!important;/,
     );

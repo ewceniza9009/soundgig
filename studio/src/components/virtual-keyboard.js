@@ -2509,11 +2509,7 @@ export class VirtualKeyboardUI {
   }
 
   _spawnKeyWaterDrop(midiNote, el) {
-    const rootCls = document.documentElement?.classList;
-    if (
-      rootCls?.contains("sg-battery-saver") ||
-      rootCls?.contains("sg-key-ripple-off")
-    ) {
+    if (document.documentElement?.classList?.contains("sg-key-ripple-off")) {
       return;
     }
     if (!this._ripplePool || this._ripplePool.length === 0 || !el) return;

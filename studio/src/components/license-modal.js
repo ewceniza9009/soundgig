@@ -139,9 +139,9 @@ export class LicenseModalUI {
                 <span class="utility-btn-top">${sgIcon(isLight ? "sun" : "moon", 13)} <span id="license-theme-label">${isLight ? "LIGHT" : "DARK"}</span></span>
                 <span class="utility-btn-sub">${isLight ? "Sunlight Mode" : "Dark Studio"}</span>
               </button>
-              <button type="button" class="license-utility-btn hud-ripple-pill-btn ${isRipple && !isEco ? "active" : ""}" id="license-key-ripple-btn" title="Toggle Virtual Keyboard Water-Drop Ripple Animation (auto-paused in Battery Saver)" aria-label="Toggle Key Press Ripple Animation" aria-pressed="${isRipple ? "true" : "false"}">
+              <button type="button" class="license-utility-btn hud-ripple-pill-btn ${isRipple ? "active" : ""}" id="license-key-ripple-btn" title="Toggle Virtual Keyboard Water-Drop Ripple Animation" aria-label="Toggle Key Press Ripple Animation" aria-pressed="${isRipple ? "true" : "false"}">
                 <span class="utility-btn-top">${sgIcon("radio", 13)} <span>${isRipple ? "RIPPLE ON" : "RIPPLE OFF"}</span></span>
-                <span class="utility-btn-sub">${isEco && isRipple ? "Paused (Eco)" : "Key Wave FX"}</span>
+                <span class="utility-btn-sub">Key Wave FX</span>
               </button>
               <button type="button" class="license-utility-btn hud-mem-logger" id="hud-mem-logger" aria-label="Memory Usage and Performance Logger" title="Memory Logger: decoded sample RAM vs budget — tap to inspect performance">
                 <span class="utility-btn-top">${sgIcon("sliders", 13)} <span id="license-mem-readout">${(() => {
