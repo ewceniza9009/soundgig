@@ -746,15 +746,18 @@ class MidiKeyEliteApp {
       if (reduceMotion) {
         dismissLoader(false);
       } else {
-        // Measure visible duration from first painted frame so the full 1.35s reveal plays smoothly
+        // Start choreography only after double-rAF paint so the full 1.85s reveal is visible & fluid
         requestAnimationFrame(() => {
-          if (dismissed) return;
-          if (statusEl) {
-            setTimeout(() => {
-              if (!dismissed && statusEl) statusEl.textContent = "STAGE CONSOLE · READY";
-            }, 1050);
-          }
-          revealTimer = setTimeout(() => dismissLoader(false), 1350);
+          requestAnimationFrame(() => {
+            if (dismissed) return;
+            loader.classList.add("is-animating");
+            if (statusEl) {
+              setTimeout(() => {
+                if (!dismissed && statusEl) statusEl.textContent = "STAGE CONSOLE · READY";
+              }, 1350);
+            }
+            revealTimer = setTimeout(() => dismissLoader(false), 1850);
+          });
         });
       }
     }
@@ -765,7 +768,7 @@ class MidiKeyEliteApp {
         if (shouldShowOnboarding() && !onboardingModal.isOpen) {
           onboardingModal.open();
         }
-      }, 1700);
+      }, 2200);
     }
   }
 }

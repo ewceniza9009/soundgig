@@ -86,27 +86,21 @@
   fill: var(--akord-accent, #7b5ce6);
   transform-box: fill-box;
   transform-origin: center bottom;
-  opacity: 0;
-  transform: scaleY(0.18);
-  animation: loaderBarRise 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 1;
+  transform: scaleY(0.92);
+  animation: loaderBarPulse 1.1s ease-in-out infinite alternate;
 }
 
-.loader-bar-1 { animation-delay: 0.02s; opacity: 0.85; }
-.loader-bar-2 { animation-delay: 0.09s; }
-.loader-bar-3 { animation-delay: 0.16s; opacity: 0.9; }
-.loader-bar-4 { animation-delay: 0.23s; opacity: 0.72; }
+.loader-bar-1 { animation-delay: 0s; opacity: 0.85; }
+.loader-bar-2 { animation-delay: 0.14s; }
+.loader-bar-3 { animation-delay: 0.28s; opacity: 0.9; }
+.loader-bar-4 { animation-delay: 0.42s; opacity: 0.78; }
 
-@keyframes loaderBarRise {
-  0% {
-    opacity: 0;
-    transform: scaleY(0.18);
+@keyframes loaderBarPulse {
+  from {
+    transform: scaleY(0.84);
   }
-  60% {
-    opacity: 1;
-    transform: scaleY(1.06);
-  }
-  100% {
-    opacity: 1;
+  to {
     transform: scaleY(1);
   }
 }
@@ -116,9 +110,8 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
-  opacity: 0;
-  transform: translateY(6px);
-  animation: loaderFadeUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) 0.12s forwards;
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .loader-brand-name {
@@ -155,9 +148,8 @@
   letter-spacing: 0.18em;
   color: #94a3b8;
   margin-bottom: 18px;
-  opacity: 0;
-  transform: translateY(5px);
-  animation: loaderFadeUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+  opacity: 1;
+  transform: translateY(0);
 }
 
 [data-theme="light"] .loader-subtitle {
@@ -184,19 +176,22 @@
   background: var(--akord-accent, #7b5ce6);
   border-radius: 999px;
   transform-origin: left center;
-  transform: scaleX(0);
-  animation: loaderProgressGlide 1.12s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+  transform: scaleX(0.08);
+}
+
+.app-startup-loader.is-animating .loader-progress-bar {
+  animation: loaderProgressGlide 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes loaderProgressGlide {
-  from { transform: scaleX(0.06); }
+  from { transform: scaleX(0.08); }
   to { transform: scaleX(1); }
 }
 
-@keyframes loaderFadeUp {
+@keyframes loaderRowActivate {
   from {
-    opacity: 0;
-    transform: translateY(6px);
+    opacity: 0.45;
+    transform: translateY(2px);
   }
   to {
     opacity: 1;
@@ -230,14 +225,17 @@
   font-size: 0.6rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
-  opacity: 0;
-  transform: translateY(4px);
-  animation: loaderFadeUp 0.24s ease-out forwards;
+  opacity: 0.45;
+  transform: translateY(0);
 }
 
-.loader-tel-1 { animation-delay: 0.30s; }
-.loader-tel-2 { animation-delay: 0.58s; }
-.loader-tel-3 { animation-delay: 0.86s; }
+.app-startup-loader.is-animating .loader-telemetry-row {
+  animation: loaderRowActivate 0.28s ease-out forwards;
+}
+
+.app-startup-loader.is-animating .loader-tel-1 { animation-delay: 0.25s; }
+.app-startup-loader.is-animating .loader-tel-2 { animation-delay: 0.60s; }
+.app-startup-loader.is-animating .loader-tel-3 { animation-delay: 0.95s; }
 
 .loader-tel-dot {
   width: 6px;
