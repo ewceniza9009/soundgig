@@ -556,7 +556,7 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
       /\.piano-key\.white-key\.active\s*\{[\s\S]*?border-bottom:\s*2px solid var\(--akord-accent\) !important;/,
     );
     expect(akord).toMatch(
-      /#btn-hud-perform-mode,\s*#btn-hud-toggle-keys,\s*#btn-hud-toggle-tools\s*\{/,
+      /#btn-hud-perform-mode,\s*#btn-hud-toggle-keys,\s*#btn-hud-toggle-tools\s*\{[\s\S]*?height:\s*24px !important;[\s\S]*?padding:\s*0 6px !important;/,
     );
     expect(akord.match(/\/\* 30a\./g)?.length).toBe(1);
     expect(akord).toMatch(
@@ -587,15 +587,15 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     expect(akord).toMatch(
       /html\[data-theme="light"\]\s+\.hud-chord-live\s*\{[\s\S]*?border:\s*1px dashed #94a3b8 !important;/,
     );
-    // Section 30e: Spacious Percussions, SFX & Drumkit pads dual-theme parity
+    // Section 30e: Spacious Percussions, SFX & Drumkit pads dual-theme parity (matched to Chord Pads 7px gap)
     expect(akord).toMatch(
-      /\.sfx-pads-container\s*\{[\s\S]*?grid-auto-rows:\s*minmax\(86px,\s*auto\) !important;[\s\S]*?gap:\s*12px !important;/,
+      /\.sfx-pads-container\s*\{[\s\S]*?grid-auto-rows:\s*minmax\(76px,\s*auto\) !important;[\s\S]*?gap:\s*7px !important;/,
     );
     expect(akord).toMatch(
-      /\.sfx-pads-container\.drum-mpc-grid\s*\{[\s\S]*?gap:\s*12px !important;/,
+      /\.sfx-pads-container\.drum-mpc-grid\s*\{[\s\S]*?gap:\s*7px !important;/,
     );
     expect(akord).toMatch(
-      /\.sfx-pad-card\.groove-mpc-pad,\s*\.sfx-pad-card\.groove-mpc-pad\.drum-mpc-pad\s*\{[\s\S]*?padding:\s*11px 13px 10px !important;/,
+      /\.sfx-pad-card\.groove-mpc-pad,\s*\.sfx-pad-card\.groove-mpc-pad\.drum-mpc-pad\s*\{[\s\S]*?padding:\s*8px 10px 8px !important;/,
     );
     expect(akord).toMatch(
       /\.sfx-pad-card\.groove-mpc-pad\s+\.sfx-pad-desc\s*\{[\s\S]*?display:\s*block !important;/,

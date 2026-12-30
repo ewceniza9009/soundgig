@@ -137,7 +137,13 @@ export class FxRackUI {
   constructor(containerId) {
     this.container = document.getElementById(containerId);
     this._deviceFilter = "all";
+    this._twoFingerPanning = false;
+    this._twoFingerCooldownUntil = 0;
+    this._activeKnobAbort = null;
+    this._activeGraphAbort = null;
+    this._twoFingerMomentumRaf = 0;
     this.render();
+    this._bindTwoFingerScroll();
     this.bindKnobs();
     this._bindEqCurveDrag();
     this._bindCompressorCurveDrag();
@@ -1333,9 +1339,39 @@ export class FxRackUI {
       let knobTouchId = null;
       let lastTapAt = 0;
 
+      const abortKnobDrag = () => {
+        if (!isDragging) return;
+        const wasLocked = dragLocked;
+        knobTouchId = null;
+        isDragging = false;
+        dragLocked = false;
+        if (this._activeKnobAbort === abortKnobDrag) {
+          this._activeKnobAbort = null;
+        }
+        knob.classList.remove("is-dragging", "is-fine-tune");
+        document.body.classList.remove("sg-knob-dragging");
+        window.removeEventListener("mousemove", onPointerMove);
+        window.removeEventListener("mouseup", onPointerEnd);
+        window.removeEventListener("touchmove", onPointerMove);
+        window.removeEventListener("touchend", onPointerEnd);
+        window.removeEventListener("touchcancel", onPointerEnd);
+        updateKnobUi(startVal);
+        knob.setAttribute("aria-valuenow", String(startVal));
+        updateHint(startVal);
+        if (wasLocked) {
+          this.dispatchParam(param, startVal);
+        }
+      };
+
       const onPointerStart = e => {
         if (!e.touches && e.button !== 0) return;
         isTouch = e.type === "touchstart";
+        if (
+          isTouch &&
+          (this._twoFingerPanning || Date.now() < (this._twoFingerCooldownUntil || 0))
+        ) {
+          return;
+        }
         // Use the finger that landed on THIS knob (changedTouches), never touches[0],
         // so a finger already holding a piano key can't hijack the knob.
         const pt = isTouch ? e.changedTouches?.[0] : e;
@@ -1349,6 +1385,9 @@ export class FxRackUI {
         isDragging = true;
         // Mouse drags immediately; touch waits for clear vertical intent so horizontal scrolling never twists knobs
         dragLocked = !isTouch;
+        if (isTouch) {
+          this._activeKnobAbort = abortKnobDrag;
+        }
         if (dragLocked) {
           knob.classList.add("is-dragging");
           document.body.classList.add("sg-knob-dragging");
@@ -1365,6 +1404,10 @@ export class FxRackUI {
 
       const onPointerMove = e => {
         if (!isDragging) return;
+        if (isTouch && this._twoFingerPanning) {
+          abortKnobDrag();
+          return;
+        }
         let pt = e;
         if (e.type === "touchmove") {
           pt = null;
@@ -1417,6 +1460,9 @@ export class FxRackUI {
         knobTouchId = null;
         isDragging = false;
         dragLocked = false;
+        if (this._activeKnobAbort === abortKnobDrag) {
+          this._activeKnobAbort = null;
+        }
         knob.classList.remove("is-dragging", "is-fine-tune");
         document.body.classList.remove("sg-knob-dragging");
         window.removeEventListener("mousemove", onPointerMove);
@@ -2047,6 +2093,117 @@ export class FxRackUI {
     );
   }
 
+  _bindTwoFingerScroll() {
+    const scrollBay = this.container?.querySelector?.(".devices-scroll-bay");
+    if (!scrollBay || scrollBay.dataset.twoFingerBound === "1") return;
+    scrollBay.dataset.twoFingerBound = "1";
+
+    const bayTouches = new Map();
+    let prevMidX = 0;
+    let prevMidY = 0;
+    let vx = 0;
+    let vy = 0;
+
+    const getMidpoint = () => {
+      const iter = bayTouches.values();
+      const a = iter.next().value;
+      const b = iter.next().value;
+      if (!a || !b) return null;
+      return { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 };
+    };
+
+    const stopMomentum = () => {
+      if (this._twoFingerMomentumRaf && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(this._twoFingerMomentumRaf);
+      }
+      this._twoFingerMomentumRaf = 0;
+    };
+
+    const startMomentum = () => {
+      stopMomentum();
+      if (typeof requestAnimationFrame !== "function") return;
+      if (Math.hypot(vx, vy) <= 1.5) return;
+      const step = () => {
+        scrollBay.scrollLeft -= vx;
+        scrollBay.scrollTop -= vy;
+        vx *= 0.9;
+        vy *= 0.9;
+        if (Math.hypot(vx, vy) >= 0.4) {
+          this._twoFingerMomentumRaf = requestAnimationFrame(step);
+        } else {
+          this._twoFingerMomentumRaf = 0;
+        }
+      };
+      this._twoFingerMomentumRaf = requestAnimationFrame(step);
+    };
+
+    scrollBay.addEventListener(
+      "touchstart",
+      (e) => {
+        stopMomentum();
+        for (const t of e.changedTouches || []) {
+          bayTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+        }
+        if (bayTouches.size >= 2) {
+          this._twoFingerPanning = true;
+          scrollBay.classList?.add("is-two-finger-panning");
+          this._activeKnobAbort?.();
+          this._activeGraphAbort?.();
+          const mid = getMidpoint();
+          if (mid) {
+            prevMidX = mid.x;
+            prevMidY = mid.y;
+          }
+          vx = 0;
+          vy = 0;
+          if (e.cancelable) e.preventDefault();
+        }
+      },
+      { passive: false, capture: true },
+    );
+
+    scrollBay.addEventListener(
+      "touchmove",
+      (e) => {
+        for (const t of e.changedTouches || []) {
+          if (bayTouches.has(t.identifier)) {
+            bayTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+          }
+        }
+        if (this._twoFingerPanning && bayTouches.size >= 2) {
+          const mid = getMidpoint();
+          if (mid) {
+            const dx = mid.x - prevMidX;
+            const dy = mid.y - prevMidY;
+            scrollBay.scrollLeft -= dx;
+            scrollBay.scrollTop -= dy;
+            vx = vx * 0.45 + dx * 0.55;
+            vy = vy * 0.45 + dy * 0.55;
+            prevMidX = mid.x;
+            prevMidY = mid.y;
+          }
+          if (e.cancelable) e.preventDefault();
+        }
+      },
+      { passive: false, capture: true },
+    );
+
+    const onEnd = (e) => {
+      for (const t of e.changedTouches || []) {
+        bayTouches.delete(t.identifier);
+      }
+      if (this._twoFingerPanning && bayTouches.size < 2) {
+        this._twoFingerPanning = false;
+        this._twoFingerCooldownUntil = Date.now() + 260;
+        scrollBay.classList?.remove("is-two-finger-panning");
+        startMomentum();
+      }
+    };
+
+    scrollBay.addEventListener("touchend", onEnd, { passive: true, capture: true });
+    scrollBay.addEventListener("touchcancel", onEnd, { passive: true, capture: true });
+  }
+
   _bindCompressorCurveDrag() {
     const svg = this.container?.querySelector("#fx-comp-curve-svg");
     if (!svg || svg.dataset.dragBound === "1") return;
@@ -2054,6 +2211,25 @@ export class FxRackUI {
 
     let dragging = false;
     let pointerId = null;
+    let startThresh = -24;
+    let startRatio = 4;
+
+    const abortCompDrag = () => {
+      if (!dragging) return;
+      const pid = pointerId;
+      dragging = false;
+      pointerId = null;
+      this._draggingComp = false;
+      if (this._activeGraphAbort === abortCompDrag) {
+        this._activeGraphAbort = null;
+      }
+      if (pid !== null) svg.releasePointerCapture?.(pid);
+      this.updateKnobVisual("comp-thresh", startThresh);
+      this.updateKnobVisual("comp-ratio", startRatio);
+      this.dispatchParam("comp-thresh", startThresh);
+      this.dispatchParam("comp-ratio", startRatio);
+      this._updateCompressorCurveSvg();
+    };
 
     const applyFromPoint = (clientX, clientY, flush = false) => {
       const rect = svg.getBoundingClientRect();
@@ -2083,15 +2259,31 @@ export class FxRackUI {
     };
 
     svg.addEventListener("pointerdown", (e) => {
+      if (
+        e.pointerType === "touch" &&
+        (this._twoFingerPanning || Date.now() < (this._twoFingerCooldownUntil || 0))
+      ) {
+        return;
+      }
       e.preventDefault();
+      const comp = audioCore.fxRack?.compressor;
+      startThresh = comp?.threshold ?? -24;
+      startRatio = comp?.ratio ?? 4;
       dragging = true;
       pointerId = e.pointerId;
       this._draggingComp = true;
+      if (e.pointerType === "touch") {
+        this._activeGraphAbort = abortCompDrag;
+      }
       svg.setPointerCapture?.(e.pointerId);
       applyFromPoint(e.clientX, e.clientY, false);
     });
     svg.addEventListener("pointermove", (e) => {
       if (!dragging || e.pointerId !== pointerId) return;
+      if (this._twoFingerPanning) {
+        this._activeGraphAbort?.();
+        return;
+      }
       applyFromPoint(e.clientX, e.clientY, false);
     });
     const end = (e) => {
@@ -2100,6 +2292,9 @@ export class FxRackUI {
       dragging = false;
       pointerId = null;
       this._draggingComp = false;
+      if (this._activeGraphAbort === abortCompDrag) {
+        this._activeGraphAbort = null;
+      }
       flushPendingLiveFxEdit();
       if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
       this._updateCompressorCurveSvg();
@@ -2140,6 +2335,30 @@ export class FxRackUI {
       let dragging = false;
       let pointerId = null;
       let lastTapAt = 0;
+      let startXVal = spec.x.def;
+      let startYVal = spec.y.def;
+
+      const readKnobVal = (param, fallback) => {
+        const el = this.container?.querySelector(`.rotary-knob[data-param="${param}"]`);
+        const parsed = parseFloat(el?.getAttribute("data-val"));
+        return Number.isFinite(parsed) ? parsed : fallback;
+      };
+
+      const abortGraphDrag = () => {
+        if (!dragging) return;
+        const pid = pointerId;
+        dragging = false;
+        pointerId = null;
+        if (this._activeGraphAbort === abortGraphDrag) {
+          this._activeGraphAbort = null;
+        }
+        if (pid !== null) svg.releasePointerCapture?.(pid);
+        box?.classList.remove("is-dragging");
+        this.updateKnobVisual(spec.x.param, startXVal);
+        this.updateKnobVisual(spec.y.param, startYVal);
+        this.dispatchParam(spec.x.param, startXVal);
+        this.dispatchParam(spec.y.param, startYVal);
+      };
 
       const enableDevice = () => {
         if (!audioCore.fxRack) audioCore.init();
@@ -2177,6 +2396,12 @@ export class FxRackUI {
       };
 
       svg.addEventListener("pointerdown", (e) => {
+        if (
+          e.pointerType === "touch" &&
+          (this._twoFingerPanning || Date.now() < (this._twoFingerCooldownUntil || 0))
+        ) {
+          return;
+        }
         e.preventDefault();
         const now = Date.now();
         if (now - lastTapAt < 320) {
@@ -2185,8 +2410,13 @@ export class FxRackUI {
           return;
         }
         lastTapAt = now;
+        startXVal = readKnobVal(spec.x.param, spec.x.def);
+        startYVal = readKnobVal(spec.y.param, spec.y.def);
         dragging = true;
         pointerId = e.pointerId;
+        if (e.pointerType === "touch") {
+          this._activeGraphAbort = abortGraphDrag;
+        }
         box?.classList.add("is-dragging");
         svg.setPointerCapture?.(e.pointerId);
         applyFromPoint(e.clientX, e.clientY, false);
@@ -2194,6 +2424,10 @@ export class FxRackUI {
 
       svg.addEventListener("pointermove", (e) => {
         if (!dragging || e.pointerId !== pointerId) return;
+        if (this._twoFingerPanning) {
+          this._activeGraphAbort?.();
+          return;
+        }
         applyFromPoint(e.clientX, e.clientY, false);
       });
 
@@ -2202,6 +2436,9 @@ export class FxRackUI {
         if (pointerId !== null && e?.pointerId !== undefined && e.pointerId !== pointerId) return;
         dragging = false;
         pointerId = null;
+        if (this._activeGraphAbort === abortGraphDrag) {
+          this._activeGraphAbort = null;
+        }
         box?.classList.remove("is-dragging");
         flushPendingLiveFxEdit();
         if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
@@ -2401,6 +2638,30 @@ export class FxRackUI {
     let activePointerId = null;
     let lastTapBand = null;
     let lastTapAt = 0;
+    let startEqDb = 0;
+
+    const readEqBandDb = (band) => {
+      const eq = audioCore.fxRack?.masterEq;
+      if (band === "eq-low") return Number(eq?.lowGain ?? 0);
+      if (band === "eq-high") return Number(eq?.highGain ?? 0);
+      return Number(eq?.midGain ?? 0);
+    };
+
+    const abortEqDrag = () => {
+      if (!activeBand) return;
+      const band = activeBand;
+      const pid = activePointerId;
+      activeBand = null;
+      activePointerId = null;
+      this._draggingEqBand = null;
+      if (this._activeGraphAbort === abortEqDrag) {
+        this._activeGraphAbort = null;
+      }
+      if (pid !== null) svg.releasePointerCapture?.(pid);
+      this.updateKnobVisual(band, startEqDb);
+      this.dispatchParam(band, startEqDb);
+      this._updateEqCurveSvg();
+    };
 
     const pickBandFromClientX = (clientX) => {
       const rect = svg.getBoundingClientRect();
@@ -2442,6 +2703,12 @@ export class FxRackUI {
     };
 
     svg.addEventListener("pointerdown", (e) => {
+      if (
+        e.pointerType === "touch" &&
+        (this._twoFingerPanning || Date.now() < (this._twoFingerCooldownUntil || 0))
+      ) {
+        return;
+      }
       e.preventDefault();
       const band = pickBandFromClientX(e.clientX);
       const now = Date.now();
@@ -2454,15 +2721,23 @@ export class FxRackUI {
       }
       lastTapBand = band;
       lastTapAt = now;
+      startEqDb = readEqBandDb(band);
       activeBand = band;
       activePointerId = e.pointerId;
       this._draggingEqBand = band;
+      if (e.pointerType === "touch") {
+        this._activeGraphAbort = abortEqDrag;
+      }
       svg.setPointerCapture?.(e.pointerId);
       applyEqBand(band, dbFromClientY(e.clientY), false);
     });
 
     svg.addEventListener("pointermove", (e) => {
       if (!activeBand || e.pointerId !== activePointerId) return;
+      if (this._twoFingerPanning) {
+        this._activeGraphAbort?.();
+        return;
+      }
       applyEqBand(activeBand, dbFromClientY(e.clientY), false);
     });
 
@@ -2474,6 +2749,9 @@ export class FxRackUI {
       activeBand = null;
       activePointerId = null;
       this._draggingEqBand = null;
+      if (this._activeGraphAbort === abortEqDrag) {
+        this._activeGraphAbort = null;
+      }
       flushPendingLiveFxEdit();
       if (rustBridge.enabled && audioCore.fxRack) {
         rustBridge.syncFxNow(audioCore.fxRack);

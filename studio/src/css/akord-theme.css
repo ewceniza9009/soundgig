@@ -3581,23 +3581,34 @@ html[data-theme="light"] .triton-sheet-empty-title {
    30. UNIFORM STAGE | KEYS | TOOLS HUD, MACHINED RIG BUTTONS & 3-DIGIT BPM
    ========================================================================== */
 
-/* 30a. Uniform STAGE | KEYS | TOOLS top HUD toggle buttons */
+/* 30a. Uniform STAGE | KEYS | TOOLS top HUD toggle buttons (compact) */
+.hud-right-group {
+  gap: 4px !important;
+}
+
 #btn-hud-perform-mode,
 #btn-hud-toggle-keys,
 #btn-hud-toggle-tools {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 5px !important;
-  height: 28px !important;
-  padding: 0 9px !important;
-  border-radius: 7px !important;
-  font-size: 0.66rem !important;
+  gap: 3px !important;
+  height: 24px !important;
+  padding: 0 6px !important;
+  border-radius: 6px !important;
+  font-size: 0.58rem !important;
   font-weight: 800 !important;
-  letter-spacing: 0.05em !important;
+  letter-spacing: 0.03em !important;
   white-space: nowrap !important;
   box-shadow: none !important;
   background-image: none !important;
+}
+
+#btn-hud-perform-mode svg,
+#btn-hud-toggle-keys svg,
+#btn-hud-toggle-tools svg {
+  width: 11px !important;
+  height: 11px !important;
 }
 
 #btn-hud-perform-mode span:not(.tools-active-dot),
@@ -3980,20 +3991,20 @@ html[data-theme="light"] .hud-chord-live.has-chord {
 /* 30e. ALL Grooves Pads (Drum Kits, Percussions, Crowd, Nature, DJ, Sci-Fi) — Dual-Theme Parity & Breathing Room */
 .sfx-pads-container {
   display: grid !important;
-  grid-auto-rows: minmax(86px, auto) !important;
-  gap: 12px !important;
-  row-gap: 12px !important;
-  column-gap: 12px !important;
-  padding: 8px 8px 16px 6px !important;
+  grid-auto-rows: minmax(76px, auto) !important;
+  gap: 7px !important;
+  row-gap: 7px !important;
+  column-gap: 7px !important;
+  padding: 2px 4px 16px 2px !important;
   align-content: start !important;
   box-sizing: border-box !important;
 }
 
 .sfx-pads-container.drum-mpc-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  grid-auto-rows: minmax(86px, auto) !important;
-  gap: 12px !important;
-  padding: 8px 8px 16px 6px !important;
+  grid-auto-rows: minmax(76px, auto) !important;
+  gap: 7px !important;
+  padding: 2px 4px 16px 2px !important;
 }
 
 @media (max-width: 900px) {
@@ -4028,10 +4039,10 @@ html[data-theme="light"] .hud-chord-live.has-chord {
   align-items: stretch !important;
   text-align: left !important;
   box-sizing: border-box !important;
-  min-height: 86px !important;
-  padding: 11px 13px 10px !important;
-  gap: 7px !important;
-  border-radius: 10px !important;
+  min-height: 76px !important;
+  padding: 8px 10px 8px !important;
+  gap: 4px !important;
+  border-radius: 8px !important;
   margin: 0 !important;
 }
 

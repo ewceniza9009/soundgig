@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { FxRackUI } from "../src/components/fx-rack-ui.js";
 import {
   renderCompressorCurveSvg,
   renderReverbEnvelopeSvg,
@@ -117,5 +118,101 @@ describe("FX Tab Upgrades, Live SVG Graphs, Patch Chip Parity & Easy Edit ADSR",
     expect(triton).toContain('id="easy-sustain-slider"');
     expect(triton).toContain('id="easy-adsr-svg"');
     expect(triton).toContain("renderAdsrCurveSvg");
+  });
+
+  it("supports two-finger up/down & left/right FX rack scrolling and aborts/reverts accidental touch knob edits", () => {
+    const fxUi = readSrc("components/fx-rack-ui.js");
+    expect(fxUi).toContain("this._bindTwoFingerScroll();");
+    expect(fxUi).toContain("this._activeKnobAbort?.();");
+    expect(fxUi).toContain("this._activeGraphAbort?.();");
+    expect(fxUi).toContain("_twoFingerCooldownUntil");
+
+    const listeners = new Map();
+    const classes = new Set();
+    const scrollBay = {
+      dataset: {},
+      scrollLeft: 100,
+      scrollTop: 200,
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+      },
+      addEventListener: (type, fn, opts) => {
+        listeners.set(type, { fn, opts });
+      },
+    };
+    const knobAbort = vi.fn();
+    const graphAbort = vi.fn();
+    const fakeUi = {
+      container: {
+        querySelector: (sel) => (sel === ".devices-scroll-bay" ? scrollBay : null),
+      },
+      _twoFingerPanning: false,
+      _twoFingerCooldownUntil: 0,
+      _activeKnobAbort: knobAbort,
+      _activeGraphAbort: graphAbort,
+      _twoFingerMomentumRaf: 0,
+    };
+
+    FxRackUI.prototype._bindTwoFingerScroll.call(fakeUi);
+    expect(scrollBay.dataset.twoFingerBound).toBe("1");
+    expect(listeners.get("touchstart")?.opts?.capture).toBe(true);
+    expect(listeners.get("touchmove")?.opts?.passive).toBe(false);
+
+    // Single-finger touch MUST NOT pan or abort normal 1-finger knob control
+    const p1Prevent = vi.fn();
+    listeners.get("touchstart").fn({
+      changedTouches: [{ identifier: 1, clientX: 50, clientY: 80 }],
+      cancelable: true,
+      preventDefault: p1Prevent,
+    });
+    expect(fakeUi._twoFingerPanning).toBe(false);
+    expect(knobAbort).not.toHaveBeenCalled();
+    expect(p1Prevent).not.toHaveBeenCalled();
+
+    listeners.get("touchmove").fn({
+      changedTouches: [{ identifier: 1, clientX: 70, clientY: 100 }],
+      cancelable: true,
+      preventDefault: p1Prevent,
+    });
+    expect(scrollBay.scrollLeft).toBe(100);
+    expect(scrollBay.scrollTop).toBe(200);
+
+    // Second finger lands -> activates 2-finger pan, aborts & reverts knob/graph drag
+    const p2Prevent = vi.fn();
+    listeners.get("touchstart").fn({
+      changedTouches: [{ identifier: 2, clientX: 150, clientY: 120 }],
+      cancelable: true,
+      preventDefault: p2Prevent,
+    });
+    expect(fakeUi._twoFingerPanning).toBe(true);
+    expect(classes.has("is-two-finger-panning")).toBe(true);
+    expect(knobAbort).toHaveBeenCalledTimes(1);
+    expect(graphAbort).toHaveBeenCalledTimes(1);
+    expect(p2Prevent).toHaveBeenCalledTimes(1);
+    // Initial midpoint: ((70+150)/2, (100+120)/2) = (110, 110)
+
+    // Move both fingers left 30px and up 40px -> scrolls right +30px and down +40px
+    const movePrevent = vi.fn();
+    listeners.get("touchmove").fn({
+      changedTouches: [
+        { identifier: 1, clientX: 40, clientY: 60 },
+        { identifier: 2, clientX: 120, clientY: 80 },
+      ],
+      cancelable: true,
+      preventDefault: movePrevent,
+    });
+    expect(scrollBay.scrollLeft).toBe(130);
+    expect(scrollBay.scrollTop).toBe(240);
+    expect(movePrevent).toHaveBeenCalledTimes(1);
+
+    // Lifting one finger exits pan mode and activates cooldown against stray knob tweaks
+    const beforeEnd = Date.now();
+    listeners.get("touchend").fn({
+      changedTouches: [{ identifier: 2, clientX: 120, clientY: 80 }],
+    });
+    expect(fakeUi._twoFingerPanning).toBe(false);
+    expect(classes.has("is-two-finger-panning")).toBe(false);
+    expect(fakeUi._twoFingerCooldownUntil).toBeGreaterThan(beforeEnd);
   });
 });
