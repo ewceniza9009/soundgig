@@ -184,12 +184,15 @@ export function extractSongQuery(title = "", prompt = "") {
 }
 
 export async function fetchRealLyrics(query) {
-  const cleanQuery = String(query || "").trim();
+  const cleanQuery = String(query || "")
+    .replace(/[-–—/]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
   if (!cleanQuery || typeof fetch !== "function") return null;
 
   const url = `https://lrclib.net/api/search?q=${encodeURIComponent(cleanQuery)}`;
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), 6000) : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 10000) : null;
   try {
     const res = await fetch(url, { signal: controller?.signal });
     if (!res.ok) return null;
@@ -229,6 +232,30 @@ export async function fetchRealLyrics(query) {
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+export function preservesVerifiedLyrics(aiText, verifiedLyrics) {
+  const hay = String(aiText || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]+/g, " ")
+    .replace(/\s+/g, " ");
+  const lines = String(verifiedLyrics || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 10)
+    .slice(0, 6);
+  if (lines.length === 0) return true;
+  let hits = 0;
+  for (const line of lines) {
+    const norm = line
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (norm && hay.includes(norm)) hits += 1;
+  }
+  const required = lines.length >= 4 ? 2 : Math.max(1, Math.ceil(lines.length * 0.4));
+  return hits >= required;
 }
 
 export async function generateChordChart({
@@ -279,8 +306,8 @@ export async function generateChordChart({
         `Preferred Key: ${cleanKey}`,
         `User Request: ${userInstructions}`,
         `IMPORTANT RULES:`,
-        `1. Base the chord progression, structure, key changes/modulations, and cues STRICTLY on the real song "${resolvedTitle}".`,
-        `2. If the user pastes lyrics inside User Request, preserve every pasted lyric line verbatim and align exact chords cleanly above each line. Otherwise, NEVER invent fake or random lyrics — provide accurate bar-by-bar chords with brief section entry cues (e.g. "(Vocal cue: ...)" or instrumental/dynamic cues like "Soft EP Rhodes", "Strings swell", "Key change +1").`,
+        `1. Base the chord progression, structure, and key changes STRICTLY on the real song "${resolvedTitle}".`,
+        `2. DO NOT write or invent any song lyrics. Output ONLY section headers ([Intro], [Verse 1], [Chorus], [Bridge], [Outro]) and bar-by-bar chord progressions like | Gmaj7 | Cmaj7 | with brief instrumental cues.`,
         `3. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
       ].join("\n");
 
@@ -297,7 +324,7 @@ export async function generateChordChart({
         signal: controller?.signal,
         body: JSON.stringify({
           contents: [{ parts: [{ text: fullPrompt }] }],
-          generationConfig: { temperature: 0.15, maxOutputTokens },
+          generationConfig: { temperature: 0.1, maxOutputTokens },
         }),
       });
       if (!res.ok) {
@@ -344,6 +371,13 @@ export async function generateChordChart({
       } else {
         throw firstErr;
       }
+    }
+    if (fetched?.lyrics && !preservesVerifiedLyrics(aiText, fetched.lyrics)) {
+      return {
+        text: `# ${resolvedTitle} (Key: ${cleanKey})\n\n${fetched.lyrics}`,
+        source: "gemini",
+        note: `Verified lyrics loaded (${resolvedTitle}) — model altered lyrics, so exact lyrics were preserved.`,
+      };
     }
     return {
       text: aiText,

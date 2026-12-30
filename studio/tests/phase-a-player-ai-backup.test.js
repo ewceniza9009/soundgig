@@ -152,10 +152,59 @@ describe("Phase A: Playlist Folders, AI/Offline Chord Charts & Full Gig Backup",
 
     expect(res.source).toBe("gemini");
     expect(res.note).toContain("verified lyrics (Simply Red - Stars)");
-    expect(calls[0].url).toContain("lrclib.net/api/search?q=simply%20red%20-%20stars");
+    expect(calls[0].url).toContain("lrclib.net/api/search?q=simply%20red%20stars");
     const sentPrompt = calls[1].body.contents[0].parts[0].text;
     expect(sentPrompt).toContain("Anyone who ever held you");
     expect(sentPrompt).toContain("Would tell you the way that I'm feeling");
+    vi.unstubAllGlobals();
+  });
+
+  it("rejects hallucinated lyrics from Gemini and preserves exact LRCLIB lyrics", async () => {
+    setGeminiApiKey("AIzaTestKey123");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        if (String(url).includes("lrclib.net/api/search")) {
+          return {
+            ok: true,
+            json: async () => [
+              {
+                trackName: "Stars",
+                artistName: "Simply Red",
+                plainLyrics: "Anyone who ever held you\nWould tell you the way I'm feeling\nAnyone who ever wanted you",
+              },
+            ],
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: "[Verse 1]\nGmaj7\nIf I could fly to heaven I'd bring you back tonight",
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        };
+      }),
+    );
+
+    const res = await generateChordChart({
+      title: "Song 1",
+      key: "G",
+      prompt: "lyrics and chords by simply red - stars",
+    });
+
+    expect(res.source).toBe("gemini");
+    expect(res.text).toContain("Anyone who ever held you");
+    expect(res.text).not.toContain("If I could fly to heaven");
+    expect(res.note).toContain("exact lyrics were preserved");
     vi.unstubAllGlobals();
   });
 
