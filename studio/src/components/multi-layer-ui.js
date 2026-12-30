@@ -23,6 +23,7 @@ import { channelDspModal } from "./channel-dsp-modal.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
 import { sgIcon } from "../utils/icons.js";
 import { licenseManager } from "../security/license-manager.js";
+import { isStageLocked } from "../utils/stage-lock.js";
 import {
   animateGridRipple,
   animateLcdSwap,
@@ -1284,6 +1285,7 @@ export class MultiLayerUI {
     this.container
       .querySelector("#init-layers-btn")
       ?.addEventListener("click", async () => {
+        if (isStageLocked()) return;
         const ok = await CustomModal.confirm(
           "Clear Layers",
           "Are you sure you want to clear all layers and initialize a blank stack?",

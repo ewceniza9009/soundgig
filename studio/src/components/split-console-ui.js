@@ -13,6 +13,7 @@ import {
 import { CustomModal } from "./custom-modal.js";
 import { getComponent } from "./component-registry.js";
 import { timbreSearchModal } from "./timbre-search-modal.js";
+import { isStageLocked } from "../utils/stage-lock.js";
 import { sgIcon } from "../utils/icons.js";
 
 const esc = s => String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
@@ -399,6 +400,7 @@ export class SplitConsoleUI {
     });
 
     this.container?.querySelector("#btn-split-save")?.addEventListener("click", async () => {
+      if (isStageLocked()) return;
       if (splitPresetStore.getAll().length >= MAX_SPLIT_PRESETS) {
         await CustomModal.alert(
           "Split Limit Reached",
@@ -426,6 +428,7 @@ export class SplitConsoleUI {
     });
 
     this.container?.querySelector("#btn-split-update")?.addEventListener("click", () => {
+      if (isStageLocked()) return;
       if (!this._isUserPresetSelected()) return;
       const id = splitPresetStore.activePresetId.slice(5);
       const existing = splitPresetStore.getById(id);
@@ -442,6 +445,7 @@ export class SplitConsoleUI {
     });
 
     this.container?.querySelector("#btn-split-rename")?.addEventListener("click", async () => {
+      if (isStageLocked()) return;
       if (!this._isUserPresetSelected()) return;
       const id = splitPresetStore.activePresetId.slice(5);
       const existing = splitPresetStore.getById(id);
@@ -461,6 +465,7 @@ export class SplitConsoleUI {
     });
 
     this.container?.querySelector("#btn-split-delete")?.addEventListener("click", async () => {
+      if (isStageLocked()) return;
       if (!this._isUserPresetSelected()) return;
       const id = splitPresetStore.activePresetId.slice(5);
       const existing = splitPresetStore.getById(id);

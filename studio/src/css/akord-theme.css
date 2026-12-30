@@ -2446,7 +2446,7 @@ html[data-theme="light"] body #hud-velocity-select {
 .ak-select-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 12000;
+  z-index: 120000;
   background: rgba(6, 8, 14, 0.36);
 }
 
@@ -2457,7 +2457,7 @@ html[data-theme="light"] body #hud-velocity-select {
   border-radius: 10px;
   overflow: hidden;
   box-sizing: border-box;
-  z-index: 12001;
+  z-index: 120001;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 

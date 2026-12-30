@@ -124,6 +124,59 @@ describe("Phase 0 — Real Stage Lock & Rig Backup Label Clarity", () => {
 
     const setlist = readSrc("src/components/setlist-drawer.js");
     expect(setlist).toContain("if (isStageLocked()) return;");
+    expect(setlist).toContain("this._stageMode = true;");
+    const lockGuardCount = (setlist.match(/if \(isStageLocked\(\)\) return;/g) || []).length;
+    expect(lockGuardCount).toBeGreaterThanOrEqual(16);
+
+    const browser = readSrc("src/components/custom-patch-browser.js");
+    for (const fn of ["handleSavePatch", "handleRenamePatch", "handleUpdatePatch", "handleDeletePatch"]) {
+      const idx = browser.indexOf(`async ${fn}(`);
+      expect(idx).toBeGreaterThan(-1);
+      expect(browser.slice(idx, idx + 180)).toContain("if (isStageLocked())");
+    }
+
+    const stageUi = readSrc("src/components/multi-layer-ui.js");
+    const initBtnIdx = stageUi.indexOf("#init-layers-btn");
+    expect(initBtnIdx).toBeGreaterThan(-1);
+    expect(stageUi.slice(initBtnIdx, initBtnIdx + 200)).toContain("if (isStageLocked()) return;");
+
+    const splitUi = readSrc("src/components/split-console-ui.js");
+    for (const btnId of ["#btn-split-save", "#btn-split-update", "#btn-split-rename", "#btn-split-delete"]) {
+      const idx = splitUi.indexOf(`querySelector("${btnId}")?.addEventListener`);
+      expect(idx).toBeGreaterThan(-1);
+      expect(splitUi.slice(idx, idx + 140)).toContain("if (isStageLocked()) return;");
+    }
+
+    const hudCss = readSrc("src/css/workstation-hud.css");
+    for (const sel of [
+      "#btn-setlist-stage-mode",
+      ".setlist-drag-grip",
+      "[data-move-up]",
+      "[data-move-down]",
+      "#save-patch-btn",
+      ".patch-rename-btn",
+      ".patch-update-btn",
+      ".patch-del-btn",
+      "#init-layers-btn",
+      "#btn-split-save",
+      "#btn-split-update",
+      "#btn-split-rename",
+      "#btn-split-delete",
+    ]) {
+      expect(hudCss).toContain(`html[data-stage-lock="true"] ${sel}`);
+    }
+  });
+
+  it("layers Akord custom select popover above License and Search modals", () => {
+    const akordCss = readSrc("src/css/akord-theme.css");
+    const backdropMatch = akordCss.match(/\.ak-select-backdrop\s*\{[\s\S]*?z-index:\s*(\d+)/);
+    const panelMatch = akordCss.match(/\.ak-select-panel\s*\{[\s\S]*?z-index:\s*(\d+)/);
+    expect(backdropMatch).toBeTruthy();
+    expect(panelMatch).toBeTruthy();
+    const backdropZ = Number(backdropMatch[1]);
+    const panelZ = Number(panelMatch[1]);
+    expect(backdropZ).toBeGreaterThan(100000);
+    expect(panelZ).toBeGreaterThan(backdropZ);
   });
 });
 

@@ -7,6 +7,7 @@ import { audioCore } from "../audio/audio-core.js";
 import { captureFxSnapshot, applyCustomPatchFx } from "../audio/fx-rack-snapshot.js";
 import { syncActivePatchFxMemory } from "../storage/fx-patch-memory-runtime.js";
 import { sgIcon } from "../utils/icons.js";
+import { isStageLocked } from "../utils/stage-lock.js";
 import { getComponent } from "./component-registry.js";
 
 const DEFAULT_PATCH_COLORS = ["#38bdf8", "#f59e0b", "#10b981", "#c084fc", "#ec4899", "#f97316"];
@@ -376,6 +377,10 @@ export class CustomPatchBrowserUI {
   }
 
   async handleSavePatch() {
+    if (isStageLocked()) {
+      audioCore._diagToast?.("Stage Lock active — unlock to modify saved patches");
+      return;
+    }
     if (!licenseManager.hasProAccess("Setlist & Custom Patches")) {
       licenseManager.requirePro("Setlist & Custom Patches");
       return;
@@ -414,6 +419,10 @@ export class CustomPatchBrowserUI {
   }
 
   async handleRenamePatch(patch) {
+    if (isStageLocked()) {
+      audioCore._diagToast?.("Stage Lock active — unlock to modify saved patches");
+      return;
+    }
     if (!patch) return;
     const currentDisplayName = patch.data?.key ? `${patch.name} [${patch.data.key}]` : patch.name;
     const rawInput = await CustomModal.prompt(
@@ -439,6 +448,10 @@ export class CustomPatchBrowserUI {
   }
 
   async handleUpdatePatch(patch) {
+    if (isStageLocked()) {
+      audioCore._diagToast?.("Stage Lock active — unlock to modify saved patches");
+      return;
+    }
     if (!patch) return;
     const confirmed = await CustomModal.confirm(
       "Overwrite Patch",
@@ -494,6 +507,10 @@ export class CustomPatchBrowserUI {
   }
 
   async handleDeletePatch(id) {
+    if (isStageLocked()) {
+      audioCore._diagToast?.("Stage Lock active — unlock to modify saved patches");
+      return;
+    }
     const confirmed = await CustomModal.confirm("Delete Patch", "Are you sure you want to delete this patch?");
     if (!confirmed) return;
     try {

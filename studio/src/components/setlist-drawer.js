@@ -316,6 +316,9 @@ export class SetlistDrawer {
 
   _renderContents() {
     if (!this._backdrop) return;
+    if (isStageLocked()) {
+      this._stageMode = true;
+    }
     const songs = setlistStore.songs;
     const active = setlistStore.getActiveSong();
     const activeIdx = setlistStore.activeIndex;
@@ -795,6 +798,7 @@ export class SetlistDrawer {
     const DRAG_THRESHOLD_PX = 8;
 
     col.addEventListener("pointerdown", (e) => {
+      if (isStageLocked()) return;
       if (e.button !== 0 && e.pointerType === "mouse") return;
       if (e.target.closest?.(".setlist-row-actions")) return;
       // On touchscreens, initiate drag from the grip handle so scrolling the list stays effortless
@@ -920,6 +924,7 @@ export class SetlistDrawer {
     this._backdrop
       .querySelector("#btn-setlist-stage-mode")
       ?.addEventListener("click", () => {
+        if (isStageLocked()) return;
         this._stageMode = !this._stageMode;
         this._confirmDeleteId = null;
         this._renderContents();
@@ -1053,6 +1058,7 @@ export class SetlistDrawer {
 
     this._backdrop.querySelectorAll("[data-move-up]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (isStageLocked()) return;
         const id = btn.getAttribute("data-move-up");
         if (id && setlistStore.moveSong(id, -1)) {
           this._lastMovedSongId = id;
@@ -1063,6 +1069,7 @@ export class SetlistDrawer {
 
     this._backdrop.querySelectorAll("[data-move-down]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (isStageLocked()) return;
         const id = btn.getAttribute("data-move-down");
         if (id && setlistStore.moveSong(id, 1)) {
           this._lastMovedSongId = id;
@@ -1099,6 +1106,7 @@ export class SetlistDrawer {
     // Inline Song Metadata Editor bindings
     const titleInput = this._backdrop.querySelector("#setlist-edit-title");
     titleInput?.addEventListener("input", () => {
+      if (isStageLocked()) return;
       const active = setlistStore.getActiveSong();
       const val = titleInput.value.trim();
       if (active && val) {
@@ -1112,6 +1120,7 @@ export class SetlistDrawer {
 
     const keyInput = this._backdrop.querySelector("#setlist-edit-key");
     keyInput?.addEventListener("input", () => {
+      if (isStageLocked()) return;
       const active = setlistStore.getActiveSong();
       if (active) {
         const updated = setlistStore.updateSong(active.id, { key: keyInput.value });
@@ -1124,6 +1133,7 @@ export class SetlistDrawer {
 
     const bpmInput = this._backdrop.querySelector("#setlist-edit-bpm");
     bpmInput?.addEventListener("change", () => {
+      if (isStageLocked()) return;
       const active = setlistStore.getActiveSong();
       if (active) {
         const raw = bpmInput.value.trim();
@@ -1139,6 +1149,7 @@ export class SetlistDrawer {
 
     const bankSel = this._backdrop.querySelector("#setlist-edit-bank");
     bankSel?.addEventListener("change", () => {
+      if (isStageLocked()) return;
       const active = setlistStore.getActiveSong();
       if (active) {
         const updated = setlistStore.updateSong(active.id, {
@@ -1170,6 +1181,7 @@ export class SetlistDrawer {
 
     const slotSel = this._backdrop.querySelector("#setlist-edit-slot");
     slotSel?.addEventListener("change", () => {
+      if (isStageLocked()) return;
       const active = setlistStore.getActiveSong();
       if (active) {
         const updated = setlistStore.updateSong(active.id, {
@@ -1200,6 +1212,7 @@ export class SetlistDrawer {
 
     const patchSel = this._backdrop.querySelector("#setlist-edit-patch");
     patchSel?.addEventListener("change", () => {
+      if (isStageLocked()) return;
       const active = setlistStore.getActiveSong();
       if (active) {
         const val = patchSel.value || "";
@@ -1236,6 +1249,7 @@ export class SetlistDrawer {
     this._backdrop
       .querySelector("#btn-setlist-use-live-patch")
       ?.addEventListener("click", () => {
+        if (isStageLocked()) return;
         const active = setlistStore.getActiveSong();
         if (!active) return;
         const ctx = this._captureCurrentRigContext();
@@ -1249,6 +1263,7 @@ export class SetlistDrawer {
 
     const trSel = this._backdrop.querySelector("#setlist-edit-transpose");
     trSel?.addEventListener("change", () => {
+      if (isStageLocked()) return;
       const active = setlistStore.getActiveSong();
       if (active) {
         const tr = Number(trSel.value) || 0;
@@ -1268,6 +1283,7 @@ export class SetlistDrawer {
     this._backdrop
       .querySelector("#btn-setlist-sync-rig")
       ?.addEventListener("click", () => {
+        if (isStageLocked()) return;
         const active = setlistStore.getActiveSong();
         if (!active) return;
         const ctx = this._captureCurrentRigContext();
@@ -1305,6 +1321,7 @@ export class SetlistDrawer {
     );
     this._backdrop.querySelectorAll("[data-insert-chip]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (isStageLocked()) return;
         if (!notesEl) return;
         const active = setlistStore.getActiveSong();
         if (!active) return;
@@ -1341,6 +1358,7 @@ export class SetlistDrawer {
     const aiStatusEl = this._backdrop.querySelector("#setlist-ai-status");
 
     backingSel?.addEventListener("change", () => {
+      if (isStageLocked()) return;
       const active = setlistStore.getActiveSong();
       if (!active) return;
       const trackId = backingSel.value || "";
@@ -1366,6 +1384,7 @@ export class SetlistDrawer {
     stagePlayBackingBtn?.addEventListener("click", toggleLinkedTrack);
 
     aiGenBtn?.addEventListener("click", async () => {
+      if (isStageLocked()) return;
       const active = setlistStore.getActiveSong();
       if (!active || !notesEl) return;
       aiGenBtn.disabled = true;
@@ -1391,6 +1410,7 @@ export class SetlistDrawer {
     });
 
     notesEl?.addEventListener("input", () => {
+      if (isStageLocked()) return;
       const active = setlistStore.getActiveSong();
       if (active) {
         setlistStore.updateSong(active.id, { notes: notesEl.value });

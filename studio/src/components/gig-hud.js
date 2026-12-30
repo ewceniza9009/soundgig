@@ -634,7 +634,7 @@ export class GigHudUI {
                   <button class="rig-save-btn" id="hud-setlist-import-btn" aria-label="Import Full Rig Backup (.mkgig)" title="Import Full Rig Backup — Rigs, Splits, FX &amp; Setlist (.mkgig)">${sgIcon("upload", 12)}</button>
                 </div>
                 <!-- Stage Lock placed directly beside the Rig save/export/import actions it locks -->
-                <button type="button" class="hud-stage-lock-btn" id="hud-stage-lock-btn" aria-label="Toggle Stage Lock Mode" aria-pressed="false" title="Stage Lock: freeze Rig save/export/import & Setlist delete/add buttons during live gigs">
+                <button type="button" class="hud-stage-lock-btn" id="hud-stage-lock-btn" aria-label="Toggle Stage Lock Mode" aria-pressed="false" title="Stage Lock: freeze Rig save/import/export, Setlist edit/add/delete/reorder, and Patch/Split save/delete/clear during live gigs">
                   ${sgIcon("lock", 12)}
                   <span id="hud-stage-lock-label">LOCK</span>
                 </button>
