@@ -185,7 +185,7 @@
   border-radius: 999px;
   transform-origin: left center;
   transform: scaleX(0);
-  animation: loaderProgressGlide 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+  animation: loaderProgressGlide 1.12s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
 }
 
 @keyframes loaderProgressGlide {
@@ -235,9 +235,9 @@
   animation: loaderFadeUp 0.24s ease-out forwards;
 }
 
-.loader-tel-1 { animation-delay: 0.25s; }
-.loader-tel-2 { animation-delay: 0.45s; }
-.loader-tel-3 { animation-delay: 0.62s; }
+.loader-tel-1 { animation-delay: 0.30s; }
+.loader-tel-2 { animation-delay: 0.58s; }
+.loader-tel-3 { animation-delay: 0.86s; }
 
 .loader-tel-dot {
   width: 6px;

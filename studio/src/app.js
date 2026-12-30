@@ -27,11 +27,6 @@ import {
   syncActivePatchFxMemory,
 } from "./storage/fx-patch-memory-runtime.js";
 
-const BOOT_START_MS =
-  typeof performance !== "undefined" && typeof performance.now === "function"
-    ? performance.now()
-    : Date.now();
-
 class MidiKeyEliteApp {
   constructor() {
     this.gigHud = null;
@@ -748,20 +743,19 @@ class MidiKeyEliteApp {
       loader.addEventListener("pointerdown", () => dismissLoader(true), { once: true });
       loader.addEventListener("click", () => dismissLoader(true), { once: true });
 
-      const nowMs =
-        typeof performance !== "undefined" && typeof performance.now === "function"
-          ? performance.now()
-          : Date.now();
-      const remaining = reduceMotion ? 0 : Math.max(0, Math.round(920 - (nowMs - BOOT_START_MS)));
-      if (remaining === 0) {
+      if (reduceMotion) {
         dismissLoader(false);
       } else {
-        if (statusEl) {
-          setTimeout(() => {
-            if (!dismissed && statusEl) statusEl.textContent = "STAGE CONSOLE · READY";
-          }, Math.max(0, remaining - 240));
-        }
-        revealTimer = setTimeout(() => dismissLoader(false), remaining);
+        // Measure visible duration from first painted frame so the full 1.35s reveal plays smoothly
+        requestAnimationFrame(() => {
+          if (dismissed) return;
+          if (statusEl) {
+            setTimeout(() => {
+              if (!dismissed && statusEl) statusEl.textContent = "STAGE CONSOLE · READY";
+            }, 1050);
+          }
+          revealTimer = setTimeout(() => dismissLoader(false), 1350);
+        });
       }
     }
 
@@ -771,7 +765,7 @@ class MidiKeyEliteApp {
         if (shouldShowOnboarding() && !onboardingModal.isOpen) {
           onboardingModal.open();
         }
-      }, 1250);
+      }, 1700);
     }
   }
 }
