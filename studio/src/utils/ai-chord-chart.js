@@ -9,13 +9,13 @@
 const GEMINI_KEY_STORAGE = "soundgig_gemini_api_key";
 const GEMINI_MODEL_STORAGE = "soundgig_gemini_model";
 export const GEMINI_MODELS = [
-  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Recommended · Fast)" },
-  { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite (Fastest)" },
-  { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro (Best Quality)" },
-  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Preview)" },
-  { id: "gemini-3.7-flash", label: "Gemini 3.7 Flash (Preview)" },
+  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Recommended · Fast)" },
+  { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash (Fast)" },
+  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Fastest)" },
+  { id: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro (Best Quality · Preview)" },
+  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Legacy · Stable)" },
 ];
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 
 export function getGeminiModel() {
   try {
@@ -246,8 +246,8 @@ export async function generateChordChart({
       aiText = await tryModel(primaryModel);
     } catch (firstErr) {
       const msg = String(firstErr?.message || "");
-      if (primaryModel !== "gemini-2.5-flash-lite" && (msg.includes("503") || msg.includes("429") || msg.includes("404"))) {
-        usedModel = "gemini-2.5-flash-lite";
+      if (primaryModel !== "gemini-3.5-flash-lite" && (msg.includes("503") || msg.includes("429") || msg.includes("404"))) {
+        usedModel = "gemini-3.5-flash-lite";
         aiText = await tryModel(usedModel);
       } else {
         throw firstErr;

@@ -73,4 +73,34 @@ describe("Grooves MPC Hardware Pads, Collapsible Samples & Chords Scroll Contain
     expect(chordsCss).toMatch(/#chord-pads-mount[\s\S]*min-height:\s*0;[\s\S]*height:\s*100%;/);
     expect(chordsCss).toMatch(/\.chord-pads-grid\s*\{[\s\S]*overflow-y:\s*auto;[\s\S]*overscroll-behavior:\s*contain;/);
   });
+
+  it("highlights Major chord pads in both dark and light modes with higher specificity than base rules", () => {
+    const akordCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/akord-theme.css"),
+      "utf8",
+    );
+    const darkBaseIdx = akordCss.indexOf('html:not([data-theme="light"]) .chord-pad {');
+    const lightBaseIdx = akordCss.indexOf('[data-theme="light"] .chord-pad {');
+    const activeIdx = akordCss.indexOf('html:not([data-theme="light"]) .chord-pad.active,');
+    expect(darkBaseIdx).toBeGreaterThan(-1);
+    expect(lightBaseIdx).toBeGreaterThan(darkBaseIdx);
+    expect(activeIdx).toBeGreaterThan(lightBaseIdx);
+    expect(akordCss).toContain('[data-theme="light"] .chord-pad.active,');
+    expect(akordCss).toContain(".chord-pad.chord-q-major.active");
+  });
+
+  it("lists only valid Gemini models defaulting to gemini-3.8-flash", async () => {
+    const { GEMINI_MODELS, getGeminiModel } = await import("../src/utils/ai-chord-chart.js");
+    const ids = GEMINI_MODELS.map((m) => m.id);
+    expect(ids).toEqual([
+      "gemini-3.8-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite",
+      "gemini-3.1-pro-preview",
+      "gemini-2.5-flash",
+    ]);
+    expect(ids).not.toContain("gemini-3.7-flash");
+    expect(ids).not.toContain("gemini-2.5-pro");
+    expect(getGeminiModel()).toBe("gemini-3.8-flash");
+  });
 });

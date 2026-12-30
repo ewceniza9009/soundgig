@@ -718,28 +718,32 @@ html:not([data-theme="light"]) .chord-pad {
   color: #e8e9f0 !important;
 }
 
-.chord-pad.active {
+[data-theme="light"] .chord-pad {
+  background: #ffffff !important;
+  border: 1px solid #dde1ec !important;
+  color: #0f172a !important;
+}
+
+html:not([data-theme="light"]) .chord-pad.active,
+[data-theme="light"] .chord-pad.active,
+.chord-pad.chord-q-major.active {
   background: #3d82e0 !important;
   border-color: #60a5fa !important;
   color: #ffffff !important;
 }
 
-.chord-pad.chord-q-minor.active {
+html:not([data-theme="light"]) .chord-pad.chord-q-minor.active,
+[data-theme="light"] .chord-pad.chord-q-minor.active {
   background: #7b5ce6 !important;
   border-color: #a78bfa !important;
   color: #ffffff !important;
 }
 
-.chord-pad.chord-q-dom.active {
+html:not([data-theme="light"]) .chord-pad.chord-q-dom.active,
+[data-theme="light"] .chord-pad.chord-q-dom.active {
   background: #d49334 !important;
   border-color: #fbbf24 !important;
   color: #16171f !important;
-}
-
-[data-theme="light"] .chord-pad {
-  background: #ffffff !important;
-  border: 1px solid #dde1ec !important;
-  color: #0f172a !important;
 }
 
 /* Grooves Tab (#groove-station-mount) — Complete zero-shadow flat-matte reset */
