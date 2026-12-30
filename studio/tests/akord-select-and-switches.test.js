@@ -606,5 +606,17 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     expect(akord).toMatch(
       /html\[data-theme="light"\]\s+\.sfx-pad-card\.groove-mpc-pad,[\s\S]*?border-bottom:\s*3px solid var\(--pad-accent/,
     );
+    const demoSrc = readSrc("components/demo-station.js");
+    expect(demoSrc).not.toContain("INTERACTIVE SONG CLIPS & LEARNING");
+    expect(demoSrc).not.toContain('<div class="demo-station-header">');
+    const chordSrc = readSrc("components/chord-pads.js");
+    expect(chordSrc).not.toContain("CHORD HARMONY PADS");
+    expect(chordSrc).not.toContain('<div class="station-title-group">');
+    expect(akord).toMatch(
+      /\.sfx-cat-tabs-row\s*\{[\s\S]*?margin-bottom:\s*0 !important;[\s\S]*?padding-bottom:\s*2px !important;/,
+    );
+    expect(akord).toMatch(
+      /\.drumkit-pill-row\s*\{[\s\S]*?padding:\s*1px 0 !important;[\s\S]*?margin-bottom:\s*2px !important;/,
+    );
   });
 });

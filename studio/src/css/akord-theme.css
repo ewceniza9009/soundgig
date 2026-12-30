@@ -3995,7 +3995,7 @@ html[data-theme="light"] .hud-chord-live.has-chord {
   gap: 7px !important;
   row-gap: 7px !important;
   column-gap: 7px !important;
-  padding: 2px 4px 16px 2px !important;
+  padding: 2px 4px 10px 2px !important;
   align-content: start !important;
   box-sizing: border-box !important;
 }
@@ -4004,7 +4004,7 @@ html[data-theme="light"] .hud-chord-live.has-chord {
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   grid-auto-rows: minmax(76px, auto) !important;
   gap: 7px !important;
-  padding: 2px 4px 16px 2px !important;
+  padding: 2px 4px 10px 2px !important;
 }
 
 @media (max-width: 900px) {
@@ -4025,10 +4025,39 @@ html[data-theme="light"] .hud-chord-live.has-chord {
   }
 }
 
+.sfx-soundboard-panel {
+  gap: 3px !important;
+}
+
+.sfx-soundboard-panel .panel-subhead {
+  margin-bottom: 0 !important;
+  flex: 0 0 auto !important;
+}
+
+.sfx-cat-tabs-row {
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 2px !important;
+  border-bottom-width: 1px !important;
+}
+
+.sfx-cat-tabs {
+  padding: 0 !important;
+  gap: 5px !important;
+}
+
+.chord-station-header {
+  margin-bottom: 4px !important;
+  gap: 4px !important;
+}
+
 .drumkit-pill-row {
-  gap: 7px !important;
-  padding: 3px 2px 6px !important;
-  margin-bottom: 8px !important;
+  flex: 0 0 auto !important;
+  gap: 5px !important;
+  padding: 1px 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 2px !important;
 }
 
 .sfx-pad-card.groove-mpc-pad,

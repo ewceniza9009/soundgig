@@ -155,13 +155,6 @@ export class DemoStationUI {
 
         <!-- Sub-Tab 1: Main Demo Song List View -->
         <div class="demo-main-view" id="demo-main-view">
-          <div class="demo-station-header">
-            <div class="station-title-group">
-              <span class="station-badge">${sgIcon("play", 11)} DEMO STATION</span>
-              <span class="genre-tag">INTERACTIVE SONG CLIPS & LEARNING</span>
-            </div>
-            <span class="demo-hint">Listen to stage clips or hit PRACTICE to learn notes with falling visuals!</span>
-          </div>
           <div class="demo-toolbar">
             <div class="demo-search-wrap">
               <input type="text" class="demo-search-input" id="demo-search" placeholder="Search songs..." value="" autocomplete="off" />

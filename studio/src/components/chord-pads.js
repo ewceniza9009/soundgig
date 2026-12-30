@@ -312,10 +312,6 @@ export class ChordPadsUI {
 
     this.container.innerHTML = `
       <div class="chord-station-header">
-        <div class="station-title-group">
-          <span class="station-badge">CHORD HARMONY PADS</span>
-          <span class="genre-tag">${escapeHtml(CHORD_GENRES.find(g => g.id === this.activeBank)?.name || "GENRE")}</span>
-        </div>
         <div class="bank-selector-scroll">
           <div class="bank-selector ${this.genresExpanded ? "expanded" : ""}">
             ${CHORD_GENRES.map(
