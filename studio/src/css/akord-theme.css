@@ -4700,52 +4700,54 @@ html[data-theme="light"] .media-cue-del {
 }
 
 /* =========================================================================
-   Virtual Keyboard (Tekla) Press Hinge & Strike Flash (GPU, 0ms Attack)
+   Virtual Keyboard (Tekla) Press Hinge & Strike Wave (GPU, 0ms Attack)
    ========================================================================= */
 @keyframes akordKeyStrike {
   0% {
-    opacity: 0.9;
-    transform: scaleX(0.55);
+    opacity: 0.95;
+    transform: scaleY(0.25);
   }
   100% {
     opacity: 0;
-    transform: scaleX(1);
+    transform: scaleY(1);
   }
 }
 
 .piano-key {
-  transform-origin: top center;
-  transition: transform 85ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+  transform-origin: top center !important;
+  transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 .piano-key::after {
   content: "";
   position: absolute;
-  top: 0;
-  left: 2px;
-  right: 2px;
-  height: 3px;
-  border-radius: 2px;
+  inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  background: rgba(255, 255, 255, 0.85);
+  transform-origin: bottom center;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0.18) 55%,
+    rgba(255, 255, 255, 0) 100%
+  );
 }
 
-.piano-key.white-key.active,
+.piano-key.white-key.active {
+  transition: none !important;
+  transform: translate3d(0, 4px, 0) scaleY(0.972) !important;
+  box-shadow: none !important;
+}
+
 .piano-key.black-key.active {
   transition: none !important;
-  transform: translate3d(0, 2px, 0) scaleY(0.992) !important;
+  transform: translate3d(0, 3px, 0) scaleY(0.968) !important;
   box-shadow: none !important;
 }
 
 .piano-key.active::after {
-  animation: akordKeyStrike 140ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-[data-battery-saver="true"] .piano-key,
-[data-battery-saver="true"] .piano-key.active::after {
-  transition: none !important;
-  animation: none !important;
+  animation: akordKeyStrike 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
