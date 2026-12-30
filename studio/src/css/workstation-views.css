@@ -655,9 +655,12 @@ body.perform-stage-mode .stage-perform-deck {
   left: 0;
   right: 0;
   bottom: 0;
+  height: 100%;
   border-radius: 999px;
   background: linear-gradient(to top, #10b981 0%, #34d399 68%, #f59e0b 90%, #ef4444 100%);
-  transition: height 60ms linear;
+  transform-origin: bottom center;
+  transform: scaleY(0);
+  transition: transform 60ms linear;
 }
 
 .stage-macro-card {

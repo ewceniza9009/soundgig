@@ -2301,11 +2301,32 @@ export class GigHudUI {
     this._stageMeterR = 0;
     let prevPressed = 0;
     let strikeBoost = 0;
+    let lastPctL = -1;
+    let lastPctR = -1;
+    let lastDbText = "";
+
+    const scheduleNext = (delayMs) => {
+      if (!document.body?.classList?.contains("perform-stage-mode")) return;
+      this._stageMeterTimer = setTimeout(() => {
+        this._stageMeterTimer = 0;
+        if (!document.body?.classList?.contains("perform-stage-mode")) return;
+        this._stageMeterRaf = requestAnimationFrame(tick);
+      }, delayMs);
+    };
+
     const tick = () => {
+      this._stageMeterRaf = 0;
       if (!document.body?.classList?.contains("perform-stage-mode")) {
-        this._stageMeterRaf = 0;
         this._stageMeterL = 0;
         this._stageMeterR = 0;
+        return;
+      }
+      if (typeof document !== "undefined" && document.hidden) {
+        this._stageMeterTimer = setTimeout(() => {
+          this._stageMeterTimer = 0;
+          if (!document.body?.classList?.contains("perform-stage-mode")) return;
+          this._stageMeterRaf = requestAnimationFrame(tick);
+        }, 500);
         return;
       }
       const barL = document.getElementById("stage-meter-bar-l");
@@ -2371,20 +2392,41 @@ export class GigHudUI {
 
       const pctL = Math.min(100, Math.round(this._stageMeterL * 100));
       const pctR = Math.min(100, Math.round(this._stageMeterR * 100));
-      if (barL) barL.style.height = `${pctL}%`;
-      if (barR) barR.style.height = `${pctR}%`;
+      if (barL && pctL !== lastPctL) {
+        lastPctL = pctL;
+        barL.style.transform = `scaleY(${(pctL / 100).toFixed(3)})`;
+      }
+      if (barR && pctR !== lastPctR) {
+        lastPctR = pctR;
+        barR.style.transform = `scaleY(${(pctR / 100).toFixed(3)})`;
+      }
       if (dbEl) {
         const peak = Math.max(this._stageMeterL, this._stageMeterR);
-        dbEl.textContent =
+        const dbText =
           peak < 0.01 ? "-∞" : `${Math.max(-48, Math.round(20 * Math.log10(peak)))}dB`;
+        if (dbText !== lastDbText) {
+          lastDbText = dbText;
+          dbEl.textContent = dbText;
+        }
       }
 
-      this._stageMeterRaf = requestAnimationFrame(tick);
+      const isSilent =
+        this._stageMeterL === 0 &&
+        this._stageMeterR === 0 &&
+        targetL === 0 &&
+        targetR === 0;
+      const saver = batterySaver.isEnabled();
+      const nextDelayMs = isSilent ? (saver ? 500 : 250) : saver ? 125 : 42;
+      scheduleNext(nextDelayMs);
     };
     this._stageMeterRaf = requestAnimationFrame(tick);
   }
 
   _stopStageMeterLoop() {
+    if (this._stageMeterTimer) {
+      clearTimeout(this._stageMeterTimer);
+      this._stageMeterTimer = 0;
+    }
     if (this._stageMeterRaf) {
       cancelAnimationFrame(this._stageMeterRaf);
       this._stageMeterRaf = 0;

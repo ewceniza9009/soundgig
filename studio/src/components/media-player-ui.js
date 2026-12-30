@@ -95,6 +95,7 @@ export class MediaPlayerUI {
     this.fileInput = null;
     this.dragDepth = 0;
     this._raf = 0;
+    this._tickTimer = 0;
     this._renderQueue = [];
     this.searchQuery = "";
     this.activeGroup = "all";
@@ -994,7 +995,26 @@ export class MediaPlayerUI {
   }
 
   _ensureTick() {
-    if (mediaPlayer?.isPlaying && !this._raf) {
+    if (mediaPlayer?.isPlaying && !this._raf && !this._tickTimer) {
+      this._raf = requestAnimationFrame(() => this._tick());
+    }
+  }
+
+  _scheduleNextTick(delayMs = 0) {
+    if (this._tickTimer) {
+      clearTimeout(this._tickTimer);
+      this._tickTimer = 0;
+    }
+    if (this._raf) {
+      cancelAnimationFrame(this._raf);
+      this._raf = 0;
+    }
+    if (delayMs > 20) {
+      this._tickTimer = setTimeout(() => {
+        this._tickTimer = 0;
+        this._tick();
+      }, delayMs);
+    } else {
       this._raf = requestAnimationFrame(() => this._tick());
     }
   }
@@ -2205,6 +2225,10 @@ export class MediaPlayerUI {
 
   _tick() {
     this._raf = 0;
+    if (this._tickTimer) {
+      clearTimeout(this._tickTimer);
+      this._tickTimer = 0;
+    }
     const isPlaying = !!(mediaPlayer && mediaPlayer.isPlaying);
     if (!isPlaying) {
       this._syncTimeReadout();
@@ -2222,23 +2246,33 @@ export class MediaPlayerUI {
     }
 
     if (document.hidden) {
-      this._raf = requestAnimationFrame(() => this._tick());
+      this._scheduleNextTick(500);
       return;
     }
+
+    const canvasVisible = !this.canvas || this.canvas.offsetParent !== null;
+    if (!canvasVisible) {
+      this._syncTimeReadout();
+      this._updatePlayButtonState();
+      const hasAbLoop =
+        this._abTrackId === mediaPlayer.current?.id &&
+        this._loopA !== null &&
+        this._loopB !== null;
+      this._scheduleNextTick(hasAbLoop ? 150 : 500);
+      return;
+    }
+
     const now = performance.now();
     const minInterval = batterySaver.getMediaVisualizerIntervalMs();
     if (now - (this._lastTick || 0) < minInterval) {
-      this._raf = requestAnimationFrame(() => this._tick());
+      this._scheduleNextTick(Math.max(16, minInterval - (now - (this._lastTick || 0))));
       return;
     }
     this._lastTick = now;
 
     this._syncTimeReadout();
     this._updatePlayButtonState();
-    const canvasVisible = !this.canvas || this.canvas.offsetParent !== null;
-    if (canvasVisible) {
-      this._drawLiveVisualizer();
-    }
+    this._drawLiveVisualizer();
 
     // True stereo L/R RMS + ballistic peak hold meters
     const lvls = mediaPlayer.getStereoLevels();
@@ -2280,7 +2314,7 @@ export class MediaPlayerUI {
       this.meterPeakR.style.left = `${Math.min(99, Math.round(this._meterPeakR))}%`;
     }
 
-    this._raf = requestAnimationFrame(() => this._tick());
+    this._scheduleNextTick(minInterval > 20 ? minInterval : 0);
   }
 
   _esc(s) {

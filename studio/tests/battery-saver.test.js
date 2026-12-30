@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   batterySaver,
   BATTERY_SAVER_STORAGE_KEY,
@@ -97,6 +99,8 @@ describe("Gig Battery Saver", () => {
   it("backs off telemetry, visualizer, and meter intervals while keeping MIDI Learn responsive", () => {
     // Normal mode
     expect(batterySaver.getTelemetryPollMs({ isAndroid: true, isLearning: false })).toBe(250);
+    expect(batterySaver.getTelemetryPollMs({ isAndroid: true, isLearning: false, isActive: true })).toBe(250);
+    expect(batterySaver.getTelemetryPollMs({ isAndroid: true, isLearning: false, isActive: false })).toBe(1000);
     expect(batterySaver.getTelemetryPollMs({ isAndroid: true, isLearning: true })).toBe(60);
     expect(batterySaver.getTelemetryPollMs({ isAndroid: false, isActive: true })).toBe(33);
     expect(batterySaver.getTelemetryPollMs({ isAndroid: false, isActive: false })).toBe(250);
@@ -144,5 +148,20 @@ describe("Gig Battery Saver", () => {
     );
     expect(ALLOWED_NATIVE_COMMANDS.has("sg_trim_cache")).toBe(true);
     expect(ALLOWED_NATIVE_COMMANDS.has("sg_media_playback_state")).toBe(true);
+  });
+
+  it("avoids idle 144Hz GPU loops on MAIN, STAGE, and off-tab Media Player", () => {
+    const akord = readFileSync(resolve(process.cwd(), "src/css/akord-theme.css"), "utf8").replace(/\r\n/g, "\n");
+    expect(akord).toContain(".lcd-arp-indicator.active");
+    expect(akord).not.toMatch(/\.lcd-arp-indicator\s*\{/);
+
+    const hud = readFileSync(resolve(process.cwd(), "src/components/gig-hud.js"), "utf8");
+    expect(hud).toContain("this._stageMeterTimer");
+    expect(hud).toContain("barL.style.transform = `scaleY(");
+    expect(hud).toContain("const isSilent =");
+
+    const playerUi = readFileSync(resolve(process.cwd(), "src/components/media-player-ui.js"), "utf8");
+    expect(playerUi).toContain("_scheduleNextTick(");
+    expect(playerUi).toContain("if (!canvasVisible)");
   });
 });

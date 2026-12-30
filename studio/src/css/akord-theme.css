@@ -2806,7 +2806,7 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
 }
 
 .hud-rec-btn.recording .rec-dot,
-.lcd-arp-indicator {
+.lcd-arp-indicator.active {
   animation: sg-led-breathe 1.6s ease-in-out infinite;
 }
 
@@ -2979,7 +2979,6 @@ html[data-theme="light"] .combi-sidebar-toggle-btn.active {
   margin-right: 0 !important;
   overflow: hidden;
   contain: layout paint style;
-  will-change: flex-basis, transform, opacity;
   transition:
     flex-basis 190ms cubic-bezier(0.16, 1, 0.3, 1),
     width 190ms cubic-bezier(0.16, 1, 0.3, 1),

@@ -91,10 +91,12 @@ class BatterySaverController {
    * Native bridge telemetry poll interval (ms).
    * MIDI Learn always stays responsive (60ms) even in Battery Saver mode.
    */
-  getTelemetryPollMs({ isAndroid = false, isLearning = false, isActive = false } = {}) {
+  getTelemetryPollMs({ isAndroid = false, isLearning = false, isActive = undefined } = {}) {
     if (isAndroid) {
       if (isLearning) return 60;
-      return this.isEnabled() ? 1000 : 250;
+      if (this.isEnabled()) return 1000;
+      if (isActive === false) return 1000;
+      return 250;
     }
     if (this.isEnabled()) {
       return isActive ? 120 : 1000;
