@@ -180,7 +180,7 @@
 }
 
 .app-startup-loader.is-animating .loader-progress-bar {
-  animation: loaderProgressGlide 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: loaderProgressGlide 2.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes loaderProgressGlide {
@@ -233,9 +233,9 @@
   animation: loaderRowActivate 0.28s ease-out forwards;
 }
 
-.app-startup-loader.is-animating .loader-tel-1 { animation-delay: 0.25s; }
-.app-startup-loader.is-animating .loader-tel-2 { animation-delay: 0.60s; }
-.app-startup-loader.is-animating .loader-tel-3 { animation-delay: 0.95s; }
+.app-startup-loader.is-animating .loader-tel-1 { animation-delay: 0.45s; }
+.app-startup-loader.is-animating .loader-tel-2 { animation-delay: 1.10s; }
+.app-startup-loader.is-animating .loader-tel-3 { animation-delay: 1.75s; }
 
 .loader-tel-dot {
   width: 6px;

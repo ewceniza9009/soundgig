@@ -274,6 +274,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private var webView: WebView? = null
+    private var rootContainer: android.widget.FrameLayout? = null
+    private var nativeSplashOverlay: View? = null
     private var midiManager: MidiInputManager? = null
     private var audioDeviceCallback: android.media.AudioDeviceCallback? = null
     private val audioRouteHandler = Handler(Looper.getMainLooper())
@@ -432,15 +434,176 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun buildNativeSplashOverlay(): View {
+        val backdrop = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#14151c"))
+            isClickable = true
+            isFocusable = true
+        }
+
+        val cardBg = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = dp(14).toFloat()
+            setColor(Color.parseColor("#1c1e29"))
+            setStroke(dp(1), Color.parseColor("#282b3b"))
+        }
+
+        val card = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            background = cardBg
+            setPadding(dp(24), dp(28), dp(24), dp(22))
+        }
+
+        val barsRow = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+        }
+        val barHeightsDp = intArrayOf(22, 30, 24, 18)
+        val barAlphas = floatArrayOf(0.85f, 1.0f, 0.9f, 0.78f)
+        for (i in barHeightsDp.indices) {
+            val barBg = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(3).toFloat()
+                setColor(Color.parseColor("#7b5ce6"))
+            }
+            val bar = View(this).apply {
+                background = barBg
+                alpha = barAlphas[i]
+            }
+            val lp = android.widget.LinearLayout.LayoutParams(dp(9), dp(barHeightsDp[i])).apply {
+                if (i > 0) leftMargin = dp(5)
+            }
+            barsRow.addView(bar, lp)
+        }
+        card.addView(
+            barsRow,
+            android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(32)
+            ).apply { bottomMargin = dp(14) }
+        )
+
+        val brandRow = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val title = android.widget.TextView(this).apply {
+            text = "SOUNDGIG"
+            setTextColor(Color.parseColor("#f1f5f9"))
+            textSize = 20f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            letterSpacing = 0.12f
+        }
+        val badgeBg = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = dp(5).toFloat()
+            setColor(Color.parseColor("#267b5ce6"))
+            setStroke(dp(1), Color.parseColor("#7b5ce6"))
+        }
+        val badge = android.widget.TextView(this).apply {
+            text = "PRO"
+            setTextColor(Color.parseColor("#a78bfa"))
+            textSize = 10f
+            typeface = android.graphics.Typeface.MONOSPACE
+            letterSpacing = 0.1f
+            background = badgeBg
+            setPadding(dp(6), dp(2), dp(6), dp(2))
+        }
+        brandRow.addView(title)
+        brandRow.addView(
+            badge,
+            android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { leftMargin = dp(8) }
+        )
+        card.addView(brandRow)
+
+        val subtitle = android.widget.TextView(this).apply {
+            text = "BY EWC · LIVE WORKSTATION"
+            setTextColor(Color.parseColor("#94a3b8"))
+            textSize = 10f
+            typeface = android.graphics.Typeface.MONOSPACE
+            letterSpacing = 0.14f
+        }
+        card.addView(
+            subtitle,
+            android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(4) }
+        )
+
+        val status = android.widget.TextView(this).apply {
+            text = "STARTING AUDIO ENGINE..."
+            setTextColor(Color.parseColor("#94a3b8"))
+            textSize = 10f
+            typeface = android.graphics.Typeface.MONOSPACE
+            letterSpacing = 0.1f
+        }
+        card.addView(
+            status,
+            android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(18) }
+        )
+
+        backdrop.addView(
+            card,
+            android.widget.LinearLayout.LayoutParams(
+                dp(300),
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+        return backdrop
+    }
+
+    private fun dismissNativeSplashOverlay() {
+        runOnUiThread {
+            val overlay = nativeSplashOverlay ?: return@runOnUiThread
+            nativeSplashOverlay = null
+            overlay.animate()
+                .alpha(0f)
+                .setDuration(140L)
+                .withEndAction {
+                    rootContainer?.removeView(overlay)
+                }
+                .start()
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // Full-screen immersive stage mode + keep screen awake
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        window.decorView.setBackgroundColor(Color.parseColor("#12141a"))
+        window.decorView.setBackgroundColor(Color.parseColor("#14151c"))
         WindowCompat.setDecorFitsSystemWindows(window, false)
         hideSystemBars()
+
+        // Show native Akord cold-boot overlay immediately BEFORE native audio init or WebView creation
+        val container = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#14151c"))
+        }
+        val splash = buildNativeSplashOverlay()
+        container.addView(
+            splash,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        rootContainer = container
+        nativeSplashOverlay = splash
+        setContentView(container)
 
         // Boot native Rust + Oboe AAudio Low-Latency engine first, with visible fallback + bounded retry
         if (!NativeAudio.start()) {
@@ -510,7 +673,7 @@ class MainActivity : ComponentActivity() {
             .build()
 
         val wv = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#12141a"))
+            setBackgroundColor(Color.parseColor("#14151c"))
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
             overScrollMode = View.OVER_SCROLL_NEVER
             isHorizontalScrollBarEnabled = false
@@ -575,6 +738,8 @@ class MainActivity : ComponentActivity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     trustedOriginActive.set(isTrustedStudioOrigin(url))
+                    // Safety fallback: never leave the native splash stuck if sg_show_window is delayed
+                    view?.postDelayed({ dismissNativeSplashOverlay() }, 1500L)
                 }
 
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -612,7 +777,14 @@ class MainActivity : ComponentActivity() {
         }
 
         webView = wv
-        setContentView(wv)
+        rootContainer?.addView(
+            wv,
+            0,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
         trustedOriginActive.set(true)
         wv.clearCache(true)
         wv.loadUrl("${TRUSTED_STUDIO_PREFIX}index.html")
@@ -1098,7 +1270,10 @@ class MainActivity : ComponentActivity() {
                     NativeAudio.stopOneShots()
                     "null"
                 }
-                "sg_show_window" -> "null"
+                "sg_show_window" -> {
+                    dismissNativeSplashOverlay()
+                    "null"
+                }
                 "sg_set_orientation_mode" -> {
                     val targetOrientation = parseOrientationMode(args.optString("mode", "landscape"))
                     runOnUiThread {

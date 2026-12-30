@@ -754,9 +754,9 @@ class MidiKeyEliteApp {
             if (statusEl) {
               setTimeout(() => {
                 if (!dismissed && statusEl) statusEl.textContent = "STAGE CONSOLE · READY";
-              }, 1350);
+              }, 2150);
             }
-            revealTimer = setTimeout(() => dismissLoader(false), 1850);
+            revealTimer = setTimeout(() => dismissLoader(false), 2750);
           });
         });
       }
@@ -768,7 +768,7 @@ class MidiKeyEliteApp {
         if (shouldShowOnboarding() && !onboardingModal.isOpen) {
           onboardingModal.open();
         }
-      }, 2200);
+      }, 3200);
     }
   }
 }
