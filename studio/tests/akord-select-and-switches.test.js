@@ -34,7 +34,7 @@ import {
   shouldAutoFocusSearchInput,
 } from "../src/utils/search-ui.js";
 
-const readSrc = (rel) => readFileSync(resolve(process.cwd(), "src", rel), "utf8");
+const readSrc = (rel) => readFileSync(resolve(process.cwd(), "src", rel), "utf8").replace(/\r\n/g, "\n");
 
 function makeNode(tagName, props = {}) {
   const listeners = new Map();

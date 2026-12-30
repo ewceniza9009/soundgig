@@ -14,7 +14,9 @@ ignore = [
     # +avx512ifma,+avx512vl target features); default serial/fiat backends are
     # unaffected per advisory. Remove once ed25519-dalek 3.x migration is viable.
     "RUSTSEC-2026-0620",
-    # zbus (Linux D-Bus IPC) is a transitive non-Windows/Android Tauri dependency;
+    # zbus / zvariant (Linux D-Bus IPC) are transitive non-Windows/Android Tauri dependencies;
     # SoundGig ships only on Windows (WASAPI) and Android (Oboe) and never uses D-Bus.
     "RUSTSEC-2026-0724",
+    "RUSTSEC-2026-0740",
+    "RUSTSEC-2026-0741",
 ]
