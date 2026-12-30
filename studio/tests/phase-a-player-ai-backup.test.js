@@ -105,6 +105,7 @@ describe("Phase A: Playlist Folders, AI/Offline Chord Charts & Full Gig Backup",
     expect(extractSongQuery("Song 1", "lyrics and chords by simply red - stars")).toBe("simply red - stars");
     expect(extractSongQuery("Untitled Song", "piano chords for goodness of god")).toBe("goodness of god");
     expect(extractSongQuery("Versace on the Floor", "R&B chords")).toBe("Versace on the Floor");
+    expect(extractSongQuery("Stars - Simply Red", "lyrics, chords and cues")).toBe("Stars - Simply Red");
   });
 
   it("auto-fetches verified lyrics from LRCLIB and passes them verbatim to Gemini", async () => {

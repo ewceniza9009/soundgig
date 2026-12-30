@@ -169,7 +169,7 @@ export function extractSongQuery(title = "", prompt = "") {
 
   const cleanedPrompt = String(prompt || "")
     .replace(/\b(in\s+key\s+(?:of\s+)?[A-G][#b]?m?)\b/gi, " ")
-    .replace(/\b(chord\s*charts?|chords?|lyrics?|guitar|piano|keyboard|tabs?|generate|give\s+me|create|write|make|please|with|for|by|the\s+song|accurate|full|exact|pop|rock|jazz|soul|r&b|gospel|worship|ballad|acoustic)\b/gi, " ")
+    .replace(/\b(chord\s*charts?|chords?|lyrics?|cues?|vocals?|structure|sections?|tempo|feel|dynamics|arrangement|notes?|tips?|patch|rig|style|key|song|guitar|piano|keyboard|tabs?|generate|give\s+me|create|write|make|please|with|for|by|the\s+song|accurate|full|exact|pop|rock|jazz|soul|r&b|gospel|worship|ballad|acoustic)\b/gi, " ")
     .replace(/\band\b/gi, (m, offset, str) => {
       const before = str.slice(0, offset).trim();
       const after = str.slice(offset + m.length).trim();
@@ -179,8 +179,8 @@ export function extractSongQuery(title = "", prompt = "") {
     .replace(/\s{2,}/g, " ")
     .trim();
 
-  if (cleanedPrompt.length >= 2 && /[a-z0-9]/i.test(cleanedPrompt)) return cleanedPrompt;
-  return realTitle;
+  if (realTitle) return realTitle;
+  return cleanedPrompt;
 }
 
 export async function fetchRealLyrics(query) {
