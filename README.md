@@ -3,11 +3,11 @@
 > **A portable live keyboard workstation for Windows and Android — your sounds, your controls, and a performance-ready core in one app.**
 > _Packaged native builds render instrument audio in Rust through WASAPI (Windows) or Oboe/AAudio (Android); browser-only mode uses Web Audio. See the [audio-path matrix](docs/audio-path-matrix.md) for how each mode works._
 
-[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.5)
-[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.5)
+[![Platform: Windows](<https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows>)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.6)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20ARM64-3DDC84?style=for-the-badge&logo=android)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.6)
 [![Audio: Native Rust DSP](https://img.shields.io/badge/Audio-Rust%20WASAPI%20%2F%20Oboe%20AAudio-FF6F00?style=for-the-badge&logo=rust)](https://github.com/ewceniza9009/soundgig)
 [![Framework: Tauri v2 + Vite](https://img.shields.io/badge/Shell-Tauri%20v2%20%2B%20Native%20WebView-673AB7?style=for-the-badge)](https://tauri.app/)
-[![Version: v2.9.5](https://img.shields.io/badge/Version-v2.9.5-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.5)
+[![Version: v2.9.6](https://img.shields.io/badge/Version-v2.9.6-blue?style=for-the-badge)](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.6)
 
 ---
 
@@ -41,13 +41,13 @@ The details below are there when you want them — you do not need to read the w
 
 ---
 
-## 🚀 Official Production Downloads (`v2.9.5`)
+## 🚀 Official Production Downloads (`v2.9.6`)
 
 | Package / Distribution                    | Target Platform                                |    Architecture     | Notes                                                                                                  |                                     Download                                      |
 | :---------------------------------------- | :--------------------------------------------- | :-----------------: | :----------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------: |
-| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.9.5 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.5) |
-| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.9.5 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.5) |
-| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Ultra-light 18 MB signed release APK with 5 core starter sounds + In-App Soundbank Library Manager     | [⬇️ v2.9.5 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.5) |
+| **Windows Portable Full Studio (`.7z`)**  | Windows 10 / 11                                |         x64         | Ready-to-run `SoundGig.exe` + bundled lossless `.sgig` banks (extract & double-click)                  | [⬇️ v2.9.6 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.6) |
+| **Windows NSIS Setup Installer (`.exe`)** | Windows 10 / 11                                |         x64         | Standard Windows Start Menu / Desktop installer for `SoundGig Studio`                                  | [⬇️ v2.9.6 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.6) |
+| **Android Studio Release APK (`.apk`)**   | Android 8.0+ (Oreo & later), including tablets | ARM64 (`arm64-v8a`) | Ultra-light 18 MB signed release APK with 5 core starter sounds + In-App Soundbank Library Manager     | [⬇️ v2.9.6 Release](https://github.com/ewceniza9009/soundgig/releases/tag/v2.9.6) |
 
 > **Tip for Windows NSIS Setup Users:** The lightweight `.exe` installer installs `SoundGig Studio` cleanly into Windows. For all 364 lossless `.sgig` sample banks, either grab the all-in-one **Windows Portable Full Studio (`.7z`)** or place the `assets/banks/` folder alongside the installed `SoundGig Studio.exe`.
 
@@ -76,7 +76,30 @@ SoundGig Studio brings the browser-style workstation workflow to a compact, perf
 Expand a version to see what changed.
 
 <details open>
-<summary>🆕 v2.9.5 — current release</summary>
+<summary>🆕 v2.9.6 — current release</summary>
+
+USB-OTG Exclusive low-latency Android audio fast-path, zero-blank 1.85s Akord Hardware Boot Reveal, full flat-matte `STAGE` overhaul & 2-font uniformity, draggable interactive SVG FX graphs & 15-step FX `UNDO`, LRCLIB verified lyrics + Gemini 3.8 Flash Bruno Mars-style stage charts with `TR−`/`TR+`, `AUTO` scroll & `SHARE`, 5 Player Tab live stage tools, and GPU micro-animations (Build 29, `2026-12-30`, Android `versionCode = 20906`).
+
+### ⚡ Android USB-OTG Low-Latency & Diagnostics
+- **Oboe Exclusive Fast-Path:** Selects Exclusive mode on USB-OTG external audio devices with hot-plug auto-reopen and live stream telemetry (`48 kHz`, `0` XRuns).
+- **Live `OPTIMIZE RAM` Telemetry:** Fetches a fresh `sg_telemetry` snapshot after trimming native caches so `OPTIMIZE RAM` reports actual freed MB or `cache already lean`.
+- **Stability & Hygiene:** Fixed `BankCache` CI race, async `FAV`/`MY USER` hydration after IndexedDB load, `MY USER` deletion & Android `FAV` touch drag, and Android WebView `lrclib.net/api/` allow-listing.
+
+### 🎨 Akord UX, Boot Reveal & Subtle Motion
+- **Zero-Blank 1.85s Akord Hardware Boot Reveal:** Renders emblem, `SOUNDGIG PRO`, and breathing wave at full opacity from frame 0, then plays a smooth double-`rAF` progress glide & staggered hardware checklist (tap anywhere to skip; `prefers-reduced-motion` safe).
+- **Full Flat-Matte `STAGE` Pass & 2-Font Uniformity:** Zero-shadow 1px border styling across inner `STAGE` strips, macro bar, `PERFORM` rows, auto-compact 4-column `EDIT` grid, and snappy `190ms` Setlist sidebar; unified `Inter` + `JetBrains Mono` typography.
+- **GPU Micro-Animations & Contrast Polish:** Tactile Rig/Bank press snaps, FX active mint bar sweep, LCD chord micro-fade, smooth keyboard collapse/expand, toast spring rise, crisp light-theme Chord Pad active numbers & `SPLIT ACTIVE` contrast, custom Akord Select Sheets (`z-index` above modals), tightened Stage Lock across Setlist/Stage/Split, and clean `PRO LICENSE ACTIVE` display (licensee name + access expiry).
+
+### 🎛️ FX Rack, Setlist AI Charts & Player Live Stage Tools
+- **Interactive FX Graphs & 15-Step `UNDO`:** Stacked, unclipped FX graph cards with draggable SVG curves across Compressor, Reverb, Shimmer, Delay, Auto-Pan, Chorus, Phaser, Tremolo, Tube, and Tape; two-finger FX rack pan with knob/graph revert; 15-snapshot `UNDO` pill; custom Stage patch FX isolation and self-contained Rig/Setlist FX restore with accurate top HUD combobox sync.
+- **Verified Lyrics & Stage Chord Charts:** Auto-fetches real lyrics from LRCLIB (with anti-hallucination guard), updates Gemini models (`gemini-3.8-flash` default), outputs Bruno Mars-style stage charts (`[SECTION]`, `Patch:/Cue:/Tip:`), and adds unlocked Stage Chart `TR−`/`TR+` transpose, hands-free `AUTO` scroll, and `SHARE`/Copy.
+- **Player Tab Live Stage Tools:** `−10s`/`+10s` skip, `A`/`B`/`✕` section looper, smooth `DUCK −50%` talkover, 3s `FADE OUT`, persistent Cue Markers (`+ CUE`, up to 6/track), `LINK SETLIST`, cross-tab playback persistence, and `Cyberdrive`/`Disco`/`Neon City` Trance visualizers.
+- **Grooves & Compact HUD:** Compact `STAGE`/`KEYS`/`TOOLS` HUD, uniform 7px Drumkit/Percussion/SFX pads, and reclaimed vertical pad space across `DEMO`, `CHORDS`, and `GROOVES`.
+
+</details>
+
+<details>
+<summary>v2.9.5</summary>
 
 Akord Dual-Theme Flat-Matte UI Overhaul, Flagship `STAGE` Perform Deck with live Rig/Setlist/Patch sync & Stereo `OUT` meter, FabFilter-style draggable 3-band Master EQ curve, 6 Media Deck Trance visualizers with `RANDOM` mode, Compact Virtual Keyboard HUD (`MORE`/`LESS`), Soundbank Library Manager receipts/repair/auto-queue & choir deduplication, opt-in Android Speaker Relief (`N-1`), Touch Jitter/EMI Guard, and Rust/FFI lifecycle hardening (Build 28, `2026-12-29`, Android `versionCode = 20905`).
 
