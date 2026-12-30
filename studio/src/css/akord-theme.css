@@ -4362,3 +4362,155 @@ html[data-theme="light"] .setlist-mini-btn.active {
   border-color: var(--akord-accent-light, #6366f1) !important;
   color: #ffffff !important;
 }
+
+/* =========================================================================
+   Subtle Zero-Latency Micro-Animations (GPU transform / opacity only)
+   ========================================================================= */
+@keyframes akordRigPop {
+  0% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes akordLcdMicroFade {
+  0% {
+    opacity: 0.72;
+    transform: translate3d(0, 2px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes akordToastRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 1. Rig Slot (1–8) & Bank (A–D) tactile press + active snap */
+.reg-bank-btn,
+.reg-slot-btn {
+  transition:
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease !important;
+}
+
+.reg-bank-btn:active,
+.reg-slot-btn:active {
+  transform: scale(0.94) !important;
+}
+
+.reg-slot-btn.active {
+  animation: akordRigPop 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 2. FX Power Toggle & Active Card Mint Top Bar sweep */
+#fx-rack-mount .ableton-device-box {
+  position: relative;
+  overflow: hidden;
+}
+
+#fx-rack-mount .ableton-device-box::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #34d399;
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 150ms ease;
+}
+
+html[data-theme="light"] #fx-rack-mount .ableton-device-box::after {
+  background: #10b981;
+}
+
+#fx-rack-mount .ableton-device-box:has(.dev-power-btn.active)::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+html:not([data-theme="light"]) #fx-rack-mount .ableton-device-box:has(.dev-power-btn.active),
+html[data-theme="light"] #fx-rack-mount .ableton-device-box:has(.dev-power-btn.active) {
+  box-shadow: none !important;
+}
+
+#fx-rack-mount .dev-power-btn {
+  transition:
+    transform 110ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease !important;
+}
+
+#fx-rack-mount .dev-power-btn:active {
+  transform: scale(0.93) !important;
+}
+
+/* 3. Top HUD Sound Name / Live Chord LCD Swap */
+.gig-hud-bar .hud-sound-select,
+.gig-hud-bar #hud-chord-display,
+.keyboard-controls-bar #vk-chord-display {
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease !important;
+}
+
+.gig-hud-bar #hud-chord-display.chord-active,
+.keyboard-controls-bar #vk-chord-display.chord-active,
+.is-lcd-swap {
+  animation: akordLcdMicroFade 120ms ease-out;
+}
+
+/* 4. Virtual Keyboard Collapse / Expand slide reveal */
+.studio-keyboard-deck,
+#studio-keyboard-deck .piano-keys-stage {
+  transition:
+    opacity 180ms ease,
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+/* 5. Toast / Status Feedback spring rise */
+.diag-toast,
+.sg-toast,
+.setlist-saved-badge.visible {
+  animation: akordToastRise 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reg-bank-btn,
+  .reg-slot-btn,
+  #fx-rack-mount .ableton-device-box::after,
+  #fx-rack-mount .dev-power-btn,
+  .gig-hud-bar .hud-sound-select,
+  .gig-hud-bar #hud-chord-display,
+  .keyboard-controls-bar #vk-chord-display,
+  .studio-keyboard-deck,
+  #studio-keyboard-deck .piano-keys-stage,
+  .diag-toast,
+  .sg-toast,
+  .setlist-saved-badge.visible,
+  .is-lcd-swap {
+    animation: none !important;
+    transition: none !important;
+  }
+}
