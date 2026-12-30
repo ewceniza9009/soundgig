@@ -28,6 +28,7 @@ import {
   onVelocityCurveChange,
 } from "../midi/velocity-curve.js";
 import { identifyChord } from "../utils/chord-detection.js";
+import { applyKeyRipplePreference } from "../utils/key-ripple.js";
 import { scaleLock, ROOT_NAMES, SCALES } from "../midi/scale-lock.js";
 import { arpeggiator } from "../audio/arpeggiator.js";
 import { XyPadUI } from "./xy-pad-ui.js";
@@ -215,6 +216,7 @@ export class VirtualKeyboardUI {
         : KEY_WIDTH_PRESETS[this.currentZoomMode] || 32;
     this.isKeyWidthPopoverOpen = false;
 
+    applyKeyRipplePreference();
     this.render();
     this.bindMouseAndTouch();
     this.bindPanRail();
@@ -2507,6 +2509,13 @@ export class VirtualKeyboardUI {
   }
 
   _spawnKeyWaterDrop(midiNote, el) {
+    const rootCls = document.documentElement?.classList;
+    if (
+      rootCls?.contains("sg-battery-saver") ||
+      rootCls?.contains("sg-key-ripple-off")
+    ) {
+      return;
+    }
     if (!this._ripplePool || this._ripplePool.length === 0 || !el) return;
     const isBlack = el.classList.contains("black-key");
     const geom = this._keyGeomByMidi?.get(midiNote);

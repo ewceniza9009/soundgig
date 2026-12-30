@@ -3,6 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { VirtualKeyboardUI } from "../src/components/virtual-keyboard.js";
+import {
+  KEY_RIPPLE_STORAGE_KEY,
+  applyKeyRipplePreference,
+  isKeyRippleEnabled,
+  setKeyRippleEnabled,
+  toggleKeyRipple,
+} from "../src/utils/key-ripple.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STUDIO_SRC = path.resolve(__dirname, "../src");
@@ -384,10 +391,55 @@ describe("Virtual Keyboard Controls — Felt Pan Rail, Key-Width Popover & Deskt
     expect(akordCss).toContain("@keyframes vkWaterDropA");
     expect(akordCss).toContain("@keyframes vkWaterDropB");
     expect(akordCss).toContain(".vk-ripple-layer");
+    expect(akordCss).toMatch(/--akord-wave:\s*#[0-9a-f]{6}/i);
+    expect(akordCss).toMatch(/--akord-wave-light:\s*#[0-9a-f]{6}/i);
+    expect(akordCss).toContain("var(--akord-wave");
+    expect(akordCss).toContain("var(--akord-wave-light");
+    expect(akordCss).toMatch(
+      /html\.sg-battery-saver\s+\.vk-ripple-layer,\s*html\.sg-key-ripple-off\s+\.vk-ripple-layer\s*\{\s*display:\s*none\s*!important;/,
+    );
+    expect(keyboardSrc).toContain('rootCls?.contains("sg-battery-saver")');
+    expect(keyboardSrc).toContain('rootCls?.contains("sg-key-ripple-off")');
     expect(akordCss).toMatch(
       /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.vk-ripple-layer\s*\{\s*display:\s*none\s*!important;/,
     );
     expect(akordCss).not.toMatch(/\.vk-water-drop[^{]*\{[^}]*infinite/i);
+
+    const licenseSrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/license-modal.js"),
+      "utf8",
+    );
+    expect(licenseSrc).toContain('id="license-key-ripple-btn"');
+    expect(licenseSrc).toContain("toggleKeyRipple()");
+  });
+
+  it("persists key wave ripple preference and toggles sg-key-ripple-off class", () => {
+    const classes = new Set();
+    globalThis.document.documentElement = {
+      classList: {
+        toggle(cls, force) {
+          if (force) classes.add(cls);
+          else classes.delete(cls);
+        },
+        contains(cls) {
+          return classes.has(cls);
+        },
+      },
+    };
+
+    expect(isKeyRippleEnabled()).toBe(true);
+    expect(applyKeyRipplePreference()).toBe(true);
+    expect(classes.has("sg-key-ripple-off")).toBe(false);
+
+    expect(toggleKeyRipple()).toBe(false);
+    expect(store.get(KEY_RIPPLE_STORAGE_KEY)).toBe("0");
+    expect(isKeyRippleEnabled()).toBe(false);
+    expect(classes.has("sg-key-ripple-off")).toBe(true);
+
+    expect(setKeyRippleEnabled(true)).toBe(true);
+    expect(store.get(KEY_RIPPLE_STORAGE_KEY)).toBe("1");
+    expect(isKeyRippleEnabled()).toBe(true);
+    expect(classes.has("sg-key-ripple-off")).toBe(false);
   });
 
   it("uses crisp VectorDrawable for Android OS cold-boot splash instead of raster ic_launcher", () => {

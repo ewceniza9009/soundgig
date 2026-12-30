@@ -9,6 +9,7 @@ import { rustBridge } from "../audio/rust-native-bridge.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { sgIcon } from "../utils/icons.js";
 import { batterySaver } from "../utils/battery-saver.js";
+import { isKeyRippleEnabled, toggleKeyRipple } from "../utils/key-ripple.js";
 import { ACCENT_PRESETS, getAccent, setAccent } from "../utils/accent-theme.js";
 import { getComponent } from "./component-registry.js";
 import { CustomModal } from "./custom-modal.js";
@@ -106,6 +107,7 @@ export class LicenseModalUI {
       typeof document !== "undefined" &&
       (document.documentElement.getAttribute("data-theme") || "dark") === "light";
     const isEco = batterySaver.isEnabled();
+    const isRipple = isKeyRippleEnabled();
 
     this.container.innerHTML = `
       <div class="license-modal-backdrop ${this.isOpen ? "open" : ""}" id="license-backdrop">
@@ -136,6 +138,10 @@ export class LicenseModalUI {
               <button type="button" class="license-utility-btn hud-theme-toggle-btn ${isLight ? "light-active" : "dark-active"}" id="license-theme-toggle-btn" title="Toggle Theme (Dark Studio / Sunlight Light)" aria-label="Toggle Theme (Dark or Light)" aria-pressed="${isLight ? "true" : "false"}">
                 <span class="utility-btn-top">${sgIcon(isLight ? "sun" : "moon", 13)} <span id="license-theme-label">${isLight ? "LIGHT" : "DARK"}</span></span>
                 <span class="utility-btn-sub">${isLight ? "Sunlight Mode" : "Dark Studio"}</span>
+              </button>
+              <button type="button" class="license-utility-btn hud-ripple-pill-btn ${isRipple && !isEco ? "active" : ""}" id="license-key-ripple-btn" title="Toggle Virtual Keyboard Water-Drop Ripple Animation (auto-paused in Battery Saver)" aria-label="Toggle Key Press Ripple Animation" aria-pressed="${isRipple ? "true" : "false"}">
+                <span class="utility-btn-top">${sgIcon("radio", 13)} <span>${isRipple ? "RIPPLE ON" : "RIPPLE OFF"}</span></span>
+                <span class="utility-btn-sub">${isEco && isRipple ? "Paused (Eco)" : "Key Wave FX"}</span>
               </button>
               <button type="button" class="license-utility-btn hud-mem-logger" id="hud-mem-logger" aria-label="Memory Usage and Performance Logger" title="Memory Logger: decoded sample RAM vs budget — tap to inspect performance">
                 <span class="utility-btn-top">${sgIcon("sliders", 13)} <span id="license-mem-readout">${(() => {
@@ -318,6 +324,7 @@ export class LicenseModalUI {
     const deactivateBtn = document.getElementById("deactivate-btn");
     const themeBtn = document.getElementById("license-theme-toggle-btn");
     const ecoBtn = document.getElementById("license-battery-saver-btn");
+    const rippleBtn = document.getElementById("license-key-ripple-btn");
     const memBtn = document.getElementById("hud-mem-logger");
     const geminiInput = document.getElementById("license-gemini-key-input");
     const geminiModelSelect = document.getElementById("license-gemini-model-select");
@@ -691,6 +698,17 @@ export class LicenseModalUI {
       const enabled = batterySaver.toggle();
       announceStatus(
         enabled ? "Gig Battery Saver enabled" : "Gig Battery Saver disabled",
+      );
+      this.render();
+      this.bindEvents();
+    });
+
+    rippleBtn?.addEventListener("click", () => {
+      const enabled = toggleKeyRipple();
+      announceStatus(
+        enabled
+          ? "Key press ripple animation enabled"
+          : "Key press ripple animation disabled",
       );
       this.render();
       this.bindEvents();
