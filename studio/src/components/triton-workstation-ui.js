@@ -16,6 +16,7 @@ import {
 import { resolveTritonProgram } from "../triton/combi-timbres.js";
 import { synthEngine } from "../audio/synth-engine.js";
 import { audioCore } from "../audio/audio-core.js";
+import { applyCustomPatchFx } from "../audio/fx-rack-snapshot.js";
 import {
   multiLayerEngine,
   COMBI_PRESETS,
@@ -2662,32 +2663,7 @@ export class TritonWorkstationUI {
         if (typeof audioCore.fxRack.beginProgramFxUpdate === "function") {
           audioCore.fxRack.beginProgramFxUpdate();
           try {
-            const pfx = p.data.fx;
-            if (pfx) {
-              if (pfx.reverb !== undefined) {
-                audioCore.fxRack.reverb?.setBypass(pfx.reverb <= 0);
-                audioCore.fxRack.reverb?.setMix(pfx.reverb);
-              }
-              if (pfx.delay !== undefined) {
-                audioCore.fxRack.delay?.setBypass(pfx.delay <= 0);
-                audioCore.fxRack.delay?.setMix(pfx.delay);
-              }
-              if (pfx.chorus !== undefined) {
-                audioCore.fxRack.chorus?.setBypass(pfx.chorus <= 0);
-                audioCore.fxRack.chorus?.setMix(pfx.chorus);
-              }
-              if (pfx.phaser !== undefined) {
-                audioCore.fxRack.phaser?.setBypass(pfx.phaser <= 0);
-                audioCore.fxRack.phaser?.setMix(pfx.phaser);
-              }
-              if (pfx.tube !== undefined) {
-                audioCore.fxRack.tube?.setBypass(pfx.tube <= 0);
-                audioCore.fxRack.tube?.setMix(pfx.tube);
-              }
-              if (pfx.eq && audioCore.fxRack.masterEq) {
-                audioCore.fxRack.masterEq.setEq?.(pfx.eq.low ?? 0, pfx.eq.mid ?? 0, pfx.eq.high ?? 0);
-              }
-            }
+            applyCustomPatchFx(audioCore.fxRack, p.data);
           } finally {
             audioCore.fxRack.endProgramFxUpdate?.();
           }

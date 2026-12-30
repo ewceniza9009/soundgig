@@ -268,3 +268,82 @@ export function bypassFxForPatch(fxRack) {
   }
   return true;
 }
+
+/**
+ * Check whether a numeric value approximately equals a target float.
+ * @param {unknown} val
+ * @param {number} target
+ * @returns {boolean}
+ */
+function approx(val, target) {
+  return typeof val === "number" && Math.abs(val - target) < 1e-4;
+}
+
+/**
+ * Restore custom Stage patch FX onto the shared master FX rack.
+ * Prefers full v2 `fxSnapshot` when present; for legacy v1 patches with only
+ * `patchData.fx`, guards against un-gated constructor default mix leaks
+ * (`delay: 0.45`, `chorus: 0.25`, `tube: 1.0`, `reverb: 0.12 | 0.22`).
+ *
+ * Caller is expected to wrap this inside `beginProgramFxUpdate()` /
+ * `endProgramFxUpdate()` when performing a full patch swap.
+ *
+ * @param {Record<string, any> | null | undefined} fxRack
+ * @param {Record<string, any> | null | undefined} patchData
+ * @returns {boolean}
+ */
+export function applyCustomPatchFx(fxRack, patchData) {
+  if (!fxRack || !patchData || typeof patchData !== "object") return false;
+  if (patchData.fxSnapshot) {
+    return applyFxSnapshot(fxRack, patchData.fxSnapshot, { batch: false });
+  }
+
+  const fx = patchData.fx;
+  if (!fx || typeof fx !== "object") return false;
+
+  const isV2 = patchData.fxSchemaVersion === 2;
+  const isLegacyBootLeak =
+    !isV2 &&
+    approx(fx.delay, 0.45) &&
+    approx(fx.chorus, 0.25) &&
+    approx(fx.tube, 1.0);
+
+  if (typeof fx.reverb === "number") {
+    if (!(isLegacyBootLeak && (approx(fx.reverb, 0.12) || approx(fx.reverb, 0.22)))) {
+      fxRack.reverb?.setBypass(fx.reverb <= 0);
+      fxRack.reverb?.setMix(fx.reverb);
+    }
+  }
+  if (!isLegacyBootLeak && typeof fx.delay === "number") {
+    fxRack.delay?.setBypass(fx.delay <= 0);
+    fxRack.delay?.setMix(fx.delay);
+  }
+  if (!isLegacyBootLeak && typeof fx.chorus === "number") {
+    fxRack.chorus?.setBypass(fx.chorus <= 0);
+    fxRack.chorus?.setMix(fx.chorus);
+  }
+  if (typeof fx.phaser === "number") {
+    fxRack.phaser?.setBypass(fx.phaser <= 0);
+    fxRack.phaser?.setMix(fx.phaser);
+  }
+  if (typeof fx.tube === "number") {
+    if (!isLegacyBootLeak && (isV2 || !approx(fx.tube, 1.0))) {
+      fxRack.tube?.setBypass(fx.tube <= 0);
+      fxRack.tube?.setMix(fx.tube);
+    }
+  }
+  if (fx.eq && typeof fx.eq === "object" && fxRack.masterEq) {
+    const low = fx.eq.low ?? 0;
+    const mid = fx.eq.mid ?? 0;
+    const high = fx.eq.high ?? 0;
+    if (typeof fxRack.masterEq.setEq === "function") {
+      fxRack.masterEq.setEq(low, mid, high);
+    } else {
+      if (typeof fxRack.masterEq.setLowGain === "function") fxRack.masterEq.setLowGain(low);
+      if (typeof fxRack.masterEq.setMidGain === "function") fxRack.masterEq.setMidGain(mid);
+      if (typeof fxRack.masterEq.setHighGain === "function") fxRack.masterEq.setHighGain(high);
+    }
+  }
+
+  return true;
+}

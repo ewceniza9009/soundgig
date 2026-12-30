@@ -10,6 +10,7 @@ import {
   getTimbreDisplayName,
 } from "../audio/multi-layer-engine.js";
 import { audioCore } from "../audio/audio-core.js";
+import { notifyLiveFxEdit } from "../storage/fx-patch-memory-runtime.js";
 import { LAYER_FX_OPTIONS } from "../audio/native-pcm-engine.js";
 import { CustomPatchBrowserUI } from "./custom-patch-browser.js";
 import { CustomModal } from "./custom-modal.js";
@@ -71,12 +72,7 @@ export class MultiLayerUI {
     }
     this.sidebarCollapsed = savedSidebarCollapsed;
     if (!multiLayerEngine.macros) {
-      multiLayerEngine.macros = {
-        swell: 0.35,
-        shimmer: 0.2,
-        tone: 0.5,
-        pad: 0.5,
-      };
+      multiLayerEngine.macros = this._readMacrosFromRack();
     }
     if (!multiLayerEngine.snapshots) {
       multiLayerEngine.snapshots = [
@@ -231,6 +227,24 @@ export class MultiLayerUI {
     }
   }
 
+  _readMacrosFromRack() {
+    const rack = audioCore.fxRack;
+    return {
+      swell: rack?.reverb?.enabled
+        ? Math.min(1, Math.max(0, (rack.reverb.mix || 0) / 0.8))
+        : 0,
+      shimmer: rack?.shimmerReverb?.enabled
+        ? Math.min(1, Math.max(0, (rack.shimmerReverb.mix || 0) / 0.7))
+        : 0,
+      tone: rack?.masterEq?.enabled
+        ? Math.min(1, Math.max(0, 0.5 + (rack.masterEq.highDb || 0) / 20))
+        : 0.5,
+      pad: Number.isFinite(tonicDroneEngine.volume)
+        ? tonicDroneEngine.volume
+        : 0.5,
+    };
+  }
+
   _renderInternal() {
     if (!this.container) return;
 
@@ -241,12 +255,7 @@ export class MultiLayerUI {
         catOrder.push(cp.category);
     });
 
-    const macros = multiLayerEngine.macros || {
-      swell: 0.35,
-      shimmer: 0.2,
-      tone: 0.5,
-      pad: 0.5,
-    };
+    const macros = multiLayerEngine.macros || this._readMacrosFromRack();
     const snapshots = multiLayerEngine.snapshots || [
       null,
       null,
@@ -927,12 +936,7 @@ export class MultiLayerUI {
 
   setMacro(name, val) {
     if (!multiLayerEngine.macros) {
-      multiLayerEngine.macros = {
-        swell: 0.35,
-        shimmer: 0.2,
-        tone: 0.5,
-        pad: 0.5,
-      };
+      multiLayerEngine.macros = this._readMacrosFromRack();
     }
     multiLayerEngine.macros[name] = val;
     const rack = audioCore.fxRack;
@@ -978,12 +982,7 @@ export class MultiLayerUI {
   }
 
   applyAllMacros() {
-    const macros = multiLayerEngine.macros || {
-      swell: 0.35,
-      shimmer: 0.2,
-      tone: 0.5,
-      pad: 0.5,
-    };
+    const macros = multiLayerEngine.macros || this._readMacrosFromRack();
     Object.entries(macros).forEach(([k, v]) => {
       this.setMacro(k, v);
     });
@@ -1097,13 +1096,27 @@ export class MultiLayerUI {
     const macros = multiLayerEngine.macros;
     if (macros) {
       Object.entries(macros).forEach(([k, v]) => {
-        this.setMacro(k, v);
         const sl = this.container?.querySelector(
           `.macro-slider[data-macro="${k}"]`,
         );
         if (sl) sl.value = v;
         const readout = document.getElementById(`macro-val-${k}`);
         if (readout) readout.innerText = `${Math.round(v * 100)}%`;
+        if (k === "swell") {
+          const revA = document.getElementById("master-rev-a-fader");
+          if (revA) revA.value = v;
+          const capA = document.getElementById("stage-cap-rev-a");
+          if (capA) capA.style.setProperty("--fader-pct", macroToPct(v));
+          const dbA = document.getElementById("stage-db-rev-a");
+          if (dbA) dbA.innerText = `${Math.round(v * 100)}%`;
+        } else if (k === "shimmer") {
+          const revB = document.getElementById("master-rev-b-fader");
+          if (revB) revB.value = v;
+          const capB = document.getElementById("stage-cap-rev-b");
+          if (capB) capB.style.setProperty("--fader-pct", macroToPct(v));
+          const dbB = document.getElementById("stage-db-rev-b");
+          if (dbB) dbB.innerText = `${Math.round(v * 100)}%`;
+        }
       });
     }
     this.updateSnapshotButtons();
@@ -1153,12 +1166,14 @@ export class MultiLayerUI {
         const key = sl.getAttribute("data-macro");
         const val = parseFloat(e.target.value);
         this.setMacro(key, val);
+        if (key !== "pad") {
+          notifyLiveFxEdit({ immediate: false });
+        }
         const readout = document.getElementById(`macro-val-${key}`);
         if (readout) readout.innerText = `${Math.round(val * 100)}%`;
         this.syncActiveScene();
       });
     });
-    this.applyAllMacros();
 
     // Snapshot buttons (Click to recall, contextmenu/long-press to save)
     this.container.querySelectorAll(".snapshot-btn").forEach((btn) => {
@@ -1885,6 +1900,9 @@ export class MultiLayerUI {
         const setVal = (val, fromPointer = true) => {
           const clamped = Math.max(0, Math.min(1, Math.round(val * 100) / 100));
           this.setMacro(macroKey, clamped);
+          if (macroKey !== "pad") {
+            notifyLiveFxEdit({ immediate: false });
+          }
           if (hiddenInput && fromPointer) hiddenInput.value = clamped;
           if (readout) readout.innerText = `${Math.round(clamped * 100)}%`;
           const pct = macroToPct(clamped);

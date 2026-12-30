@@ -4,6 +4,8 @@ import { tonicDroneEngine, DRONE_SOUND_PROFILES } from "../audio/tonic-drone-eng
 import { CustomModal } from "./custom-modal.js";
 import { multiLayerEngine, getTimbreDisplayName } from "../audio/multi-layer-engine.js";
 import { audioCore } from "../audio/audio-core.js";
+import { captureFxSnapshot, applyCustomPatchFx } from "../audio/fx-rack-snapshot.js";
+import { syncActivePatchFxMemory } from "../storage/fx-patch-memory-runtime.js";
 import { sgIcon } from "../utils/icons.js";
 import { getComponent } from "./component-registry.js";
 
@@ -323,25 +325,31 @@ export class CustomPatchBrowserUI {
       name: getTimbreDisplayName(l.inst, l.name),
     }));
 
+    const fxSnapshot = captureFxSnapshot(fxRack);
+    const eqEnabled = fxRack?.masterEq?.enabled !== false;
     const fxState = {
-      reverb: fxRack?.reverb?.mix || 0,
-      delay: fxRack?.delay?.mix || 0,
-      chorus: fxRack?.chorus?.mix || 0,
-      phaser: fxRack?.phaser?.mix || 0,
-      tube: fxRack?.tube?.mix || 0,
-      eq: {
-        low: fxRack?.masterEq?.lowShelf?.gain?.value ?? fxRack?.masterEq?.lowGain?.value ?? 0,
-        mid: fxRack?.masterEq?.midPeak?.gain?.value ?? fxRack?.masterEq?.midGain?.value ?? 0,
-        high: fxRack?.masterEq?.highShelf?.gain?.value ?? fxRack?.masterEq?.highGain?.value ?? 0,
-      }
+      reverb: fxRack?.reverb?.enabled ? (fxRack.reverb.mix || 0) : 0,
+      delay: fxRack?.delay?.enabled ? (fxRack.delay.mix || 0) : 0,
+      chorus: fxRack?.chorus?.enabled ? (fxRack.chorus.mix || 0) : 0,
+      phaser: fxRack?.phaser?.enabled ? (fxRack.phaser.mix || 0) : 0,
+      tube: fxRack?.tube?.enabled ? (fxRack.tube.mix || 0) : 0,
+      eq: eqEnabled
+        ? {
+            low: fxRack?.masterEq?.lowDb ?? fxRack?.masterEq?.lowShelf?.gain?.value ?? fxRack?.masterEq?.lowGain?.value ?? 0,
+            mid: fxRack?.masterEq?.midDb ?? fxRack?.masterEq?.midPeak?.gain?.value ?? fxRack?.masterEq?.midGain?.value ?? 0,
+            high: fxRack?.masterEq?.highDb ?? fxRack?.masterEq?.highShelf?.gain?.value ?? fxRack?.masterEq?.highGain?.value ?? 0,
+          }
+        : { low: 0, mid: 0, high: 0 },
     };
 
     return {
       layers: layersCopy,
       fx: fxState,
+      fxSnapshot,
+      fxSchemaVersion: 2,
       key: detectedKey,
       color: DEFAULT_PATCH_COLORS[Math.floor(Math.random() * DEFAULT_PATCH_COLORS.length)],
-      macros: mle.macros ? { ...mle.macros } : { swell: 0.3, shimmer: 0.2, tone: 0.5, pad: tonicDroneEngine.volume },
+      macros: mle.macros ? { ...mle.macros } : { swell: 0, shimmer: 0, tone: 0.5, pad: tonicDroneEngine.volume },
       snapshots: mle.snapshots ? JSON.parse(JSON.stringify(mle.snapshots)) : null,
       activeSnapshotIndex: mle.activeSnapshotIndex ?? null,
       padProfile: tonicDroneEngine.currentProfile,
@@ -385,6 +393,20 @@ export class CustomPatchBrowserUI {
     try {
       const saved = await patchStorage.savePatch(patchName, state);
       this.activePatchId = saved.id;
+      try {
+        localStorage.setItem("soundgig_active_patch_id", saved.id);
+      } catch (_e) {}
+      const mle = this.appCore?.multiLayerEngine || multiLayerEngine;
+      mle.isCombiMode = true;
+      mle.activeCombi = { id: saved.id, name: saved.name };
+      const triton = getComponent("tritonConsole");
+      if (triton) triton.activeProg = null;
+      mle.notifyLayerChange?.();
+      getComponent("gigHud")?.syncSoundDisplay?.();
+      triton?.syncLcdFromRigSelection?.();
+      try {
+        syncActivePatchFxMemory({ autoRecall: false });
+      } catch (_e) {}
       await this.loadPatches();
     } catch (e) {
       CustomModal.alert("Error", "Failed to save patch: " + e.message);
@@ -431,6 +453,18 @@ export class CustomPatchBrowserUI {
     try {
       await patchStorage.updatePatch(patch.id, patch.name, state);
       this.activePatchId = patch.id;
+      try {
+        const memKey = `combi:${patch.id}`;
+        const sharedMem = audioCore._sharedFxPatchMemory;
+        if (state.fxSnapshot && sharedMem?.store?.hasSavedOrWorking?.(memKey)) {
+          sharedMem.store.setWorkingState(
+            memKey,
+            patch.name,
+            { workingSnapshot: state.fxSnapshot, selectedEntryId: null },
+            Date.now()
+          );
+        }
+      } catch (_e) {}
       await this.loadPatches();
       audioCore._diagToast?.(`Updated "${patch.name}" with current mix`);
     } catch (e) {
@@ -545,38 +579,7 @@ export class CustomPatchBrowserUI {
         fxRack.beginProgramFxUpdate();
       }
       try {
-        if (patch.data.fx) {
-          const fx = patch.data.fx;
-          if (fx.reverb !== undefined) {
-            fxRack.reverb?.setBypass(fx.reverb <= 0);
-            fxRack.reverb?.setMix(fx.reverb);
-          }
-          if (fx.delay !== undefined) {
-            fxRack.delay?.setBypass(fx.delay <= 0);
-            fxRack.delay?.setMix(fx.delay);
-          }
-          if (fx.chorus !== undefined) {
-            fxRack.chorus?.setBypass(fx.chorus <= 0);
-            fxRack.chorus?.setMix(fx.chorus);
-          }
-          if (fx.phaser !== undefined) {
-            fxRack.phaser?.setBypass(fx.phaser <= 0);
-            fxRack.phaser?.setMix(fx.phaser);
-          }
-          if (fx.tube !== undefined) {
-            fxRack.tube?.setBypass(fx.tube <= 0);
-            fxRack.tube?.setMix(fx.tube);
-          }
-          if (fx.eq && fxRack.masterEq) {
-            if (typeof fxRack.masterEq.setEq === "function") {
-              fxRack.masterEq.setEq(fx.eq.low ?? 0, fx.eq.mid ?? 0, fx.eq.high ?? 0);
-            } else {
-              if (typeof fxRack.masterEq.setLowGain === "function") fxRack.masterEq.setLowGain(fx.eq.low ?? 0);
-              if (typeof fxRack.masterEq.setMidGain === "function") fxRack.masterEq.setMidGain(fx.eq.mid ?? 0);
-              if (typeof fxRack.masterEq.setHighGain === "function") fxRack.masterEq.setHighGain(fx.eq.high ?? 0);
-            }
-          }
-        }
+        applyCustomPatchFx(fxRack, patch.data);
       } finally {
         if (typeof fxRack.endProgramFxUpdate === "function") {
           fxRack.endProgramFxUpdate();

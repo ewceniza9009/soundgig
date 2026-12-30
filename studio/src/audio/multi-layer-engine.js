@@ -494,7 +494,7 @@ export class MultiLayerEngine {
 
   setMacros(macros) {
     if (!macros || typeof macros !== "object") return;
-    this.macros = { swell: 0.35, shimmer: 0.2, tone: 0.5, pad: 0.5, ...macros };
+    this.macros = { swell: 0, shimmer: 0, tone: 0.5, pad: 0.5, ...macros };
     this._notifyScenesChanged();
     this.saveSessionSoon();
   }
@@ -608,8 +608,8 @@ export class MultiLayerEngine {
       }
       if (s.macros && typeof s.macros === "object") {
         this.macros = {
-          swell: 0.35,
-          shimmer: 0.2,
+          swell: 0,
+          shimmer: 0,
           tone: 0.5,
           pad: 0.5,
           ...s.macros,
@@ -1901,6 +1901,25 @@ export class MultiLayerEngine {
       category: "User Custom",
       layers: JSON.parse(JSON.stringify(this.layers)),
     };
+
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.removeItem("soundgig_active_patch_id");
+      }
+    } catch (_e) {}
+
+    this.macros = {
+      swell: 0,
+      shimmer: 0,
+      tone: 0.5,
+      pad: this.macros?.pad ?? 0.5,
+    };
+    this._notifyScenesChanged();
+
+    if (audioCore.fxRack && typeof audioCore.fxRack.beginProgramFxUpdate === "function") {
+      audioCore.fxRack.beginProgramFxUpdate();
+      audioCore.fxRack.endProgramFxUpdate?.();
+    }
 
     if (this.pcmEngine) {
       this.pcmEngine.preloadInstrument("acoustic_grand_piano");
