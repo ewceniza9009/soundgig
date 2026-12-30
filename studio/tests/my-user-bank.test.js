@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 if (typeof globalThis.localStorage === "undefined") {
@@ -19,6 +21,7 @@ import {
   unregisterUserBank,
 } from "../src/audio/multi-layer-engine.js";
 import { splitPresetStore } from "../src/storage/split-preset-store.js";
+import { patchStorage } from "../src/storage/patch-storage-manager.js";
 
 function createFakeGridUi() {
   const handlers = new Map();
@@ -283,6 +286,52 @@ describe("MY USER Bank in MAIN", () => {
       multiLayerEngine.splitZones = origSplitZones;
       multiLayerEngine.activeSingleInst = origSingle;
       multiLayerEngine.pcmEngine = origPcm;
+    }
+  });
+
+  it("re-renders FAV mode once async Stage custom patches finish loading from IndexedDB on boot", async () => {
+    const tritonSrc = readFileSync(
+      resolve(process.cwd(), "src/components/triton-workstation-ui.js"),
+      "utf8",
+    );
+    expect(tritonSrc).toContain("this._refreshMyUserBank(true);");
+    expect(tritonSrc).not.toMatch(/this\._refreshMyUserBank\(false\);\s*\n\s*\}\s*\n\s*this\.activeSubTab/);
+    expect(tritonSrc).toMatch(
+      /this\.activeBankId === "MY_USER" \|\| this\.browseMode === "FAV"/,
+    );
+
+    const getAllSpy = vi.spyOn(patchStorage, "getAllPatches").mockResolvedValue([
+      {
+        id: "custom_stage_1",
+        name: "My Sunday Ballad",
+        data: { layers: [] },
+      },
+    ]);
+
+    try {
+      const ui = Object.create(TritonWorkstationUI.prototype);
+      ui.activeBankId = "USER_A";
+      ui.browseMode = "FAV";
+      ui.favoriteIds = new Set(["user_stage:custom_stage_1"]);
+      ui._userStagePatches = [];
+      ui._userStagePatchesLoaded = false;
+      ui._gridCellCache = new Map([["stale", {}]]);
+      ui.container = {};
+      ui.render = vi.fn();
+
+      // Before async IndexedDB resolves, Stage custom patch is not yet in memory
+      expect(ui.getGridPrograms().map((p) => p.id)).toEqual([]);
+
+      // After async load resolves, FAV re-renders immediately even though activeBankId is USER_A
+      await ui._refreshMyUserBank(true);
+      expect(ui._userStagePatchesLoaded).toBe(true);
+      expect(ui._gridCellCache).toBeNull();
+      expect(ui.render).toHaveBeenCalledTimes(1);
+      expect(ui.getGridPrograms().map((p) => p.id)).toEqual([
+        "user_stage:custom_stage_1",
+      ]);
+    } finally {
+      getAllSpy.mockRestore();
     }
   });
 });

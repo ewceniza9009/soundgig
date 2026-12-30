@@ -94,12 +94,12 @@ export class TritonWorkstationUI {
 
     this.activeBankId = savedBank;
     this._userStagePatches = [];
+    this._userStagePatchesLoaded = false;
     if (typeof window !== "undefined") {
       this._refreshMyUserHandler = () => this._refreshMyUserBank();
       window.addEventListener("sg-user-patches-changed", this._refreshMyUserHandler);
       window.addEventListener("sg-user-banks-changed", this._refreshMyUserHandler);
       window.addEventListener("sg-split-presets-changed", this._refreshMyUserHandler);
-      this._refreshMyUserBank(false);
     }
     this.activeSubTab = "BROWSER"; // 'BROWSER', 'EASY', 'IFX/MFX', 'ARP'
 
@@ -181,6 +181,9 @@ export class TritonWorkstationUI {
     }
 
     this.render();
+    if (typeof window !== "undefined") {
+      this._refreshMyUserBank(true);
+    }
     if (skipEngineBoot && !this.activeProg) {
       this.syncLcdFromRigSelection();
     } else if (!skipEngineBoot) {
@@ -500,10 +503,18 @@ export class TritonWorkstationUI {
     try {
       const patches = await patchStorage.getAllPatches();
       this._userStagePatches = Array.isArray(patches) ? patches : [];
+      this._userStagePatchesLoaded = true;
     } catch (_e) {
-      this._userStagePatches = [];
+      if (!Array.isArray(this._userStagePatches)) {
+        this._userStagePatches = [];
+      }
     }
-    if (rerenderIfActive && this.activeBankId === "MY_USER" && this.container) {
+    if (
+      rerenderIfActive &&
+      this.container &&
+      (this.activeBankId === "MY_USER" || this.browseMode === "FAV")
+    ) {
+      this._gridCellCache = null;
       this.render();
     }
   }
@@ -1426,6 +1437,9 @@ export class TritonWorkstationUI {
         });
         if (nextMode === "FAV") {
           animateFavPop(btn.querySelector?.("svg"), true);
+          if (!this._userStagePatchesLoaded) {
+            this._refreshMyUserBank(true);
+          }
         } else {
           animateTabIconPop(btn);
         }
