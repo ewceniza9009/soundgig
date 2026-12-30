@@ -642,17 +642,27 @@ export class LoggerUI {
       forceGC();
       if (rustBridge.enabled) {
         await rustBridge.trimNativeCache(64);
+        await rustBridge.refreshTelemetry?.();
       }
       this.sample();
       const afterNative = typeof rustBridge.telemetry?.ramMb === "number"
         ? Math.round(rustBridge.telemetry.ramMb)
         : null;
       const afterHeap = getMemoryStats().usedMB ?? null;
-      const detail = beforeNative !== null
-        ? `native cache trimmed (was ${beforeNative}MB${afterNative !== null ? `, now ${afterNative}MB` : ""})`
-        : beforeHeap !== null
-          ? `JS heap ${beforeHeap}MB -> ${afterHeap ?? beforeHeap}MB`
-          : "cold sample caches flushed";
+      let detail;
+      if (beforeNative !== null && afterNative !== null) {
+        detail = afterNative < beforeNative
+          ? `freed ${beforeNative - afterNative}MB (${beforeNative}MB → ${afterNative}MB)`
+          : afterNative === beforeNative
+            ? `cache already lean (${afterNative}MB)`
+            : `native cache trimmed (${beforeNative}MB → ${afterNative}MB)`;
+      } else if (beforeNative !== null) {
+        detail = `native cache trimmed (was ${beforeNative}MB)`;
+      } else if (beforeHeap !== null) {
+        detail = `JS heap ${beforeHeap}MB -> ${afterHeap ?? beforeHeap}MB`;
+      } else {
+        detail = "cold sample caches flushed";
+      }
       this.log(`RAM optimized: ${detail} — active patch preserved`, "info");
       if (btn) btn.textContent = "OPTIMIZED ✓";
     } catch (err) {

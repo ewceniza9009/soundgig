@@ -1090,6 +1090,14 @@ class RustNativeBridge {
     return res;
   }
 
+  /** Fetch a fresh TelemetrySnapshot immediately and mirror it into the HUD. */
+  async refreshTelemetry() {
+    if (!this.enabled) return null;
+    const t = await this._invoke("sg_telemetry");
+    if (t) this.applyTelemetrySnapshot(t);
+    return this.telemetry;
+  }
+
   /** Notify Android host of active Media Player playback so Foreground Service keeps background audio alive. */
   setMediaPlaybackState(playing, title = "") {
     if (!this.enabled || !getAndroidBridge()) return;

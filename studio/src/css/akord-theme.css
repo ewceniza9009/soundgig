@@ -761,7 +761,14 @@ html:not([data-theme="light"]) .chord-pad.chord-q-minor.active .pad-voicing,
 html:not([data-theme="light"]) .chord-pad.chord-q-minor.active .pad-num,
 [data-theme="light"] .chord-pad.chord-q-minor.active .pad-voicing,
 [data-theme="light"] .chord-pad.chord-q-minor.active .pad-num {
-  color: rgba(255, 255, 255, 0.88) !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+
+[data-theme="light"] .chord-pad.active .pad-num,
+[data-theme="light"] .chord-pad.chord-q-minor.active .pad-num {
+  background: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.45) !important;
+  color: #ffffff !important;
 }
 
 html:not([data-theme="light"]) .chord-pad.chord-q-dom.active .pad-name,
@@ -770,6 +777,12 @@ html:not([data-theme="light"]) .chord-pad.chord-q-dom.active .pad-num,
 [data-theme="light"] .chord-pad.chord-q-dom.active .pad-name,
 [data-theme="light"] .chord-pad.chord-q-dom.active .pad-voicing,
 [data-theme="light"] .chord-pad.chord-q-dom.active .pad-num {
+  color: #16171f !important;
+}
+
+[data-theme="light"] .chord-pad.chord-q-dom.active .pad-num {
+  background: rgba(22, 23, 31, 0.14) !important;
+  border-color: rgba(22, 23, 31, 0.3) !important;
   color: #16171f !important;
 }
 
@@ -2956,22 +2969,30 @@ html[data-theme="light"] .combi-sidebar-toggle-btn.active {
 
 .combi-split-body:not(.is-stage) .combi-sidebar-mount {
   display: flex !important;
-  flex: 0 0 212px !important;
-  width: 212px !important;
-  max-width: 212px !important;
+  flex: 0 0 185px !important;
+  width: 185px !important;
+  min-width: 0 !important;
+  max-width: 185px !important;
   opacity: 1 !important;
-  transform: translateX(0) !important;
+  transform: translate3d(0, 0, 0) !important;
   visibility: visible !important;
   margin-right: 0 !important;
   overflow: hidden;
+  contain: layout paint style;
+  will-change: flex-basis, transform, opacity;
   transition:
-    flex-basis 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    max-width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 190ms ease,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    margin-right 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    flex-basis 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    width 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    max-width 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 140ms ease-out,
+    transform 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin-right 190ms cubic-bezier(0.16, 1, 0.3, 1),
     visibility 0s linear 0s;
+}
+
+.combi-split-body:not(.is-stage) .combi-sidebar-mount > * {
+  min-width: 185px;
+  flex-shrink: 0;
 }
 
 .combi-split-body:not(.is-stage) .combi-sidebar-mount.collapsed {
@@ -2984,18 +3005,18 @@ html[data-theme="light"] .combi-sidebar-toggle-btn.active {
   border-width: 0 !important;
   margin-right: -8px !important;
   opacity: 0 !important;
-  transform: translateX(-16px) !important;
+  transform: translate3d(-12px, 0, 0) !important;
   visibility: hidden !important;
   pointer-events: none !important;
   overflow: hidden !important;
   transition:
-    flex-basis 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    max-width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 150ms ease,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    margin-right 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 240ms;
+    flex-basis 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    width 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    max-width 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 120ms ease-out,
+    transform 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin-right 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s linear 190ms;
 }
 
 .combi-sidebar-mount.collapsed * {
