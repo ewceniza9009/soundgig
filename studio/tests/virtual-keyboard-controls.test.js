@@ -464,4 +464,63 @@ describe("Virtual Keyboard Controls — Felt Pan Rail, Key-Width Popover & Deskt
     expect(stylesV31Xml).toContain("@drawable/ic_splash_vector");
     expect(stylesV31Xml).not.toContain("@mipmap/ic_launcher");
   });
+
+  it("clears ripple classes on animationend and collapse and skips spawning while hidden", () => {
+    expect(keyboardSrc).toContain('rippleLayer.addEventListener("animationend"');
+    expect(keyboardSrc).toContain('t.classList.remove("drop-a", "drop-b")');
+    expect(keyboardSrc).toContain("this.clearAllRipples();");
+    expect(keyboardSrc).toContain(
+      'document.body?.classList?.contains("piano-collapsed")',
+    );
+    expect(keyboardSrc).toContain("document.hidden");
+
+    const drop1 = createMockElement("drop-1");
+    const drop2 = createMockElement("drop-2");
+    drop1.dataset = { alt: "0" };
+    drop2.dataset = { alt: "0" };
+    drop1.classList.add("drop-a");
+    drop2.classList.add("drop-b");
+
+    const bodyClasses = new Set(["piano-collapsed"]);
+    globalThis.document.hidden = false;
+    globalThis.document.body = {
+      classList: {
+        contains: (c) => bodyClasses.has(c),
+      },
+    };
+    globalThis.document.documentElement = {
+      classList: {
+        contains: () => false,
+      },
+    };
+
+    const keyEl = createMockElement("key-midi-60");
+    keyEl.offsetLeft = 100;
+    keyEl.offsetTop = 0;
+    keyEl.offsetWidth = 32;
+    keyEl.offsetHeight = 120;
+
+    const ctx = {
+      _ripplePool: [drop1, drop2],
+      _rippleIdx: 0,
+      _keyGeomByMidi: new Map(),
+      _pendingStrikePoint: null,
+    };
+
+    // Must not trigger ripples while piano keyboard is collapsed
+    VirtualKeyboardUI.prototype._spawnKeyWaterDrop.call(ctx, 60, keyEl);
+    expect(ctx._rippleIdx).toBe(0);
+
+    // clearAllRipples must strip drop-a / drop-b from every pooled node
+    VirtualKeyboardUI.prototype.clearAllRipples.call(ctx);
+    expect(drop1.classList.contains("drop-a")).toBe(false);
+    expect(drop1.classList.contains("drop-b")).toBe(false);
+    expect(drop2.classList.contains("drop-a")).toBe(false);
+    expect(drop2.classList.contains("drop-b")).toBe(false);
+
+    // Once visible again, spawning activates a pooled ripple cleanly
+    bodyClasses.delete("piano-collapsed");
+    VirtualKeyboardUI.prototype._spawnKeyWaterDrop.call(ctx, 60, keyEl);
+    expect(drop1.classList.contains("drop-a")).toBe(true);
+  });
 });

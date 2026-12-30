@@ -777,6 +777,14 @@ export class VirtualKeyboardUI {
       ? Array.from(rippleLayer.querySelectorAll(".vk-water-drop"))
       : [];
     this._rippleIdx = 0;
+    if (rippleLayer) {
+      rippleLayer.addEventListener("animationend", (e) => {
+        const t = /** @type {HTMLElement | null} */ (e.target);
+        if (t && t.classList?.contains("vk-water-drop")) {
+          t.classList.remove("drop-a", "drop-b");
+        }
+      });
+    }
 
     this.applyKeyWidth(this.keyWhiteWidth, {
       preserveCenter: false,
@@ -2038,6 +2046,7 @@ export class VirtualKeyboardUI {
 
       appRoot?.classList.toggle("piano-collapsed", nextCollapsed);
       document.body.classList.toggle("piano-collapsed", nextCollapsed);
+      this.clearAllRipples();
 
       if (collapseBtn) {
         collapseBtn.classList.toggle("active", nextCollapsed);
@@ -2500,8 +2509,16 @@ export class VirtualKeyboardUI {
     }
   }
 
+  clearAllRipples() {
+    if (!this._ripplePool) return;
+    for (let i = 0; i < this._ripplePool.length; i++) {
+      this._ripplePool[i].classList.remove("drop-a", "drop-b");
+    }
+  }
+
   clearAllKeyVisuals() {
     this.keyStates.fill(0);
+    this.clearAllRipples();
     for (const el of this.keyElements.values()) {
       el.classList.remove("active");
       el.setAttribute("aria-pressed", "false");
@@ -2509,7 +2526,11 @@ export class VirtualKeyboardUI {
   }
 
   _spawnKeyWaterDrop(midiNote, el) {
-    if (document.documentElement?.classList?.contains("sg-key-ripple-off")) {
+    if (
+      document.hidden ||
+      document.body?.classList?.contains("piano-collapsed") ||
+      document.documentElement?.classList?.contains("sg-key-ripple-off")
+    ) {
       return;
     }
     if (!this._ripplePool || this._ripplePool.length === 0 || !el) return;
