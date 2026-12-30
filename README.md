@@ -78,22 +78,24 @@ Expand a version to see what changed.
 <details open>
 <summary>🆕 v2.9.6 — current release</summary>
 
-USB-OTG Exclusive low-latency Android audio fast-path, zero-blank 1.85s Akord Hardware Boot Reveal, full flat-matte `STAGE` overhaul & 2-font uniformity, draggable interactive SVG FX graphs & 15-step FX `UNDO`, LRCLIB verified lyrics + Gemini 3.8 Flash Bruno Mars-style stage charts with `TR−`/`TR+`, `AUTO` scroll & `SHARE`, 5 Player Tab live stage tools, and GPU micro-animations (Build 29, `2026-12-30`, Android `versionCode = 20906`).
+USB-OTG Exclusive low-latency Android audio fast-path, 144 Hz battery optimization pass, zero-blank 3.0s Akord Hardware Boot Reveal with crisp VectorDrawable Android OS splash, full flat-matte `STAGE` overhaul & 2-font uniformity, draggable interactive SVG FX graphs & 15-step FX `UNDO`, LRCLIB verified lyrics + Gemini 3.8 Flash Bruno Mars-style stage charts with `TR−`/`TR+`, `AUTO` scroll & `SHARE`, 5 Player Tab live stage tools + compact Media Deck bottom bar, GPU micro-animations, and accent-paired tekla water-drop ripple with License modal ON/OFF toggle (Build 29, `2026-12-30`, Android `versionCode = 20906`).
 
 ### ⚡ Android USB-OTG Low-Latency & Diagnostics
 - **Oboe Exclusive Fast-Path:** Selects Exclusive mode on USB-OTG external audio devices with hot-plug auto-reopen and live stream telemetry (`48 kHz`, `0` XRuns).
+- **Battery Optimization Pass:** Eliminated idle 144 Hz GPU animations (`.lcd-arp-indicator`), throttled/idle-slept the `STAGE` stereo meter with GPU `scaleY`, paused off-tab/hidden/Battery-Saver Media Deck `rAF` loops, and backed off idle Android telemetry polling (`250 ms → 1000 ms`).
 - **Live `OPTIMIZE RAM` Telemetry:** Fetches a fresh `sg_telemetry` snapshot after trimming native caches so `OPTIMIZE RAM` reports actual freed MB or `cache already lean`.
 - **Stability & Hygiene:** Fixed `BankCache` CI race, async `FAV`/`MY USER` hydration after IndexedDB load, `MY USER` deletion & Android `FAV` touch drag, and Android WebView `lrclib.net/api/` allow-listing.
 
 ### 🎨 Akord UX, Boot Reveal & Subtle Motion
-- **Zero-Blank 1.85s Akord Hardware Boot Reveal:** Renders emblem, `SOUNDGIG PRO`, and breathing wave at full opacity from frame 0, then plays a smooth double-`rAF` progress glide & staggered hardware checklist (tap anywhere to skip; `prefers-reduced-motion` safe).
+- **Zero-Blank 3.0s Akord Hardware Boot Reveal & Crisp Vector OS Splash:** Uses a resolution-independent Android `VectorDrawable` OS launch splash (`ic_splash_vector.xml`, zero duplicate splash screen, preserved WebView cache) leading into the full-opacity frame-0 Akord reveal with smooth double-`rAF` progress glide & staggered hardware checklist (tap anywhere to skip; `prefers-reduced-motion` safe).
+- **Accent-Paired Tekla Water-Drop Ripple & Toggle:** Pre-allocated 16-node GPU water-drop ripple on virtual keyboard presses with harmonious per-accent companion colors (plain WebView-safe `rgba`), `animationend` + collapse cleanup (no hidden-key replay), zero idle battery cost, and a persistent **RIPPLE ON / RIPPLE OFF** (`Key Wave FX`) control in the 2×2 System Controls bar of the License modal.
 - **Full Flat-Matte `STAGE` Pass & 2-Font Uniformity:** Zero-shadow 1px border styling across inner `STAGE` strips, macro bar, `PERFORM` rows, auto-compact 4-column `EDIT` grid, and snappy `190ms` Setlist sidebar; unified `Inter` + `JetBrains Mono` typography.
 - **GPU Micro-Animations & Contrast Polish:** Tactile Rig/Bank press snaps, FX active mint bar sweep, LCD chord micro-fade, smooth keyboard collapse/expand, toast spring rise, crisp light-theme Chord Pad active numbers & `SPLIT ACTIVE` contrast, custom Akord Select Sheets (`z-index` above modals), tightened Stage Lock across Setlist/Stage/Split, and clean `PRO LICENSE ACTIVE` display (licensee name + access expiry).
 
 ### 🎛️ FX Rack, Setlist AI Charts & Player Live Stage Tools
 - **Interactive FX Graphs & 15-Step `UNDO`:** Stacked, unclipped FX graph cards with draggable SVG curves across Compressor, Reverb, Shimmer, Delay, Auto-Pan, Chorus, Phaser, Tremolo, Tube, and Tape; two-finger FX rack pan with knob/graph revert; 15-snapshot `UNDO` pill; custom Stage patch FX isolation and self-contained Rig/Setlist FX restore with accurate top HUD combobox sync.
 - **Verified Lyrics & Stage Chord Charts:** Auto-fetches real lyrics from LRCLIB (with anti-hallucination guard), updates Gemini models (`gemini-3.8-flash` default), outputs Bruno Mars-style stage charts (`[SECTION]`, `Patch:/Cue:/Tip:`), and adds unlocked Stage Chart `TR−`/`TR+` transpose, hands-free `AUTO` scroll, and `SHARE`/Copy.
-- **Player Tab Live Stage Tools:** `−10s`/`+10s` skip, `A`/`B`/`✕` section looper, smooth `DUCK −50%` talkover, 3s `FADE OUT`, persistent Cue Markers (`+ CUE`, up to 6/track), `LINK SETLIST`, cross-tab playback persistence, and `Cyberdrive`/`Disco`/`Neon City` Trance visualizers.
+- **Player Tab Live Stage Tools:** `−10s`/`+10s` skip, `A`/`B`/`✕` section looper, smooth `DUCK −50%` talkover, 3s `FADE OUT`, persistent Cue Markers (`+ CUE`, up to 6/track), `LINK SETLIST`, cross-tab playback persistence, compact Media Deck bottom bar when the virtual keyboard is open, and `Cyberdrive`/`Disco`/`Neon City` Trance visualizers.
 - **Grooves & Compact HUD:** Compact `STAGE`/`KEYS`/`TOOLS` HUD, uniform 7px Drumkit/Percussion/SFX pads, and reclaimed vertical pad space across `DEMO`, `CHORDS`, and `GROOVES`.
 
 </details>
