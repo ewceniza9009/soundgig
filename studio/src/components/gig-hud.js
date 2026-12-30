@@ -12,6 +12,7 @@ import {
   isPadSound,
 } from "../audio/multi-layer-engine.js";
 import { audioCore } from "../audio/audio-core.js";
+import { applyCustomPatchFx } from "../audio/fx-rack-snapshot.js";
 import { mediaPlayer } from "../audio/media-player-engine.js";
 import { sampleCache } from "../audio/sample-cache.js";
 import { licenseManager } from "../security/license-manager.js";
@@ -183,6 +184,10 @@ export class GigHudUI {
       this.syncToolsIndicator();
       this.updateMemoryLogger();
     });
+    multiLayerEngine.addSplitChangeListener(() => {
+      this.syncSoundDisplay();
+      this.syncToolsIndicator();
+    });
 
     // Sound-loading feedback (P1): a newly selected preset whose instruments
     // are still decoding shows an instant "loading" readout on the live badge
@@ -296,6 +301,24 @@ export class GigHudUI {
       const cid = multiLayerEngine.activeCombi.id;
       return COMBI_PRESETS[cid] ? `combi:${cid}` : `custom:${cid}`;
     }
+    if (multiLayerEngine.isCombiMode && !multiLayerEngine.activeCombi) {
+      const enabledLayers = (multiLayerEngine.layers || []).filter(
+        (l) => l && l.enabled && l.inst,
+      );
+      if (enabledLayers.length > 1) {
+        return "custom:unsaved_stack";
+      }
+      if (enabledLayers.length === 1) {
+        const tritonProg = getComponent("tritonConsole")?.activeProg;
+        if (
+          tritonProg?.id &&
+          enabledLayers[0].inst === multiLayerEngine.activeSingleInst
+        ) {
+          return `triton:${tritonProg.id}`;
+        }
+        return `inst:${enabledLayers[0].inst}`;
+      }
+    }
     const tritonProg = getComponent("tritonConsole")?.activeProg;
     if (tritonProg?.id && !multiLayerEngine.isCombiMode) {
       return `triton:${tritonProg.id}`;
@@ -344,6 +367,32 @@ export class GigHudUI {
     }
     if (multiLayerEngine.isCombiMode && multiLayerEngine.activeCombi) {
       return multiLayerEngine.activeCombi.name;
+    }
+    if (multiLayerEngine.isCombiMode && !multiLayerEngine.activeCombi) {
+      const enabledLayers = (multiLayerEngine.layers || []).filter(
+        (l) => l && l.enabled && l.inst,
+      );
+      const label = (l) =>
+        l.name || HD_SOUNDBANKS[l.inst]?.name || getLayerSoundbankName(l.inst);
+      if (enabledLayers.length > 1) {
+        const extra =
+          enabledLayers.length > 2 ? ` +${enabledLayers.length - 2}` : "";
+        return `${label(enabledLayers[0])} + ${label(enabledLayers[1])}${extra}`;
+      }
+      if (enabledLayers.length === 1) {
+        const tritonProg = getComponent("tritonConsole")?.activeProg;
+        if (
+          tritonProg?.name &&
+          enabledLayers[0].inst === multiLayerEngine.activeSingleInst
+        ) {
+          return tritonProg.name;
+        }
+        return label(enabledLayers[0]);
+      }
+    }
+    const tritonProg = getComponent("tritonConsole")?.activeProg;
+    if (tritonProg?.name && !multiLayerEngine.isCombiMode) {
+      return tritonProg.name;
     }
     const id =
       multiLayerEngine.activeSingleInst ||
@@ -1029,10 +1078,32 @@ export class GigHudUI {
           name: found.name || "Custom Mix",
         };
         multiLayerEngine._resolveLayerVaProgs?.(multiLayerEngine.layers);
+        if (multiLayerEngine.pcmEngine?.preloadInstrument) {
+          multiLayerEngine.layers.forEach((layer) => {
+            if (layer.inst && !layer.inst.startsWith("va:")) {
+              const key = multiLayerEngine.resolveBankKey?.(layer.inst) || layer.inst;
+              multiLayerEngine.pcmEngine.preloadInstrument(key)?.catch?.(() => {});
+            }
+          });
+        }
         multiLayerEngine.syncLayerFx?.();
         multiLayerEngine.syncPinnedInstruments?.();
         multiLayerEngine.notifyLayerChange?.();
         multiLayerEngine.notifySplitChange?.();
+      }
+      if (audioCore.fxRack) {
+        if (typeof audioCore.fxRack.beginProgramFxUpdate === "function") {
+          audioCore.fxRack.beginProgramFxUpdate();
+        }
+        try {
+          applyCustomPatchFx(audioCore.fxRack, found.data);
+        } finally {
+          if (typeof audioCore.fxRack.endProgramFxUpdate === "function") {
+            audioCore.fxRack.endProgramFxUpdate();
+          } else if (typeof audioCore.fxRack.onPresetChangeCallback === "function") {
+            audioCore.fxRack.onPresetChangeCallback();
+          }
+        }
       }
       if (found.data.macros && multiLayerEngine.setMacros) {
         multiLayerEngine.setMacros(found.data.macros);
@@ -1043,7 +1114,7 @@ export class GigHudUI {
       }
       this.syncSoundDisplay();
       getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
-      try { getComponent("fxRackUI")?.syncWithRack?.(); } catch (_e) {}
+      try { getComponent("fxRackUI")?.syncWithRack?.({ forceRecall: true }); } catch (_e) {}
       return true;
     };
 
@@ -1296,6 +1367,17 @@ export class GigHudUI {
             'option[data-dynamic-active="true"]',
           );
           if (customOpt) customOpt.remove();
+        }
+      } else {
+        const customOpt = perfSelect.querySelector(
+          'option[data-dynamic-active="true"]',
+        );
+        if (
+          customOpt &&
+          customOpt.value === activeId &&
+          customOpt.textContent !== nextName
+        ) {
+          customOpt.textContent = nextName;
         }
       }
     }

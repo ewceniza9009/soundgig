@@ -120,8 +120,8 @@ export const captureLayerScene = (engine, idx) => ({
   sendBs: engine.layers.map((l) => l.reverbSendB ?? 0.2),
   macros: {
     ...(engine.macros || {
-      swell: 0.35,
-      shimmer: 0.2,
+      swell: 0,
+      shimmer: 0,
       tone: 0.5,
       pad: 0.5,
     }),

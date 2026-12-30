@@ -82,6 +82,8 @@ function makeFakeRack() {
     endProgramFxUpdate() {
       this._endCalls += 1;
     },
+    applyPresetSync: vi.fn(),
+    applyPreset: vi.fn(),
   };
   rack._chainEffects = [
     rack.reverb,
@@ -352,7 +354,7 @@ describe("Custom layered patch FX isolation", () => {
     fakeRack.shimmerReverb.setBypass(false);
     fakeRack.autopan.setBypass(false);
     audioCore.fxRack = fakeRack;
-    multiLayerEngine.pcmEngine = { preloadInstrument: vi.fn(), allNotesOff: vi.fn(), setSustainPedal: vi.fn() };
+    multiLayerEngine.pcmEngine = { preloadInstrument: vi.fn(() => Promise.resolve()), allNotesOff: vi.fn(), setSustainPedal: vi.fn() };
     localStorage.setItem("soundgig_active_patch_id", "custom_old_1");
 
     try {
@@ -409,5 +411,328 @@ describe("Custom layered patch FX isolation", () => {
     expect(mle.activeCombi).toEqual({ id: "patch_sunday_1", name: "Sunday Pads" });
     expect(mle.notifyLayerChange).toHaveBeenCalledTimes(1);
     expect(browser.loadPatches).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores FX and forces recall in GigHudUI._applySavedCustomPatch fallback before STAGE mounts", async () => {
+    const { GigHudUI } = await import("../src/components/gig-hud.js");
+    const { audioCore } = await import("../src/audio/audio-core.js");
+    const { patchStorage } = await import("../src/storage/patch-storage-manager.js");
+    const { registerComponent } = await import("../src/components/component-registry.js");
+    const { captureFxSnapshot } = await import("../src/audio/fx-rack-snapshot.js");
+
+    const origRack = audioCore.fxRack;
+    const savedRack = makeFakeRack();
+    savedRack.chorus.setBypass(false);
+    savedRack.chorus.setMix(0.38);
+    const fxSnapshot = captureFxSnapshot(savedRack);
+
+    const liveRack = makeFakeRack();
+    liveRack.autopan.setBypass(false);
+    liveRack.bitcrusher.setBypass(false);
+    liveRack.chorus.setBypass(true);
+    audioCore.fxRack = liveRack;
+
+    const fxRackUIMock = { syncWithRack: vi.fn() };
+    registerComponent("multiLayerConsole", null);
+    registerComponent("fxRackUI", fxRackUIMock);
+
+    vi.spyOn(patchStorage, "getAllPatches").mockResolvedValue([
+      {
+        id: "pre_stage_custom_1",
+        name: "Pre-Stage Stack",
+        data: {
+          layers: [{ id: 0, name: "EP", inst: "electric_piano_1", fx: "clean", gain: 0.9, enabled: true }],
+          fxSnapshot,
+          fxSchemaVersion: 2,
+        },
+      },
+    ]);
+
+    try {
+      const fakeHud = Object.create(GigHudUI.prototype);
+      fakeHud.syncSoundDisplay = vi.fn();
+
+      fakeHud._applySavedCustomPatch("pre_stage_custom_1");
+      await new Promise((r) => setTimeout(r, 0));
+
+      expect(liveRack._beginCalls).toBe(1);
+      expect(liveRack._endCalls).toBe(1);
+      expect(liveRack.chorus.enabled).toBe(true);
+      expect(liveRack.chorus.mix).toBeCloseTo(0.38);
+      expect(liveRack.autopan.enabled).toBe(false);
+      expect(liveRack.bitcrusher.enabled).toBe(false);
+      expect(fxRackUIMock.syncWithRack).toHaveBeenCalledWith({ forceRecall: true });
+    } finally {
+      audioCore.fxRack = origRack;
+      registerComponent("fxRackUI", null);
+    }
+  });
+
+  it("captures and restores fxSnapshot on custom Combi Rig slots (A1-D8)", async () => {
+    const { RegistrationManager } = await import("../src/components/registration-manager.js");
+    const { audioCore } = await import("../src/audio/audio-core.js");
+    const { multiLayerEngine } = await import("../src/audio/multi-layer-engine.js");
+    const origRack = audioCore.fxRack;
+    const origCombi = multiLayerEngine.activeCombi;
+    const origCombiMode = multiLayerEngine.isCombiMode;
+    const origSplitMode = multiLayerEngine.isSplitMode;
+    const origVaMode = multiLayerEngine.isTritonVaMode;
+    const origLayers = multiLayerEngine.layers;
+    const origPcm = multiLayerEngine.pcmEngine;
+
+    const liveRack = makeFakeRack();
+    liveRack.shimmerReverb.setBypass(false);
+    liveRack.shimmerReverb.setMix(0.33);
+    audioCore.fxRack = liveRack;
+    multiLayerEngine.pcmEngine = { preloadInstrument: vi.fn(() => Promise.resolve()), allNotesOff: vi.fn(), setSustainPedal: vi.fn() };
+
+    try {
+      multiLayerEngine.isCombiMode = true;
+      multiLayerEngine.isSplitMode = false;
+      multiLayerEngine.isTritonVaMode = false;
+      multiLayerEngine.activeCombi = { id: "my_stage_mix", name: "My Stage Mix" };
+      multiLayerEngine.layers = [
+        { id: 0, name: "Piano", inst: "acoustic_grand_piano", fx: "clean", gain: 0.9, enabled: true },
+      ];
+
+      const mgr = new RegistrationManager();
+      const snap = mgr.getCurrentSnapshot();
+      expect(snap.fxSnapshot).toBeTruthy();
+      expect(snap.fxSnapshot.effects.shimmerReverb.enabled).toBe(true);
+      expect(snap.fxSnapshot.effects.shimmerReverb.params.mix).toBeCloseTo(0.33);
+
+      // Dirty rack before recalling the saved Rig slot
+      liveRack.autopan.setBypass(false);
+      liveRack.bitcrusher.setBypass(false);
+      liveRack.shimmerReverb.setBypass(true);
+
+      mgr.banks.C[0] = { ...snap, slot: 1 };
+      mgr.recallSlot("C", 1);
+
+      expect(liveRack._beginCalls).toBe(1);
+      expect(liveRack._endCalls).toBe(1);
+      expect(liveRack.shimmerReverb.enabled).toBe(true);
+      expect(liveRack.shimmerReverb.mix).toBeCloseTo(0.33);
+      expect(liveRack.autopan.enabled).toBe(false);
+      expect(liveRack.bitcrusher.enabled).toBe(false);
+    } finally {
+      audioCore.fxRack = origRack;
+      multiLayerEngine.activeCombi = origCombi;
+      multiLayerEngine.isCombiMode = origCombiMode;
+      multiLayerEngine.isSplitMode = origSplitMode;
+      multiLayerEngine.isTritonVaMode = origVaMode;
+      multiLayerEngine.layers = origLayers;
+      multiLayerEngine.pcmEngine = origPcm;
+    }
+  });
+
+  it("uses neutral macro fallback in captureLayerScene when engine.macros is null", async () => {
+    const { captureLayerScene } = await import("../src/components/multilayer/multilayer-helpers.js");
+    const scene = captureLayerScene({ layers: [], macros: null }, 0);
+    expect(scene.macros).toEqual({
+      swell: 0,
+      shimmer: 0,
+      tone: 0.5,
+      pad: 0.5,
+    });
+  });
+
+  it("loads SAVED CUSTOM MIXES from patchStorage in SetlistDrawer when STAGE is unmounted", () => {
+    const src = readStudioFile("src/components/setlist-drawer.js");
+    expect(src).toContain('import { patchStorage } from "../storage/patch-storage-manager.js"');
+    expect(src).toContain("this._savedCustomPatches");
+    expect(src).toContain("patchStorage");
+    expect(src).toContain(".getAllPatches()");
+    expect(src).toContain("renderPatchOptions()");
+  });
+
+  it("resolves accurate top HUD active sound name across Triton, Split, Combi, and unsaved multi-layer mixes", async () => {
+    const { GigHudUI } = await import("../src/components/gig-hud.js");
+    const { multiLayerEngine } = await import("../src/audio/multi-layer-engine.js");
+    const { registerComponent } = await import("../src/components/component-registry.js");
+
+    const origSplit = multiLayerEngine.isSplitMode;
+    const origVa = multiLayerEngine.isTritonVaMode;
+    const origVaProg = multiLayerEngine.activeTritonVaProg;
+    const origDual = multiLayerEngine.isDualLayerActive;
+    const origCombiMode = multiLayerEngine.isCombiMode;
+    const origCombi = multiLayerEngine.activeCombi;
+    const origSingle = multiLayerEngine.activeSingleInst;
+    const origLayers = multiLayerEngine.layers;
+    const origSplitZones = multiLayerEngine.splitZones;
+
+    try {
+      // 1. Triton single program
+      multiLayerEngine.isSplitMode = false;
+      multiLayerEngine.isTritonVaMode = false;
+      multiLayerEngine.isDualLayerActive = false;
+      multiLayerEngine.isCombiMode = false;
+      multiLayerEngine.activeCombi = null;
+      multiLayerEngine.activeSingleInst = "acoustic_grand_piano";
+      registerComponent("tritonConsole", { activeProg: { id: "A044", name: "Abletunes Upright" } });
+      expect(GigHudUI.prototype.getActiveSoundName.call({})).toBe("Abletunes Upright");
+
+      // 2. Split takes priority even when isCombiMode flag is stale true
+      multiLayerEngine.isSplitMode = true;
+      multiLayerEngine.isCombiMode = true;
+      multiLayerEngine.activeCombi = { id: "stale_combi", name: "Stale Combi" };
+      multiLayerEngine.splitZones = {
+        lower: { inst: "synth_bass_1", name: "Warm Bass" },
+        upper: { inst: "electric_piano_1", name: "Rhodes EP" },
+      };
+      expect(GigHudUI.prototype.getActiveSoundName.call({})).toBe("Split: Warm Bass / Rhodes EP");
+
+      // 3. Active Combi
+      multiLayerEngine.isSplitMode = false;
+      multiLayerEngine.activeCombi = { id: "my_stack", name: "Sunday Worship Stack" };
+      expect(GigHudUI.prototype.getActiveSoundName.call({})).toBe("Sunday Worship Stack");
+
+      // 4. Unsaved multi-layer mix (isCombiMode && !activeCombi)
+      multiLayerEngine.activeCombi = null;
+      multiLayerEngine.layers = [
+        { id: 0, inst: "acoustic_grand_piano", name: "Grand", enabled: true },
+        { id: 1, inst: "pad_warm", name: "Warm Pad", enabled: true },
+        { id: 2, inst: "string_ensemble_1", name: "Strings", enabled: true },
+      ];
+      expect(GigHudUI.prototype.getActiveSoundId.call({})).toBe("custom:unsaved_stack");
+      expect(GigHudUI.prototype.getActiveSoundName.call({})).toBe("Grand + Warm Pad +1");
+    } finally {
+      registerComponent("tritonConsole", null);
+      multiLayerEngine.isSplitMode = origSplit;
+      multiLayerEngine.isTritonVaMode = origVa;
+      multiLayerEngine.activeTritonVaProg = origVaProg;
+      multiLayerEngine.isDualLayerActive = origDual;
+      multiLayerEngine.isCombiMode = origCombiMode;
+      multiLayerEngine.activeCombi = origCombi;
+      multiLayerEngine.activeSingleInst = origSingle;
+      multiLayerEngine.layers = origLayers;
+      multiLayerEngine.splitZones = origSplitZones;
+    }
+  });
+
+  it("updates dynamic HUD select option text when activeId stays split:custom", async () => {
+    const { GigHudUI } = await import("../src/components/gig-hud.js");
+    const { multiLayerEngine } = await import("../src/audio/multi-layer-engine.js");
+    const origSplit = multiLayerEngine.isSplitMode;
+    const origSplitZones = multiLayerEngine.splitZones;
+
+    try {
+      multiLayerEngine.isSplitMode = true;
+      multiLayerEngine.splitZones = {
+        lower: { inst: "synth_bass_1", name: "Jazz Bass" },
+        upper: { inst: "electric_piano_1", name: "Stage EP" },
+      };
+
+      const dynamicOpt = {
+        value: "split:custom",
+        textContent: "Split: Old Bass / Old EP",
+        selected: true,
+        remove: vi.fn(),
+      };
+      const perfSelect = {
+        value: "split:custom",
+        options: [dynamicOpt],
+        selectedIndex: 0,
+        querySelector: (sel) => (sel.includes("data-dynamic-active") ? dynamicOpt : null),
+        appendChild: vi.fn(),
+      };
+      const fakeHud = {
+        _refs: {
+          liveText: { textContent: "", title: "" },
+          liveIcon: null,
+          perfSelect,
+          layerBtn: null,
+          layerSelect: null,
+        },
+        _lastState: {},
+        getActiveSoundId: GigHudUI.prototype.getActiveSoundId,
+        getActiveSoundName: GigHudUI.prototype.getActiveSoundName,
+        getSoundIcon: () => "split",
+        isPadSound: () => false,
+        syncRegistrationUi: vi.fn(),
+        _syncPerformStageDeck: vi.fn(),
+      };
+
+      GigHudUI.prototype.syncSoundDisplay.call(fakeHud);
+
+      expect(fakeHud._refs.liveText.textContent).toBe("Split: Jazz Bass / Stage EP");
+      expect(dynamicOpt.textContent).toBe("Split: Jazz Bass / Stage EP");
+    } finally {
+      multiLayerEngine.isSplitMode = origSplit;
+      multiLayerEngine.splitZones = origSplitZones;
+    }
+  });
+
+  it("wires split change listener in GigHudUI and calls gigHud.syncSoundDisplay in RegistrationManager.recallSlot", async () => {
+    const hudSrc = readStudioFile("src/components/gig-hud.js");
+    expect(hudSrc).toContain("multiLayerEngine.addSplitChangeListener(() => {");
+
+    const { RegistrationManager } = await import("../src/components/registration-manager.js");
+    const { registerComponent } = await import("../src/components/component-registry.js");
+    const { multiLayerEngine } = await import("../src/audio/multi-layer-engine.js");
+    const origPcm = multiLayerEngine.pcmEngine;
+    multiLayerEngine.pcmEngine = { preloadInstrument: vi.fn(() => Promise.resolve()), allNotesOff: vi.fn(), setSustainPedal: vi.fn() };
+    const syncSoundDisplay = vi.fn();
+    registerComponent("gigHud", { syncSoundDisplay });
+
+    try {
+      const mgr = new RegistrationManager();
+      mgr.banks.A[0] = { slot: 1, name: "Piano", type: "single", activeSingleInst: "acoustic_grand_piano" };
+      mgr.recallSlot("A", 1);
+      expect(syncSoundDisplay).toHaveBeenCalled();
+    } finally {
+      registerComponent("gigHud", null);
+      multiLayerEngine.pcmEngine = origPcm;
+    }
+  });
+
+  it("preserves Triton VA programs and clears stale activeCombi when entering STAGE with preserveActive", async () => {
+    const { multiLayerEngine } = await import("../src/audio/multi-layer-engine.js");
+    const origVa = multiLayerEngine.isTritonVaMode;
+    const origVaProg = multiLayerEngine.activeTritonVaProg;
+    const origCombiMode = multiLayerEngine.isCombiMode;
+    const origCombi = multiLayerEngine.activeCombi;
+    const origDual = multiLayerEngine.isDualLayerActive;
+    const origLayers = multiLayerEngine.layers;
+    const origPcm = multiLayerEngine.pcmEngine;
+    multiLayerEngine.pcmEngine = { preloadInstrument: vi.fn(() => Promise.resolve()), allNotesOff: vi.fn(), setSustainPedal: vi.fn() };
+
+    try {
+      // 1. Active Triton VA program survives visiting STAGE
+      multiLayerEngine.isTritonVaMode = true;
+      multiLayerEngine.activeTritonVaProg = { id: "A017", name: "Brian's Sync Lead" };
+      multiLayerEngine.isCombiMode = false;
+      multiLayerEngine.toggleCombiMode(true, { preserveActive: true });
+      expect(multiLayerEngine.isTritonVaMode).toBe(true);
+      expect(multiLayerEngine.activeTritonVaProg?.id).toBe("A017");
+
+      // 2. Single sound entering STAGE clears stale activeCombi
+      multiLayerEngine.isTritonVaMode = false;
+      multiLayerEngine.activeTritonVaProg = null;
+      multiLayerEngine.isCombiMode = false;
+      multiLayerEngine.isDualLayerActive = false;
+      multiLayerEngine.activeCombi = { id: "stale_combi", name: "Old Combi" };
+      multiLayerEngine.layers = [{ id: 0, inst: "electric_piano_1", name: "EP", enabled: true }];
+      multiLayerEngine.toggleCombiMode(true, { preserveActive: true });
+      expect(multiLayerEngine.isCombiMode).toBe(true);
+      expect(multiLayerEngine.activeCombi).toBeNull();
+    } finally {
+      multiLayerEngine.isTritonVaMode = origVa;
+      multiLayerEngine.activeTritonVaProg = origVaProg;
+      multiLayerEngine.isCombiMode = origCombiMode;
+      multiLayerEngine.activeCombi = origCombi;
+      multiLayerEngine.isDualLayerActive = origDual;
+      multiLayerEngine.layers = origLayers;
+      multiLayerEngine.pcmEngine = origPcm;
+    }
+  });
+
+  it("aligns FX rack header preset label priority with GigHudUI", () => {
+    const fxUiSrc = readStudioFile("src/components/fx-rack-ui.js");
+    expect(fxUiSrc).toContain('getComponent("gigHud")?.getActiveSoundName?.()');
+    const splitIdx = fxUiSrc.indexOf("if (ml?.isSplitMode)");
+    const combiIdx = fxUiSrc.indexOf("else if (ml?.isCombiMode && ml?.activeCombi)");
+    expect(splitIdx).toBeGreaterThan(-1);
+    expect(combiIdx).toBeGreaterThan(splitIdx);
   });
 });

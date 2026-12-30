@@ -7,6 +7,7 @@ import { audioCore } from "../audio/audio-core.js";
 import { multiLayerEngine, HD_SOUNDBANKS } from "../audio/multi-layer-engine.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import { CustomModal } from "./custom-modal.js";
+import { getComponent } from "./component-registry.js";
 import { FxPatchMemoryController } from "../storage/fx-patch-memory.js";
 import {
   ensureBootFxPatchMemory,
@@ -1919,18 +1920,20 @@ export class FxRackUI {
       const presetEl = document.getElementById("rack-active-preset");
       const lineEl = document.getElementById("rack-layer-fx-line");
       if (presetEl) {
-        let name = null;
-        if (ml?.isCombiMode && ml?.activeCombi) {
-          name = ml.activeCombi.name;
-        } else if (ml?.isTritonVaMode && ml?.activeTritonVaProg) {
-          name = ml.activeTritonVaProg.name;
-        } else if (ml?.isSplitMode) {
-          const lo = ml.splitZones?.lower?.name || "Lower";
-          const hi = ml.splitZones?.upper?.name || "Upper";
-          name = `Split: ${lo} / ${hi}`;
-        } else if (ml?.activeSingleInst) {
-          // If it's a raw PCM instrument, grab the pretty name if available
-          name = HD_SOUNDBANKS?.[ml.activeSingleInst]?.name || ml.activeSingleInst;
+        let name = getComponent("gigHud")?.getActiveSoundName?.() || null;
+        if (!name) {
+          if (ml?.isSplitMode) {
+            const lo = ml.splitZones?.lower?.name || "Lower";
+            const hi = ml.splitZones?.upper?.name || "Upper";
+            name = `Split: ${lo} / ${hi}`;
+          } else if (ml?.isTritonVaMode && ml?.activeTritonVaProg) {
+            name = ml.activeTritonVaProg.name;
+          } else if (ml?.isCombiMode && ml?.activeCombi) {
+            name = ml.activeCombi.name;
+          } else if (ml?.activeSingleInst) {
+            // If it's a raw PCM instrument, grab the pretty name if available
+            name = HD_SOUNDBANKS?.[ml.activeSingleInst]?.name || ml.activeSingleInst;
+          }
         }
         presetEl.textContent = name ? `ACTIVE: ${name}` : "MASTER FX: DEFAULT";
       }

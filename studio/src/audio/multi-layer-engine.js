@@ -1260,7 +1260,19 @@ export class MultiLayerEngine {
   }
 
   toggleCombiMode(enabled, { preserveActive = false } = {}) {
-    this.isCombiMode = enabled !== undefined ? enabled : !this.isCombiMode;
+    const wasCombiMode = this.isCombiMode;
+    const nextCombiMode = enabled !== undefined ? enabled : !this.isCombiMode;
+    if (
+      nextCombiMode &&
+      preserveActive &&
+      this.isTritonVaMode &&
+      this.activeTritonVaProg
+    ) {
+      this.init();
+      this.notifyLayerChange();
+      return;
+    }
+    this.isCombiMode = nextCombiMode;
     if (this.isCombiMode) {
       this.isSplitMode = false;
       this.isSynthMode = false;
@@ -1289,6 +1301,8 @@ export class MultiLayerEngine {
           this.setCombiPreset(targetCombiId, { seamless: true });
           return;
         }
+      } else if (preserveActive && !wasCombiMode && !this.isDualLayerActive) {
+        this.activeCombi = null;
       }
     }
     this.init();

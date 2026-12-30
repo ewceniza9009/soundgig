@@ -13,6 +13,7 @@ import { formatSetlistNotesHtml, setlistStore } from "../storage/setlist-store.j
 import { mediaPlayer } from "../audio/media-player-engine.js";
 import { generateChordChart, getKeyChordChips, getGeminiApiKey } from "../utils/ai-chord-chart.js";
 import { splitPresetStore } from "../storage/split-preset-store.js";
+import { patchStorage } from "../storage/patch-storage-manager.js";
 import { registrationManager } from "./registration-manager.js";
 import { getComponent } from "./component-registry.js";
 import { CustomModal } from "./custom-modal.js";
@@ -57,6 +58,7 @@ export class SetlistDrawer {
     this._suppressNextRowClick = false;
     this._notesFontPx = this._loadFontPx();
     this._editSubTab = "chart";
+    this._savedCustomPatches = [];
 
     this._onKeyDown = (e) => {
       if (!this.isOpen) return;
@@ -113,6 +115,16 @@ export class SetlistDrawer {
     this._stageMode = true;
     this._confirmDeleteId = null;
     setlistStore.songs = setlistStore.load();
+    if (!getComponent("multiLayerConsole")?.customPatchBrowser?.patches?.length) {
+      patchStorage
+        .getAllPatches()
+        .then((all) => {
+          if (Array.isArray(all) && all.length > 0) {
+            this._savedCustomPatches = all;
+          }
+        })
+        .catch(() => {});
+    }
     this._mount();
     window.addEventListener("keydown", this._onKeyDown);
   }
@@ -671,85 +683,108 @@ export class SetlistDrawer {
     }
     const patchSel = this._backdrop.querySelector("#setlist-edit-patch");
     if (patchSel) {
-      const rigOpt = document.createElement("option");
-      rigOpt.value = "";
-      rigOpt.textContent = `Use Linked Rig (${active.bank}${active.slot})`;
-      if (!active.patchId) rigOpt.selected = true;
-      patchSel.appendChild(rigOpt);
+      const renderPatchOptions = () => {
+        patchSel.innerHTML = "";
+        const rigOpt = document.createElement("option");
+        rigOpt.value = "";
+        rigOpt.textContent = `Use Linked Rig (${active.bank}${active.slot})`;
+        if (!active.patchId) rigOpt.selected = true;
+        patchSel.appendChild(rigOpt);
 
-      const groups =
-        this.getPatchGroups?.() ||
-        getComponent("gigHud")?.getPerformancePresetGroups?.() ||
-        [];
-      let foundActive = !active.patchId;
-      const savedPatches =
-        getComponent("multiLayerConsole")?.customPatchBrowser?.patches || [];
-      if (Array.isArray(savedPatches) && savedPatches.length > 0) {
-        const customGroup = document.createElement("optgroup");
-        customGroup.label = "SAVED CUSTOM MIXES";
-        for (const p of savedPatches) {
-          if (!p || !p.id) continue;
-          const val = `custom:${p.id}`;
-          const opt = document.createElement("option");
-          opt.value = val;
-          opt.textContent = p.name || p.id;
-          if (active.patchId && val === active.patchId) {
-            opt.selected = true;
-            foundActive = true;
+        const groups =
+          this.getPatchGroups?.() ||
+          getComponent("gigHud")?.getPerformancePresetGroups?.() ||
+          [];
+        let foundActive = !active.patchId;
+        const mountedPatches =
+          getComponent("multiLayerConsole")?.customPatchBrowser?.patches || [];
+        const savedPatches =
+          Array.isArray(mountedPatches) && mountedPatches.length > 0
+            ? mountedPatches
+            : this._savedCustomPatches || [];
+        if (Array.isArray(savedPatches) && savedPatches.length > 0) {
+          const customGroup = document.createElement("optgroup");
+          customGroup.label = "SAVED CUSTOM MIXES";
+          for (const p of savedPatches) {
+            if (!p || !p.id) continue;
+            const val = `custom:${p.id}`;
+            const opt = document.createElement("option");
+            opt.value = val;
+            opt.textContent = p.name || p.id;
+            if (active.patchId && val === active.patchId) {
+              opt.selected = true;
+              foundActive = true;
+            }
+            customGroup.appendChild(opt);
           }
-          customGroup.appendChild(opt);
-        }
-        if (customGroup.children.length > 0) {
-          patchSel.appendChild(customGroup);
-        }
-      }
-      const savedSplits = splitPresetStore.getAll();
-      if (Array.isArray(savedSplits) && savedSplits.length > 0) {
-        const splitGroup = document.createElement("optgroup");
-        splitGroup.label = "SAVED SPLIT COMBINATIONS";
-        for (const p of savedSplits) {
-          if (!p || !p.id) continue;
-          const val = `split_user:${p.id}`;
-          const opt = document.createElement("option");
-          opt.value = val;
-          opt.textContent = p.name || p.id;
-          if (active.patchId && val === active.patchId) {
-            opt.selected = true;
-            foundActive = true;
+          if (customGroup.children.length > 0) {
+            patchSel.appendChild(customGroup);
           }
-          splitGroup.appendChild(opt);
         }
-        if (splitGroup.children.length > 0) {
-          patchSel.appendChild(splitGroup);
-        }
-      }
-      for (const group of groups) {
-        if (!group || !Array.isArray(group.items) || group.items.length === 0) {
-          continue;
-        }
-        const optgroup = document.createElement("optgroup");
-        optgroup.label = group.label || "SOUNDS";
-        for (const item of group.items) {
-          if (!item || !item.id) continue;
-          const opt = document.createElement("option");
-          opt.value = item.id;
-          opt.textContent = item.name || item.id;
-          if (active.patchId && item.id === active.patchId) {
-            opt.selected = true;
-            foundActive = true;
+        const savedSplits = splitPresetStore.getAll();
+        if (Array.isArray(savedSplits) && savedSplits.length > 0) {
+          const splitGroup = document.createElement("optgroup");
+          splitGroup.label = "SAVED SPLIT COMBINATIONS";
+          for (const p of savedSplits) {
+            if (!p || !p.id) continue;
+            const val = `split_user:${p.id}`;
+            const opt = document.createElement("option");
+            opt.value = val;
+            opt.textContent = p.name || p.id;
+            if (active.patchId && val === active.patchId) {
+              opt.selected = true;
+              foundActive = true;
+            }
+            splitGroup.appendChild(opt);
           }
-          optgroup.appendChild(opt);
+          if (splitGroup.children.length > 0) {
+            patchSel.appendChild(splitGroup);
+          }
         }
-        if (optgroup.children.length > 0) {
-          patchSel.appendChild(optgroup);
+        for (const group of groups) {
+          if (!group || !Array.isArray(group.items) || group.items.length === 0) {
+            continue;
+          }
+          const optgroup = document.createElement("optgroup");
+          optgroup.label = group.label || "SOUNDS";
+          for (const item of group.items) {
+            if (!item || !item.id) continue;
+            const opt = document.createElement("option");
+            opt.value = item.id;
+            opt.textContent = item.name || item.id;
+            if (active.patchId && item.id === active.patchId) {
+              opt.selected = true;
+              foundActive = true;
+            }
+            optgroup.appendChild(opt);
+          }
+          if (optgroup.children.length > 0) {
+            patchSel.appendChild(optgroup);
+          }
         }
-      }
-      if (active.patchId && !foundActive) {
-        const customOpt = document.createElement("option");
-        customOpt.value = active.patchId;
-        customOpt.textContent = active.patchName || active.patchId;
-        customOpt.selected = true;
-        patchSel.insertBefore(customOpt, rigOpt.nextSibling);
+        if (active.patchId && !foundActive) {
+          const customOpt = document.createElement("option");
+          customOpt.value = active.patchId;
+          customOpt.textContent = active.patchName || active.patchId;
+          customOpt.selected = true;
+          patchSel.insertBefore(customOpt, rigOpt.nextSibling);
+        }
+        return savedPatches;
+      };
+
+      const initialSaved = renderPatchOptions();
+      if (!Array.isArray(initialSaved) || initialSaved.length === 0) {
+        patchStorage
+          .getAllPatches()
+          .then((all) => {
+            if (Array.isArray(all) && all.length > 0) {
+              this._savedCustomPatches = all;
+              if (this.isOpen && this._backdrop?.contains(patchSel)) {
+                renderPatchOptions();
+              }
+            }
+          })
+          .catch(() => {});
       }
     }
   }

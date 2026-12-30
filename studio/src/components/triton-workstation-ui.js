@@ -2451,6 +2451,7 @@ export class TritonWorkstationUI {
             `BANK: ${sourceBankId.replace("_", " ")} ${prog.num || ""}`,
             `CATEGORY: ${(prog.category || "").toUpperCase()}`
           );
+          try { getComponent("gigHud")?.syncSoundDisplay?.(); } catch (_e) {}
           announceStatus(`Sound selected: ${prog.name}`);
         } finally {
           setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
@@ -2585,6 +2586,7 @@ export class TritonWorkstationUI {
           `CATEGORY: ${(userProg.category || "").toUpperCase()}`,
         );
         this.applyTritonProgram(userProg, true);
+        try { getComponent("gigHud")?.syncSoundDisplay?.(); } catch (_e) {}
       } finally {
         setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
       }
@@ -2613,6 +2615,7 @@ export class TritonWorkstationUI {
         try {
           this.updateLcdAndGridHighlight(prog.id, prog.name, `BANK: ${this.activeBankId.replace("_", " ")} ${prog.num || ""}`, `CATEGORY: ${(prog.category || "").toUpperCase()}`);
           this.applyTritonProgram(prog, true);
+          try { getComponent("gigHud")?.syncSoundDisplay?.(); } catch (_e) {}
         } finally {
           setTimeout(() => { this._suppressAutoBankSwitch = false; }, 120);
         }

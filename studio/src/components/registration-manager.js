@@ -7,6 +7,7 @@
 import { synthEngine } from "../audio/synth-engine.js";
 import { multiLayerEngine, COMBI_PRESETS, HD_SOUNDBANKS } from "../audio/multi-layer-engine.js";
 import { audioCore } from "../audio/audio-core.js";
+import { captureFxSnapshot, applyFxSnapshot } from "../audio/fx-rack-snapshot.js";
 import { getTritonProgramById } from "../triton/combi-timbres.js";
 import { licenseManager } from "../security/license-manager.js";
 import { isValidBanksShape } from "../security/setlist-validation.js";
@@ -182,6 +183,8 @@ export class RegistrationManager {
       isSplitMode: isSplit,
       splitPointMidi: multiLayerEngine.splitPointMidi || 60,
       splitZones: JSON.parse(JSON.stringify(multiLayerEngine.splitZones || {})),
+      // Full Master FX rack snapshot so Rig slots are self-contained on recall
+      fxSnapshot: captureFxSnapshot(audioCore.fxRack),
     };
   }
 
@@ -205,6 +208,21 @@ export class RegistrationManager {
         audioCore._diagToast("Could not save Rig — storage may be full or unavailable");
       }
       return null;
+    }
+
+    if (snapshot.type === "combi" && !COMBI_PRESETS[snapshot.activeCombiId] && snapshot.fxSnapshot) {
+      try {
+        const rigMemKey = `combi:${snapshot.activeCombiId || `rig_${bank}_${slotNumber}`}`;
+        const sharedMem = audioCore._sharedFxPatchMemory;
+        if (sharedMem?.store?.hasSavedOrWorking?.(rigMemKey)) {
+          sharedMem.store.setWorkingState(
+            rigMemKey,
+            snapshot.name,
+            { workingSnapshot: snapshot.fxSnapshot, selectedEntryId: null },
+            Date.now(),
+          );
+        }
+      } catch (_e) {}
     }
 
     if (audioCore && typeof audioCore._diagToast === "function") {
@@ -250,7 +268,7 @@ export class RegistrationManager {
         if (isFactoryCombi) {
           multiLayerEngine.setCombiPreset(item.activeCombiId);
         } else {
-          multiLayerEngine.toggleCombiMode(true);
+          multiLayerEngine.toggleCombiMode(true, { preserveActive: true });
           multiLayerEngine.activeCombi = {
             id: item.activeCombiId || `rig_${bank}_${slotNumber}`,
             name: item.name || `Rig ${bank}-${slotNumber}`,
@@ -282,7 +300,13 @@ export class RegistrationManager {
         }
         if (!isFactoryCombi && audioCore.fxRack?.beginProgramFxUpdate) {
           audioCore.fxRack.beginProgramFxUpdate();
-          audioCore.fxRack.endProgramFxUpdate?.();
+          try {
+            if (item.fxSnapshot) {
+              applyFxSnapshot(audioCore.fxRack, item.fxSnapshot, { batch: false });
+            }
+          } finally {
+            audioCore.fxRack.endProgramFxUpdate?.();
+          }
         }
       }
       // 3. Single Rompler / Acoustic Instrument (or PCM Triton program saved to a Rig slot)
@@ -335,7 +359,12 @@ export class RegistrationManager {
         getComponent("tritonConsole")?.syncLcdFromRigSelection?.();
       } catch (e) {}
 
-      // 4c. Sync FX Rack active preset label, layer FX line, knobs & per-patch FX memory
+      // 4c. Sync top HUD sound combobox after split/mode flags settle
+      try {
+        getComponent("gigHud")?.syncSoundDisplay?.();
+      } catch (_e) {}
+
+      // 4d. Sync FX Rack active preset label, layer FX line, knobs & per-patch FX memory
       try {
         getComponent("fxRackUI")?.syncWithRack?.({ forceRecall: true });
       } catch (_e) {}
