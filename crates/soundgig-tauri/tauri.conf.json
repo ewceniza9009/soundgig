@@ -36,6 +36,7 @@
           "http://ipc.localhost",
           "'self'",
           "https://generativelanguage.googleapis.com",
+          "https://lrclib.net",
           "https://github.com",
           "https://objects.githubusercontent.com",
           "https://release-assets.githubusercontent.com"

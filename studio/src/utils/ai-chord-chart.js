@@ -162,6 +162,75 @@ export function generateOfflineChordChart({ title = "Untitled Song", key = "C", 
   ].join("\n");
 }
 
+export function extractSongQuery(title = "", prompt = "") {
+  const genericTitleRe = /^(untitled(\s+song)?|song\s*\d+)$/i;
+  const rawTitle = String(title || "").trim();
+  const realTitle = rawTitle && !genericTitleRe.test(rawTitle) ? rawTitle : "";
+
+  const cleanedPrompt = String(prompt || "")
+    .replace(/\b(in\s+key\s+(?:of\s+)?[A-G][#b]?m?)\b/gi, " ")
+    .replace(/\b(chord\s*charts?|chords?|lyrics?|guitar|piano|keyboard|tabs?|generate|give\s+me|create|write|make|please|with|for|by|the\s+song|accurate|full|exact|pop|rock|jazz|soul|r&b|gospel|worship|ballad|acoustic)\b/gi, " ")
+    .replace(/\band\b/gi, (m, offset, str) => {
+      const before = str.slice(0, offset).trim();
+      const after = str.slice(offset + m.length).trim();
+      return !before || !after ? " " : m;
+    })
+    .replace(/^\s*[-–—:,]+\s*|\s*[-–—:,]+\s*$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  if (cleanedPrompt.length >= 2 && /[a-z0-9]/i.test(cleanedPrompt)) return cleanedPrompt;
+  return realTitle;
+}
+
+export async function fetchRealLyrics(query) {
+  const cleanQuery = String(query || "").trim();
+  if (!cleanQuery || typeof fetch !== "function") return null;
+
+  const url = `https://lrclib.net/api/search?q=${encodeURIComponent(cleanQuery)}`;
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 6000) : null;
+  try {
+    const res = await fetch(url, { signal: controller?.signal });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+
+    const tokens = cleanQuery
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 2);
+    const withLyrics = rows.filter(
+      (r) => r && typeof r.plainLyrics === "string" && r.plainLyrics.trim().length > 0,
+    );
+    if (withLyrics.length === 0) return null;
+
+    let best = withLyrics[0];
+    let bestScore = -1;
+    for (const row of withLyrics) {
+      const hay = `${row.artistName || ""} ${row.trackName || ""}`.toLowerCase();
+      let score = 0;
+      for (const tok of tokens) {
+        if (hay.includes(tok)) score += 1;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = row;
+      }
+    }
+
+    return {
+      lyrics: best.plainLyrics.trim(),
+      trackName: String(best.trackName || "").trim(),
+      artistName: String(best.artistName || "").trim(),
+    };
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function generateChordChart({
   title = "",
   key = "C",
@@ -180,19 +249,42 @@ export async function generateChordChart({
     };
   }
 
+  const songQuery = extractSongQuery(cleanTitle, prompt);
+  const fetched = songQuery ? await fetchRealLyrics(songQuery) : null;
+  const resolvedTitle =
+    fetched && (fetched.artistName || fetched.trackName)
+      ? [fetched.artistName, fetched.trackName].filter(Boolean).join(" - ")
+      : songQuery || cleanTitle;
+
   const userInstructions = String(prompt || "").trim()
     || "Generate an accurate live-stage chord chart for this exact song with section headers ([Intro], [Verse 1], [Pre-Chorus], [Chorus], [Bridge], [Outro]), exact chord progressions per bar, tempo/feel cues, and short 3-5 word vocal entry cues for each section.";
 
-  const fullPrompt = [
-    `You are a professional live keyboardist's stage chart assistant.`,
-    `Song Title / Artist: "${cleanTitle}"`,
-    `Preferred Key: ${cleanKey}`,
-    `User Request: ${userInstructions}`,
-    `IMPORTANT RULES:`,
-    `1. Base the chord progression, structure, key changes/modulations, and cues STRICTLY on the real song "${cleanTitle}".`,
-    `2. If the user pastes lyrics inside User Request, preserve every pasted lyric line verbatim and align exact chords cleanly above each line. Otherwise, NEVER invent fake or random lyrics — provide accurate bar-by-bar chords with brief section entry cues (e.g. "(Vocal cue: ...)" or instrumental/dynamic cues like "Soft EP Rhodes", "Strings swell", "Key change +1").`,
-    `3. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
-  ].join("\n");
+  const fullPrompt = fetched?.lyrics
+    ? [
+        `You are a professional live keyboardist's stage chart assistant.`,
+        `Song: "${resolvedTitle}"`,
+        `Preferred Key: ${cleanKey}`,
+        `User Request: ${userInstructions}`,
+        `VERIFIED LYRICS (keep EVERY lyric line verbatim in exact order — do NOT alter, omit, or invent lyrics):`,
+        fetched.lyrics,
+        ``,
+        `IMPORTANT RULES:`,
+        `1. Add clean section headers ([Intro], [Verse 1], [Pre-Chorus], [Chorus], [Bridge], [Outro]) and place the exact real chords for "${resolvedTitle}" in key ${cleanKey} aligned directly above each lyric line.`,
+        `2. Include brief keyboard/dynamic cues where helpful (e.g. "Soft EP Rhodes", "Strings swell", "Key change +1").`,
+        `3. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
+      ].join("\n")
+    : [
+        `You are a professional live keyboardist's stage chart assistant.`,
+        `Song Title / Artist: "${resolvedTitle}"`,
+        `Preferred Key: ${cleanKey}`,
+        `User Request: ${userInstructions}`,
+        `IMPORTANT RULES:`,
+        `1. Base the chord progression, structure, key changes/modulations, and cues STRICTLY on the real song "${resolvedTitle}".`,
+        `2. If the user pastes lyrics inside User Request, preserve every pasted lyric line verbatim and align exact chords cleanly above each line. Otherwise, NEVER invent fake or random lyrics — provide accurate bar-by-bar chords with brief section entry cues (e.g. "(Vocal cue: ...)" or instrumental/dynamic cues like "Soft EP Rhodes", "Strings swell", "Key change +1").`,
+        `3. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
+      ].join("\n");
+
+  const maxOutputTokens = fetched?.lyrics ? 2048 : 1600;
 
   const tryModel = async (modelId) => {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
@@ -205,7 +297,7 @@ export async function generateChordChart({
         signal: controller?.signal,
         body: JSON.stringify({
           contents: [{ parts: [{ text: fullPrompt }] }],
-          generationConfig: { temperature: 0.4, maxOutputTokens: 1200 },
+          generationConfig: { temperature: 0.15, maxOutputTokens },
         }),
       });
       if (!res.ok) {
@@ -256,11 +348,13 @@ export async function generateChordChart({
     return {
       text: aiText,
       source: "gemini",
-      note: `Generated with Gemini AI Studio (${usedModel}).`,
+      note: fetched?.lyrics
+        ? `Generated with Gemini (${usedModel}) + verified lyrics (${resolvedTitle}).`
+        : `Generated with Gemini AI Studio (${usedModel}).`,
     };
   } catch (err) {
     return {
-      text: generateOfflineChordChart({ title: cleanTitle, key: cleanKey, style }),
+      text: generateOfflineChordChart({ title: resolvedTitle, key: cleanKey, style }),
       source: "offline",
       note: `Gemini unavailable (${err instanceof Error ? err.message : "offline"}) — used offline chart generator.`,
     };

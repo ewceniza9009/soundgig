@@ -1,13 +1,20 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { inferTrackGroup } from "../src/audio/media-player-engine.js";
 import {
   clearGeminiApiKey,
+  extractSongQuery,
   generateChordChart,
   generateOfflineChordChart,
   getGeminiApiKey,
   getKeyChordChips,
   setGeminiApiKey,
 } from "../src/utils/ai-chord-chart.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "../..");
 import {
   FULL_GIG_BACKUP_SCHEMA,
   exportFullGigBackup,
@@ -87,5 +94,75 @@ describe("Phase A: Playlist Folders, AI/Offline Chord Charts & Full Gig Backup",
 
     const bad = importFullGigBackup("{not json", fakeStorage);
     expect(bad.ok).toBe(false);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("extracts real song/artist query from prompt and ignores generic placeholder titles", () => {
+    expect(extractSongQuery("Song 1", "lyrics and chords by simply red - stars")).toBe("simply red - stars");
+    expect(extractSongQuery("Untitled Song", "piano chords for goodness of god")).toBe("goodness of god");
+    expect(extractSongQuery("Versace on the Floor", "R&B chords")).toBe("Versace on the Floor");
+  });
+
+  it("auto-fetches verified lyrics from LRCLIB and passes them verbatim to Gemini", async () => {
+    setGeminiApiKey("AIzaTestKey123");
+    const calls = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url, init) => {
+        calls.push({ url: String(url), body: init?.body ? JSON.parse(String(init.body)) : null });
+        if (String(url).includes("lrclib.net/api/search")) {
+          return {
+            ok: true,
+            json: async () => [
+              {
+                trackName: "Stars",
+                artistName: "Simply Red",
+                plainLyrics: "Anyone who ever held you\nWould tell you the way that I'm feeling",
+              },
+            ],
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: "[Verse 1]\nAm7         D7\nAnyone who ever held you",
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        };
+      }),
+    );
+
+    const res = await generateChordChart({
+      title: "Song 1",
+      key: "Am",
+      prompt: "lyrics and chords by simply red - stars",
+    });
+
+    expect(res.source).toBe("gemini");
+    expect(res.note).toContain("verified lyrics (Simply Red - Stars)");
+    expect(calls[0].url).toContain("lrclib.net/api/search?q=simply%20red%20-%20stars");
+    const sentPrompt = calls[1].body.contents[0].parts[0].text;
+    expect(sentPrompt).toContain("Anyone who ever held you");
+    expect(sentPrompt).toContain("Would tell you the way that I'm feeling");
+    vi.unstubAllGlobals();
+  });
+
+  it("allows https://lrclib.net in both Studio and Tauri CSP connect-src", () => {
+    const html = fs.readFileSync(path.join(REPO_ROOT, "studio/index.html"), "utf8");
+    const tauri = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "crates/soundgig-tauri/tauri.conf.json"), "utf8"));
+    expect(html).toContain("https://lrclib.net");
+    expect(tauri.app.security.csp["connect-src"]).toContain("https://lrclib.net");
   });
 });
