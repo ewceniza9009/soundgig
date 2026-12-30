@@ -4514,3 +4514,118 @@ html[data-theme="light"] #fx-rack-mount .ableton-device-box:has(.dev-power-btn.a
     transition: none !important;
   }
 }
+
+/* =========================================================================
+   Player Tab Live Stage Tools Bar & Cue Markers (flat-matte dark/light)
+   ========================================================================= */
+.media-stage-tools-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 0 2px;
+}
+
+.media-stage-tool-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.12);
+  margin: 0 2px;
+}
+
+html[data-theme="light"] .media-stage-tool-sep {
+  background: #cbd5e1;
+}
+
+.media-stage-tool-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid #282b3b;
+  background: #1c1e29;
+  color: #e2e8f0;
+  font-family: var(--font-family-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 110ms ease, background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.media-stage-tool-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.media-stage-tool-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.media-stage-tool-btn.active {
+  background: var(--akord-accent, #7b5ce6) !important;
+  border-color: var(--akord-accent, #7b5ce6) !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .media-stage-tool-btn {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+html[data-theme="light"] .media-stage-tool-btn.active {
+  background: var(--akord-accent-light, #6366f1) !important;
+  border-color: var(--akord-accent-light, #6366f1) !important;
+  color: #ffffff !important;
+}
+
+.media-cue-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0 2px;
+}
+
+.media-cue-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #282b3b;
+  background: #14151c;
+}
+
+html[data-theme="light"] .media-cue-pill {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.media-cue-jump,
+.media-cue-del {
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-family: var(--font-family-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+
+.media-cue-del {
+  padding: 3px 6px;
+  border-left: 1px solid #282b3b;
+  opacity: 0.7;
+}
+
+html[data-theme="light"] .media-cue-jump,
+html[data-theme="light"] .media-cue-del {
+  color: #1e293b;
+}
+
+html[data-theme="light"] .media-cue-del {
+  border-left-color: #cbd5e1;
+}

@@ -88,7 +88,7 @@ export class LicenseModalUI {
     if (access.isLicensed) {
       statusCardClass = "status-pro";
       statusTitle = "PRO LICENSE ACTIVE";
-      statusDesc = `Access: <strong>${esc(access.expires)}</strong>`;
+      statusDesc = `<strong>${esc(access.licensee)}</strong> &bull; Access: <strong>${esc(access.expires)}</strong>`;
     } else if (access.isExpired) {
       statusCardClass = "status-expired";
       statusTitle = "FREE MODE";

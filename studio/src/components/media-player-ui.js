@@ -1,4 +1,6 @@
 import { mediaPlayer } from "../audio/media-player-engine.js";
+import { audioCore } from "../audio/audio-core.js";
+import { setlistStore } from "../storage/setlist-store.js";
 import { licenseManager } from "../security/license-manager.js";
 import { sgIcon } from "../utils/icons.js";
 import { batterySaver } from "../utils/battery-saver.js";
@@ -110,6 +112,135 @@ export class MediaPlayerUI {
     this._canvasDpr = 1;
     this._pendingTitleDir = 0;
     this._lastDisplayedTitle = "";
+    this._loopA = null;
+    this._loopB = null;
+    this._abTrackId = null;
+    this._fadeRaf = 0;
+    this._fadeActive = false;
+    this._preFadeVol = null;
+    this._duckActive = false;
+    this._duckRaf = 0;
+    this._preDuckVol = null;
+    this._cuesByTrack = this._loadTrackCues();
+    this._linkFlashTimer = null;
+  }
+
+  _loadTrackCues() {
+    try {
+      const raw = localStorage.getItem("soundgig_media_cues_v1");
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  _saveTrackCues() {
+    try {
+      localStorage.setItem("soundgig_media_cues_v1", JSON.stringify(this._cuesByTrack));
+    } catch {}
+  }
+
+  _syncAbButtons() {
+    const aBtn = this.container?.querySelector("#btn-media-ab-a");
+    const bBtn = this.container?.querySelector("#btn-media-ab-b");
+    const clrBtn = this.container?.querySelector("#btn-media-ab-clear");
+    if (aBtn) {
+      aBtn.textContent = this._loopA !== null ? `A ${fmtTime(this._loopA)}` : "A";
+      aBtn.classList.toggle("active", this._loopA !== null);
+    }
+    if (bBtn) {
+      bBtn.textContent = this._loopB !== null ? `B ${fmtTime(this._loopB)}` : "B";
+      bBtn.classList.toggle("active", this._loopB !== null);
+    }
+    if (clrBtn) {
+      clrBtn.disabled = this._loopA === null && this._loopB === null;
+    }
+  }
+
+  _cancelFade(restore = false) {
+    if (this._fadeRaf) {
+      cancelAnimationFrame(this._fadeRaf);
+      this._fadeRaf = 0;
+    }
+    if (this._fadeActive) {
+      this._fadeActive = false;
+      if (restore && this._preFadeVol !== null) {
+        mediaPlayer.setVolume(this._preFadeVol);
+        this._syncVolumeControl();
+      }
+      this._preFadeVol = null;
+      const btn = this.container?.querySelector("#btn-media-fadeout");
+      if (btn) {
+        btn.classList.remove("active");
+        btn.setAttribute("aria-pressed", "false");
+        btn.textContent = "FADE OUT";
+      }
+    }
+  }
+
+  _animateVolumeTo(targetVol, durationMs, onDone = null) {
+    if (this._duckRaf) {
+      cancelAnimationFrame(this._duckRaf);
+      this._duckRaf = 0;
+    }
+    const startVol = mediaPlayer.volume;
+    const startTs = performance.now();
+    const step = (ts) => {
+      const p = Math.min(1, (ts - startTs) / durationMs);
+      const next = startVol + (targetVol - startVol) * p;
+      mediaPlayer.setVolume(next);
+      this._syncVolumeControl();
+      if (p < 1) {
+        this._duckRaf = requestAnimationFrame(step);
+      } else {
+        this._duckRaf = 0;
+        onDone?.();
+      }
+    };
+    this._duckRaf = requestAnimationFrame(step);
+  }
+
+  _renderCueStrip() {
+    const strip = this.container?.querySelector("#media-cue-strip");
+    if (!strip) return;
+    const track = mediaPlayer.current;
+    const cues = track ? this._cuesByTrack[track.id] || [] : [];
+    if (!track || cues.length === 0) {
+      strip.hidden = true;
+      strip.innerHTML = "";
+      return;
+    }
+    strip.hidden = false;
+    strip.replaceChildren();
+    for (const cue of cues) {
+      const wrap = document.createElement("span");
+      wrap.className = "media-cue-pill";
+      const jumpBtn = document.createElement("button");
+      jumpBtn.type = "button";
+      jumpBtn.className = "media-cue-jump";
+      jumpBtn.textContent = `${cue.label} ${fmtTime(cue.time)}`;
+      jumpBtn.title = `Jump to ${fmtTime(cue.time)}`;
+      jumpBtn.addEventListener("click", () => {
+        mediaPlayer.seek(cue.time);
+      });
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "media-cue-del";
+      delBtn.textContent = "×";
+      delBtn.setAttribute("aria-label", `Remove ${cue.label}`);
+      delBtn.addEventListener("click", () => {
+        this._cuesByTrack[track.id] = (this._cuesByTrack[track.id] || []).filter(
+          (item) => item.id !== cue.id,
+        );
+        if (this._cuesByTrack[track.id].length === 0) delete this._cuesByTrack[track.id];
+        this._saveTrackCues();
+        this._renderCueStrip();
+      });
+      wrap.append(jumpBtn, delBtn);
+      strip.appendChild(wrap);
+    }
   }
 
   _loadVizMode() {
@@ -310,6 +441,21 @@ export class MediaPlayerUI {
                   </div>
                 </div>
               </div>
+
+              <div class="media-stage-tools-bar" role="group" aria-label="Live stage player tools">
+                <button type="button" class="media-stage-tool-btn" id="btn-media-skip-back" title="Jump back 10 seconds">−10s</button>
+                <button type="button" class="media-stage-tool-btn" id="btn-media-skip-fwd" title="Jump forward 10 seconds">+10s</button>
+                <span class="media-stage-tool-sep" aria-hidden="true"></span>
+                <button type="button" class="media-stage-tool-btn" id="btn-media-ab-a" title="Set A–B loop start point">A</button>
+                <button type="button" class="media-stage-tool-btn" id="btn-media-ab-b" title="Set A–B loop end point">B</button>
+                <button type="button" class="media-stage-tool-btn" id="btn-media-ab-clear" title="Clear A–B loop" disabled>✕</button>
+                <span class="media-stage-tool-sep" aria-hidden="true"></span>
+                <button type="button" class="media-stage-tool-btn" id="btn-media-duck" aria-pressed="false" title="Smoothly dip backing track to 50% for talkover or piano solo">DUCK</button>
+                <button type="button" class="media-stage-tool-btn" id="btn-media-fadeout" aria-pressed="false" title="3-second smooth fade-out to pause">FADE OUT</button>
+                <button type="button" class="media-stage-tool-btn" id="btn-media-add-cue" title="Save cue marker at current timestamp">+ CUE</button>
+                <button type="button" class="media-stage-tool-btn" id="btn-media-link-setlist" title="Link current track to the active Setlist song">LINK SETLIST</button>
+              </div>
+              <div class="media-cue-strip" id="media-cue-strip" hidden></div>
             </div>
           </div>
 
@@ -428,6 +574,20 @@ export class MediaPlayerUI {
     });
     this.els.volume.addEventListener("input", (e) => {
       const v = parseInt(e.target.value, 10);
+      this._cancelFade(false);
+      if (this._duckActive) {
+        if (this._duckRaf) {
+          cancelAnimationFrame(this._duckRaf);
+          this._duckRaf = 0;
+        }
+        this._duckActive = false;
+        this._preDuckVol = null;
+        const duckBtn = this.container?.querySelector("#btn-media-duck");
+        if (duckBtn) {
+          duckBtn.classList.remove("active");
+          duckBtn.setAttribute("aria-pressed", "false");
+        }
+      }
       mediaPlayer.setVolume(v / 100);
       this.els.volText.textContent = `${v}%`;
     });
@@ -438,6 +598,155 @@ export class MediaPlayerUI {
       const order = ["off", "one", "all"];
       const cur = order.indexOf(mediaPlayer.loopMode);
       mediaPlayer.setLoop(order[(cur + 1) % 3]);
+    });
+
+    // Live Stage Player Tools: Skip ±10s, A-B Loop, Duck, Fade-Out, Cues, Setlist Link
+    const getDuration = () => {
+      const trk = mediaPlayer.current;
+      if (trk?.duration > 0) return trk.duration;
+      return Number.isFinite(mediaPlayer.audioEl?.duration) && mediaPlayer.audioEl.duration > 0
+        ? mediaPlayer.audioEl.duration
+        : 0;
+    };
+    const skipBy = (delta) => {
+      if (!mediaPlayer.current) return;
+      const cur = mediaPlayer.getCurrentTime();
+      const dur = getDuration();
+      const next = dur > 0 ? Math.max(0, Math.min(dur, cur + delta)) : Math.max(0, cur + delta);
+      mediaPlayer.seek(next);
+    };
+    this.container.querySelector("#btn-media-skip-back")?.addEventListener("click", () => skipBy(-10));
+    this.container.querySelector("#btn-media-skip-fwd")?.addEventListener("click", () => skipBy(10));
+
+    this.container.querySelector("#btn-media-ab-a")?.addEventListener("click", () => {
+      const track = mediaPlayer.current;
+      if (!track) return;
+      this._abTrackId = track.id;
+      this._loopA = mediaPlayer.getCurrentTime();
+      if (this._loopB !== null && this._loopB <= this._loopA) {
+        this._loopB = null;
+      }
+      this._syncAbButtons();
+    });
+    this.container.querySelector("#btn-media-ab-b")?.addEventListener("click", () => {
+      const track = mediaPlayer.current;
+      if (!track) return;
+      this._abTrackId = track.id;
+      const now = mediaPlayer.getCurrentTime();
+      if (this._loopA !== null && now <= this._loopA) {
+        this._loopB = this._loopA;
+        this._loopA = now;
+      } else {
+        this._loopB = now;
+      }
+      this._syncAbButtons();
+    });
+    this.container.querySelector("#btn-media-ab-clear")?.addEventListener("click", () => {
+      this._loopA = null;
+      this._loopB = null;
+      this._abTrackId = null;
+      this._syncAbButtons();
+    });
+
+    const duckBtn = this.container.querySelector("#btn-media-duck");
+    duckBtn?.addEventListener("click", () => {
+      this._cancelFade(false);
+      if (this._duckActive) {
+        const restore = this._preDuckVol ?? 1.75;
+        this._duckActive = false;
+        this._preDuckVol = null;
+        duckBtn.classList.remove("active");
+        duckBtn.setAttribute("aria-pressed", "false");
+        this._animateVolumeTo(restore, 220);
+      } else {
+        this._preDuckVol = mediaPlayer.volume;
+        this._duckActive = true;
+        duckBtn.classList.add("active");
+        duckBtn.setAttribute("aria-pressed", "true");
+        this._animateVolumeTo(this._preDuckVol * 0.5, 220);
+      }
+    });
+
+    const fadeBtn = this.container.querySelector("#btn-media-fadeout");
+    fadeBtn?.addEventListener("click", () => {
+      if (this._fadeActive) {
+        this._cancelFade(true);
+        return;
+      }
+      if (!mediaPlayer.isPlaying) return;
+      this._fadeActive = true;
+      this._preFadeVol = this._duckActive && this._preDuckVol !== null ? this._preDuckVol : mediaPlayer.volume;
+      const startVol = mediaPlayer.volume;
+      const startTs = performance.now();
+      fadeBtn.classList.add("active");
+      fadeBtn.setAttribute("aria-pressed", "true");
+      fadeBtn.textContent = "FADING…";
+      const step = (ts) => {
+        if (!this._fadeActive) return;
+        const p = Math.min(1, (ts - startTs) / 3000);
+        mediaPlayer.setVolume(startVol * (1 - p));
+        this._syncVolumeControl();
+        if (p < 1) {
+          this._fadeRaf = requestAnimationFrame(step);
+        } else {
+          this._fadeRaf = 0;
+          mediaPlayer.pause();
+          this._cancelFade(true);
+        }
+      };
+      this._fadeRaf = requestAnimationFrame(step);
+    });
+
+    this.container.querySelector("#btn-media-add-cue")?.addEventListener("click", () => {
+      const track = mediaPlayer.current;
+      if (!track) return;
+      const list = this._cuesByTrack[track.id] || [];
+      if (list.length >= 6) {
+        audioCore._diagToast?.("Max 6 cue markers per track");
+        return;
+      }
+      const time = Math.max(0, mediaPlayer.getCurrentTime());
+      const next = [
+        ...list,
+        { id: `cue_${Date.now()}_${list.length}`, label: `CUE ${list.length + 1}`, time },
+      ].sort((a, b) => a.time - b.time);
+      this._cuesByTrack[track.id] = next;
+      this._saveTrackCues();
+      this._renderCueStrip();
+    });
+
+    const linkBtn = this.container.querySelector("#btn-media-link-setlist");
+    linkBtn?.addEventListener("click", () => {
+      const track = mediaPlayer.current;
+      if (!track) {
+        audioCore._diagToast?.("Load a track first");
+        return;
+      }
+      if (!setlistStore.songs.length) {
+        setlistStore.songs = setlistStore.load();
+      }
+      const activeSong = setlistStore.getActiveSong();
+      if (!activeSong) {
+        audioCore._diagToast?.("Add a Setlist song first");
+        return;
+      }
+      setlistStore.updateSong(activeSong.id, {
+        backingTrackId: track.id,
+        backingTrackName: track.name,
+      });
+      if (linkBtn) {
+        linkBtn.textContent = "LINKED ✓";
+        linkBtn.classList.add("active");
+        if (this._linkFlashTimer) clearTimeout(this._linkFlashTimer);
+        this._linkFlashTimer = setTimeout(() => {
+          if (linkBtn.isConnected) {
+            linkBtn.textContent = "LINK SETLIST";
+            linkBtn.classList.remove("active");
+          }
+          this._linkFlashTimer = null;
+        }, 1500);
+      }
+      audioCore._diagToast?.(`Linked "${track.name}" to "${activeSong.title}"`);
     });
     this.els.search = this.container.querySelector("#media-pl-search");
     if (this.els.search) {
@@ -698,6 +1007,15 @@ export class MediaPlayerUI {
 
     if (track && mediaPlayer.audioEl) {
       const ct = mediaPlayer.getCurrentTime();
+      if (
+        this._abTrackId === track.id &&
+        this._loopA !== null &&
+        this._loopB !== null &&
+        this._loopB > this._loopA + 0.25 &&
+        ct >= this._loopB
+      ) {
+        mediaPlayer.seek(this._loopA);
+      }
       const dur = (track.duration > 0)
         ? track.duration
         : (Number.isFinite(mediaPlayer.audioEl.duration) && mediaPlayer.audioEl.duration > 0)
@@ -863,8 +1181,16 @@ export class MediaPlayerUI {
       sub.textContent = "Add files or drop them into the bay";
       badge.textContent = "—";
       status.textContent = "";
+      this._renderCueStrip();
       return;
     }
+    if (this._abTrackId && this._abTrackId !== track.id) {
+      this._loopA = null;
+      this._loopB = null;
+      this._abTrackId = null;
+      this._syncAbButtons();
+    }
+    this._renderCueStrip();
     const meta = extMeta(track.ext);
     const nextTitle = track.name || "";
     const titleChanged = nextTitle !== this._lastDisplayedTitle;

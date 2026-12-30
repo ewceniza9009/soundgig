@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { MediaPlayerEngine } from "../src/audio/media-player-engine.js";
 
 describe("MediaPlayerEngine", () => {
@@ -164,5 +166,19 @@ describe("MediaPlayerEngine", () => {
       globalThis.window = prevWin;
       globalThis.Audio = prevAudio;
     }
+  });
+
+  it("includes all 5 live stage Player tab upgrades and cue marker persistence", () => {
+    const uiSrc = readFileSync(resolve(process.cwd(), "src/components/media-player-ui.js"), "utf8");
+    expect(uiSrc).toContain('id="btn-media-skip-back"');
+    expect(uiSrc).toContain('id="btn-media-skip-fwd"');
+    expect(uiSrc).toContain('id="btn-media-ab-a"');
+    expect(uiSrc).toContain('id="btn-media-ab-b"');
+    expect(uiSrc).toContain('id="btn-media-ab-clear"');
+    expect(uiSrc).toContain('id="btn-media-duck"');
+    expect(uiSrc).toContain('id="btn-media-fadeout"');
+    expect(uiSrc).toContain('id="btn-media-add-cue"');
+    expect(uiSrc).toContain('id="btn-media-link-setlist"');
+    expect(uiSrc).toContain("soundgig_media_cues_v1");
   });
 });
