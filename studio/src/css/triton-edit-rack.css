@@ -12,9 +12,9 @@
 }
 
 .combi-sidebar-mount {
-  flex: 0 0 210px;
-  min-width: 195px;
-  max-width: 220px;
+  flex: 0 0 185px;
+  min-width: 175px;
+  max-width: 195px;
   background: #0b0f17;
   border-radius: 6px;
   border: 1px solid #1a2233;
@@ -44,30 +44,62 @@
   overflow-y: hidden;
 }
 
-/* Stage EDIT 4-layer responsive rack — swipeable when sidebar is open, full-fit when collapsed */
+/* Stage EDIT 4-layer responsive rack — auto-compacts to fit 4 columns even when Setlist sidebar is open */
 .layer-strips-rack {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  padding-bottom: 5px;
+  gap: 6px;
+  padding-bottom: 4px;
   flex-shrink: 0;
 }
 
 .combi-split-body:not(.sidebar-collapsed) .layer-strips-rack {
-  grid-template-columns: repeat(4, minmax(225px, 1fr));
-  overflow-x: auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  overflow-x: hidden;
   overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-x pan-y;
-  scroll-snap-type: x proximity;
-  padding-bottom: 6px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  padding-bottom: 4px;
 }
 
 .combi-split-body:not(.sidebar-collapsed) .layer-strips-rack .layer-channel-strip {
-  min-width: 225px;
-  scroll-snap-align: start;
+  min-width: 0;
+  padding: 5px;
+  gap: 3px;
+}
+
+.combi-split-body:not(.sidebar-collapsed) .layer-strips-rack .strip-zone-controls {
+  padding: 4px 5px;
+  gap: 3px;
+}
+
+.combi-split-body:not(.sidebar-collapsed) .layer-strips-rack .strip-zone-lbl {
+  font-size: 8.5px;
+  width: 20px;
+  flex: 0 0 20px;
+}
+
+.combi-split-body:not(.sidebar-collapsed) .layer-strips-rack .strip-zone-val {
+  font-size: 9px;
+  width: 24px;
+  flex: 0 0 24px;
+}
+
+.combi-split-body:not(.sidebar-collapsed) .layer-strips-rack .strip-expr-btn {
+  height: 18px;
+  font-size: 8.5px;
+  padding: 0 2px;
+}
+
+.combi-split-body:not(.sidebar-collapsed) .layer-strips-rack .layer-power-btn,
+.combi-split-body:not(.sidebar-collapsed) .layer-strips-rack .layer-solo-btn {
+  padding: 2px 6px;
+  font-size: 9px;
+}
+
+.combi-split-body:not(.sidebar-collapsed) .layer-strips-rack select,
+.combi-split-body:not(.sidebar-collapsed) .layer-strips-rack button {
+  min-width: 0;
+  font-size: 10px;
 }
 
 .combi-split-body.sidebar-collapsed .layer-strips-rack {
@@ -75,10 +107,10 @@
   overflow-x: visible;
 }
 
-@media (max-width: 900px) {
-  .combi-split-body.sidebar-collapsed .layer-strips-rack {
-    grid-template-columns: repeat(4, minmax(215px, 1fr));
-    overflow-x: auto;
+@media (max-width: 680px) {
+  .combi-split-body .layer-strips-rack {
+    grid-template-columns: repeat(4, minmax(185px, 1fr)) !important;
+    overflow-x: auto !important;
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-x pan-y;
@@ -447,11 +479,12 @@ input[type="range"].split-vol {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 8px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
+  font-size: 11px;
   transition: all 0.15s ease;
 }
 

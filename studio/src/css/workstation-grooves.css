@@ -155,7 +155,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-align: center;
-  font-family: monospace;
+  font-family: var(--font-family-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -240,7 +240,7 @@
 .groove-step-led .step-num {
   font-size: 0.52rem;
   color: #475569;
-  font-family: monospace;
+  font-family: var(--font-family-mono);
   font-weight: 700;
 }
 
@@ -468,7 +468,7 @@
   padding: 1px 4px;
   border-radius: 3px;
   color: #f59e0b;
-  font-family: monospace;
+  font-family: var(--font-family-mono);
 }
 
 .track-card-title {

@@ -1087,7 +1087,7 @@ html.sg-android-native .bank-selector-scroll {
 }
 .demo-vol-pct {
   font-size: 0.75rem;
-  font-family: monospace;
+  font-family: var(--font-family-mono);
   font-weight: 700;
   color: var(--accent-cyan);
   min-width: 34px;

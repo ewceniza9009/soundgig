@@ -105,4 +105,19 @@ describe("Grooves MPC Hardware Pads, Collapsible Samples & Chords Scroll Contain
     expect(ids).not.toContain("gemini-2.5-pro");
     expect(getGeminiModel()).toBe("gemini-3.8-flash");
   });
+
+  it("auto-compacts Stage EDIT 4-column grid when Setlist sidebar is expanded and avoids bare monospace", () => {
+    const editCss = fs.readFileSync(path.join(STUDIO_SRC, "css/triton-edit-rack.css"), "utf8");
+    expect(editCss).toMatch(/\.combi-split-body:not\(\.sidebar-collapsed\)\s+\.layer-strips-rack\s*\{[\s\S]*?repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
+    expect(editCss).not.toContain("minmax(225px, 1fr)");
+
+    for (const rel of [
+      "css/workstation-demo-theory.css",
+      "css/workstation-grooves.css",
+      "css/workstation-responsive-chords.css",
+    ]) {
+      const css = fs.readFileSync(path.join(STUDIO_SRC, rel), "utf8");
+      expect(css, `${rel} must not use bare font-family: monospace`).not.toMatch(/font-family:\s*monospace\s*;/);
+    }
+  });
 });

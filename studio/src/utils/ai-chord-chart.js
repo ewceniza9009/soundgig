@@ -258,6 +258,76 @@ export function preservesVerifiedLyrics(aiText, verifiedLyrics) {
   return hits >= required;
 }
 
+const SECTION_HEAD_RE = /^(intro|verse(?:\s*\d+)?|pre[\s-]*chorus(?:\s*\d+)?|chorus(?:\s*\d+)?|post[\s-]*chorus(?:\s*\d+)?|bridge(?:\s*\d+)?|solo(?:\s*section)?|instrumental|interlude|outro|tag|ending|ref\.?|vamp|coda|breakdown)(?:\s*[-–—:]\s*(.+))?$/i;
+
+export function normalizeStageChartFormat(rawText) {
+  const cleaned = String(rawText || "")
+    .replace(/^```[a-z]*\s*$/gim, "")
+    .trim();
+  if (!cleaned) return "";
+
+  const out = [];
+  for (const rawLine of cleaned.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      out.push("");
+      continue;
+    }
+
+    // Already canonical [SECTION]
+    if (/^\[[^\]]{1,40}\]$/.test(trimmed)) {
+      out.push(`[${trimmed.slice(1, -1).trim().toUpperCase()}]`);
+      continue;
+    }
+
+    // Already canonical callout
+    if (/^(cue|note|patch|rig|tip)\s*:/i.test(trimmed)) {
+      out.push(trimmed);
+      continue;
+    }
+
+    // Sound Palette / Instruments -> Patch:
+    const patchMatch = trimmed.match(/^(?:sound\s*palette|instruments?|sound|voice|tone)\s*:\s*(.+)$/i);
+    if (patchMatch) {
+      out.push(`Patch: ${patchMatch[1].trim()}`);
+      continue;
+    }
+
+    // Tempo / Feel / Groove / Key / BPM -> Note: / Cue:
+    const metaMatch = trimmed.match(/^(?:tempo|feel|groove|style|bpm|key|song\s*title\s*\/?\s*artist)\s*:\s*(.+)$/i);
+    if (metaMatch) {
+      const label = trimmed.slice(0, trimmed.indexOf(":")).trim();
+      out.push(/^song/i.test(label) ? `Note: ${metaMatch[1].trim()}` : `Cue: ${label}: ${metaMatch[1].trim()}`);
+      continue;
+    }
+
+    // Unwrap (Intro - Soft EP Rhodes) or **Verse 1** or Intro: ...
+    const unwrapped = trimmed
+      .replace(/^\*\*|\*\*$/g, "")
+      .replace(/^\((.+)\)$/, "$1")
+      .trim();
+    const secMatch = unwrapped.match(SECTION_HEAD_RE);
+    if (secMatch) {
+      const secName = secMatch[1].trim().toUpperCase().replace(/\s+/g, " ");
+      out.push(`[${secName}]`);
+      if (secMatch[2] && secMatch[2].trim()) {
+        const desc = secMatch[2].trim().replace(/^(?:vocal\s*cue|cue)\s*:\s*/i, "");
+        out.push(`Cue: ${desc}`);
+      }
+      continue;
+    }
+
+    // Standalone parenthesized performance direction: (Groove establishes)
+    if (/^\([^()]{3,80}\)$/.test(trimmed)) {
+      out.push(`Cue: ${trimmed.slice(1, -1).trim()}`);
+      continue;
+    }
+
+    out.push(rawLine);
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export async function generateChordChart({
   title = "",
   key = "C",
@@ -295,20 +365,41 @@ export async function generateChordChart({
         `VERIFIED LYRICS (keep EVERY lyric line verbatim in exact order — do NOT alter, omit, or invent lyrics):`,
         fetched.lyrics,
         ``,
+        `STRICT OUTPUT FORMAT (follow this exact style):`,
+        `Patch: <recommended keyboard/layer patch>`,
+        `Cue: <tempo, feel & dynamics>`,
+        `[INTRO]`,
+        `<chords separated by | >`,
+        `[VERSE 1]`,
+        `<chords aligned above each exact lyric line>`,
+        `[CHORUS]`,
+        `<chords aligned above each exact lyric line>`,
+        `Tip: <short playing tip>`,
+        ``,
         `IMPORTANT RULES:`,
-        `1. Add clean section headers ([Intro], [Verse 1], [Pre-Chorus], [Chorus], [Bridge], [Outro]) and place the exact real chords for "${resolvedTitle}" in key ${cleanKey} aligned directly above each lyric line.`,
-        `2. Include brief keyboard/dynamic cues where helpful (e.g. "Soft EP Rhodes", "Strings swell", "Key change +1").`,
-        `3. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
+        `1. Put section headers strictly in square brackets on their own line: [INTRO], [VERSE 1], [PRE-CHORUS], [CHORUS], [BRIDGE], [OUTRO] (NEVER use parentheses).`,
+        `2. Start every performance direction with "Patch:", "Rig:", "Cue:", "Note:", or "Tip:".`,
+        `3. Keep every lyric line verbatim in key ${cleanKey}. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
       ].join("\n")
     : [
         `You are a professional live keyboardist's stage chart assistant.`,
         `Song Title / Artist: "${resolvedTitle}"`,
         `Preferred Key: ${cleanKey}`,
         `User Request: ${userInstructions}`,
+        `STRICT OUTPUT FORMAT (follow this exact style):`,
+        `Patch: <recommended keyboard/layer patch>`,
+        `Cue: <tempo, feel & dynamics>`,
+        `[INTRO]`,
+        `| Gmaj7 | Cmaj7 | Gmaj7 | Cmaj7 |`,
+        `[VERSE 1]`,
+        `| ... | ... | ... | ... |`,
+        `Tip: <short playing tip>`,
         `IMPORTANT RULES:`,
         `1. Base the chord progression, structure, and key changes STRICTLY on the real song "${resolvedTitle}".`,
-        `2. DO NOT write or invent any song lyrics. Output ONLY section headers ([Intro], [Verse 1], [Chorus], [Bridge], [Outro]) and bar-by-bar chord progressions like | Gmaj7 | Cmaj7 | with brief instrumental cues.`,
-        `3. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
+        `2. Put section headers strictly in square brackets on their own line: [INTRO], [VERSE 1], [PRE-CHORUS], [CHORUS], [BRIDGE], [OUTRO] (NEVER use parentheses).`,
+        `3. Start every performance direction with "Patch:", "Rig:", "Cue:", "Note:", or "Tip:".`,
+        `4. DO NOT write or invent any song lyrics. Output ONLY section headers, callout cues, and bar-by-bar chord progressions.`,
+        `5. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
       ].join("\n");
 
   const maxOutputTokens = fetched?.lyrics ? 2048 : 1600;
@@ -374,13 +465,13 @@ export async function generateChordChart({
     }
     if (fetched?.lyrics && !preservesVerifiedLyrics(aiText, fetched.lyrics)) {
       return {
-        text: `# ${resolvedTitle} (Key: ${cleanKey})\n\n${fetched.lyrics}`,
+        text: `Note: ${resolvedTitle} (Key: ${cleanKey})\nPatch: Warm EP / Pad matching song feel\n\n${fetched.lyrics}`,
         source: "gemini",
         note: `Verified lyrics loaded (${resolvedTitle}) — model altered lyrics, so exact lyrics were preserved.`,
       };
     }
     return {
-      text: aiText,
+      text: normalizeStageChartFormat(aiText),
       source: "gemini",
       note: fetched?.lyrics
         ? `Generated with Gemini (${usedModel}) + verified lyrics (${resolvedTitle}).`

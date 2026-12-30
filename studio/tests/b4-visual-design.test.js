@@ -499,7 +499,7 @@ describe("B4 Visual Design Tokens, Contrast & Non-Overlap Guards", () => {
     expect(mlSrc).toMatch(/this\.viewMode !== "stage"\s*\?\s*`\s*<!-- Split Keyboard Zones Console \(PERFORM & EDIT\) -->/);
 
     expect(editCss).toMatch(/\.combi-main-workspace\s*\{[^}]*min-width:\s*0;/);
-    expect(editCss).toMatch(/\.combi-split-body:not\(\.sidebar-collapsed\)\s+\.layer-strips-rack\s*\{[^}]*overflow-x:\s*auto;[^}]*touch-action:\s*pan-x pan-y;/);
+    expect(editCss).toMatch(/\.combi-split-body:not\(\.sidebar-collapsed\)\s+\.layer-strips-rack\s*\{[^}]*repeat\(4,\s*minmax\(0,\s*1fr\)\)[^}]*overflow-x:\s*hidden;/);
     expect(editCss).toMatch(/\.combi-split-body\.sidebar-collapsed\s+\.layer-strips-rack\s*\{[^}]*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
     expect(editCss).toMatch(/\.perform-pad-bay\s*\{[^}]*width:\s*156px;/);
 

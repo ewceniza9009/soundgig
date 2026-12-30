@@ -10,6 +10,7 @@ import {
   generateOfflineChordChart,
   getGeminiApiKey,
   getKeyChordChips,
+  normalizeStageChartFormat,
   setGeminiApiKey,
 } from "../src/utils/ai-chord-chart.js";
 
@@ -213,5 +214,29 @@ describe("Phase A: Playlist Folders, AI/Offline Chord Charts & Full Gig Backup",
     const tauri = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "crates/soundgig-tauri/tauri.conf.json"), "utf8"));
     expect(html).toContain("https://lrclib.net");
     expect(tauri.app.security.csp["connect-src"]).toContain("https://lrclib.net");
+  });
+
+  it("normalizes AI output to Bruno Mars stage chord chart format (section pills & callout bars)", () => {
+    const raw = [
+      "Sound Palette: Warm electric piano (Rhodes), smooth synth pads",
+      "Tempo: approx. 95 BPM",
+      "(Intro - Soft EP Rhodes & Synth Pad)",
+      "Gmaj7 | Cmaj7 | Gmaj7 | Cmaj7",
+      "(Groove establishes)",
+      '(Verse 1 - Vocal cue: "Anyone who ever held you...")',
+      "Am7 | D7",
+      "**Chorus**",
+      "Gmaj7 | Cmaj7",
+    ].join("\n");
+
+    const formatted = normalizeStageChartFormat(raw);
+    expect(formatted).toContain("Patch: Warm electric piano (Rhodes), smooth synth pads");
+    expect(formatted).toContain("Cue: Tempo: approx. 95 BPM");
+    expect(formatted).toContain("[INTRO]");
+    expect(formatted).toContain("Cue: Soft EP Rhodes & Synth Pad");
+    expect(formatted).toContain("Cue: Groove establishes");
+    expect(formatted).toContain("[VERSE 1]");
+    expect(formatted).toContain('Cue: "Anyone who ever held you..."');
+    expect(formatted).toContain("[CHORUS]");
   });
 });
