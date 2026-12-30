@@ -210,11 +210,17 @@ describe("Phase A: Playlist Folders, AI/Offline Chord Charts & Full Gig Backup",
     vi.unstubAllGlobals();
   });
 
-  it("allows https://lrclib.net in both Studio and Tauri CSP connect-src", () => {
+  it("allows https://lrclib.net in Studio CSP, Tauri CSP, and Android WebView allow-list", () => {
     const html = fs.readFileSync(path.join(REPO_ROOT, "studio/index.html"), "utf8");
     const tauri = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "crates/soundgig-tauri/tauri.conf.json"), "utf8"));
+    const kt = fs.readFileSync(
+      path.join(REPO_ROOT, "android/app/src/main/java/com/soundgig/app/MainActivity.kt"),
+      "utf8",
+    );
     expect(html).toContain("https://lrclib.net");
     expect(tauri.app.security.csp["connect-src"]).toContain("https://lrclib.net");
+    expect(kt).toContain("isAllowedLyricsUrl");
+    expect(kt).toContain("https://lrclib.net/api/");
   });
 
   it("normalizes AI output to Bruno Mars stage chord chart format (section pills & callout bars)", () => {

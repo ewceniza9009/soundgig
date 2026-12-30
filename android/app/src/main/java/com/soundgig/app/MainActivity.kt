@@ -113,6 +113,12 @@ class MainActivity : ComponentActivity() {
             return url.startsWith("https://generativelanguage.googleapis.com/v1beta/models/")
         }
 
+        internal fun isAllowedLyricsUrl(url: String?): Boolean {
+            if (url.isNullOrBlank()) return false
+            if (hasUnsafeUrlTraversal(url)) return false
+            return url.startsWith("https://lrclib.net/api/")
+        }
+
         internal fun isAllowedSoundbankUrl(url: String?): Boolean {
             if (url.isNullOrBlank()) return false
             if (hasUnsafeUrlTraversal(url)) return false
@@ -582,7 +588,7 @@ class MainActivity : ComponentActivity() {
                     request: WebResourceRequest
                 ): WebResourceResponse? {
                     val url = request.url.toString()
-                    if (isAllowedGeminiApiUrl(url) || isAllowedSoundbankUrl(url)) {
+                    if (isAllowedGeminiApiUrl(url) || isAllowedLyricsUrl(url) || isAllowedSoundbankUrl(url)) {
                         return null
                     }
                     if (!isTrustedAssetUrl(url)) {
@@ -593,7 +599,7 @@ class MainActivity : ComponentActivity() {
 
                 @Deprecated("Deprecated in Java")
                 override fun shouldInterceptRequest(view: WebView, url: String): WebResourceResponse? {
-                    if (isAllowedGeminiApiUrl(url) || isAllowedSoundbankUrl(url)) {
+                    if (isAllowedGeminiApiUrl(url) || isAllowedLyricsUrl(url) || isAllowedSoundbankUrl(url)) {
                         return null
                     }
                     if (!isTrustedAssetUrl(url)) {
