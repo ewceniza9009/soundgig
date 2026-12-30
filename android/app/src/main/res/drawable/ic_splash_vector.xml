@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <!-- Rounded emblem tile centered safely inside Android 12+ 160dp circular mask -->
+    <path
+        android:fillColor="#1c1e29"
+        android:strokeColor="#2b2e40"
+        android:strokeWidth="2"
+        android:pathData="M114,92 L174,92 A22,22 0 0,1 196,114 L196,174 A22,22 0 0,1 174,196 L114,196 A22,22 0 0,1 92,174 L92,114 A22,22 0 0,1 114,92 Z" />
+    <!-- 4-bar Akord Wave Emblem -->
+    <path
+        android:fillColor="#7b5ce6"
+        android:pathData="M118,136 L122,136 A3,3 0 0,1 125,139 L125,163 A3,3 0 0,1 122,166 L118,166 A3,3 0 0,1 115,163 L115,139 A3,3 0 0,1 118,136 Z" />
+    <path
+        android:fillColor="#9579f7"
+        android:pathData="M134,122 L138,122 A3,3 0 0,1 141,125 L141,163 A3,3 0 0,1 138,166 L134,166 A3,3 0 0,1 131,163 L131,125 A3,3 0 0,1 134,122 Z" />
+    <path
+        android:fillColor="#7b5ce6"
+        android:pathData="M150,132 L154,132 A3,3 0 0,1 157,135 L157,163 A3,3 0 0,1 154,166 L150,166 A3,3 0 0,1 147,163 L147,135 A3,3 0 0,1 150,132 Z" />
+    <path
+        android:fillColor="#7b5ce6"
+        android:pathData="M166,142 L170,142 A3,3 0 0,1 173,145 L173,163 A3,3 0 0,1 170,166 L166,166 A3,3 0 0,1 163,163 L163,145 A3,3 0 0,1 166,142 Z" />
+</vector>

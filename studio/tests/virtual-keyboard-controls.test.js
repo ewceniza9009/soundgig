@@ -371,4 +371,44 @@ describe("Virtual Keyboard Controls — Felt Pan Rail, Key-Width Popover & Deskt
       /@media\s*\(hover:\s*none\)\s+and\s*\(pointer:\s*coarse\)\s*\{[\s\S]*?\.qwerty-toggle-unit\s*\{\s*display:\s*none\s*!important;/,
     );
   });
+
+  it("pre-allocates GPU water-drop ripple pool for tekla presses with zero idle animations", () => {
+    const akordCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/akord-theme.css"),
+      "utf8",
+    );
+    expect(keyboardSrc).toContain('id="vk-ripple-layer"');
+    expect(keyboardSrc).toContain('class="vk-water-drop"');
+    expect(keyboardSrc).toContain("_spawnKeyWaterDrop(midiNote, el)");
+    expect(akordCss).toContain(".vk-water-drop");
+    expect(akordCss).toContain("@keyframes vkWaterDropA");
+    expect(akordCss).toContain("@keyframes vkWaterDropB");
+    expect(akordCss).toContain(".vk-ripple-layer");
+    expect(akordCss).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.vk-ripple-layer\s*\{\s*display:\s*none\s*!important;/,
+    );
+    expect(akordCss).not.toMatch(/\.vk-water-drop[^{]*\{[^}]*infinite/i);
+  });
+
+  it("uses crisp VectorDrawable for Android OS cold-boot splash instead of raster ic_launcher", () => {
+    const resDir = path.resolve(__dirname, "../../android/app/src/main/res");
+    const vectorXml = fs.readFileSync(
+      path.join(resDir, "drawable/ic_splash_vector.xml"),
+      "utf8",
+    );
+    const launchSplashXml = fs.readFileSync(
+      path.join(resDir, "drawable/launch_splash.xml"),
+      "utf8",
+    );
+    const stylesV31Xml = fs.readFileSync(
+      path.join(resDir, "values-v31/styles.xml"),
+      "utf8",
+    );
+
+    expect(vectorXml).toContain("<vector");
+    expect(launchSplashXml).toContain("@drawable/ic_splash_vector");
+    expect(launchSplashXml).not.toContain("@mipmap/ic_launcher");
+    expect(stylesV31Xml).toContain("@drawable/ic_splash_vector");
+    expect(stylesV31Xml).not.toContain("@mipmap/ic_launcher");
+  });
 });

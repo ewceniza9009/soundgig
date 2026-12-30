@@ -167,6 +167,10 @@ export class VirtualKeyboardUI {
     this.activeTouches = new Map(); // TouchId -> { midi, snappedMidi, rect, chordNotes }
     this.keyElements = new Map(); // MidiNote -> DOMElement
     this.labelElements = new Map(); // MidiNote -> DOMElement
+    this._ripplePool = [];
+    this._rippleIdx = 0;
+    this._keyGeomByMidi = new Map();
+    this._pendingStrikePoint = null;
     this.keyStates = new Uint8Array(128); // Fast state deduplication cache
     this.focusedMidi = 60; // Roving tabindex default: Middle C (C4)
     this.transposeSemitones = 0; // Live semitone transpose (-6..+6, resets to 0 on boot)
@@ -749,6 +753,7 @@ export class VirtualKeyboardUI {
             <div class="piano-roll-container zoom-${this.currentZoomMode} has-custom-key-width" id="piano-roll-container">
               <div class="piano-bed" id="piano-keys-track" role="group" aria-label="88-Key Virtual Piano Keyboard">
                 ${this.buildKeysHtml()}
+                <div class="vk-ripple-layer" id="vk-ripple-layer" aria-hidden="true">${'<span class="vk-water-drop"></span>'.repeat(16)}</div>
               </div>
             </div>
           </div>
@@ -765,6 +770,11 @@ export class VirtualKeyboardUI {
       const labelEl = document.getElementById(`key-label-${m}`);
       if (labelEl) this.labelElements.set(m, labelEl);
     }
+    const rippleLayer = document.getElementById("vk-ripple-layer");
+    this._ripplePool = rippleLayer
+      ? Array.from(rippleLayer.querySelectorAll(".vk-water-drop"))
+      : [];
+    this._rippleIdx = 0;
 
     this.applyKeyWidth(this.keyWhiteWidth, {
       preserveCenter: false,
@@ -865,6 +875,8 @@ export class VirtualKeyboardUI {
       if (!geomDirty && whiteGeom.length > 0) return;
       blackGeom = [];
       whiteGeom = [];
+      this._keyGeomByMidi?.clear();
+      const trackRect = track.getBoundingClientRect();
       bedTop = Infinity;
       bedBottom = -Infinity;
       for (const [midi, el] of this.keyElements.entries()) {
@@ -875,6 +887,8 @@ export class VirtualKeyboardUI {
           midi,
           isBlack,
           el,
+          localLeft: r.left - trackRect.left,
+          localTop: r.top - trackRect.top,
           rect: {
             left: r.left,
             right: r.right,
@@ -886,6 +900,7 @@ export class VirtualKeyboardUI {
         };
         if (r.top < bedTop) bedTop = r.top;
         if (r.bottom > bedBottom) bedBottom = r.bottom;
+        this._keyGeomByMidi?.set(midi, item);
         if (isBlack) blackGeom.push(item);
         else whiteGeom.push(item);
       }
@@ -1004,9 +1019,15 @@ export class VirtualKeyboardUI {
             { isSmartChord: qwertyKeyboard.chordMode !== "off" },
           );
         }
+        this._pendingStrikePoint = {
+          midi: snappedMidi,
+          clientX: e.clientX,
+          clientY: e.clientY,
+        };
         notes.forEach((n) => {
           this._dispatchNoteOn(n, vel, "mouse");
         });
+        this._pendingStrikePoint = null;
         latencyMeter.dispatchDone("touch", __latT0);
       }
     });
@@ -1046,9 +1067,15 @@ export class VirtualKeyboardUI {
               { isSmartChord: qwertyKeyboard.chordMode !== "off" },
             );
           }
+          this._pendingStrikePoint = {
+            midi: snappedMidi,
+            clientX: e.clientX,
+            clientY: e.clientY,
+          };
           notes.forEach((n) => {
             this._dispatchNoteOn(n, vel, "mouse");
           });
+          this._pendingStrikePoint = null;
 
           // 2. Release previous note(s) that are no longer active
           if (prevMouseNotes) {
@@ -1149,9 +1176,15 @@ export class VirtualKeyboardUI {
             { isSmartChord: qwertyKeyboard.chordMode !== "off" },
           );
         }
+        this._pendingStrikePoint = {
+          midi: snappedMidi,
+          clientX,
+          clientY,
+        };
         notes.forEach((n) => {
           this._dispatchNoteOn(n, vel, "touch");
         });
+        this._pendingStrikePoint = null;
         latencyMeter.dispatchDone("touch", __latT0);
       }
     };
@@ -1244,9 +1277,15 @@ export class VirtualKeyboardUI {
               { isSmartChord: qwertyKeyboard.chordMode !== "off" },
             );
           }
+          this._pendingStrikePoint = {
+            midi: snappedMidi,
+            clientX,
+            clientY,
+          };
           notes.forEach((n) => {
             this._dispatchNoteOn(n, vel, "touch");
           });
+          this._pendingStrikePoint = null;
 
           // 2. Release previous note(s) that are no longer active in this touch,
           // only if no OTHER active touch finger is still holding note n!
@@ -2467,6 +2506,40 @@ export class VirtualKeyboardUI {
     }
   }
 
+  _spawnKeyWaterDrop(midiNote, el) {
+    if (!this._ripplePool || this._ripplePool.length === 0 || !el) return;
+    const isBlack = el.classList.contains("black-key");
+    const geom = this._keyGeomByMidi?.get(midiNote);
+    let x;
+    let y;
+    if (
+      this._pendingStrikePoint &&
+      this._pendingStrikePoint.midi === midiNote &&
+      geom
+    ) {
+      x = geom.localLeft + (this._pendingStrikePoint.clientX - geom.rect.left);
+      y = geom.localTop + (this._pendingStrikePoint.clientY - geom.rect.top);
+    } else if (geom) {
+      x = geom.localLeft + geom.rect.width * 0.5;
+      y = geom.localTop + geom.rect.height * (isBlack ? 0.62 : 0.72);
+    } else {
+      x = (el.offsetLeft || 0) + (el.offsetWidth || 32) * 0.5;
+      y =
+        (el.offsetTop || 0) +
+        (el.offsetHeight || 120) * (isBlack ? 0.62 : 0.72);
+    }
+    const drop = this._ripplePool[this._rippleIdx];
+    this._rippleIdx = (this._rippleIdx + 1) % this._ripplePool.length;
+    if (!drop) return;
+    const useAlt = drop.dataset?.alt === "1";
+    if (drop.dataset) drop.dataset.alt = useAlt ? "0" : "1";
+    drop.style.left = `${Math.round(x)}px`;
+    drop.style.top = `${Math.round(y)}px`;
+    drop.classList.toggle("is-black", isBlack);
+    drop.classList.remove("drop-a", "drop-b");
+    drop.classList.add(useAlt ? "drop-b" : "drop-a");
+  }
+
   setKeyVisualState(midiNote, isPressed, velocity = 95) {
     if (midiNote < this.startMidi || midiNote > this.endMidi) return;
     const isNowPressed = !!isPressed;
@@ -2480,6 +2553,7 @@ export class VirtualKeyboardUI {
     if (isNowPressed) {
       el.classList.add("active");
       el.setAttribute("aria-pressed", "true");
+      this._spawnKeyWaterDrop(midiNote, el);
     } else {
       el.classList.remove("active");
       el.setAttribute("aria-pressed", "false");
