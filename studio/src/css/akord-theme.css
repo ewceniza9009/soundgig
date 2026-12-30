@@ -746,6 +746,33 @@ html:not([data-theme="light"]) .chord-pad.chord-q-dom.active,
   color: #16171f !important;
 }
 
+html:not([data-theme="light"]) .chord-pad.active .pad-name,
+[data-theme="light"] .chord-pad.active .pad-name,
+html:not([data-theme="light"]) .chord-pad.chord-q-minor.active .pad-name,
+[data-theme="light"] .chord-pad.chord-q-minor.active .pad-name {
+  color: #ffffff !important;
+}
+
+html:not([data-theme="light"]) .chord-pad.active .pad-voicing,
+html:not([data-theme="light"]) .chord-pad.active .pad-num,
+[data-theme="light"] .chord-pad.active .pad-voicing,
+[data-theme="light"] .chord-pad.active .pad-num,
+html:not([data-theme="light"]) .chord-pad.chord-q-minor.active .pad-voicing,
+html:not([data-theme="light"]) .chord-pad.chord-q-minor.active .pad-num,
+[data-theme="light"] .chord-pad.chord-q-minor.active .pad-voicing,
+[data-theme="light"] .chord-pad.chord-q-minor.active .pad-num {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+
+html:not([data-theme="light"]) .chord-pad.chord-q-dom.active .pad-name,
+html:not([data-theme="light"]) .chord-pad.chord-q-dom.active .pad-voicing,
+html:not([data-theme="light"]) .chord-pad.chord-q-dom.active .pad-num,
+[data-theme="light"] .chord-pad.chord-q-dom.active .pad-name,
+[data-theme="light"] .chord-pad.chord-q-dom.active .pad-voicing,
+[data-theme="light"] .chord-pad.chord-q-dom.active .pad-num {
+  color: #16171f !important;
+}
+
 /* Grooves Tab (#groove-station-mount) — Complete zero-shadow flat-matte reset */
 #groove-station-mount,
 #groove-station-mount * {

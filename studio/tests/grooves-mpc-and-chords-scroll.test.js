@@ -87,6 +87,8 @@ describe("Grooves MPC Hardware Pads, Collapsible Samples & Chords Scroll Contain
     expect(activeIdx).toBeGreaterThan(lightBaseIdx);
     expect(akordCss).toContain('[data-theme="light"] .chord-pad.active,');
     expect(akordCss).toContain(".chord-pad.chord-q-major.active");
+    expect(akordCss).toContain('[data-theme="light"] .chord-pad.active .pad-name');
+    expect(akordCss).toContain('[data-theme="light"] .chord-pad.active .pad-voicing');
   });
 
   it("lists only valid Gemini models defaulting to gemini-3.8-flash", async () => {
