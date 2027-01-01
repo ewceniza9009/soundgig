@@ -1726,6 +1726,20 @@ async fn sg_pick_user_sound(
             "path": canon.to_string_lossy().to_string(),
             "name": name,
         });
+        if ext == "wav" {
+            let within_limit = std::fs::metadata(&canon)
+                .map(|m| {
+                    m.is_file() && m.len() <= soundgig_host::sf2_import::MAX_IMPORT_BYTES as u64
+                })
+                .unwrap_or(false);
+            if within_limit {
+                if let Ok(bytes) = std::fs::read(&canon) {
+                    if let Some(root) = soundgig_host::sf2_import::wav_unity_note(&bytes) {
+                        resp["rootNote"] = serde_json::json!(root);
+                    }
+                }
+            }
+        }
         if ext == "sf2" {
             let meta = match std::fs::metadata(&canon) {
                 Ok(m)

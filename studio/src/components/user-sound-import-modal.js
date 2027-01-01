@@ -14,9 +14,27 @@ import {
 import { getComponent } from "./component-registry.js";
 import { syncActivePatchFxMemory } from "../storage/fx-patch-memory-runtime.js";
 import { escapeHtml } from "../utils/escape-html.js";
+import {
+  DEFAULT_WAV_ROOT_NOTE,
+  detectedWavRootNote,
+  wavRootNoteOptions,
+} from "../utils/wav-root-note.js";
 
 const MODAL_ID = "sg-user-import-modal";
-const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const NOTE_NAMES = [
+  "C",
+  "C#",
+  "D",
+  "D#",
+  "E",
+  "F",
+  "F#",
+  "G",
+  "G#",
+  "A",
+  "A#",
+  "B",
+];
 
 function midiNoteLabel(note) {
   const n = Math.max(0, Math.min(127, Math.round(note)));
@@ -28,6 +46,7 @@ export class UserSoundImportModal {
   constructor() {
     this.el = null;
     this.picked = null;
+    this.wavRoot = DEFAULT_WAV_ROOT_NOTE;
     this.selectedPreset = null;
     this.searchQuery = "";
     this.statusMsg = "";
@@ -91,15 +110,23 @@ export class UserSoundImportModal {
         return;
       }
       this.picked = res;
+      const detectedRoot = detectedWavRootNote(res);
+      this.wavRoot = detectedRoot ?? DEFAULT_WAV_ROOT_NOTE;
       this.searchQuery = "";
       this.selectedPreset =
-        res.kind === "sf2" && Array.isArray(res.presets) && res.presets.length > 0
+        res.kind === "sf2" &&
+        Array.isArray(res.presets) &&
+        res.presets.length > 0
           ? res.presets[0]
           : null;
       this._setStatus(
         res.kind === "sf2"
           ? `Loaded SF2 (${res.presets?.length || 0} presets). Pick one and tap Import.`
-          : `Ready to import WAV: ${res.name || "sample"}.`,
+          : `Ready to import WAV: ${res.name || "sample"}.${
+              detectedRoot !== null
+                ? ` Root note detected from file: ${midiNoteLabel(detectedRoot)}.`
+                : ""
+            }`,
         "ok",
       );
     } catch (err) {
@@ -189,7 +216,10 @@ export class UserSoundImportModal {
   async _handlePlayUserBank(id) {
     if (!id) return;
     this._activateUserBankWithFxReset(id);
-    this._setStatus(`Loaded "${id.replace(/^user_/, "").replace(/_/g, " ")}" on keyboard.`, "ok");
+    this._setStatus(
+      `Loaded "${id.replace(/^user_/, "").replace(/_/g, " ")}" on keyboard.`,
+      "ok",
+    );
   }
 
   async _handleDeleteUserBank(id) {
@@ -213,13 +243,16 @@ export class UserSoundImportModal {
   render() {
     if (!this.el) return;
     const banks = getUserBanks();
-    const presets = Array.isArray(this.picked?.presets) ? this.picked.presets : [];
+    const presets = Array.isArray(this.picked?.presets)
+      ? this.picked.presets
+      : [];
     const q = this.searchQuery.trim().toLowerCase();
     const filtered = q
       ? presets.filter(
           (p) =>
-            String(p.name || "").toLowerCase().includes(q) ||
-            `${p.bank}:${p.program}`.includes(q),
+            String(p.name || "")
+              .toLowerCase()
+              .includes(q) || `${p.bank}:${p.program}`.includes(q),
         )
       : presets;
     const displayName = this.selectedPreset?.name || this.picked?.name || "";
@@ -259,10 +292,10 @@ export class UserSoundImportModal {
           <div class="sg-ui-row sg-ui-row--inline">
             <label class="sg-ui-label" for="sg-ui-root">ROOT NOTE</label>
             <select id="sg-ui-root" class="sg-ui-input sg-ui-select">
-              ${[36, 48, 57, 60, 62, 64, 67, 69, 72]
+              ${wavRootNoteOptions(this.wavRoot)
                 .map(
                   (n) =>
-                    `<option value="${n}"${n === 60 ? " selected" : ""}>${midiNoteLabel(n)}</option>`,
+                    `<option value="${n}"${n === this.wavRoot ? " selected" : ""}>${midiNoteLabel(n)}</option>`,
                 )
                 .join("")}
             </select>
@@ -318,10 +351,23 @@ export class UserSoundImportModal {
       </div>
     `;
 
-    this.el.querySelector("#sg-ui-close-btn")?.addEventListener("click", () => this.close());
-    this.el.querySelector("#sg-ui-pick-btn")?.addEventListener("click", () => this._handlePick());
-    this.el.querySelector("#sg-ui-repick-btn")?.addEventListener("click", () => this._handlePick());
-    this.el.querySelector("#sg-ui-import-btn")?.addEventListener("click", () => this._handleImport());
+    this.el
+      .querySelector("#sg-ui-close-btn")
+      ?.addEventListener("click", () => this.close());
+    this.el
+      .querySelector("#sg-ui-pick-btn")
+      ?.addEventListener("click", () => this._handlePick());
+    this.el
+      .querySelector("#sg-ui-repick-btn")
+      ?.addEventListener("click", () => this._handlePick());
+    this.el
+      .querySelector("#sg-ui-import-btn")
+      ?.addEventListener("click", () => this._handleImport());
+
+    this.el.querySelector("#sg-ui-root")?.addEventListener("change", (e) => {
+      const n = parseInt(e.target.value, 10);
+      if (Number.isInteger(n)) this.wavRoot = Math.max(0, Math.min(127, n));
+    });
 
     const searchEl = this.el.querySelector("#sg-ui-preset-search");
     if (searchEl) {
@@ -331,7 +377,10 @@ export class UserSoundImportModal {
         const nextSearch = this.el?.querySelector("#sg-ui-preset-search");
         if (nextSearch) {
           nextSearch.focus();
-          nextSearch.setSelectionRange(this.searchQuery.length, this.searchQuery.length);
+          nextSearch.setSelectionRange(
+            this.searchQuery.length,
+            this.searchQuery.length,
+          );
         }
       });
     }
@@ -347,11 +396,15 @@ export class UserSoundImportModal {
     });
 
     this.el.querySelectorAll("[data-play-id]").forEach((btn) => {
-      btn.addEventListener("click", () => this._handlePlayUserBank(btn.dataset.playId));
+      btn.addEventListener("click", () =>
+        this._handlePlayUserBank(btn.dataset.playId),
+      );
     });
 
     this.el.querySelectorAll("[data-del-id]").forEach((btn) => {
-      btn.addEventListener("click", () => this._handleDeleteUserBank(btn.dataset.delId));
+      btn.addEventListener("click", () =>
+        this._handleDeleteUserBank(btn.dataset.delId),
+      );
     });
   }
 }

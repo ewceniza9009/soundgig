@@ -140,6 +140,47 @@ class MainActivity : ComponentActivity() {
         internal fun isValidSha256Hex(sha256: String): Boolean =
             sha256.length == 64 && sha256.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
 
+        /**
+         * MIDI unity (root) note from a WAV `smpl` chunk, or null when absent/unset.
+         * Walks chunk headers only (never loads sample data into memory).
+         */
+        internal fun wavUnityNote(file: File): Int? {
+            return try {
+                java.io.RandomAccessFile(file, "r").use { raf ->
+                    val len = raf.length()
+                    if (len < 12) return@use null
+                    val hdr = ByteArray(12)
+                    raf.readFully(hdr)
+                    if (String(hdr, 0, 4, Charsets.US_ASCII) != "RIFF" ||
+                        String(hdr, 8, 4, Charsets.US_ASCII) != "WAVE"
+                    ) {
+                        return@use null
+                    }
+                    val chunkHdr = ByteArray(8)
+                    var pos = 12L
+                    while (pos + 8 <= len) {
+                        raf.seek(pos)
+                        raf.readFully(chunkHdr)
+                        val id = String(chunkHdr, 0, 4, Charsets.US_ASCII)
+                        val size = java.nio.ByteBuffer.wrap(chunkHdr, 4, 4)
+                            .order(java.nio.ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xFFFFFFFFL
+                        if (id == "smpl") {
+                            if (size < 36 || pos + 8 + 36 > len) return@use null
+                            val body = ByteArray(36)
+                            raf.readFully(body)
+                            val unity = java.nio.ByteBuffer.wrap(body, 12, 4)
+                                .order(java.nio.ByteOrder.LITTLE_ENDIAN).int
+                            return@use if (unity in 1..127) unity else null
+                        }
+                        pos += 8L + size + (size and 1L)
+                    }
+                    null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
         internal fun isAllowedCommand(cmd: String?): Boolean =
             cmd != null && cmd in ALLOWED_COMMANDS
 
@@ -416,6 +457,9 @@ class MainActivity : ComponentActivity() {
             .put("kind", ext)
             .put("path", absPath)
             .put("name", baseName)
+        if (ext == "wav") {
+            wavUnityNote(outFile)?.let { payload.put("rootNote", it) }
+        }
         if (ext == "sf2") {
             val presetsJson = NativeAudio.listSf2PresetsJson(absPath)
             val arr = runCatching { org.json.JSONArray(presetsJson) }.getOrNull()

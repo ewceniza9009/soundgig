@@ -33,6 +33,13 @@ import {
 } from "../version.js";
 import { getComponent } from "./component-registry.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
+import { describeOutputMode } from "../utils/audio-output-mode.js";
+import { describeBridgeError } from "../utils/bridge-error-message.js";
+import {
+  SOUNDBANK_HINT_STORAGE_KEY,
+  SOUNDBANK_HINT_TEXT,
+  shouldPromptSoundbankDownload,
+} from "../utils/soundbank-prompt.js";
 import {
   animateDrawerIn,
   animateDrawerOut,
@@ -899,6 +906,7 @@ export class GigHudUI {
         this.showBridgeErrorToast(cmd, error);
       });
     }
+    this._scheduleSoundbankHint();
     document
       .getElementById("hud-bridge-error-dismiss")
       ?.addEventListener("click", () => {
@@ -2650,24 +2658,49 @@ export class GigHudUI {
    * @param {string} error
    */
   showBridgeErrorToast(cmd, error) {
+    this._showBridgeToast(describeBridgeError(cmd, error), 8000);
+  }
+
+  /**
+   * Show the shared non-blocking HUD banner with an arbitrary message.
+   * @param {string} message
+   * @param {number} durationMs
+   */
+  _showBridgeToast(message, durationMs) {
     const toast = document.getElementById("hud-bridge-error-toast");
     const text = document.getElementById("hud-bridge-error-text");
     if (!toast || !text) return;
-    const labels = {
-      sg_sync_patch: "Patch sync failed",
-      sg_sync_fx: "FX sync failed",
-      sg_set_audio_device: "Audio device switch failed",
-      sg_set_midi_device: "MIDI device switch failed",
-      sg_recorder_toggle: "Recorder action failed",
-    };
-    const prefix = labels[cmd] || "Audio command failed";
-    text.textContent = error ? `${prefix}: ${String(error).slice(0, 120)}` : prefix;
+    text.textContent = message;
     toast.hidden = false;
     if (this._bridgeErrorTimer) clearTimeout(this._bridgeErrorTimer);
     this._bridgeErrorTimer = setTimeout(() => {
       toast.hidden = true;
       this._bridgeErrorTimer = null;
-    }, 6000);
+    }, durationMs);
+  }
+
+  /**
+   * One-time hint on Thin Installer builds that only ship starter sounds.
+   * Runs once ever (persisted), a few seconds after boot so it never fights the splash.
+   */
+  _scheduleSoundbankHint() {
+    if (this._soundbankHintScheduled) return;
+    this._soundbankHintScheduled = true;
+    let alreadyShown = false;
+    try {
+      alreadyShown = localStorage.getItem(SOUNDBANK_HINT_STORAGE_KEY) === "1";
+    } catch (_e) {}
+    if (alreadyShown) return;
+    setTimeout(async () => {
+      try {
+        const status = await rustBridge.getSoundbankStatus?.();
+        if (!shouldPromptSoundbankDownload(status, false)) return;
+        try {
+          localStorage.setItem(SOUNDBANK_HINT_STORAGE_KEY, "1");
+        } catch (_e) {}
+        this._showBridgeToast(SOUNDBANK_HINT_TEXT, 12000);
+      } catch (_e) {}
+    }, 9000);
   }
 
   _paintLatencyPill(l) {
@@ -2954,8 +2987,10 @@ export class GigHudUI {
       return `<div class="latency-pop-row"><span class="latency-pop-key">${label}</span><span class="latency-pop-val">${total} ms — ${parts}</span></div>`;
     };
 
+    const outputModeNote = describeOutputMode(rustBridge.telemetry?.audioDevice);
     const rows = [
       ["BUFFER PROFILE", l.profileLabel || "Balanced Studio"],
+      ...(outputModeNote ? [["OUTPUT MODE", outputModeNote]] : []),
       [
         "OUTPUT PATH (buffer + output)",
         `${(typeof l.measuredMs === "number" && !isNaN(l.measuredMs) ? l.measuredMs : 7.6).toFixed(1)} ms${l.estimated ? " (browser est.)" : ""}`,

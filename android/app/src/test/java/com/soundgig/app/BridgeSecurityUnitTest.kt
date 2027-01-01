@@ -161,6 +161,49 @@ class BridgeSecurityUnitTest {
         }
     }
 
+    private fun wavWithSmpl(unity: Int?): java.io.File {
+        val fmt = java.nio.ByteBuffer.allocate(16).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .putShort(1).putShort(1).putInt(48000).putInt(96000).putShort(2).putShort(16).array()
+        val data = ByteArray(64)
+        val out = java.io.ByteArrayOutputStream()
+        fun chunk(id: String, body: ByteArray) {
+            out.write(id.toByteArray(Charsets.US_ASCII))
+            out.write(java.nio.ByteBuffer.allocate(4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(body.size).array())
+            out.write(body)
+        }
+        chunk("fmt ", fmt)
+        chunk("data", data)
+        if (unity != null) {
+            val smpl = java.nio.ByteBuffer.allocate(36).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            smpl.putInt(12, unity)
+            chunk("smpl", smpl.array())
+        }
+        val body = out.toByteArray()
+        val riff = java.io.ByteArrayOutputStream()
+        riff.write("RIFF".toByteArray(Charsets.US_ASCII))
+        riff.write(java.nio.ByteBuffer.allocate(4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(body.size + 4).array())
+        riff.write("WAVE".toByteArray(Charsets.US_ASCII))
+        riff.write(body)
+        return java.io.File.createTempFile("sg_wav_test", ".wav").apply {
+            deleteOnExit()
+            writeBytes(riff.toByteArray())
+        }
+    }
+
+    @Test
+    fun wavUnityNote_readsSmplRootAndIgnoresUnset() {
+        assertEquals(33, MainActivity.wavUnityNote(wavWithSmpl(33)))
+        assertEquals(127, MainActivity.wavUnityNote(wavWithSmpl(127)))
+        assertEquals(null, MainActivity.wavUnityNote(wavWithSmpl(0)))
+        assertEquals(null, MainActivity.wavUnityNote(wavWithSmpl(200)))
+        assertEquals(null, MainActivity.wavUnityNote(wavWithSmpl(null)))
+        val junk = java.io.File.createTempFile("sg_junk", ".wav").apply {
+            deleteOnExit()
+            writeBytes("not a wav".toByteArray())
+        }
+        assertEquals(null, MainActivity.wavUnityNote(junk))
+    }
+
     @Test
     fun payloadSizeLimits_enforcePatchFxAndBridgeArgsCeilings() {
         assertTrue(MainActivity.isArgsSizeAllowed(null))

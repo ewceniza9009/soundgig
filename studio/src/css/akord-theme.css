@@ -4934,3 +4934,99 @@ html.sg-key-ripple-off .vk-ripple-layer {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   Zero-allocation GPU-composited subtle & grand animations
+   Transform + opacity only, one-shot (no idle loops burning 144 Hz battery)
+   ========================================================================== */
+
+@keyframes akordBannerGlide {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes akordStageGrandReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes akordMacroCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ws-tab-btn,
+.hud-active-rig-chip,
+.sg-ui-btn {
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ws-tab-btn:active,
+.hud-active-rig-chip:active,
+.sg-ui-btn:active {
+  transform: scale(0.97);
+}
+
+#hud-bridge-error-toast:not([hidden]) {
+  animation: akordBannerGlide 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+body.perform-stage-mode .stage-perform-deck {
+  animation: akordStageGrandReveal 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+body.perform-stage-mode .stage-macro-card {
+  animation: akordMacroCardRise 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+body.perform-stage-mode .stage-macro-card:nth-child(1) {
+  animation-delay: 0ms;
+}
+
+body.perform-stage-mode .stage-macro-card:nth-child(2) {
+  animation-delay: 35ms;
+}
+
+body.perform-stage-mode .stage-macro-card:nth-child(3) {
+  animation-delay: 70ms;
+}
+
+body.perform-stage-mode .stage-macro-card:nth-child(4) {
+  animation-delay: 105ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-tab-btn,
+  .hud-active-rig-chip,
+  .sg-ui-btn,
+  #hud-bridge-error-toast:not([hidden]),
+  body.perform-stage-mode .stage-perform-deck,
+  body.perform-stage-mode .stage-macro-card {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .ws-tab-btn:active,
+  .hud-active-rig-chip:active,
+  .sg-ui-btn:active {
+    transform: none !important;
+  }
+}

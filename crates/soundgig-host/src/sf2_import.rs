@@ -803,6 +803,32 @@ fn decode_wav_bytes(bytes: &[u8]) -> Result<DecodedWav, String> {
     })
 }
 
+/// Read the MIDI unity (root) note from a WAV `smpl` chunk.
+///
+/// Returns `None` when the file has no `smpl` chunk or declares an unset/invalid note
+/// (`0` is treated as "unset" because most tools write it as a placeholder).
+pub fn wav_unity_note(bytes: &[u8]) -> Option<u8> {
+    if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return None;
+    }
+    let mut pos = 12usize;
+    while pos + 8 <= bytes.len() {
+        let cid = &bytes[pos..pos + 4];
+        let clen = read_u32_le(bytes, pos + 4)? as usize;
+        let bstart = pos + 8;
+        if cid == b"smpl" {
+            let body = bytes.get(bstart..bstart.checked_add(clen)?.min(bytes.len()))?;
+            if body.len() >= 36 {
+                let unity = read_u32_le(body, 12)?;
+                return u8::try_from(unity).ok().filter(|n| (1..=127).contains(n));
+            }
+            return None;
+        }
+        pos = bstart.checked_add(clen)?.checked_add(clen & 1)?;
+    }
+    None
+}
+
 /// Decode a `.wav` byte buffer, resample to `CANONICAL_BANK_SAMPLE_RATE` (48 kHz),
 /// write `user_<slug>.sgig` into `out_dir`, verify roundtrip load, and return
 /// `(bank_id, display_name, sgig_path)`.
@@ -964,6 +990,27 @@ mod tests {
             out.extend_from_slice(&s.to_le_bytes());
         }
         out
+    }
+
+    #[test]
+    fn wav_unity_note_reads_smpl_root_and_ignores_unset() {
+        fn with_smpl(mut wav: Vec<u8>, unity: u32) -> Vec<u8> {
+            let mut body = vec![0u8; 36];
+            body[12..16].copy_from_slice(&unity.to_le_bytes());
+            wav.extend_from_slice(b"smpl");
+            wav.extend_from_slice(&(body.len() as u32).to_le_bytes());
+            wav.extend_from_slice(&body);
+            let riff_len = (wav.len() - 8) as u32;
+            wav[4..8].copy_from_slice(&riff_len.to_le_bytes());
+            wav
+        }
+        let plain = make_wav_16bit_mono(48_000, 64);
+        assert_eq!(wav_unity_note(&plain), None);
+        assert_eq!(wav_unity_note(&with_smpl(plain.clone(), 33)), Some(33));
+        assert_eq!(wav_unity_note(&with_smpl(plain.clone(), 127)), Some(127));
+        assert_eq!(wav_unity_note(&with_smpl(plain.clone(), 0)), None);
+        assert_eq!(wav_unity_note(&with_smpl(plain, 200)), None);
+        assert_eq!(wav_unity_note(b"not a wav"), None);
     }
 
     #[test]
