@@ -1685,8 +1685,8 @@ input[type="search"].media-pl-search,
 
   #app-root.view-player .media-pl-search {
     border-radius: 999px !important;
-    height: 34px !important;
-    padding-left: 34px !important;
+    height: 38px !important;
+    padding: 8px 14px 8px 36px !important;
     background: rgba(255, 255, 255, 0.05) !important;
     border-color: rgba(255, 255, 255, 0.08) !important;
   }
@@ -1694,6 +1694,11 @@ input[type="search"].media-pl-search,
   #app-root.view-player .media-pl-header,
   #app-root.view-player .media-pl-search-wrap {
     flex: 0 0 auto !important;
+  }
+
+  #app-root.view-player .media-pl-search-wrap {
+    padding: 10px 0 !important;
+    margin: 4px 0 !important;
   }
 
   #app-root.view-player .media-pl-list {

@@ -5013,20 +5013,316 @@ body.perform-stage-mode .stage-macro-card:nth-child(4) {
   animation-delay: 105ms;
 }
 
+/* ==========================================================================
+   5 Premium GPU-Composited Animations (transform + opacity only, one-shot)
+   ========================================================================== */
+
+@keyframes akordRigShimmer {
+  from {
+    transform: translateX(-120%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.28;
+  }
+  to {
+    transform: translateX(120%);
+    opacity: 0;
+  }
+}
+
+@keyframes akordOverlaySpring {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes akordViewGlide {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 1. Hardware fader finger-catch */
+.stage-fader-cap {
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage-fader-well:active .stage-fader-cap {
+  transform: scale(1.08);
+}
+
+/* 2. LCD Rig-switch specular sweep */
+#hud-active-rig-chip {
+  position: relative;
+  overflow: hidden;
+}
+
+#hud-active-rig-chip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.32) 50%,
+    transparent 80%
+  );
+  opacity: 0;
+  transform: translateX(-120%);
+}
+
+#hud-active-rig-chip:active::after,
+#hud-active-rig-chip.is-drawer-open::after {
+  animation: akordRigShimmer 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* 3. Spring-scale popovers & modals */
+.latency-popover.open,
+.sg-user-import-overlay.open .sg-user-import-card,
+#triton-search-sheet.open {
+  animation: akordOverlaySpring 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 4. Tactile MPC / Chord pad inward detent */
+.chord-pad-btn,
+.mpc-pad,
+.drum-pad {
+  transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chord-pad-btn:active,
+.mpc-pad:active,
+.drum-pad:active {
+  transform: scale(0.94);
+}
+
+/* 5. View cross-glide */
+.ws-view.active,
+.triton-view-panel.active {
+  animation: akordViewGlide 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ==========================================================================
+   Flat-Matte Akord Setlist Side-Pane Redesign (Dark + Sunlight Light)
+   ========================================================================== */
+
+.setlist-drawer-panel {
+  background: var(--akord-surface-1, #111317);
+  border-left: 1px solid var(--akord-border-strong, rgba(255, 255, 255, 0.12));
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.42);
+}
+
+.setlist-drawer-header {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--akord-border, rgba(255, 255, 255, 0.08));
+  background: var(--akord-surface-2, #161920);
+}
+
+.setlist-drawer-title {
+  letter-spacing: 0.06em;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.setlist-count-pill {
+  font-variant-numeric: tabular-nums;
+  border-radius: 6px;
+  padding: 2px 7px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.setlist-btn {
+  border-radius: 7px;
+  transition: transform 100ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease, border-color 120ms ease;
+}
+
+.setlist-btn:active {
+  transform: scale(0.96);
+}
+
+.setlist-stage-transport {
+  margin: 10px 12px 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--akord-surface-2, #161920);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid var(--akord-accent, #f59e0b);
+  gap: 8px;
+}
+
+.setlist-now-playing {
+  padding: 2px 4px;
+}
+
+.setlist-now-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.setlist-now-meta {
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.setlist-meta-pill {
+  font-variant-numeric: tabular-nums;
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.setlist-up-next {
+  margin-top: 4px;
+  opacity: 0.72;
+  font-size: 0.68rem;
+}
+
+.setlist-nav-btn {
+  min-height: 38px;
+  border-radius: 8px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  transition: transform 100ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease;
+}
+
+.setlist-nav-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.setlist-songs-col {
+  gap: 0;
+  padding-right: 2px;
+}
+
+.setlist-song-row {
+  border-radius: 0;
+  border: none;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: transparent;
+  padding: 7px 8px;
+  transition: transform 100ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease, border-color 120ms ease;
+}
+
+.setlist-song-row:hover {
+  background: rgba(255, 255, 255, 0.045);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.setlist-song-row:active {
+  transform: scale(0.985);
+}
+
+.setlist-song-row.active {
+  background: rgba(245, 158, 11, 0.14);
+  border-left: 2px solid var(--akord-accent, #f59e0b);
+  border-bottom-color: rgba(245, 158, 11, 0.28);
+}
+
+.setlist-song-num {
+  font-variant-numeric: tabular-nums;
+  min-width: 18px;
+}
+
+.setlist-song-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.setlist-song-key,
+.setlist-song-badge {
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+}
+
+/* Sunlight Light Theme Parity */
+[data-theme="light"] .setlist-drawer-panel {
+  background: #f6f7f9;
+  border-left: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: -10px 0 28px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="light"] .setlist-drawer-header {
+  background: #ffffff;
+  border-bottom-color: rgba(15, 23, 42, 0.1);
+}
+
+[data-theme="light"] .setlist-count-pill {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+[data-theme="light"] .setlist-stage-transport {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+  border-left: 3px solid var(--akord-accent, #d97706);
+}
+
+[data-theme="light"] .setlist-song-row {
+  background: transparent;
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] .setlist-song-row:hover {
+  background: rgba(15, 23, 42, 0.04);
+}
+
+[data-theme="light"] .setlist-song-row.active {
+  background: rgba(217, 119, 6, 0.11);
+  border-left: 2px solid var(--akord-accent, #d97706);
+  border-bottom-color: rgba(217, 119, 6, 0.24);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ws-tab-btn,
   .hud-active-rig-chip,
   .sg-ui-btn,
+  .stage-fader-cap,
+  .chord-pad-btn,
+  .mpc-pad,
+  .drum-pad,
+  .setlist-btn,
+  .setlist-nav-btn,
+  .setlist-song-row,
+  #hud-active-rig-chip::after,
   #hud-bridge-error-toast:not([hidden]),
   body.perform-stage-mode .stage-perform-deck,
-  body.perform-stage-mode .stage-macro-card {
+  body.perform-stage-mode .stage-macro-card,
+  .latency-popover.open,
+  .sg-user-import-overlay.open .sg-user-import-card,
+  #triton-search-sheet.open,
+  .ws-view.active,
+  .triton-view-panel.active {
     transition: none !important;
     animation: none !important;
   }
 
   .ws-tab-btn:active,
   .hud-active-rig-chip:active,
-  .sg-ui-btn:active {
+  .sg-ui-btn:active,
+  .stage-fader-well:active .stage-fader-cap,
+  .chord-pad-btn:active,
+  .mpc-pad:active,
+  .drum-pad:active,
+  .setlist-btn:active,
+  .setlist-nav-btn:active:not(:disabled),
+  .setlist-song-row:active {
     transform: none !important;
   }
 }
