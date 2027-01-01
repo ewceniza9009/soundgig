@@ -718,7 +718,8 @@ class MidiKeyEliteApp {
       });
     }
 
-    // Choreographed Akord Hardware Boot Reveal (~0.92s total, tap anywhere to skip, zero post-boot overhead)
+    // Choreographed Akord Hardware Boot Reveal (~2.75s + 260ms fade, tap anywhere to skip, zero post-boot overhead)
+    let dismissedByUser = false;
     const loader = document.getElementById("app-startup-loader");
     if (loader) {
       let dismissed = false;
@@ -731,6 +732,7 @@ class MidiKeyEliteApp {
       const dismissLoader = (instant = false) => {
         if (dismissed) return;
         dismissed = true;
+        if (instant) dismissedByUser = true;
         if (revealTimer !== null) {
           clearTimeout(revealTimer);
           revealTimer = null;
@@ -746,7 +748,7 @@ class MidiKeyEliteApp {
       if (reduceMotion) {
         dismissLoader(false);
       } else {
-        // Start choreography only after double-rAF paint so the full 1.85s reveal is visible & fluid
+        // Start choreography only after double-rAF paint so the full ~2.75s reveal is visible & fluid
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             if (dismissed) return;
@@ -762,10 +764,10 @@ class MidiKeyEliteApp {
       }
     }
 
-    // Show skippable Quick-Start Tour once on first launch
+    // Show skippable Quick-Start Tour once on first launch (unless user skipped splash to play immediately)
     if (shouldShowOnboarding()) {
       setTimeout(() => {
-        if (shouldShowOnboarding() && !onboardingModal.isOpen) {
+        if (!dismissedByUser && shouldShowOnboarding() && !onboardingModal.isOpen) {
           onboardingModal.open();
         }
       }, 3200);

@@ -56,7 +56,8 @@ const DRONE_PROFILE_MAP = {
  *   latVal: HTMLElement | null,
  *   latPill: HTMLElement | null,
  *   memPill: HTMLElement | null,
- *   soundCockpit: HTMLElement | null
+ *   soundCockpit: HTMLElement | null,
+ *   patchLoadBadge: HTMLElement | null
  * }} HudRefs
  * @typedef {{
  *   heldNotesLo?: number,
@@ -76,6 +77,7 @@ const DRONE_PROFILE_MAP = {
  *   renderUs?: number,
  *   ramMb?: number,
  *   ramBudgetMb?: number,
+ *   patchLoading?: boolean,
  *   patchLoadError?: string | null
  * }} TelemetrySnapshot
  */
@@ -195,6 +197,7 @@ class RustNativeBridge {
     this.enabled = isNativeRust;
     /** @type {TelemetrySnapshot | null} */
     this.telemetry = null;
+    this.patchLoading = false;
     this._patchQueued = false;
     this._patchSyncGen = 0;
     this._fxQueued = false;
@@ -824,6 +827,9 @@ class RustNativeBridge {
     }
 
     this._syncSeq = (this._syncSeq || 0) + 1;
+    if (getAndroidBridge()) {
+      this.patchLoading = true;
+    }
     const resPromise = this._invoke("sg_sync_patch", {
       seq: this._syncSeq,
       payload: {
@@ -838,6 +844,7 @@ class RustNativeBridge {
         res.ok === false &&
         res.error !== "stale_patch_seq"
       ) {
+        this.patchLoading = false;
         console.warn("[SoundGig Native Bridge] sg_sync_patch rejected:", res.error || "unknown");
       }
     });
@@ -1137,6 +1144,7 @@ class RustNativeBridge {
         latPill: document.getElementById("hud-latency-pill"),
         memPill: nextMemPill,
         soundCockpit: document.getElementById("hud-sound-cockpit"),
+        patchLoadBadge: document.getElementById("hud-patch-loading-badge"),
       };
       return this._hudRefs;
     }
@@ -1186,6 +1194,7 @@ class RustNativeBridge {
     this.telemetry = t;
 
     if (typeof t.patchLoadError === "string" && t.patchLoadError.length > 0) {
+      this.patchLoading = false;
       console.warn(
         "[SoundGig Native Bridge] sg_sync_patch async load failed:",
         t.patchLoadError,
@@ -1348,10 +1357,17 @@ class RustNativeBridge {
       }
     }
 
-    const isLoading = Boolean(t.loading);
-    if (refs?.soundCockpit && last.loading !== isLoading) {
+    const isLoading = Boolean(t.patchLoading ?? t.loading);
+    this.patchLoading = isLoading;
+    if (last.loading !== isLoading) {
       last.loading = isLoading;
-      refs.soundCockpit.classList.toggle("is-loading", isLoading);
+      if (refs?.soundCockpit) {
+        refs.soundCockpit.classList.toggle("is-loading", isLoading);
+      }
+      if (refs?.patchLoadBadge) {
+        refs.patchLoadBadge.textContent = isLoading ? "LOADING" : "";
+        refs.patchLoadBadge.setAttribute("aria-hidden", isLoading ? "false" : "true");
+      }
     }
 
     this.syncMemoryPill(t);

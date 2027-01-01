@@ -780,7 +780,7 @@ impl Engine {
             scale_root: 0,
             vel_curve: VelocityCurve::Linear,
             arp: Arpeggiator::new(sample_rate as f64),
-            arp_events: Vec::with_capacity(64),
+            arp_events: Vec::with_capacity(128),
             drone: TonicDrone::new(sample_rate),
             looper: LiveLooper::new(sample_rate),
             recorder: WavRecorderTap::inactive(),

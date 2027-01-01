@@ -244,7 +244,7 @@ Clean-clone reproduction procedure is in `docs/runbook.md` §3 (`git archive HEA
 
 1. Update all six version sources together; run the version-consistency test.
 2. **Output folders & naming (owner rule):**
-   - Local signed test APK → `dist-apk-test\SoundGig-Studio-vX.Y.Z-<context>-test.apk` (load `untracked\.env` silently and verify release cert `ffe74061…`; never hand over a debug-signed APK).
+   - Local signed test APK → `dist-apk-test\SoundGig-Studio-vX.Y.Z-<context>-test.apk` (load `untracked\.env` silently and verify release cert `ffe74061…`; never hand over a debug-signed APK). **Default to the Thin Installer (`.\gradlew.bat assembleRelease -PthinApk=true`, ~18–19 MB, ~45s) — NEVER build a full `.sgig`-bundled (~2 GB) Android APK unless the owner explicitly asks for an offline bundled APK.**
    - Local Windows test installer / `.exe` / portable → `dist-windows-test\SoundGig-Studio-vX.Y.Z-<context>-test-setup.exe` / `-portable.7z`.
    - Full release ("build all installers and release all") → `dist-release\` containing `RELEASE_NOTES-vX.Y.Z.md`, `SHA256SUMS-vX.Y.Z.txt`, `SoundGig-Studio-vX.Y.Z-android-arm64.apk`, `SoundGig-Studio-vX.Y.Z-win64-portable.7z`, and `SoundGig-Studio-vX.Y.Z-win64-setup.exe`. If the version was bumped, delete old-version files in `dist-release\` and retain only the current version; if not bumped, replace all files in `dist-release\`.
 3. `powershell -ExecutionPolicy Bypass -File .\build-windows.ps1` — full preflight, Vite, Tauri NSIS, portable staging.

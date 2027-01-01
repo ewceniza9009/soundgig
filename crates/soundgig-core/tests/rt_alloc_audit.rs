@@ -365,6 +365,27 @@ fn rt_zero_alloc_across_render_notes_patch_swap_arp_looper_media_oneshot_recorde
     });
     handle2.return_midi_tx(midi_tx);
 
+    // 9. Arpeggiator worst-case event burst (4 kHz, 300 BPM, 16_384 frames -> >64 events)
+    let (mut arp_engine, arp_handle) = Engine::new(4_000.0);
+    arp_handle.swap_patch(make_pcm_patch("ArpBurst", Arc::clone(&bank_a)));
+    arp_handle.set_arp(ArpConfig {
+        enabled: true,
+        pattern: ArpPattern::Up,
+        division: ArpDivision::Sixteenth,
+        bpm: 300.0,
+        gate: 0.5,
+        octaves: 2,
+        latch: false,
+    });
+    arp_handle.note_on(60, 100);
+    arp_handle.note_on(64, 100);
+    arp_handle.note_on(67, 100);
+    let mut big_out = vec![0.0_f32; 16_384 * 2];
+    assert_zero_rt_heap("arp_worst_case_4khz_300bpm_16384_frames", || {
+        arp_engine.render(&mut big_out);
+    });
+    arp_handle.drain_garbage();
+
     assert_eq!(
         handle.telemetry.snapshot().rt_gc_drops,
         0,

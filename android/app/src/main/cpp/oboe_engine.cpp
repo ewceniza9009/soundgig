@@ -161,8 +161,15 @@ private:
 
         oboe::Result r = builder.openStream(mStream);
         if (r != oboe::Result::OK || !mStream) {
-            LOGE("Failed to open Oboe stream: %s", oboe::convertToText(r));
-            return false;
+            LOGI("Exclusive Oboe stream open failed (%s); retrying with SharingMode::Shared",
+                 oboe::convertToText(r));
+            mStream.reset();
+            builder.setSharingMode(oboe::SharingMode::Shared);
+            r = builder.openStream(mStream);
+            if (r != oboe::Result::OK || !mStream) {
+                LOGE("Failed to open Oboe stream (Shared fallback): %s", oboe::convertToText(r));
+                return false;
+            }
         }
 
         uint32_t maxFrames = soundgig_max_supported_frames();

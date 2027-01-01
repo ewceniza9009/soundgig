@@ -433,4 +433,22 @@ describe("RustNativeBridge", () => {
     });
     expect(latPill.title).toContain("High latency (check Bluetooth / use wired audio)");
   });
+
+  it("tracks patchLoading from telemetry snapshots and updates the fixed-width HUD badge", async () => {
+    const badge = { textContent: "", setAttribute: vi.fn() };
+    globalThis.document.documentElement.classList.toggle = vi.fn();
+    globalThis.document.getElementById = (id) =>
+      id === "hud-patch-loading-badge" ? badge : null;
+
+    const { rustBridge } = await import("../src/audio/rust-native-bridge.js");
+    rustBridge.applyTelemetrySnapshot({ patchLoading: true });
+    expect(rustBridge.patchLoading).toBe(true);
+    expect(badge.textContent).toBe("LOADING");
+    expect(badge.setAttribute).toHaveBeenCalledWith("aria-hidden", "false");
+
+    rustBridge.applyTelemetrySnapshot({ patchLoading: false });
+    expect(rustBridge.patchLoading).toBe(false);
+    expect(badge.textContent).toBe("");
+    expect(badge.setAttribute).toHaveBeenCalledWith("aria-hidden", "true");
+  });
 });

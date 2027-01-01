@@ -101,6 +101,30 @@ class BridgeSecurityUnitTest {
             "Untrusted soundbank URL must be rejected",
             MainActivity.isAllowedSoundbankUrl("https://evil.com/soundbanks.zip")
         )
+        assertEquals(
+            "https://objects.githubusercontent.com/github-production-release-asset-123/pack.zip",
+            MainActivity.resolveAllowedSoundbankRedirect(
+                "https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/pack.zip",
+                "https://objects.githubusercontent.com/github-production-release-asset-123/pack.zip"
+            )
+        )
+        assertEquals(
+            null,
+            MainActivity.resolveAllowedSoundbankRedirect(
+                "https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/pack.zip",
+                "https://evil.example/pack.zip"
+            )
+        )
+        assertEquals(
+            null,
+            MainActivity.resolveAllowedSoundbankRedirect(
+                "https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/pack.zip",
+                "http://objects.githubusercontent.com/pack.zip"
+            )
+        )
+        assertTrue(MainActivity.isValidSha256Hex("a".repeat(64)))
+        assertFalse(MainActivity.isValidSha256Hex("a".repeat(63)))
+        assertFalse(MainActivity.isValidSha256Hex("z".repeat(64)))
         assertTrue("Performance command must be allowed", MainActivity.isAllowedCommand("sg_set_performance"))
         assertTrue("Arp command must be allowed", MainActivity.isAllowedCommand("sg_set_arp"))
         assertTrue("Cue routing command must be allowed", MainActivity.isAllowedCommand("sg_set_cue_routing"))

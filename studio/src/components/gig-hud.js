@@ -529,6 +529,7 @@ export class GigHudUI {
             <button type="button" class="hud-active-rig-chip ${this.toolsExpanded ? "is-drawer-open" : ""}" id="hud-active-rig-chip" aria-label="${escapeAttr(`${activeRigDescription}. Open Stage Tools`)}" title="${escapeAttr(`${activeRigDescription}. Click to open Stage Tools`)}">
               <span class="hud-active-rig-code">RIG ${escapeHtml(activeRig.bank)}-${escapeHtml(activeRig.slot)}</span>
               <span class="hud-active-rig-name">${escapeHtml(activeRig.name)}</span>
+              <span id="hud-patch-loading-badge" aria-hidden="true" style="display:inline-block;width:54px;min-width:54px;max-width:54px;flex:0 0 54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:9px;letter-spacing:0.06em;text-align:right;opacity:0.8;"></span>
             </button>
             <div class="hud-modifier-chips" id="hud-modifier-chips" aria-label="Active Stage Modifiers">
               <span class="hud-mod-chip hud-mod-transpose" id="hud-mod-transpose" role="status" hidden></span>
@@ -2891,7 +2892,8 @@ export class GigHudUI {
           ? st.dispatchMs
           : 0;
       if (delivery === null) {
-        return `<div class="latency-pop-row"><span class="latency-pop-key">${label}</span><span class="latency-pop-val">input not timestamped on this platform</span></div>`;
+        const estTag = l.estimated ? " (est.)" : "";
+        return `<div class="latency-pop-row"><span class="latency-pop-key">${label}</span><span class="latency-pop-val">${dispatch.toFixed(1)} js + ${outputTotalMs.toFixed(1)} out${estTag} · input untimestamped</span></div>`;
       }
       const estTag = l.estimated ? " (out est.)" : "";
       const parts = `${delivery.toFixed(1)} in + ${dispatch.toFixed(1)} js + ${outputTotalMs.toFixed(1)} out${estTag}`;
@@ -2965,6 +2967,17 @@ export class GigHudUI {
           </div>
           <div class="latency-profile-section" id="latency-speaker-relief-section">
             <div class="latency-profile-title">SPEAKER RELIEF (OPT-IN · TABLET SPEAKERS)</div>
+            ${
+              typeof window !== "undefined" &&
+              Boolean(window.__SOUNDGIG_ANDROID__) &&
+              localStorage.getItem("soundgig_speaker_relief") !== "1" &&
+              localStorage.getItem("soundgig_speaker_relief_hint_dismissed") !== "1"
+                ? `<div class="latency-pop-reco" id="latency-speaker-relief-hint" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                    <span>Crackle on built-in tablet speakers? Enable opt-in Speaker Relief below (leave OFF for PA/headphones).</span>
+                    <button type="button" id="latency-btn-speaker-relief-hint-dismiss" aria-label="Dismiss speaker relief tip" style="flex:0 0 auto;background:transparent;border:none;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:2px 4px;">×</button>
+                  </div>`
+                : ""
+            }
             <div class="latency-profile-pills">
               <button class="latency-prof-btn ${localStorage.getItem("soundgig_speaker_relief") === "1" ? "active" : ""}" id="latency-btn-speaker-relief" type="button" title="95 Hz high-pass + -3 dB headroom trim for built-in tablet speakers. Leave OFF for PA/headphones.">
                 <span class="prof-title">${localStorage.getItem("soundgig_speaker_relief") === "1" ? "SPEAKER RELIEF: ON" : "SPEAKER RELIEF: OFF"}</span>
@@ -3210,6 +3223,14 @@ export class GigHudUI {
         localStorage.setItem("soundgig_speaker_relief", next ? "1" : "0");
       } catch (_err) {}
       rustBridge.setSpeakerRelief(next);
+      this._renderLatencyPopover(l, this._latencySmoothed, true);
+    });
+
+    pop.querySelector("#latency-btn-speaker-relief-hint-dismiss")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      try {
+        localStorage.setItem("soundgig_speaker_relief_hint_dismissed", "1");
+      } catch (_err) {}
       this._renderLatencyPopover(l, this._latencySmoothed, true);
     });
 

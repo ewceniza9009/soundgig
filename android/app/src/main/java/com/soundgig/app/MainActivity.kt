@@ -127,6 +127,19 @@ class MainActivity : ComponentActivity() {
                 url.startsWith("https://release-assets.githubusercontent.com/")
         }
 
+        internal fun resolveAllowedSoundbankRedirect(fromUrl: String, locationHeader: String?): String? {
+            if (locationHeader.isNullOrBlank()) return null
+            val resolved = try {
+                java.net.URI(fromUrl).resolve(locationHeader.trim()).toString()
+            } catch (_: Exception) {
+                return null
+            }
+            return if (isAllowedSoundbankUrl(resolved)) resolved else null
+        }
+
+        internal fun isValidSha256Hex(sha256: String): Boolean =
+            sha256.length == 64 && sha256.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+
         internal fun isAllowedCommand(cmd: String?): Boolean =
             cmd != null && cmd in ALLOWED_COMMANDS
 
@@ -1272,7 +1285,9 @@ class MainActivity : ComponentActivity() {
                     base.put("sustainEvent", fb?.takeSustainEvent() ?: -1)
                     base.put("programChange", fb?.takeProgramChange() ?: -1)
                     base.put("ccEvents", ccArr)
-                    base.put("loading", patchWorkerScheduled.get())
+                    val isPatchLoading = patchWorkerScheduled.get() || pendingPatchJson.get() != null
+                    base.put("loading", isPatchLoading)
+                    base.put("patchLoading", isPatchLoading)
                     base.put("patchLoadError", lastPatchLoadError.getAndSet(null) ?: JSONObject.NULL)
                     base.put("recording", activeRecordingPath.get() != null)
                     base.toString()
@@ -1450,21 +1465,49 @@ class MainActivity : ComponentActivity() {
         val banksDir = File(filesDir, "banks_v3")
         if (!banksDir.exists()) banksDir.mkdirs()
         val tmpZip = File(banksDir, ".pack_download_tmp.zip")
+        val normalizedExpectedSha = expectedSha256.trim()
         try {
-            val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
-                instanceFollowRedirects = true
-                connectTimeout = 15000
-                readTimeout = 30000
-                requestMethod = "GET"
+            if (normalizedExpectedSha.isNotEmpty() && !isValidSha256Hex(normalizedExpectedSha)) {
+                throw SecurityException("Invalid expected SHA-256 checksum format")
             }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                throw IllegalStateException("HTTP $code")
+            var currentUrl = url
+            var conn: java.net.HttpURLConnection? = null
+            var hops = 0
+            while (true) {
+                if (!isAllowedSoundbankUrl(currentUrl)) {
+                    throw SecurityException("Disallowed soundbank URL")
+                }
+                val c = (java.net.URL(currentUrl).openConnection() as java.net.HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    requestMethod = "GET"
+                }
+                val code = c.responseCode
+                if (code in setOf(301, 302, 303, 307, 308)) {
+                    val location = c.getHeaderField("Location")
+                    c.disconnect()
+                    if (hops >= 5) {
+                        throw SecurityException("Too many soundbank redirects")
+                    }
+                    val nextUrl = resolveAllowedSoundbankRedirect(currentUrl, location)
+                        ?: throw SecurityException("Disallowed soundbank redirect")
+                    currentUrl = nextUrl
+                    hops += 1
+                    continue
+                }
+                if (code !in 200..299) {
+                    c.disconnect()
+                    throw IllegalStateException("HTTP $code")
+                }
+                conn = c
+                break
             }
-            val totalBytes = conn.contentLengthLong
+            val activeConn = conn
+            val totalBytes = activeConn.contentLengthLong
             val digest = java.security.MessageDigest.getInstance("SHA-256")
             var downloaded = 0L
-            conn.inputStream.use { input ->
+            activeConn.inputStream.use { input ->
                 tmpZip.outputStream().use { out ->
                     val buf = ByteArray(65536)
                     while (true) {
@@ -1480,10 +1523,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            conn.disconnect()
+            activeConn.disconnect()
 
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-            if (expectedSha256.isNotEmpty() && !actualSha.equals(expectedSha256, ignoreCase = true)) {
+            if (normalizedExpectedSha.isNotEmpty() && !actualSha.equals(normalizedExpectedSha, ignoreCase = true)) {
                 throw SecurityException("SHA-256 checksum mismatch")
             }
 
