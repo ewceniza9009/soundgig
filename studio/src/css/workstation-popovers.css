@@ -1190,6 +1190,33 @@ select.midi-out-select[multiple] option:disabled {
   gap: 3px;
 }
 
+.latency-device-status {
+  margin-top: 5px;
+  min-height: 16px;
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+
+.latency-device-status.is-reconnecting {
+  color: #fbbf24;
+  animation: routeReconnect 700ms ease-in-out infinite alternate;
+}
+
+.latency-device-status.is-ready {
+  color: #34d399;
+}
+
+.latency-device-status.is-error {
+  color: #fb7185;
+}
+
+@keyframes routeReconnect {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+
 .setlist-now-title {
   font-size: 0.94rem;
   font-weight: 900;
@@ -1377,6 +1404,42 @@ select.midi-out-select[multiple] option:disabled {
 .setlist-song-row.active {
   background: linear-gradient(90deg, rgba(245, 158, 11, 0.18), rgba(245, 158, 11, 0.06));
   border-color: var(--stage-amber-border, rgba(245, 158, 11, 0.56));
+  position: relative;
+  overflow: hidden;
+}
+
+.setlist-song-row.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--stage-amber, #f59e0b);
+  transform-origin: top center;
+  animation: setlistNowLine 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes setlistNowLine {
+  from { transform: scaleY(0); opacity: 0; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+
+.setlist-song-row.is-next {
+  border-color: rgba(56, 189, 248, 0.38);
+  background: rgba(56, 189, 248, 0.055);
+}
+
+.setlist-next-badge {
+  flex-shrink: 0;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: #7dd3fc;
+  font-size: 0.52rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
 }
 
 .setlist-drag-grip {

@@ -678,6 +678,30 @@
   scrollbar-width: none !important;  /* Firefox */
 }
 
+.vk-chord-trace {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 24;
+  overflow: visible;
+}
+
+.vk-chord-trace-line {
+  fill: none;
+  stroke: var(--akord-accent, #f59e0b);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.72;
+  stroke-dasharray: 8 5;
+  animation: chordTraceDraw 260ms ease-out both;
+}
+
+@keyframes chordTraceDraw {
+  from { opacity: 0; stroke-dashoffset: 24; }
+  to { opacity: 0.72; stroke-dashoffset: 0; }
+}
+
 /* Hide scrollbar completely across all browsers */
 .piano-roll-container::-webkit-scrollbar,
 .piano-bed::-webkit-scrollbar {

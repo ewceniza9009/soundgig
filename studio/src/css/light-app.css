@@ -1904,7 +1904,10 @@
   border-color: #f59e0b !important;
 }
 [data-theme="light"] .groove-step-led .step-num {
-  color: #334155 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .groove-step-led.downbeat .step-num {
+  color: #78350f !important;
 }
 [data-theme="light"] .groove-step-led.active .step-num {
   color: #ffffff !important;
@@ -1943,7 +1946,10 @@
   border-color: #f59e0b !important;
 }
 [data-theme="light"] .groove-step-led .step-num {
-  color: #334155 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] .groove-step-led.downbeat .step-num {
+  color: #78350f !important;
 }
 [data-theme="light"] .groove-step-led.active .step-num {
   color: #ffffff !important;
@@ -1989,9 +1995,6 @@
 [data-theme="light"] .demo-station-practice-btn,
 [data-theme="light"] .dev-power-btn.active {
   color: #047857 !important;
-}
-[data-theme="light"] .step-num {
-  color: #cbd5e1 !important;
 }
 [data-theme="light"] .demo-import-btn {
   background: #f1f5f9 !important;
@@ -2121,9 +2124,9 @@
   background: #fee2e2 !important;
   color: #b91c1c !important;
 }
-[data-theme="light"] .groove-step-led:not(.on):not(.active):not(.playing) {
+[data-theme="light"] .groove-step-led:not(.on):not(.active):not(.playing):not(.downbeat) {
   background: #e2e8f0 !important;
-  color: #334155 !important;
+  color: #0f172a !important;
   border-color: #cbd5e1 !important;
 }
 [data-theme="light"] .stage-fader-slot,

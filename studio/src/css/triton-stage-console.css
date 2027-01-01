@@ -286,6 +286,38 @@
   opacity: 0.45;
 }
 
+.perform-layer-row,
+.layer-channel-strip,
+.stage-strip {
+  transition: opacity 140ms ease, filter 140ms ease, border-color 140ms ease;
+}
+
+.perform-layer-row.muted,
+.layer-channel-strip.muted,
+.stage-strip.muted {
+  opacity: 0.48;
+  filter: saturate(0.62);
+}
+
+.perform-layer-row.solo-dimmed,
+.layer-channel-strip.solo-dimmed,
+.stage-strip.solo-dimmed {
+  opacity: 0.38;
+  filter: saturate(0.45);
+}
+
+.perform-layer-row.layer-energy-pulse,
+.layer-channel-strip.layer-energy-pulse,
+.stage-strip.layer-energy-pulse {
+  animation: layerEnergyPulse 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes layerEnergyPulse {
+  0% { box-shadow: inset 0 0 0 0 rgba(245, 158, 11, 0); }
+  45% { box-shadow: inset 0 0 0 2px rgba(245, 158, 11, 0.72); }
+  100% { box-shadow: inset 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+
 .stage-strip.is-soloed {
   border-color: #f59e0b;
   box-shadow: none;

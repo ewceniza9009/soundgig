@@ -15,6 +15,7 @@ import { getComponent } from "./component-registry.js";
 import { timbreSearchModal } from "./timbre-search-modal.js";
 import { isStageLocked } from "../utils/stage-lock.js";
 import { sgIcon } from "../utils/icons.js";
+import { animateSplitBoundaryMorph } from "../utils/motion.js";
 
 const esc = s => String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
@@ -35,6 +36,7 @@ export class SplitConsoleUI {
     this.bindEvents();
     this._splitListener = () => this.syncFromEngine();
     this._feedbackTimers = new Map();
+    this._lastSplitPoint = multiLayerEngine.splitPointMidi;
     multiLayerEngine.addSplitChangeListener(this._splitListener);
   }
 
@@ -292,6 +294,8 @@ export class SplitConsoleUI {
     this.container?.querySelector(".split-console-view")?.classList.toggle("on", on);
 
     const point = multiLayerEngine.splitPointMidi;
+    const previousPoint = this._lastSplitPoint;
+    this._lastSplitPoint = point;
     const splitPct = splitMapPct(point);
     const pointName = midiName(point);
     const splitMap = this.container?.querySelector("#split-visual-map");
@@ -300,6 +304,7 @@ export class SplitConsoleUI {
     const lowerRange = this.container?.querySelector("#split-map-lower-range");
     const upperRange = this.container?.querySelector("#split-map-upper-range");
     const pointBadge = this.container?.querySelector("#split-map-point-badge");
+    const divider = this.container?.querySelector("#split-map-divider");
     if (splitMap) {
       splitMap.setAttribute("aria-valuenow", String(point));
       splitMap.setAttribute("aria-valuetext", pointName);
@@ -309,6 +314,13 @@ export class SplitConsoleUI {
     if (lowerRange) lowerRange.textContent = `A0 – ${midiName(Math.max(21, point - 1))}`;
     if (upperRange) upperRange.textContent = `${pointName} – C8`;
     if (pointBadge) pointBadge.textContent = `◂ ${pointName} ▸`;
+    if (
+      previousPoint !== point &&
+      splitMap &&
+      !splitMap.classList.contains("dragging")
+    ) {
+      animateSplitBoundaryMorph(splitMap, divider);
+    }
 
     ["lower", "upper"].forEach(zk => {
       const z = split[zk];
@@ -525,6 +537,10 @@ export class SplitConsoleUI {
             splitMap.releasePointerCapture(pt.pointerId);
           }
         } catch {}
+        animateSplitBoundaryMorph(
+          splitMap,
+          splitMap.querySelector("#split-map-divider"),
+        );
       };
       splitMap.addEventListener("pointerup", endDrag);
       splitMap.addEventListener("pointercancel", endDrag);

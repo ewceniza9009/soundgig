@@ -23,6 +23,7 @@ export const ONBOARDING_STEPS = Object.freeze([
       "Tap the Sound Cockpit to filter by category — it remembers your last category.",
       "Open TOOLS to toggle LAYER + DUCK for instant pad swells under piano.",
     ]),
+    targetSelector: "#hud-sound-cockpit",
   }),
   Object.freeze({
     badge: "STEP 2 OF 4 · STAGE RIGS & SETLIST",
@@ -33,6 +34,7 @@ export const ONBOARDING_STEPS = Object.freeze([
       "Tap SETLIST in the Stage Tools drawer to reorder songs, edit chord charts, or export/import JSON.",
       "Use PREV / NEXT (or Arrow keys) to recall each song's Rig and Transpose live.",
     ]),
+    targetSelector: "#btn-hud-toggle-tools",
   }),
   Object.freeze({
     badge: "STEP 3 OF 4 · KEYBED & EXPRESSION",
@@ -43,6 +45,7 @@ export const ONBOARDING_STEPS = Object.freeze([
       "Use the pan rail above the keys to jump octaves instantly on tablets.",
       "Tap HIDE KEYS (or F4) when using an external MIDI keyboard for full-screen controls.",
     ]),
+    targetSelector: "#btn-hud-toggle-keys",
   }),
   Object.freeze({
     badge: "STEP 4 OF 4 · FX RACK & GIG BATTERY",
@@ -53,6 +56,7 @@ export const ONBOARDING_STEPS = Object.freeze([
       "Press ? anytime to open Keyboard Shortcuts or replay this Quick-Start Tour.",
       "Tap the floating License pill to toggle Dark Studio / Sunlight Light, ECO, or RAM Logger.",
     ]),
+    targetSelector: "#fx-rack-mount",
   }),
 ]);
 
@@ -214,7 +218,35 @@ export class OnboardingModal {
     footer.append(dots, nav);
 
     this._dialog.append(header, body, footer);
+    this._paintSpotlight(step.targetSelector);
     nextBtn.focus?.();
+  }
+
+  _paintSpotlight(selector) {
+    if (
+      !selector ||
+      typeof document === "undefined" ||
+      typeof document.querySelector !== "function"
+    ) {
+      return;
+    }
+    const target = document.querySelector(selector);
+    if (!target) return;
+    let spotlight = document.getElementById("sg-onboarding-spotlight");
+    if (!spotlight) {
+      spotlight = document.createElement("div");
+      spotlight.id = "sg-onboarding-spotlight";
+      spotlight.setAttribute("aria-hidden", "true");
+      document.body.appendChild(spotlight);
+    }
+    const rect = target.getBoundingClientRect();
+    spotlight.style.left = `${Math.max(4, rect.left - 6)}px`;
+    spotlight.style.top = `${Math.max(4, rect.top - 6)}px`;
+    spotlight.style.width = `${Math.max(12, rect.width + 12)}px`;
+    spotlight.style.height = `${Math.max(12, rect.height + 12)}px`;
+    spotlight.classList.remove("is-painting");
+    void spotlight.offsetWidth;
+    spotlight.classList.add("is-painting");
   }
 
   next() {
@@ -251,6 +283,7 @@ export class OnboardingModal {
     const restoreTarget = this._previousFocus;
     this._backdrop = null;
     this._dialog = null;
+    document.getElementById("sg-onboarding-spotlight")?.remove();
     this._previousFocus = null;
     restoreTarget?.focus?.();
     announceStatus("Quick-start tour closed");

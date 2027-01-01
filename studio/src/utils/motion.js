@@ -133,6 +133,67 @@ export function animateLcdSwap(el) {
   } catch {
     // Graceful no-op
   }
+
+}
+
+/**
+ * Crossfades a short text identity (patch, rig, or live sound) without
+ * changing layout width. The old text is cloned into a fixed overlay while
+ * the live element receives the new text and a short entrance reveal.
+ * @param {HTMLElement | null | undefined} el
+ * @param {string} nextText
+ */
+export function animateTextCrossfade(el, nextText) {
+  if (!el) return;
+  const next = String(nextText ?? "");
+  if (!canAnimateEl(el)) {
+    el.textContent = next;
+    return;
+  }
+  const oldText = el.textContent || "";
+  if (oldText === next || !oldText) {
+    el.textContent = next;
+    return;
+  }
+  if (typeof document === "undefined") {
+    el.textContent = next;
+    return;
+  }
+  const rect = el.getBoundingClientRect();
+  const clone = el.cloneNode(false);
+  if (!(clone instanceof HTMLElement)) {
+    el.textContent = next;
+    return;
+  }
+  clone.textContent = oldText;
+  clone.style.position = "fixed";
+  clone.style.left = `${rect.left}px`;
+  clone.style.top = `${rect.top}px`;
+  clone.style.width = `${rect.width}px`;
+  clone.style.height = `${rect.height}px`;
+  clone.style.pointerEvents = "none";
+  clone.style.zIndex = "999";
+  clone.setAttribute("aria-hidden", "true");
+  document.body.appendChild(clone);
+  el.textContent = next;
+  try {
+    clone.animate(
+      [
+        { opacity: 1, transform: "translateY(0)" },
+        { opacity: 0, transform: "translateY(-5px)" },
+      ],
+      { duration: 150, easing: EASE_OUT_QUINT },
+    ).addEventListener("finish", () => clone.remove(), { once: true });
+    el.animate(
+      [
+        { opacity: 0.25, transform: "translateY(5px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 180, easing: EASE_OUT_QUINT },
+    );
+  } catch {
+    clone.remove();
+  }
 }
 
 /**
@@ -220,6 +281,7 @@ export function animateGridRipple(
   if (!container || prefersReducedMotion() || typeof container.querySelectorAll !== "function") {
     return;
   }
+
   const items = container.querySelectorAll(itemSelector);
   const count = Math.min(items.length, maxItems);
   for (let i = 0; i < count; i++) {
@@ -231,6 +293,7 @@ export function animateGridRipple(
         prev.cancel();
       } catch {}
     }
+
     const col = i % 4;
     const row = Math.floor(i / 4);
     const delay = Math.min(140, (row + col) * 14);
@@ -251,6 +314,41 @@ export function animateGridRipple(
     } catch {
       // Graceful no-op
     }
+
+  }
+}
+
+/**
+ * One-shot split-boundary snap feedback. Zone widths already use the existing
+ * CSS width transition; this composited pulse makes the divider feel tactile
+ * after keyboard drag release, preset recall, or keyboard stepping.
+ * @param {HTMLElement | null | undefined} mapEl
+ * @param {HTMLElement | null | undefined} dividerEl
+ */
+export function animateSplitBoundaryMorph(mapEl, dividerEl) {
+  if (!mapEl || !dividerEl || !canAnimateEl(dividerEl)) return;
+  try {
+    dividerEl.animate(
+      [
+        { transform: "scaleY(1)", opacity: 1 },
+        { transform: "scaleY(1.22)", opacity: 0.82, offset: 0.45 },
+        { transform: "scaleY(1)", opacity: 1 },
+      ],
+      { duration: 180, easing: EASE_OUT_QUINT },
+    );
+    const badge = mapEl.querySelector?.(".split-map-point-badge");
+    if (badge && typeof badge.animate === "function") {
+      badge.animate(
+        [
+          { transform: "scale(1)" },
+          { transform: "scale(1.09)", offset: 0.45 },
+          { transform: "scale(1)" },
+        ],
+        { duration: 180, easing: EASE_OUT_QUINT },
+      );
+    }
+  } catch {
+    // Graceful no-op
   }
 }
 

@@ -29,6 +29,7 @@ import { createSetlistUiStore } from "../state/ui-store.js";
 import { isStageLocked } from "../utils/stage-lock.js";
 import {
   animateDirectionalSlide,
+  animateDragLift,
   animateDrawerIn,
   animateDrawerOut,
   animateGridRipple,
@@ -261,6 +262,11 @@ export class SetlistDrawer {
 
     this.onRecall?.(song);
     this._renderContents();
+    animateDirectionalSlide(
+      this._backdrop?.querySelector("#setlist-notes-reader"),
+      1,
+      "setlist-notes-reader",
+    );
   }
 
   _flashSavedIndicator() {
@@ -354,6 +360,8 @@ export class SetlistDrawer {
     const songs = setlistStore.songs;
     const active = setlistStore.getActiveSong();
     const activeIdx = setlistStore.activeIndex;
+    const nextIdx =
+      songs.length > 1 ? (activeIdx + 1) % songs.length : -1;
     const nextSong =
       songs.length > 1 ? songs[(activeIdx + 1) % songs.length] : null;
     const query = this._searchQuery.trim().toLowerCase();
@@ -457,12 +465,13 @@ export class SetlistDrawer {
                         const isConfirmDel = this._confirmDeleteId === s.id;
                         const movedClass = movedId && movedId === s.id ? "setlist-just-moved" : "";
                         return `
-                          <div class="setlist-song-row ${i === activeIdx ? "active" : ""} ${movedClass}" data-song-idx="${i}" data-song-id="${escapeAttr(s.id)}" role="listitem">
+                          <div class="setlist-song-row ${i === activeIdx ? "active" : ""} ${i === nextIdx ? "is-next" : ""} ${movedClass}" data-song-idx="${i}" data-song-id="${escapeAttr(s.id)}" role="listitem">
                             <span class="setlist-drag-grip" aria-hidden="true" title="Drag to reorder">${sgIcon("grip", 12)}</span>
                             <button type="button" class="setlist-song-select" data-song-idx="${i}">
                               <span class="setlist-song-num">${String(i + 1).padStart(2, "0")}</span>
                               <span class="setlist-song-name">${escapeHtml(s.title)}</span>
                               <span class="setlist-song-key" style="${s.key ? "" : "display:none"}">${escapeHtml(s.key || "")}</span>
+                              ${i === nextIdx ? `<span class="setlist-next-badge">NEXT</span>` : ""}
                               <span class="setlist-song-badge" title="${escapeAttr(s.patchId ? s.patchName || s.patchId : `Rig ${s.bank}${s.slot}`)}">${s.patchId ? "PATCH" : `${escapeHtml(s.bank)}${s.slot}`}</span>
                             </button>
                             ${
@@ -893,6 +902,7 @@ export class SetlistDrawer {
           nameSpan.textContent = sourceRow.querySelector(".setlist-song-name")?.textContent || "";
           ghost.append(numSpan, nameSpan);
           document.body.appendChild(ghost);
+          animateDragLift(ghost);
         }
         ev.preventDefault();
         if (ghost) {

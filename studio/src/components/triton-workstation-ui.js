@@ -27,7 +27,7 @@ import {
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import { patchStorage } from "../storage/patch-storage-manager.js";
 import { splitPresetStore } from "../storage/split-preset-store.js";
-import { arpeggiator } from "../audio/arpeggiator.js";
+import { arpeggiator, ARP_RATES } from "../audio/arpeggiator.js";
 import { HD_SOUNDBANKS } from "../audio/soundbanks.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { escapeHtml, escapeAttr } from "../utils/escape-html.js";
@@ -1328,6 +1328,9 @@ export class TritonWorkstationUI {
 
         <div class="arp-setup-box">
           <p class="arp-lead">Pattern generator mapped directly to your currently held chord notes and active tempo clock.</p>
+          <div class="arp-step-rail" id="arp-step-rail" aria-label="Live arpeggiator step">
+            ${Array.from({ length: 16 }, (_, i) => `<span class="arp-step" data-step="${i}" aria-hidden="true"></span>`).join("")}
+          </div>
           <div class="easy-sliders-grid">
             <div class="easy-slider-card">
               <div class="easy-slider-head">
@@ -3517,6 +3520,42 @@ export class TritonWorkstationUI {
       const el = document.getElementById("arp-res-val");
       if (el) el.textContent = val.split(" ")[0];
     });
+
+    this._arpRailStateUnsub?.();
+    this._arpRailStateUnsub = arpeggiator.addStateChangeListener(() => {
+      this._startArpRailTimer();
+    });
+    arpeggiator.onStepCallback = (stepIndex, sequenceLength) => {
+      this._paintArpRail(stepIndex, sequenceLength);
+    };
+    this._startArpRailTimer();
+  }
+
+  _paintArpRail(stepIndex, sequenceLength) {
+    const rail = document.getElementById("arp-step-rail");
+    if (!rail) return;
+    const len = Math.max(1, Number(sequenceLength) || 1);
+    const step = Math.max(0, Number(stepIndex) || 0) % len;
+    const visualStep = Math.floor((step / len) * 16) % 16;
+    rail.style.setProperty("--arp-step", String(visualStep));
+    rail.querySelectorAll(".arp-step").forEach((el, i) => {
+      el.classList.toggle("active", i === visualStep);
+    });
+  }
+
+  _startArpRailTimer() {
+    if (this._arpRailTimer) {
+      clearInterval(this._arpRailTimer);
+      this._arpRailTimer = null;
+    }
+    if (!arpeggiator.enabled || !arpeggiator.isNativeDelegated()) return;
+    const secondsPerBeat = 60 / arpeggiator.bpm;
+    const stepSeconds = secondsPerBeat * (ARP_RATES[arpeggiator.rate] || 0.5);
+    this._arpRailStep = 0;
+    this._arpRailTimer = setInterval(() => {
+      this._paintArpRail(this._arpRailStep, 16);
+      this._arpRailStep = (this._arpRailStep + 1) % 16;
+    }, Math.max(70, stepSeconds * 1000));
   }
 
   bindRealtimeKnobs() {

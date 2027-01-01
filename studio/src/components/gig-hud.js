@@ -47,6 +47,7 @@ import {
   animateGridRipple,
   animateInputShake,
   animateStageDeckEnter,
+  animateTextCrossfade,
 } from "../utils/motion.js";
 import {
   getPatchTone,
@@ -1344,7 +1345,12 @@ export class GigHudUI {
     const liveIcon = this._refs.liveIcon || document.getElementById("hud-live-icon");
     const nextName = this.getActiveSoundName();
     const nextIcon = this.getSoundIcon();
-    setTextIfChanged(liveText, this._lastState, "liveText", nextName);
+    if (liveText && liveText.textContent !== nextName) {
+      animateTextCrossfade(liveText, nextName);
+      this._lastState.liveText = nextName;
+    } else {
+      setTextIfChanged(liveText, this._lastState, "liveText", nextName);
+    }
     setSvgIconIfChanged(liveIcon, this._lastState, "liveIcon", nextIcon, 13);
 
     // 2. Sync Performance Stacks / Combi / Split select dropdown
@@ -1519,7 +1525,12 @@ export class GigHudUI {
       "activeRigCode",
       `RIG ${activeRig.bank}-${activeRig.slot}`,
     );
-    setTextIfChanged(name, this._lastState, "activeRigName", activeRig.name);
+    if (name && name.textContent !== activeRig.name) {
+      animateTextCrossfade(name, activeRig.name);
+      this._lastState.activeRigName = activeRig.name;
+    } else {
+      setTextIfChanged(name, this._lastState, "activeRigName", activeRig.name);
+    }
 
     const ariaLabel = `${activeRigDescription}. Open Stage Tools`;
     if (chip.getAttribute("aria-label") !== ariaLabel) {
@@ -3435,7 +3446,19 @@ export class GigHudUI {
       });
       deviceSelect.addEventListener("change", (e) => {
         e.stopPropagation();
-        audioCore.setSinkId(deviceSelect.value);
+        let status = pop.querySelector("#latency-device-status");
+        if (!status) {
+          status = document.createElement("div");
+          status.id = "latency-device-status";
+          status.className = "latency-device-status";
+          deviceSelect.insertAdjacentElement("afterend", status);
+        }
+        status.className = "latency-device-status is-reconnecting";
+        status.textContent = "RECONNECTING";
+        audioCore.setSinkId(deviceSelect.value).then((ok) => {
+          status.className = `latency-device-status ${ok ? "is-ready" : "is-error"}`;
+          status.textContent = ok ? "READY" : "RECONNECT FAILED";
+        });
       });
     }
 

@@ -389,6 +389,36 @@ export class FxRackUI {
     }
   }
 
+  _captureKnobMap() {
+      const map = {};
+      this.container?.querySelectorAll(".rotary-knob[data-param]").forEach((knob) => {
+        const param = knob.getAttribute("data-param");
+        const value = Number.parseFloat(knob.getAttribute("data-val"));
+        if (param && Number.isFinite(value)) map[param] = value;
+      });
+      return map;
+    }
+
+  _animateKnobRecall(fromMap) {
+      if (!fromMap || Object.keys(fromMap).length === 0) return;
+      const targetMap = this._captureKnobMap();
+      if (Object.keys(targetMap).length === 0) return;
+      for (const [param, value] of Object.entries(fromMap)) {
+        this.updateKnobVisual(param, value);
+      }
+      animateNumericValues(
+        "fx-knob-recall",
+        fromMap,
+        targetMap,
+        (values) => {
+          for (const [param, value] of Object.entries(values)) {
+            this.updateKnobVisual(param, value);
+          }
+        },
+        220,
+      );
+  }
+
   _updateUndoButton() {
     const undoBtn = this.container?.querySelector("#fx-undo-btn");
     if (undoBtn) {
@@ -417,6 +447,7 @@ export class FxRackUI {
         const snap = this._undoStack.pop();
         this._updateUndoButton();
         if (!snap) return null;
+        this._pendingKnobRecallFrom = this._captureKnobMap();
         applyFxSnapshot(rack, snap);
         notifyLiveFxEdit({ immediate: true });
         if (rustBridge.enabled) rustBridge.syncFxNow(rack);
@@ -460,6 +491,7 @@ export class FxRackUI {
       ["fx-recall-btn", (controller) => {
         this._abLiveSnapshot = null;
         cancelPendingLiveFxEdit();
+        this._pendingKnobRecallFrom = this._captureKnobMap();
         const ok = controller.recall({ preferWorking: false });
         if (ok && rustBridge.enabled && audioCore.fxRack) {
           rustBridge.syncFxNow(audioCore.fxRack);
@@ -527,6 +559,11 @@ export class FxRackUI {
           if (!message) return;
           this._syncFxPatchMemory();
           this.syncWithRack();
+          if (this._pendingKnobRecallFrom) {
+            const fromMap = this._pendingKnobRecallFrom;
+            this._pendingKnobRecallFrom = null;
+            this._animateKnobRecall(fromMap);
+          }
           audioCore._diagToast?.(message);
         } catch (error) {
           await CustomModal.alert(
@@ -551,6 +588,7 @@ export class FxRackUI {
       if (!rack) return;
       const controller = this._ensureFxPatchMemory();
       const prevSuppress = controller ? controller._suppressNextPresetRecall : false;
+      const fromMap = this._captureKnobMap();
       try {
         if (controller) controller._suppressNextPresetRecall = true;
         try {
@@ -562,6 +600,7 @@ export class FxRackUI {
         if (rustBridge.enabled) rustBridge.syncFxNow(rack);
         this._syncFxPatchMemory();
         this.syncWithRack({ skipPatchMemory: true });
+        this._animateKnobRecall(fromMap);
         audioCore._diagToast?.(`FX preset loaded: ${label}`);
       } catch (error) {
         await CustomModal.alert(
@@ -588,9 +627,11 @@ export class FxRackUI {
           const entry = controller.history.find((item) => item.id === id);
           if (!entry) return;
           cancelPendingLiveFxEdit();
+          const fromMap = this._captureKnobMap();
           if (!controller.restoreHistory(id)) return;
           if (rustBridge.enabled && audioCore.fxRack) rustBridge.syncFxNow(audioCore.fxRack);
           this.syncWithRack({ skipPatchMemory: true });
+          this._animateKnobRecall(fromMap);
           this._syncFxPatchMemory();
           audioCore._diagToast?.(`Loaded "${entry.label}"`);
           return;

@@ -1907,6 +1907,15 @@ export class VirtualKeyboardUI {
       qwertyKeyboard.smartSustain.reset();
       qwertyKeyboard.sustainLatched = false;
       this.updateHudState();
+      const panicBtn = document.getElementById("master-panic-btn");
+      if (panicBtn) {
+        panicBtn.classList.add("panic-confirmed");
+        panicBtn.textContent = "CLEARED";
+        setTimeout(() => {
+          panicBtn.classList.remove("panic-confirmed");
+          panicBtn.textContent = "PANIC";
+        }, 650);
+      }
     };
 
     panicBtn?.addEventListener("click", triggerPanic);
@@ -2523,6 +2532,7 @@ export class VirtualKeyboardUI {
       el.classList.remove("active");
       el.setAttribute("aria-pressed", "false");
     }
+    this._updateChordTrace();
   }
 
   _spawnKeyWaterDrop(midiNote, el) {
@@ -2584,6 +2594,7 @@ export class VirtualKeyboardUI {
       el.classList.remove("active");
       el.setAttribute("aria-pressed", "false");
     }
+    this._updateChordTrace();
 
     // Update live chord auto-detector readout
     const chordLiveEl = document.getElementById("hud-chord-live");
@@ -2592,11 +2603,50 @@ export class VirtualKeyboardUI {
       for (let m = this.startMidi; m <= this.endMidi; m++) {
         if (this.keyStates[m] > 0) held.push(m);
       }
+
       const detected = identifyChord(held);
       const label = detected.name || "NO CHORD";
       setTextIfChanged(chordLiveEl, this._hudState, "chordLive", label);
       chordLiveEl.classList.toggle("has-chord", Boolean(detected.name));
     }
+
+  }
+
+  _updateChordTrace() {
+    const roll = document.getElementById("piano-roll-container");
+    if (!roll) return;
+    let svg = roll.querySelector(".vk-chord-trace");
+    if (!svg) {
+      svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "vk-chord-trace");
+      svg.setAttribute("aria-hidden", "true");
+      roll.appendChild(svg);
+    }
+    const held = [];
+    for (let m = this.startMidi; m <= this.endMidi; m++) {
+      if (this.keyStates[m] > 0) held.push(m);
+    }
+    if (held.length < 2) {
+      svg.replaceChildren();
+      return;
+    }
+    const rect = roll.getBoundingClientRect();
+    svg.setAttribute("viewBox", `0 0 ${rect.width} ${rect.height}`);
+    svg.style.width = `${rect.width}px`;
+    svg.style.height = `${rect.height}px`;
+    const points = held.map((m) => {
+      const el = this.keyElements.get(m);
+      const r = el?.getBoundingClientRect();
+      return r ? `${r.left - rect.left + r.width / 2},${r.top - rect.top + r.height * 0.72}` : "";
+    }).filter(Boolean);
+    if (points.length < 2) {
+      svg.replaceChildren();
+      return;
+    }
+    const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    poly.setAttribute("points", points.join(" "));
+    poly.setAttribute("class", "vk-chord-trace-line");
+    svg.replaceChildren(poly);
   }
 
   updateHudState() {

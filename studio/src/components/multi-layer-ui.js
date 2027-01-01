@@ -1135,6 +1135,18 @@ export class MultiLayerUI {
     });
   }
 
+
+  _pulseLayerEnergy(idx) {
+    ["perform-layer-", "layer-strip-", "stage-strip-"].forEach((prefix) => {
+      const el = document.getElementById(`${prefix}${idx}`);
+      if (!el) return;
+      el.classList.remove("layer-energy-pulse");
+      void el.offsetWidth;
+      el.classList.add("layer-energy-pulse");
+      setTimeout(() => el.classList.remove("layer-energy-pulse"), 240);
+    });
+  }
+
   bindEvents() {
     if (!this.container) return;
     try {
@@ -1331,6 +1343,7 @@ export class MultiLayerUI {
           return;
         }
         multiLayerEngine.toggleLayer(idx);
+        this._pulseLayerEnergy(idx);
         this.syncActiveScene();
         this.render();
         this.bindEvents();
@@ -1342,6 +1355,7 @@ export class MultiLayerUI {
       btn.addEventListener("click", () => {
         const idx = parseInt(btn.getAttribute("data-layer"));
         multiLayerEngine.toggleLayerSolo(idx);
+        this._pulseLayerEnergy(idx);
         this.render();
         this.bindEvents();
       });
@@ -1401,6 +1415,7 @@ export class MultiLayerUI {
         licenseManager.requirePro("Split Keyboard Zones", "SplitZones");
         return;
       }
+
       multiLayerEngine.toggleSplitMode(!multiLayerEngine.isSplitMode);
       this.render();
       this.bindEvents();

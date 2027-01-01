@@ -55,8 +55,28 @@ export class Arpeggiator {
 
     this.onNoteTriggerCallback = null; // (midi, isPressed, vel) => {}
     this.onStateChangeCallback = null; // (enabled, bpm, rate, pattern) => {}
+    this.onStepCallback = null; // (stepIndex, sequenceLength) => {}
+    this._stateListeners = new Set();
     this._refill = null;
     this._visualTimers = [];
+  }
+
+  addStateChangeListener(listener) {
+    if (typeof listener === "function") this._stateListeners.add(listener);
+    return () => this._stateListeners.delete(listener);
+  }
+
+  _notifyStateChange() {
+    if (this.onStateChangeCallback) {
+      try {
+        this.onStateChangeCallback(this.enabled, this.bpm, this.rate, this.pattern);
+      } catch {}
+    }
+    for (const listener of this._stateListeners) {
+      try {
+        listener(this.enabled, this.bpm, this.rate, this.pattern);
+      } catch {}
+    }
   }
 
   isNativeDelegated() {
@@ -98,17 +118,13 @@ export class Arpeggiator {
 
     this._syncNative();
 
-    if (this.onStateChangeCallback) {
-      try { this.onStateChangeCallback(this.enabled, this.bpm, this.rate, this.pattern); } catch (e) {}
-    }
+    this._notifyStateChange();
   }
 
   setBpm(bpm) {
     this.bpm = Math.max(40, Math.min(260, Math.round(bpm)));
     this._syncNative();
-    if (this.onStateChangeCallback) {
-      try { this.onStateChangeCallback(this.enabled, this.bpm, this.rate, this.pattern); } catch (e) {}
-    }
+    this._notifyStateChange();
   }
 
   setRate(rateKey) {
@@ -120,9 +136,7 @@ export class Arpeggiator {
         this.start();
       }
       this._syncNative();
-      if (this.onStateChangeCallback) {
-        try { this.onStateChangeCallback(this.enabled, this.bpm, this.rate, this.pattern); } catch (e) {}
-      }
+      this._notifyStateChange();
     }
   }
 
@@ -136,9 +150,7 @@ export class Arpeggiator {
         this.start();
       }
       this._syncNative();
-      if (this.onStateChangeCallback) {
-        try { this.onStateChangeCallback(this.enabled, this.bpm, this.rate, this.pattern); } catch (e) {}
-      }
+      this._notifyStateChange();
     }
   }
 
@@ -315,12 +327,20 @@ export class Arpeggiator {
 
       // Pick target note from sequence
       let target;
+      let stepIndex = 0;
       if (this.pattern === ARP_PATTERNS.RANDOM) {
-        const randIdx = Math.floor(Math.random() * this.currentSequence.length);
-        target = this.currentSequence[randIdx];
+        stepIndex = Math.floor(Math.random() * this.currentSequence.length);
+        target = this.currentSequence[stepIndex];
       } else {
-        target = this.currentSequence[this.seqIndex % this.currentSequence.length];
+        stepIndex = this.seqIndex % this.currentSequence.length;
+        target = this.currentSequence[stepIndex];
         this.seqIndex = (this.seqIndex + 1) % this.currentSequence.length;
+      }
+
+      if (this.onStepCallback) {
+        try {
+          this.onStepCallback(stepIndex, this.currentSequence.length);
+        } catch {}
       }
 
       if (target) {
