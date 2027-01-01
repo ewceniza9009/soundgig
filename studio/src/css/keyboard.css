@@ -680,7 +680,10 @@
 
 .vk-chord-trace {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  right: auto;
+  bottom: auto;
   pointer-events: none;
   z-index: 24;
   overflow: visible;

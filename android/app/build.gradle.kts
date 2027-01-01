@@ -13,8 +13,8 @@ android {
         applicationId = "com.soundgig.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20906
-        versionName = "2.9.6"
+        versionCode = 20907
+        versionName = "2.9.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

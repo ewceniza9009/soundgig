@@ -1749,16 +1749,14 @@ mod tests {
 
     #[test]
     fn android_resolve_and_render_audible_guitar_sax_and_combi_patches() {
-        let real_banks_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../android/app/src/main/assets/banks");
-
-        let (banks_dir, csv, single_insts, cleanup_dir): (
-            std::path::PathBuf,
-            String,
-            Vec<&str>,
-            Option<std::path::PathBuf>,
-        ) = if let Ok(rd) = std::fs::read_dir(&real_banks_dir) {
-            let found_csv: String = rd
+        let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let candidate_dirs = [
+            manifest_dir.join("../../android/app/src/main/assets/banks"),
+            manifest_dir.join("../../assets/banks"),
+        ];
+        let real_bank_source = candidate_dirs.into_iter().find_map(|dir| {
+            let rd = std::fs::read_dir(&dir).ok()?;
+            let stems: Vec<String> = rd
                 .flatten()
                 .filter_map(|e| {
                     let p = e.path();
@@ -1770,9 +1768,20 @@ mod tests {
                         None
                     }
                 })
-                .collect::<Vec<_>>()
-                .join(",");
-            assert!(found_csv.split(',').count() >= 340);
+                .collect();
+            if stems.len() >= 340 {
+                Some((dir, stems.join(",")))
+            } else {
+                None
+            }
+        });
+
+        let (banks_dir, csv, single_insts, cleanup_dir): (
+            std::path::PathBuf,
+            String,
+            Vec<&str>,
+            Option<std::path::PathBuf>,
+        ) = if let Some((real_banks_dir, found_csv)) = real_bank_source {
             (
                 real_banks_dir,
                 found_csv,

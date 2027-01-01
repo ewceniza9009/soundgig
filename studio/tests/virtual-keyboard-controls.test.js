@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { VirtualKeyboardUI } from "../src/components/virtual-keyboard.js";
+import {
+  VirtualKeyboardUI,
+  getChordTracePoint,
+} from "../src/components/virtual-keyboard.js";
 import {
   KEY_RIPPLE_STORAGE_KEY,
   applyKeyRipplePreference,
@@ -151,6 +154,16 @@ describe("Virtual Keyboard Controls — Felt Pan Rail, Key-Width Popover & Deskt
     globalThis.document = prevDocument;
     globalThis.window = prevWindow;
     globalThis.localStorage = prevStorage;
+  });
+
+  it("maps chord trace key points into scroll-content coordinates for custom key widths", () => {
+    const point = getChordTracePoint(
+      { left: 1200, top: 420, width: 62, height: 140 },
+      { left: 100, top: 400 },
+      900,
+      25,
+    );
+    expect(point).toEqual({ x: 2031, y: 145.8 });
   });
 
   function dispatchWindow(type, evt = {}) {

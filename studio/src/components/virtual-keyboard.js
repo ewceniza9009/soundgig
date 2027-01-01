@@ -58,6 +58,13 @@ const NOTE_NAMES = [
   "A#",
   "B",
 ];
+
+export function getChordTracePoint(keyRect, rollRect, scrollLeft = 0, scrollTop = 0) {
+  return {
+    x: keyRect.left - rollRect.left + scrollLeft + keyRect.width / 2,
+    y: keyRect.top - rollRect.top + scrollTop + keyRect.height * 0.72,
+  };
+}
 const WHITE_NOTES = [0, 2, 4, 5, 7, 9, 11];
 const KEY_WIDTH_MIN = 22;
 const KEY_WIDTH_MAX = 84;
@@ -2631,13 +2638,24 @@ export class VirtualKeyboardUI {
       return;
     }
     const rect = roll.getBoundingClientRect();
-    svg.setAttribute("viewBox", `0 0 ${rect.width} ${rect.height}`);
-    svg.style.width = `${rect.width}px`;
-    svg.style.height = `${rect.height}px`;
+    const contentWidth = Math.max(roll.scrollWidth, roll.clientWidth, rect.width);
+    const contentHeight = Math.max(roll.scrollHeight, roll.clientHeight, rect.height);
+    svg.setAttribute("viewBox", `0 0 ${contentWidth} ${contentHeight}`);
+    svg.style.width = `${contentWidth}px`;
+    svg.style.height = `${contentHeight}px`;
+    svg.style.left = "0px";
+    svg.style.top = "0px";
     const points = held.map((m) => {
       const el = this.keyElements.get(m);
       const r = el?.getBoundingClientRect();
-      return r ? `${r.left - rect.left + r.width / 2},${r.top - rect.top + r.height * 0.72}` : "";
+      if (!r) return "";
+      const { x, y } = getChordTracePoint(
+        r,
+        rect,
+        roll.scrollLeft,
+        roll.scrollTop,
+      );
+      return `${x},${y}`;
     }).filter(Boolean);
     if (points.length < 2) {
       svg.replaceChildren();
