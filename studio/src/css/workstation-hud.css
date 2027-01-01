@@ -109,6 +109,38 @@ body.piano-collapsed .keyboard-controls-bar {
   gap: 4px;
 }
 
+#hud-global-undo,
+#hud-global-redo {
+  min-width: 30px;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  font-size: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+#hud-rig-preview-btn {
+  flex: 0 0 30px;
+  width: 30px;
+  min-width: 30px;
+  max-width: 30px;
+  height: 26px;
+  padding: 0;
+  font-size: 0;
+  white-space: nowrap;
+}
+
+.rig-icon-action .sg-svg-ico {
+  width: 13px;
+  height: 13px;
+}
+
+#hud-global-undo:disabled,
+#hud-global-redo:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .gig-hud-wrapper {
   display: flex;
   flex-direction: column;
@@ -1167,6 +1199,41 @@ html.sg-android-native .hud-tools-license-pill {
   gap: 1px;
 }
 
+.rig-actions-capsule[hidden] {
+  display: none !important;
+}
+
+.rig-actions-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 68px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 5px;
+  background: rgba(56, 189, 248, 0.08);
+  color: #7dd3fc;
+  font: 800 0.48rem/1 var(--font-family-mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rig-actions-toggle-label {
+  display: inline !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+.rig-actions-toggle:hover,
+.rig-actions-toggle[aria-expanded="true"] {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+}
+
 .rig-save-btn {
   background: transparent;
   color: #38bdf8;
@@ -1667,19 +1734,14 @@ html.sg-android-native .hud-tools-license-pill {
   white-space: nowrap;
 }
 
-body.live-gig-safety .ws-tabs-buttons .ws-tab-btn:not([data-view="fx"]) {
-  display: none !important;
-}
-
-body.live-gig-safety .ws-tabs-buttons .ws-tab-btn[data-view="fx"] {
-  display: inline-flex !important;
-}
-
-body.live-gig-safety .hud-tools-toggle,
+body.live-gig-safety .hud-tools-toggle:not(#btn-hud-toggle-tools),
 body.live-gig-safety .shortcuts-help-btn,
-body.live-gig-safety .fullscreen-btn,
-body.live-gig-safety .hud-perform-toggle {
+body.live-gig-safety .fullscreen-btn {
   display: none !important;
+}
+
+body.live-gig-safety #btn-hud-toggle-tools {
+  display: inline-flex !important;
 }
 
 body.live-gig-safety .hud-live-safety-setlist {

@@ -6,6 +6,26 @@
 
 import { escapeHtml } from "./escape-html.js";
 
+const PATCH_SEARCH_ALIASES = Object.freeze({
+  warm: ["warm", "mellow", "soft", "rhodes", "electric piano"],
+  bright: ["bright", "bell", "crystal", "sparkle"],
+  dark: ["dark", "deep", "noir", "ambient"],
+  worship: ["worship", "church", "gospel", "choir", "strings", "pad"],
+  ballad: ["ballad", "piano", "strings", "soft", "pad"],
+  rnb: ["r&b", "rnb", "rhodes", "electric piano", "ep", "soul"],
+  bass: ["bass", "low", "sub", "808"],
+  lead: ["lead", "solo", "mono", "synth"],
+  pad: ["pad", "ambient", "swell", "strings"],
+  rhodes: ["rhodes", "electric piano", "ep", "tine"],
+  ep: ["ep", "electric piano", "rhodes", "wurli", "clav"],
+});
+
+export function expandPatchSearchTerms(query = "") {
+  const normalized = String(query || "").trim().toLowerCase();
+  if (!normalized) return [];
+  return PATCH_SEARCH_ALIASES[normalized] || [normalized];
+}
+
 /**
  * Classifies a patch/sound label into a semantic color tone token used by
  * `[data-cat-tone="..."]` CSS rules in both Dark and Light modes.

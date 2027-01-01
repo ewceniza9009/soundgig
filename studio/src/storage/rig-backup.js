@@ -21,6 +21,7 @@ export const RIG_BACKUP_EXTRA_KEYS = Object.freeze({
   setlist: "soundgig_setlist",
   setlistV2: SETLIST_STORAGE_KEY,
   favoritePrograms: "soundgig_favorite_programs_v1",
+  patchUseCounts: "soundgig_patch_use_counts_v1",
   midiMappings: "soundgig_midi_mappings",
   midiLearnMeta: "soundgig_midi_learn_meta",
   customDemoSongs: "soundgig_custom_demo_songs",

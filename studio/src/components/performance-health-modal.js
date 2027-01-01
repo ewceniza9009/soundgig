@@ -12,7 +12,11 @@ import { midiManager } from "../midi/midi-manager.js";
 import { batterySaver } from "../utils/battery-saver.js";
 import { escapeHtml } from "../utils/escape-html.js";
 import { buildHealthSnapshot } from "../utils/performance-health.js";
-import { getSessionTimeline } from "../storage/session-timeline.js";
+import {
+  clearSessionTimeline,
+  exportSessionTimeline,
+  getSessionTimeline,
+} from "../storage/session-timeline.js";
 
 export class PerformanceHealthModal {
   constructor(opts = {}) {
@@ -43,32 +47,25 @@ export class PerformanceHealthModal {
 
   _render(snapshot) {
     if (!this._el) return;
-    const rows = [
-      ["MODE", snapshot.mode],
-      ["OUTPUT", snapshot.output],
-      ["SHARING", snapshot.sharing],
-      ["LATENCY", snapshot.latency],
-      ["XRUNS", String(snapshot.xruns)],
-      ["DSP", snapshot.render],
-      ["VOICES", snapshot.voices],
-      ["RAM", snapshot.ram],
-      ["BANKS", snapshot.banks],
-      ["MISSING BANKS", String(snapshot.missingBanks)],
-      ["PATCH", snapshot.patch],
-      ["MIDI", snapshot.midi],
-      ["BATTERY SAVER", snapshot.batterySaver],
-      ["BATTERY", snapshot.battery],
-      ["RIG", snapshot.rig],
-      ["LAST CRASH", snapshot.crash],
+    const sections = [
+      ["AUDIO", [["MODE", snapshot.mode], ["OUTPUT", snapshot.output], ["SHARING", snapshot.sharing], ["LATENCY", snapshot.latency], ["XRUNS", String(snapshot.xruns)], ["DSP", snapshot.render], ["VOICES", snapshot.voices]]],
+      ["SOUND LIBRARY", [["BANKS", snapshot.banks], ["MISSING BANKS", String(snapshot.missingBanks)], ["PATCH", snapshot.patch], ["RIG", snapshot.rig]]],
+      ["DEVICE", [["RAM", snapshot.ram], ["BATTERY SAVER", snapshot.batterySaver], ["BATTERY", snapshot.battery]]],
+      ["CONNECTION & RECOVERY", [["MIDI", snapshot.midi], ["LAST CRASH", snapshot.crash]]],
     ];
     const body = this._el.querySelector(".sg-health-body");
     if (!body) return;
-    body.innerHTML = rows
-      .map(([label, value]) => `
-        <div class="sg-health-row">
-          <span>${escapeHtml(label)}</span>
-          <strong>${escapeHtml(value)}</strong>
-        </div>
+    body.innerHTML = sections
+      .map(([title, rows]) => `
+        <section class="sg-health-section">
+          <h3>${escapeHtml(title)}</h3>
+          ${rows.map(([label, value]) => `
+            <div class="sg-health-row">
+              <span>${escapeHtml(label)}</span>
+              <strong>${escapeHtml(value)}</strong>
+            </div>
+          `).join("")}
+        </section>
       `)
       .join("");
     const warning = this._el.querySelector(".sg-health-warning");
@@ -108,6 +105,8 @@ export class PerformanceHealthModal {
         `)
         .join("");
     }
+    const timelineCount = this._el?.querySelector(".sg-health-timeline-count");
+    if (timelineCount) timelineCount.textContent = `${getSessionTimeline().length} EVENTS`;
   }
 
   open() {
@@ -129,13 +128,68 @@ export class PerformanceHealthModal {
           </div>
           <div class="sg-health-warning" role="status"></div>
           <div class="sg-health-body"></div>
-          <div class="sg-health-timeline-title">SESSION TIMELINE</div>
+          <div class="sg-health-actions">
+            <button type="button" class="sg-health-export">EXPORT HEALTH REPORT</button>
+            <button type="button" class="sg-health-clear-crash">CLEAR CRASH REPORT</button>
+          </div>
+          <div class="sg-health-timeline-toolbar">
+            <div class="sg-health-timeline-title">SESSION TIMELINE</div>
+            <span class="sg-health-timeline-count">0 EVENTS</span>
+            <button type="button" class="sg-health-timeline-export">EXPORT JSON</button>
+            <button type="button" class="sg-health-timeline-clear">CLEAR</button>
+          </div>
           <div class="sg-health-timeline"></div>
         </div>
       `;
       document.body.appendChild(el);
       this._el = el;
       el.querySelector(".sg-health-close")?.addEventListener("click", () => this.close());
+      el.querySelector(".sg-health-export")?.addEventListener("click", () => {
+        const snapshot = buildHealthSnapshot({
+          telemetry: rustBridge.telemetry,
+          context: this.getContext(),
+          batteryLevel: this._batteryLevel,
+          crashLog: this._readCrashLog(),
+          nativeMode: rustBridge.enabled,
+          currentSink: audioCore.currentSinkId,
+          selectedMidiOutputs: midiManager.getSelectedMidiOutputs?.() || [],
+          batterySaverEnabled: batterySaver.isEnabled(),
+        });
+        const report = {
+          schema: "soundgig-performance-health-v1",
+          exportedAt: new Date().toISOString(),
+          snapshot,
+          timeline: getSessionTimeline(),
+        };
+        const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `SoundGig-Health-Report-${new Date().toISOString().slice(0, 10)}.json`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      el.querySelector(".sg-health-clear-crash")?.addEventListener("click", () => {
+        try {
+          localStorage.removeItem("soundgig_crash_log");
+          window.__midikeyCrashLog = [];
+        } catch {}
+        this._paint();
+      });
+      el.querySelector(".sg-health-timeline-export")?.addEventListener("click", () => {
+        const payload = exportSessionTimeline();
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `SoundGig-Session-Timeline-${new Date().toISOString().slice(0, 10)}.json`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      el.querySelector(".sg-health-timeline-clear")?.addEventListener("click", () => {
+        clearSessionTimeline();
+        this._paint();
+      });
       el.addEventListener("click", (e) => {
         if (e.target === el) this.close();
       });

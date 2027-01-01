@@ -18,6 +18,7 @@ import { resolveTritonProgram } from "../triton/combi-timbres.js";
 import { captureFxSnapshot } from "../audio/fx-rack-snapshot.js";
 import { splitPresetStore } from "./split-preset-store.js";
 import { FxPatchMemoryController } from "./fx-patch-memory.js";
+import { recordSessionEvent } from "./session-timeline.js";
 
 /** @type {Map<string, { id: string, name: string, bank: string }> | null} */
 let _uniqueInstToTritonProg = null;
@@ -109,7 +110,7 @@ export function flushPendingLiveFxEdit() {
   const controller = ensureBootFxPatchMemory();
   if (!controller || !pending.snapshot) return false;
   try {
-    return controller.store.setWorkingState(
+    const saved = controller.store.setWorkingState(
       pending.key,
       pending.label,
       {
@@ -118,6 +119,8 @@ export function flushPendingLiveFxEdit() {
       },
       pending.now,
     );
+    if (saved) recordSessionEvent("fx", `FX settings changed: ${pending.label}`, { patchKey: pending.key });
+    return saved;
   } catch (_e) {
     return false;
   }
@@ -138,7 +141,9 @@ export function notifyLiveFxEdit(options = {}) {
   controller.markModified();
   if (options.immediate) {
     cancelPendingLiveFxEdit();
-    return controller.persistLiveEdit(targetKey);
+    const saved = controller.persistLiveEdit(targetKey);
+    if (saved) recordSessionEvent("fx", `FX settings changed: ${controller.label}`, { patchKey: targetKey });
+    return saved;
   }
   const now = controller.now();
   const snapshot = controller.enabled

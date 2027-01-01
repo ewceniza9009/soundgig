@@ -1418,6 +1418,184 @@ html.sg-android-native .bank-selector-scroll {
   }
 }
 
+/* Primary HUD: preserve every workspace tab and group other actions under MORE. */
+.hud-left-group {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  gap: 5px !important;
+}
+
+.hud-sound-cockpit {
+  isolation: isolate;
+  z-index: 3;
+  flex: 0 1 190px !important;
+  width: clamp(120px, 13vw, 200px) !important;
+  min-width: 120px !important;
+  max-width: 200px !important;
+}
+
+.hud-active-rig-chip {
+  flex: 0 0 76px !important;
+  width: 76px !important;
+  min-width: 76px !important;
+  max-width: 76px !important;
+  overflow: hidden;
+}
+
+.hud-active-rig-name {
+  display: none !important;
+}
+
+.hud-center-group {
+  flex: 1 1 0 !important;
+  min-width: clamp(330px, 36vw, 520px) !important;
+  padding: 0 2px !important;
+  overflow: visible !important;
+}
+
+.ws-tabs-bar {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  overflow: hidden !important;
+  touch-action: auto !important;
+}
+
+.ws-tabs-dropdown {
+  display: none !important;
+}
+
+.ws-tabs-buttons {
+  display: grid !important;
+  grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+  flex: 1 1 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  gap: 1px !important;
+}
+
+.ws-tabs-buttons .ws-tab-btn {
+  display: inline-flex !important;
+  justify-content: center !important;
+  min-width: 0 !important;
+  padding: 0 3px !important;
+  gap: 3px !important;
+  font-size: clamp(0.45rem, 0.55vw, 0.62rem) !important;
+}
+
+.ws-tabs-buttons .ws-tab-btn .ws-tab-label {
+  display: inline-block !important;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.hud-right-group {
+  flex: 0 0 auto !important;
+  gap: 5px !important;
+  margin-left: 0 !important;
+}
+
+.hud-volume-unit {
+  flex: 0 0 152px;
+  width: 152px;
+  padding: 2px 6px;
+  gap: 5px;
+}
+
+.hud-vol-slider {
+  width: 60px;
+}
+
+.hud-quick-actions {
+  gap: 4px !important;
+}
+
+.hud-secondary-shortcuts {
+  gap: 5px;
+}
+
+.hud-secondary-shortcuts > * {
+  flex: 0 0 auto;
+}
+
+.license-tab-pane[data-lic-pane="pro"]:not([hidden]) {
+  gap: 16px;
+}
+
+@media (max-width: 960px) {
+  .hud-left-group,
+  .hud-right-group {
+    gap: 3px !important;
+  }
+
+  .hud-sound-cockpit {
+    width: 132px !important;
+    min-width: 118px !important;
+  }
+
+  .hud-active-rig-chip {
+    flex-basis: 60px !important;
+    width: 60px !important;
+    min-width: 60px !important;
+    max-width: 60px !important;
+    padding: 2px 4px !important;
+  }
+
+  .hud-center-group {
+    min-width: 330px !important;
+  }
+
+  .hud-volume-unit {
+    flex-basis: 126px;
+    width: 126px;
+  }
+
+  .hud-vol-slider {
+    width: 42px !important;
+  }
+}
+
+@media (max-width: 700px) {
+  .brand-logo,
+  .hud-active-rig-chip {
+    display: none !important;
+  }
+
+  .hud-sound-cockpit {
+    width: 112px !important;
+    min-width: 100px !important;
+  }
+
+  .hud-center-group {
+    min-width: 310px !important;
+  }
+
+  .ws-tabs-buttons .ws-tab-btn {
+    padding: 0 1px !important;
+    gap: 1px !important;
+    font-size: 0.43rem !important;
+  }
+
+  .ws-tabs-buttons .ws-tab-btn .sg-svg-ico {
+    width: 10px !important;
+    height: 10px !important;
+  }
+
+  .hud-volume-unit {
+    flex-basis: 104px;
+    width: 104px;
+    gap: 2px;
+    padding: 2px 3px;
+  }
+
+  .hud-vol-slider {
+    width: 30px !important;
+  }
+}
+
 .loop-slot-card {
   display: flex;
   flex-direction: column;

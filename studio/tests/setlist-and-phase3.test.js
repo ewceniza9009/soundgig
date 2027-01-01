@@ -150,7 +150,7 @@ describe("Phase 2 & 3: Setlist Store, Favorites, FX A/B, and SVG Icon Hygiene", 
     expect(store.songs.length).toBe(4);
 
     const html = formatSetlistNotesHtml("[Chorus]\nGmaj7 - Em7\nCue: Swell pad <script>alert(1)</script>");
-    expect(html).toContain('class="setlist-note-section">Chorus</div>');
+    expect(html).toContain('class="setlist-note-section" data-line-index="0">Chorus</div>');
     expect(html).toContain('class="setlist-note-cue"');
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");

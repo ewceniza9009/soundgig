@@ -796,7 +796,8 @@ export class SetlistDrawer {
                                           `<button type="button" data-section-label="${escapeAttr(section.label)}">${escapeHtml(section.label)}</button>`
                                         ).join("")}
                                       </div>
-                                      ${nextCue ? `<span class="setlist-next-cue">NEXT CUE: ${escapeHtml(nextCue.text)}</span>` : ""}
+                                      <span class="setlist-section-progress">SECTION 0/${timeline.sections.length}</span>
+                                      ${nextCue ? `<button type="button" class="setlist-next-cue" id="setlist-next-cue" data-cue-index="0">NEXT CUE: ${escapeHtml(nextCue.text)}</button>` : ""}
                                     </div>
                                   `;
                                 })()
@@ -1247,6 +1248,9 @@ export class SetlistDrawer {
           el.classList.toggle("active", isTarget);
           el.setAttribute("aria-pressed", isTarget ? "true" : "false");
         }
+        const sectionIndex = sections.indexOf(sec);
+        const progress = this._backdrop?.querySelector(".setlist-section-progress");
+        if (progress) progress.textContent = `SECTION ${sectionIndex + 1}/${sections.length}`;
         sec.scrollIntoView?.({ behavior: "smooth", block: "center" });
       };
       for (const sec of sections) {
@@ -1261,11 +1265,72 @@ export class SetlistDrawer {
           }
         });
       }
+
+      const lyricLines = Array.from(targetReader.querySelectorAll(".setlist-note-line, .setlist-note-cue"));
+      for (const line of lyricLines) {
+        line.setAttribute("role", "button");
+        line.setAttribute("tabindex", "0");
+        line.setAttribute("aria-pressed", "false");
+        const highlight = () => {
+          for (const other of lyricLines) {
+            const active = other === line;
+            other.classList.toggle("active", active);
+            other.setAttribute("aria-pressed", active ? "true" : "false");
+          }
+        };
+        line.addEventListener("click", highlight);
+        line.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            highlight();
+          }
+        });
+      }
     };
 
     const readerEl = this._backdrop.querySelector("#setlist-notes-reader");
     if (readerEl) {
       bindReaderSections(readerEl);
+      const cueButtons = Array.from(readerEl.querySelectorAll(".setlist-note-cue"));
+      const nextCueButton = this._backdrop.querySelector("#setlist-next-cue");
+      const updateCueCountdown = () => {
+        const sectionNodes = Array.from(readerEl.querySelectorAll(".setlist-note-section"));
+        if (sectionNodes.length) {
+          const readerTop = readerEl.getBoundingClientRect().top;
+          const currentSection = sectionNodes.reduce((best, section, index) =>
+            section.getBoundingClientRect().top <= readerTop + 48 ? index : best, 0);
+          const progress = this._backdrop?.querySelector(".setlist-section-progress");
+          if (progress) progress.textContent = `SECTION ${currentSection + 1}/${sectionNodes.length}`;
+          sectionNodes.forEach((section, index) => {
+            const active = index === currentSection;
+            section.classList.toggle("active", active);
+            section.setAttribute("aria-pressed", active ? "true" : "false");
+          });
+          this._backdrop?.querySelectorAll("[data-section-label]").forEach((button) => {
+            const current = sectionNodes[currentSection]?.textContent?.trim();
+            button.classList.toggle("active", button.getAttribute("data-section-label") === current);
+          });
+        }
+        if (!nextCueButton || !cueButtons.length) return;
+        const readerTop = readerEl.getBoundingClientRect().top;
+        const currentTop = readerEl.scrollTop;
+        const nextCue = cueButtons.find((cue) => {
+          const cueTop = cue.getBoundingClientRect().top - readerTop + currentTop;
+          return cueTop > currentTop + 3;
+        }) || cueButtons[cueButtons.length - 1];
+        const nextIndex = cueButtons.indexOf(nextCue);
+        const cueTop = nextCue.getBoundingClientRect().top - readerTop + currentTop;
+        const seconds = Math.max(0, Math.ceil((cueTop - currentTop) / 18));
+        nextCueButton.dataset.cueIndex = String(nextIndex);
+        nextCueButton.textContent = `NEXT CUE: ${nextCue.textContent?.trim() || "Cue"} · ~${seconds}s`;
+      };
+      readerEl.addEventListener("scroll", updateCueCountdown, { passive: true });
+      updateCueCountdown();
+      nextCueButton?.addEventListener("click", () => {
+        const index = Number(nextCueButton.dataset.cueIndex) || 0;
+        cueButtons[index]?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        cueButtons[index]?.click();
+      });
       this._backdrop
         .querySelectorAll("[data-section-label]")
         .forEach((btn) => {

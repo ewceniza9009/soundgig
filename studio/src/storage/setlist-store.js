@@ -25,16 +25,16 @@ export function formatSetlistNotesHtml(raw) {
 
   const lines = text.split(/\r?\n/);
   return lines
-    .map((line) => {
+    .map((line, lineIndex) => {
       const trimmed = line.trim();
       if (!trimmed) return `<div class="setlist-note-spacer"></div>`;
       if (/^\[[^\]]{1,40}\]$/.test(trimmed)) {
-        return `<div class="setlist-note-section">${escapeHtml(trimmed.slice(1, -1))}</div>`;
+        return `<div class="setlist-note-section" data-line-index="${lineIndex}">${escapeHtml(trimmed.slice(1, -1))}</div>`;
       }
       if (/^(cue|note|patch|rig|tip)\s*:/i.test(trimmed)) {
-        return `<div class="setlist-note-cue">${escapeHtml(trimmed)}</div>`;
+        return `<div class="setlist-note-cue" data-line-index="${lineIndex}">${escapeHtml(trimmed)}</div>`;
       }
-      return `<div class="setlist-note-line">${escapeHtml(line)}</div>`;
+      return `<div class="setlist-note-line" data-line-index="${lineIndex}">${escapeHtml(line)}</div>`;
     })
     .join("");
 }

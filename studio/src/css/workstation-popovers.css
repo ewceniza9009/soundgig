@@ -2300,6 +2300,13 @@ select.midi-out-select[multiple] option:disabled {
 
 .setlist-next-cue {
   flex: 1 1 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 5px;
+  background: rgba(56, 189, 248, 0.08);
+  text-align: left;
+  cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2309,9 +2316,34 @@ select.midi-out-select[multiple] option:disabled {
   color: #7dd3fc;
 }
 
+.setlist-section-progress {
+  flex: 0 0 82px;
+  width: 82px;
+  min-width: 82px;
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 800 0.52rem/1.2 var(--font-family-mono);
+  color: var(--text-secondary, #cbd5e1);
+}
+
 .setlist-note-line {
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.setlist-note-line.active,
+.setlist-note-cue.active {
+  border-radius: 4px;
+  outline: 1px solid rgba(56, 189, 248, 0.58);
+  background: rgba(56, 189, 248, 0.11);
+}
+
+.setlist-note-line:focus-visible,
+.setlist-note-cue:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #38bdf8);
+  outline-offset: 2px;
 }
 
 .setlist-note-spacer {

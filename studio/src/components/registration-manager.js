@@ -21,6 +21,8 @@ import { isStageLocked } from "../utils/stage-lock.js";
 import { saveAutoGigBackupBeforeRiskyChange } from "../storage/auto-gig-backup.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { recordSessionEvent } from "../storage/session-timeline.js";
+import { buildRigChangePreview, getMissingRigReferences } from "../utils/change-preview.js";
+import { CustomModal } from "./custom-modal.js";
 
 export class RegistrationManager {
   constructor() {
@@ -163,6 +165,7 @@ export class RegistrationManager {
       activeSingleInst: multiLayerEngine.activeSingleInst || synthEngine.activePatch?.id || "acoustic_grand_piano",
       synthPatchId: synthEngine.activePatch?.id || "acoustic_grand_piano",
       masterOctave: synthEngine.octave || 0,
+      masterVolumePct: multiLayerEngine.settings?.masterVolumePct ?? 80,
       // Combi 4-Timbre
       isCombiMode: isCombi,
       activeCombiId: multiLayerEngine.activeCombi?.id || null,
@@ -400,6 +403,27 @@ export class RegistrationManager {
     } catch (e) {
       console.warn("Error recalling registration slot:", e);
     }
+  }
+
+  async previewSlot(bank, slotNumber) {
+    const item = this.banks[bank]?.[slotNumber - 1];
+    if (!item) return false;
+    const current = this.getCurrentSnapshot();
+    let preview = buildRigChangePreview(current, item);
+    const missing = getMissingRigReferences(item, {
+      instruments: HD_SOUNDBANKS,
+      combis: COMBI_PRESETS,
+      programs: new Set(item.tritonProgId && getTritonProgramById(item.tritonProgId) ? [item.tritonProgId] : []),
+    });
+    preview += `\nASSETS: ${missing.length ? `Missing references — ${missing.join("; ")}` : "All listed references found"}`;
+    const confirmed = await CustomModal.confirm(
+      `Rig preview: ${item.name || `${bank}-${slotNumber}`}`,
+      preview,
+      { confirmLabel: "RECALL RIG", cancelLabel: "CANCEL" },
+    );
+    if (!confirmed) return false;
+    this.recallSlot(bank, slotNumber);
+    return true;
   }
 
   selectBank(bank) {

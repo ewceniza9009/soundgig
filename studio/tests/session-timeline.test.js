@@ -3,6 +3,7 @@ import {
   clearSessionTimeline,
   getSessionTimeline,
   recordSessionEvent,
+  exportSessionTimeline,
   SESSION_TIMELINE_KEY,
 } from "../src/storage/session-timeline.js";
 
@@ -27,5 +28,14 @@ describe("Session Timeline", () => {
     expect(timeline[0].type).toBe("rig");
     expect(timeline[1].type).toBe("patch");
     expect(store.has(SESSION_TIMELINE_KEY)).toBe(true);
+  });
+
+  it("exports a versioned timeline and clears persisted events", () => {
+    recordSessionEvent("backup", "Snapshot saved");
+    const payload = exportSessionTimeline();
+    expect(payload.schema).toBe("soundgig-session-timeline-v1");
+    expect(payload.events).toHaveLength(1);
+    clearSessionTimeline();
+    expect(getSessionTimeline()).toEqual([]);
   });
 });

@@ -965,6 +965,16 @@
 
 [data-theme="light"] .setlist-next-cue {
   color: #0369a1;
+  background: rgba(14, 116, 144, 0.08);
+}
+
+[data-theme="light"] .setlist-section-progress {
+  color: #334155;
+}
+
+[data-theme="light"] .setlist-note-line.active,
+[data-theme="light"] .setlist-note-cue.active {
+  background: rgba(14, 116, 144, 0.1);
 }
 
 /* Grooves MPC Pads & Collapsible Samples Rail — Sunlight Light Mode */

@@ -2306,7 +2306,7 @@ button:not(:disabled):active {
 }
 
 .license-dialog {
-  width: min(520px, calc(100vw - 24px)) !important;
+  width: min(640px, calc(100vw - 24px)) !important;
   height: min(640px, 86dvh) !important;
   max-height: 88dvh !important;
   display: flex !important;

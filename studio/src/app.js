@@ -19,6 +19,7 @@ import { batterySaver } from "./utils/battery-saver.js";
 import { applyStoredAccent } from "./utils/accent-theme.js";
 import { maybeAutoGigBackup } from "./storage/auto-gig-backup.js";
 import { recordSessionEvent } from "./storage/session-timeline.js";
+import { initializeGlobalHistory, stepGlobalHistory } from "./storage/global-history.js";
 import { applyStoredAccessibility } from "./utils/accessibility-settings.js";
 import { CrashRecoveryModal } from "./components/crash-recovery-modal.js";
 import { installAkordSelectSheets } from "./components/akord-select-sheet.js";
@@ -160,6 +161,22 @@ class MidiKeyEliteApp {
       restoredSession = multiLayerEngine.restoreSession();
     } catch (e) {
       console.warn("Session restore:", e);
+    }
+    initializeGlobalHistory();
+    if (!window.__soundgigGlobalHistoryKeysBound) {
+      window.__soundgigGlobalHistoryKeysBound = true;
+      window.addEventListener("keydown", (event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+        const target = event.target;
+        if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+        if (event.key.toLowerCase() === "z" && !event.shiftKey) {
+          event.preventDefault();
+          stepGlobalHistory("undo");
+        } else if (event.key.toLowerCase() === "y" || (event.key.toLowerCase() === "z" && event.shiftKey)) {
+          event.preventDefault();
+          stepGlobalHistory("redo");
+        }
+      });
     }
 
     // Mark clean shutdown on unload

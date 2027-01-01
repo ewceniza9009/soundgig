@@ -17,6 +17,7 @@ const BACKUP_KEYS = [
   "soundgig_patch_fx_memories_v1",
   "soundgig_user_presets",
   "soundgig_favorite_programs_v1",
+  "soundgig_patch_use_counts_v1",
   "soundgig_split_presets_v1",
   "midikey.mediaPlayer.playlist.v1",
   "soundgig_speaker_relief",

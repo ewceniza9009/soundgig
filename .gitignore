@@ -17,6 +17,7 @@
 /android/app/src/main/jniLibs/
 
 # Android Gradle & CMake caches
+**/.gradle-task-cache/
 /android/.gradle/
 /android/.kotlin/
 /android/build/

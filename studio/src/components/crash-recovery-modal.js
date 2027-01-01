@@ -11,6 +11,7 @@ import { getComponent } from "./component-registry.js";
 import { CustomModal } from "./custom-modal.js";
 import { escapeHtml } from "../utils/escape-html.js";
 import { buildCrashRecoverySummary } from "../utils/crash-recovery.js";
+import { hasAutoGigBackup, restoreAutoGigBackup } from "../storage/auto-gig-backup.js";
 
 export class CrashRecoveryModal {
   constructor() {
@@ -109,6 +110,8 @@ export class CrashRecoveryModal {
           </div>
           <div class="crash-recovery-body"></div>
           <div class="crash-recovery-actions">
+            <button type="button" data-crash-action="restore-last" ${hasAutoGigBackup() ? "" : "disabled"}>RESTORE LAST GIG</button>
+            <button type="button" data-crash-action="export">EXPORT CRASH REPORT</button>
             <button type="button" data-crash-action="keep">KEEP RECOVERED GIG</button>
             <button type="button" data-crash-action="clear">CLEAR RECOVERY</button>
           </div>
@@ -117,6 +120,30 @@ export class CrashRecoveryModal {
       document.body.appendChild(el);
       this._el = el;
       el.querySelector('[data-crash-action="keep"]')?.addEventListener("click", () => this.close());
+      el.querySelector('[data-crash-action="restore-last"]')?.addEventListener("click", async () => {
+        const confirmed = await CustomModal.confirm(
+          "Restore Last Gig",
+          "Replace the recovered session with the latest automatic gig snapshot and reload?",
+        );
+        if (!confirmed) return;
+        restoreAutoGigBackup();
+      });
+      el.querySelector('[data-crash-action="export"]')?.addEventListener("click", () => {
+        const report = {
+          schema: "soundgig-crash-report-v1",
+          exportedAt: new Date().toISOString(),
+          session: (() => { try { return JSON.parse(localStorage.getItem("soundgig_session_v1") || "null"); } catch { return null; } })(),
+          missingAssets: this._missingAssets(),
+          crashLog: (() => { try { return JSON.parse(localStorage.getItem("soundgig_crash_log") || "[]"); } catch { return []; } })(),
+        };
+        const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `SoundGig-Crash-Report-${new Date().toISOString().slice(0, 10)}.json`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
       el.querySelector('[data-crash-action="clear"]')?.addEventListener("click", async () => {
         const confirmed = await CustomModal.confirm(
           "Clear Recovery",

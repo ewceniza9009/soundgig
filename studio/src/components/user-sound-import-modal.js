@@ -12,6 +12,8 @@ import {
   unregisterUserBank,
 } from "../audio/multi-layer-engine.js";
 import { getComponent } from "./component-registry.js";
+import { recordSessionEvent } from "../storage/session-timeline.js";
+import { saveAutoGigBackupBeforeRiskyChange } from "../storage/auto-gig-backup.js";
 import { syncActivePatchFxMemory } from "../storage/fx-patch-memory-runtime.js";
 import { escapeHtml } from "../utils/escape-html.js";
 import {
@@ -152,6 +154,7 @@ export class UserSoundImportModal {
     const keepTemp = kind === "sf2";
 
     this.busy = true;
+    saveAutoGigBackupBeforeRiskyChange();
     this._setStatus("Converting to lossless .sgig…", "info");
     try {
       const res = await rustBridge.importUserSound({
@@ -165,10 +168,12 @@ export class UserSoundImportModal {
       });
       this.busy = false;
       if (!res || !res.ok) {
+        recordSessionEvent("patch-import-error", `User sound import failed: ${customName}`, { error: res?.error || "unknown" });
         this._setStatus(res?.error || "Import failed.", "error");
         return;
       }
       const registered = registerUserBank({ id: res.id, name: res.name });
+      recordSessionEvent("patch-import", `User sound imported: ${res.name}`, { id: res.id, name: res.name });
       if (registered) {
         this._activateUserBankWithFxReset(registered.id);
         try {

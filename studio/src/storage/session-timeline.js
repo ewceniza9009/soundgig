@@ -11,7 +11,9 @@ let sequence = 0;
 export function getSessionTimeline() {
   try {
     const parsed = JSON.parse(localStorage.getItem(SESSION_TIMELINE_KEY) || "[]");
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((entry) => entry && typeof entry === "object" && typeof entry.ts === "string")
+      : [];
   } catch {
     return [];
   }
@@ -41,4 +43,15 @@ export function clearSessionTimeline() {
   try {
     localStorage.removeItem(SESSION_TIMELINE_KEY);
   } catch {}
+  try {
+    window.dispatchEvent(new CustomEvent("soundgig-session-timeline-cleared"));
+  } catch {}
+}
+
+export function exportSessionTimeline() {
+  return {
+    schema: "soundgig-session-timeline-v1",
+    exportedAt: new Date().toISOString(),
+    events: getSessionTimeline(),
+  };
 }

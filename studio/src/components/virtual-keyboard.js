@@ -29,6 +29,7 @@ import {
 } from "../midi/velocity-curve.js";
 import { identifyChord } from "../utils/chord-detection.js";
 import { applyKeyRipplePreference } from "../utils/key-ripple.js";
+import { applyKeyboardChordTracePreference } from "../utils/keyboard-chord-trace.js";
 import { scaleLock, ROOT_NAMES, SCALES } from "../midi/scale-lock.js";
 import { arpeggiator } from "../audio/arpeggiator.js";
 import { XyPadUI } from "./xy-pad-ui.js";
@@ -225,6 +226,7 @@ export class VirtualKeyboardUI {
     this.isKeyWidthPopoverOpen = false;
 
     applyKeyRipplePreference();
+    applyKeyboardChordTracePreference();
     this.render();
     this.bindMouseAndTouch();
     this.bindPanRail();
@@ -2624,6 +2626,10 @@ export class VirtualKeyboardUI {
   _updateChordTrace() {
     const roll = document.getElementById("piano-roll-container");
     if (!roll) return;
+    if (document.documentElement?.classList.contains("sg-keyboard-chord-trace-off")) {
+      roll.querySelector(".vk-chord-trace")?.remove();
+      return;
+    }
     let svg = roll.querySelector(".vk-chord-trace");
     if (!svg) {
       svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

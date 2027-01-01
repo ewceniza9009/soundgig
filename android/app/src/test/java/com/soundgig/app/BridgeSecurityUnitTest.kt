@@ -86,7 +86,7 @@ class BridgeSecurityUnitTest {
 
     @Test
     fun commandAllowList_acceptsDocumentedCommandsAndRejectsUnknowns() {
-        assertEquals(41, MainActivity.ALLOWED_COMMANDS.size)
+        assertEquals(49, MainActivity.ALLOWED_COMMANDS.size)
         for (cmd in MainActivity.ALLOWED_COMMANDS) {
             assertTrue("Expected command to be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }
@@ -210,6 +210,9 @@ class BridgeSecurityUnitTest {
         assertTrue(MainActivity.isArgsSizeAllowed(""))
         assertTrue(MainActivity.isArgsSizeAllowed("a".repeat(MainActivity.MAX_BRIDGE_ARGS_LEN)))
         assertFalse(MainActivity.isArgsSizeAllowed("a".repeat(MainActivity.MAX_BRIDGE_ARGS_LEN + 1)))
+        assertTrue(MainActivity.isArgsSizeAllowed("a".repeat(MainActivity.MAX_SYNC_JSON_LEN), "sg_sync_peer_send"))
+        assertFalse(MainActivity.isArgsSizeAllowed("a".repeat(MainActivity.MAX_SYNC_JSON_LEN + 1), "sg_sync_peer_send"))
+        assertFalse(MainActivity.isArgsSizeAllowed("a".repeat(MainActivity.MAX_BRIDGE_ARGS_LEN + 1), "sg_sync_patch"))
 
         assertFalse(MainActivity.isPatchPayloadSizeAllowed(null))
         assertTrue(MainActivity.isPatchPayloadSizeAllowed("p".repeat(MainActivity.MAX_PATCH_JSON_LEN)))

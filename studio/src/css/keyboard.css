@@ -689,6 +689,10 @@
   overflow: visible;
 }
 
+html.sg-keyboard-chord-trace-off .vk-chord-trace {
+  display: none !important;
+}
+
 .vk-chord-trace-line {
   fill: none;
   stroke: var(--akord-accent, #f59e0b);

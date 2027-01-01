@@ -40,6 +40,9 @@ class MainActivity : ComponentActivity() {
         internal const val MAX_PATCH_JSON_LEN = 262_144
         internal const val MAX_BRIDGE_ARGS_LEN = MAX_PATCH_JSON_LEN + 1024
         internal const val MAX_FX_JSON_LEN = 65_536
+        // The backup body is capped at 2 MiB natively. JSON escaping can expand it
+        // several times while it crosses the WebView bridge.
+        internal const val MAX_SYNC_JSON_LEN = 12 * 1024 * 1024 + 1024
         internal const val MAX_INST_NAME_LEN = 128
 
         internal val ALLOWED_COMMANDS = setOf(
@@ -83,7 +86,15 @@ class MainActivity : ComponentActivity() {
             "get_machine_code",
             "get_entitlement",
             "import_license_code",
-            "clear_license"
+            "clear_license",
+            "sg_sync_server_start",
+            "sg_sync_server_stop",
+            "sg_sync_server_status",
+            "sg_sync_server_set_backup",
+            "sg_sync_server_take_pending",
+            "sg_sync_peer_pair",
+            "sg_sync_peer_fetch",
+            "sg_sync_peer_send"
         )
 
         private fun hasUnsafeUrlTraversal(url: String): Boolean {
@@ -184,8 +195,8 @@ class MainActivity : ComponentActivity() {
         internal fun isAllowedCommand(cmd: String?): Boolean =
             cmd != null && cmd in ALLOWED_COMMANDS
 
-        internal fun isArgsSizeAllowed(argsJson: String?): Boolean =
-            argsJson == null || argsJson.length <= MAX_BRIDGE_ARGS_LEN
+        internal fun isArgsSizeAllowed(argsJson: String?, cmd: String? = null): Boolean =
+            argsJson == null || argsJson.length <= if (cmd == "sg_sync_server_set_backup" || cmd == "sg_sync_peer_send") MAX_SYNC_JSON_LEN else MAX_BRIDGE_ARGS_LEN
 
         internal fun isPatchPayloadSizeAllowed(payload: String?): Boolean =
             payload != null && payload.length <= MAX_PATCH_JSON_LEN
@@ -283,7 +294,7 @@ class MainActivity : ComponentActivity() {
             bridgeActive: Boolean,
             cmd: String?,
             argsJson: String?
-        ): Boolean = originTrusted && bridgeActive && isAllowedCommand(cmd) && isArgsSizeAllowed(argsJson)
+        ): Boolean = originTrusted && bridgeActive && isAllowedCommand(cmd) && isArgsSizeAllowed(argsJson, cmd)
 
         internal fun extractEntitlementFeatures(entitlementJson: String?): Set<String> {
             if (entitlementJson.isNullOrBlank()) return emptySet()
@@ -338,6 +349,8 @@ class MainActivity : ComponentActivity() {
     private val allowedImportPaths = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val ioExec = Executors.newSingleThreadExecutor()
     private val sfxExec = Executors.newSingleThreadExecutor()
+    private val syncExec = Executors.newSingleThreadExecutor()
+    private val localSyncServer = LocalSyncServer()
     private val midiDeviceName = AtomicReference("No MIDI Device")
     private val midiActivityPulse = AtomicBoolean(false)
     private val trustedOriginActive = AtomicBoolean(false)
@@ -761,6 +774,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        localSyncServer.stop()
+        syncExec.shutdownNow()
         bridgeActive.set(false)
         trustedOriginActive.set(false)
         audioCallbackArmed.set(false)
@@ -1443,6 +1458,36 @@ class MainActivity : ComponentActivity() {
                     val ok = NativeAudio.deleteUserBank(id)
                     """{"ok":$ok}"""
                 }
+                "sg_sync_server_start" -> localSyncServer.start().toString()
+                "sg_sync_server_stop" -> {
+                    localSyncServer.stop()
+                    """{"ok":true,"running":false}"""
+                }
+                "sg_sync_server_status" -> localSyncServer.status().toString()
+                "sg_sync_server_set_backup" -> {
+                    val ok = localSyncServer.setLocalBackup(args.optString("backup", ""))
+                    JSONObject().put("ok", ok).toString()
+                }
+                "sg_sync_server_take_pending" -> JSONObject()
+                    .put("ok", true)
+                    .put("backup", localSyncServer.takePendingBackup() ?: JSONObject.NULL)
+                    .toString()
+                "sg_sync_peer_pair" -> runSyncRequest {
+                    val token = localSyncServer.pair(args.optString("url", ""), args.optString("pin", ""))
+                    JSONObject().put("ok", token != null).put("token", token ?: JSONObject.NULL).toString()
+                }
+                "sg_sync_peer_fetch" -> runSyncRequest {
+                    val backup = localSyncServer.fetch(args.optString("url", ""), args.optString("token", ""))
+                    JSONObject().put("ok", backup != null).put("backup", backup ?: JSONObject.NULL).toString()
+                }
+                "sg_sync_peer_send" -> runSyncRequest {
+                    val ok = localSyncServer.send(
+                        args.optString("url", ""),
+                        args.optString("token", ""),
+                        args.optString("backup", "")
+                    )
+                    JSONObject().put("ok", ok).toString()
+                }
 
                 // Offline .sglic licensing: every decision is made by native Rust verification.
                 "get_machine_code" -> JSONObject.quote(LicenseVault.machineCode(applicationContext))
@@ -1497,6 +1542,12 @@ class MainActivity : ComponentActivity() {
                 }
                 else -> "null"
             }
+        }
+
+        private fun runSyncRequest(block: () -> String): String = try {
+            syncExec.submit<String> { block() }.get(6, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (error: Exception) {
+            JSONObject().put("ok", false).put("error", error.javaClass.simpleName).toString()
         }
     }
 

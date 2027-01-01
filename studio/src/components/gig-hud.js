@@ -61,6 +61,7 @@ import { LoggerUI } from "./logger-ui.js";
 import { CustomModal } from "./custom-modal.js";
 import { PerformanceHealthModal } from "./performance-health-modal.js";
 import { recordSessionEvent } from "../storage/session-timeline.js";
+import { getGlobalHistoryStatus, stepGlobalHistory } from "../storage/global-history.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import { getDeviceConfig } from "../audio/device-capabilities.js";
 import { nativeAudioCockpit } from "./native-audio-cockpit.js";
@@ -177,12 +178,14 @@ export class GigHudUI {
         rig: `${registrationManager.currentBank}-${registrationManager.currentSlot}`,
       }),
     });
-    const savedTools = localStorage.getItem("midikey_tools_expanded");
+    const savedTools = localStorage.getItem("midikey_tools_expanded_v2");
     if (savedTools !== null) {
       this.toolsExpanded = savedTools === "1";
     } else {
-      this.toolsExpanded = window.innerWidth > 1024;
+      this.toolsExpanded = false;
     }
+    this.rigActionsExpanded =
+      localStorage.getItem("midikey_rig_actions_expanded_v1") === "1";
 
     // Restore last-selected preset group index (single canonical storage key)
     this.presetGroupIndex = getHudLastPresetGroupIndex();
@@ -267,13 +270,9 @@ export class GigHudUI {
     const enabled = isLiveGigSafety();
     const btn = document.getElementById("hud-live-safety-btn");
     const label = document.getElementById("hud-live-safety-label");
-    const status = document.getElementById("hud-live-safety-status");
-    const setlist = document.getElementById("hud-live-safety-setlist");
     btn?.classList.toggle("active", enabled);
     btn?.setAttribute("aria-pressed", enabled ? "true" : "false");
     if (label) label.textContent = enabled ? "LOCKED" : "SAFE";
-    if (status) status.hidden = !enabled;
-    if (setlist) setlist.hidden = !enabled;
   }
 
   syncStageLockButton() {
@@ -310,52 +309,6 @@ export class GigHudUI {
 
   getPerformancePresetGroups() {
     return getHudPerformancePresetGroups();
-  }
-
-  syncRigHistoryStrip() {
-    const mount = document.getElementById("hud-rig-history-buttons");
-    const favToggle = document.getElementById("hud-rig-favorite-toggle");
-    if (!mount) return;
-    const read = (key) => {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(key) || "[]");
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
-      }
-    };
-    const favorites = read("soundgig_favorite_rigs_v1");
-    const recent = read("soundgig_recent_rigs_v1");
-    const entries = [];
-    for (const item of favorites) {
-      if (item?.bank && item?.slot) entries.push({ ...item, favorite: true });
-    }
-    for (const item of recent) {
-      if (
-        item?.bank &&
-        item?.slot &&
-        !entries.some((e) => e.bank === item.bank && e.slot === item.slot)
-      ) {
-        entries.push({ ...item, favorite: false });
-      }
-    }
-    mount.innerHTML = entries
-      .slice(0, 10)
-      .map((item) => {
-        const key = `${item.bank}-${item.slot}`;
-        const name = item.name || `Rig ${key}`;
-        return `<button type="button" class="hud-rig-history-btn ${item.favorite ? "is-favorite" : ""}" data-rig-bank="${escapeAttr(item.bank)}" data-rig-slot="${item.slot}" title="${escapeAttr(`${key}: ${name}`)}">${item.favorite ? "★" : "•"} ${escapeHtml(key)}</button>`;
-      })
-      .join("");
-    if (favToggle instanceof HTMLButtonElement) {
-      const isFav = favorites.some(
-        (item) => item?.bank === registrationManager.currentBank &&
-          item?.slot === registrationManager.currentSlot,
-      );
-      favToggle.textContent = isFav ? "★" : "☆";
-      favToggle.setAttribute("aria-pressed", isFav ? "true" : "false");
-      favToggle.title = isFav ? "Remove current rig from favorites" : "Favorite current rig";
-    }
   }
 
   getActiveSoundId() {
@@ -635,12 +588,6 @@ export class GigHudUI {
               <button type="button" class="hud-mod-chip hud-mod-fx-dirty" id="hud-mod-fx-dirty" aria-label="FX has unsaved edits. Open FX Rack" title="FX has unsaved edits — click to open FX Rack" hidden>FX*</button>
             </div>
           </div>
-          <div class="hud-rig-history-strip" id="hud-rig-history-strip" aria-label="Recent and favorite rigs">
-            <span class="hud-rig-history-label">RECENT / FAV</span>
-            <div class="hud-rig-history-buttons" id="hud-rig-history-buttons"></div>
-            <button type="button" class="hud-rig-favorite-toggle" id="hud-rig-favorite-toggle" aria-label="Favorite current rig" title="Favorite current rig">☆</button>
-          </div>
-
           <!-- CENTER: Workspace Navigation Engine (Fills the center void) -->
           <div class="hud-section hud-center-group">
             <nav class="ws-tabs-bar" id="hud-workspace-tabs" aria-label="Workspace Views">
@@ -678,31 +625,17 @@ export class GigHudUI {
 
             <div class="hud-quick-actions">
               <button type="button" class="hud-btn panic-btn hud-panic-fallback" id="hud-panic-btn" aria-label="Panic: Silence All Notes" title="Silence All Notes (ESC)">PANIC</button>
-              <button type="button" class="hud-health-btn" id="hud-health-btn" aria-label="Open Performance Health Dashboard" title="Performance Health Dashboard">HEALTH</button>
-              <button type="button" class="hud-live-safety-btn" id="hud-live-safety-btn" aria-label="Toggle Live Gig Safety Mode" aria-pressed="false" title="Live Gig Safety: lock destructive controls and simplify the HUD for performance">
-                <span aria-hidden="true">${sgIcon("shield", 12)}</span>
-                <span id="hud-live-safety-label">SAFE</span>
-              </button>
-              <span class="hud-live-safety-status" id="hud-live-safety-status" aria-live="polite" hidden>LIVE SAFETY</span>
-              <button type="button" class="hud-live-safety-setlist" id="hud-live-safety-setlist" aria-label="Open Live Setlist" title="Open Live Setlist" hidden>${sgIcon("music", 12)}<span>SETLIST</span></button>
-              <!-- 1-Tap PERFORM Stage Mode Toggle -->
               <button class="hud-tools-toggle hud-perform-toggle" id="btn-hud-perform-mode" aria-label="Toggle Perform Stage Mode" aria-pressed="false" title="1-Tap Perform Stage Mode (Big Readout + 4 Live Stage Macros)">
                 <span aria-hidden="true">${sgIcon("spark", 12)}</span>
                 <span class="tools-btn-label">STAGE</span>
               </button>
-
               <button class="ws-tab-btn keys-toggle-btn active" id="btn-hud-toggle-keys" aria-label="Toggle Piano Keyboard" aria-pressed="true" title="Toggle Piano Keyboard (F4)">${sgIcon("piano", 12)} <span>KEYS</span></button>
-
-              <!-- Collapsible Tools Shelf Toggle Button -->
               <button class="hud-tools-toggle ${this.toolsExpanded ? "active" : ""}" id="btn-hud-toggle-tools" aria-label="Toggle Stage Tools Drawer" aria-expanded="${this.toolsExpanded ? "true" : "false"}" aria-controls="hud-tools-drawer" aria-pressed="${this.toolsExpanded ? "true" : "false"}" title="Toggle Rig Snapshots, Sound Layers, Arp & Transport">
                 <span class="tools-btn-icon" aria-hidden="true">${sgIcon(this.toolsExpanded ? "chevronUp" : "sliders", 12)}</span>
-                <span class="tools-btn-label">TOOLS</span>
+                <span class="tools-btn-label">${this.toolsExpanded ? "LESS" : "MORE"}</span>
                 ${isLayerActive || arpeggiator.enabled || multiLayerEngine.isPadDuckingEnabled ? `<span class="tools-active-dot" aria-hidden="true"></span>` : ""}
               </button>
 
-              ${shortcutsHelpButton}
-
-              <button class="ws-tab-btn fullscreen-btn" id="btn-toggle-fullscreen" aria-label="Toggle Fullscreen" aria-pressed="false" title="Toggle Fullscreen">${sgIcon("maximize", 12)}</button>
             </div>
           </div>
         </header>
@@ -740,7 +673,14 @@ export class GigHudUI {
                     })
                     .join("")}
                 </div>
-                <div class="rig-actions-capsule">
+                <button type="button" class="rig-actions-toggle" id="hud-rig-actions-toggle" aria-expanded="${this.rigActionsExpanded ? "true" : "false"}" aria-controls="hud-rig-actions-capsule" title="Show or hide preview, undo, redo, save, import, and export actions">
+                  <span class="rig-actions-toggle-icon" aria-hidden="true">${sgIcon(this.rigActionsExpanded ? "chevronUp" : "plus", 11)}</span>
+                  <span class="rig-actions-toggle-label">${this.rigActionsExpanded ? "LESS" : "ACTIONS"}</span>
+                </button>
+                <div class="rig-actions-capsule" id="hud-rig-actions-capsule" ${this.rigActionsExpanded ? "" : "hidden"}>
+                  <button type="button" class="rig-save-btn rig-icon-action" id="hud-rig-preview-btn" aria-label="Preview selected rig changes" title="Preview sound, layers, split, FX, and missing references before recall">${sgIcon("eye", 13)}</button>
+                  <button type="button" class="rig-save-btn rig-icon-action" id="hud-global-undo" aria-label="Global Undo" title="Global Undo: last gig change (Ctrl+Z)">${sgIcon("undo", 13)}</button>
+                  <button type="button" class="rig-save-btn rig-icon-action" id="hud-global-redo" aria-label="Global Redo" title="Global Redo: last gig change (Ctrl+Y)">${sgIcon("redo", 13)}</button>
                   <button class="rig-save-btn" id="hud-rig-save-btn" aria-label="Store Current Rig to Active Slot" title="Store Current Sound & FX to Active Slot (Shift+F${curSlot})">${sgIcon("save", 12)}</button>
                   <button class="rig-save-btn" id="hud-setlist-export" aria-label="Export Full Rig Backup (.mkgig)" title="Export Full Rig Backup — Rigs, Splits, FX &amp; Setlist (.mkgig)">${sgIcon("download", 12)}</button>
                   <button class="rig-save-btn" id="hud-setlist-import-btn" aria-label="Import Full Rig Backup (.mkgig)" title="Import Full Rig Backup — Rigs, Splits, FX &amp; Setlist (.mkgig)">${sgIcon("upload", 12)}</button>
@@ -793,10 +733,19 @@ export class GigHudUI {
               </div>
             </div>
 
+            <div class="hud-drawer-bay hud-secondary-shortcuts" role="group" aria-label="Secondary performance controls">
+              <button type="button" class="hud-health-btn" id="hud-health-btn" aria-label="Open Performance Health Dashboard" title="Performance Health Dashboard">HEALTH</button>
+              <button type="button" class="hud-live-safety-btn" id="hud-live-safety-btn" aria-label="Toggle Live Gig Safety Mode" aria-pressed="false" title="Live Gig Safety: lock destructive controls and simplify the HUD for performance">
+                <span aria-hidden="true">${sgIcon("shield", 12)}</span>
+                <span id="hud-live-safety-label">SAFE</span>
+              </button>
+              ${shortcutsHelpButton}
+              <button class="ws-tab-btn fullscreen-btn" id="btn-toggle-fullscreen" aria-label="Toggle Fullscreen" aria-pressed="false" title="Toggle Fullscreen">${sgIcon("maximize", 12)}</button>
+            </div>
+
             <!-- Bay 5: Live Setlist & Status Cluster -->
             <div class="hud-drawer-bay status-bay">
               <div class="hud-status-cluster">
-                <!-- Unified Live Setlist & Song Stepper Capsule -->
                 <div class="hud-setlist-stage-group">
                   <button class="hud-setlist-pill-btn" id="hud-setlist-drawer-btn" aria-label="Open Live Setlist and Song Notes" title="Open Live Setlist & Song Notes">
                     ${sgIcon("music", 12)}
@@ -809,7 +758,6 @@ export class GigHudUI {
                     <button type="button" class="hud-setlist-step-btn" id="hud-setlist-next" aria-label="Next Setlist Song" title="Next Setlist Song">${sgIcon("chevronRight", 12)}</button>
                   </div>
                 </div>
-
                 <!-- Unified Audio / MIDI Cockpit Pill (single click target, preserves live telemetry IDs) -->
                 <div class="hud-system-status hud-unified-cockpit-pill" id="hud-audio-midi-pill" role="button" tabindex="0" aria-label="Audio Output Latency and Hardware MIDI Cockpit" aria-haspopup="dialog" title="Tap to open Audio Output & Hardware MIDI settings">
                   <span class="midi-status-pill" id="hud-midi-pill">
@@ -902,6 +850,34 @@ export class GigHudUI {
   bindRegistration() {
     const bankBtns = this.container.querySelectorAll(".rig-bank-pill");
     const slotBtns = this.container.querySelectorAll(".rig-slot-pill");
+    const rigActionsToggle = this.container.querySelector(
+      "#hud-rig-actions-toggle",
+    );
+    if (rigActionsToggle && rigActionsToggle.dataset.bound !== "true") {
+      rigActionsToggle.dataset.bound = "true";
+      rigActionsToggle.addEventListener("click", () => this.toggleRigActions());
+    }
+    const updateHistoryButtons = () => {
+      const status = getGlobalHistoryStatus();
+      const undo = document.getElementById("hud-global-undo");
+      const redo = document.getElementById("hud-global-redo");
+      if (undo) undo.disabled = !status.canUndo;
+      if (redo) redo.disabled = !status.canRedo;
+    };
+    document.getElementById("hud-global-undo")?.addEventListener("click", () => {
+      stepGlobalHistory("undo");
+    });
+    document.getElementById("hud-global-redo")?.addEventListener("click", () => {
+      stepGlobalHistory("redo");
+    });
+    if (!this._historyListenerBound) {
+      this._historyListenerBound = true;
+      window.addEventListener("soundgig-global-history-change", updateHistoryButtons);
+    }
+    updateHistoryButtons();
+    document.getElementById("hud-rig-preview-btn")?.addEventListener("click", () => {
+      registrationManager.previewSlot(registrationManager.currentBank, registrationManager.currentSlot);
+    });
 
     bankBtns.forEach((btn) => {
       let lastTap = 0;
@@ -1610,7 +1586,6 @@ export class GigHudUI {
       if (saveBtn.title !== nextSaveTitle) saveBtn.title = nextSaveTitle;
     }
     this.syncActiveRigChip();
-    this.syncRigHistoryStrip();
     this._syncPerformStageDeck();
   }
 
@@ -1809,54 +1784,8 @@ export class GigHudUI {
       );
     });
     document
-      .getElementById("hud-live-safety-setlist")
-      ?.addEventListener("click", () => {
-        document.getElementById("hud-setlist-drawer-btn")?.click();
-      });
-    document
       .getElementById("hud-health-btn")
       ?.addEventListener("click", () => this.healthModal?.open());
-    document
-      .getElementById("hud-rig-history-buttons")
-      ?.addEventListener("click", (e) => {
-        const btn = e.target?.closest?.("[data-rig-bank][data-rig-slot]");
-        if (!btn) return;
-        const bank = btn.getAttribute("data-rig-bank");
-        const slot = Number.parseInt(btn.getAttribute("data-rig-slot") || "0", 10);
-        if (bank && slot > 0) {
-          registrationManager.recallSlot(bank, slot);
-        }
-      });
-    document
-      .getElementById("hud-rig-favorite-toggle")
-      ?.addEventListener("click", () => {
-        const key = "soundgig_favorite_rigs_v1";
-        let favorites = [];
-        try {
-          const parsed = JSON.parse(localStorage.getItem(key) || "[]");
-          favorites = Array.isArray(parsed) ? parsed : [];
-        } catch {}
-        const bank = registrationManager.currentBank;
-        const slot = registrationManager.currentSlot;
-        const exists = favorites.some((item) => item?.bank === bank && item?.slot === slot);
-        favorites = exists
-          ? favorites.filter((item) => !(item?.bank === bank && item?.slot === slot))
-          : [
-              ...favorites,
-              {
-                bank,
-                slot,
-                name: registrationManager.banks[bank]?.[slot - 1]?.name ||
-                  this.getActiveSoundName?.() ||
-                  `Rig ${bank}-${slot}`,
-              },
-            ];
-        try {
-          localStorage.setItem(key, JSON.stringify(favorites.slice(0, 16)));
-        } catch {}
-        this.syncRigHistoryStrip();
-      });
-    this.syncRigHistoryStrip();
     loadPersistedLiveGigSafety();
     this.syncLiveGigSafety();
     this.syncStageLockButton();
@@ -2685,7 +2614,7 @@ export class GigHudUI {
   toggleToolsDrawer() {
     this.toolsExpanded = !this.toolsExpanded;
     localStorage.setItem(
-      "midikey_tools_expanded",
+      "midikey_tools_expanded_v2",
       this.toolsExpanded ? "1" : "0",
     );
     const drawer = document.getElementById("hud-tools-drawer");
@@ -2706,10 +2635,36 @@ export class GigHudUI {
       btn.setAttribute("aria-pressed", this.toolsExpanded ? "true" : "false");
       const icon = btn.querySelector(".tools-btn-icon");
       if (icon) icon.innerHTML = sgIcon(this.toolsExpanded ? "chevronUp" : "sliders", 12);
+      const label = btn.querySelector(".tools-btn-label");
+      if (label) label.textContent = this.toolsExpanded ? "LESS" : "MORE";
     }
     announceStatus(
       this.toolsExpanded ? "Tools drawer expanded" : "Tools drawer collapsed",
     );
+  }
+
+  toggleRigActions() {
+    this.rigActionsExpanded = !this.rigActionsExpanded;
+    try {
+      localStorage.setItem(
+        "midikey_rig_actions_expanded_v1",
+        this.rigActionsExpanded ? "1" : "0",
+      );
+    } catch {
+      // Keep the current session toggle usable when storage is unavailable.
+    }
+    const toggle = this.container?.querySelector("#hud-rig-actions-toggle");
+    const capsule = this.container?.querySelector("#hud-rig-actions-capsule");
+    if (capsule) capsule.hidden = !this.rigActionsExpanded;
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", String(this.rigActionsExpanded));
+      const icon = toggle.querySelector(".rig-actions-toggle-icon");
+      if (icon) {
+        icon.innerHTML = sgIcon(this.rigActionsExpanded ? "chevronUp" : "plus", 11);
+      }
+      const label = toggle.querySelector(".rig-actions-toggle-label");
+      if (label) label.textContent = this.rigActionsExpanded ? "LESS" : "ACTIONS";
+    }
   }
 
   syncToolsIndicator() {

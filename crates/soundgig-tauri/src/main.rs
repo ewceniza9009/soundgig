@@ -24,6 +24,64 @@ use tauri::ipc::Response;
 use tauri::{Manager, State};
 
 mod licensing;
+mod local_sync;
+
+#[tauri::command]
+fn sg_sync_server_start(
+    server: State<'_, local_sync::LocalSyncServer>,
+) -> Result<serde_json::Value, String> {
+    serde_json::to_value(server.start()?).map_err(|_| "sync_status_serialize_failed".into())
+}
+
+#[tauri::command]
+fn sg_sync_server_stop(server: State<'_, local_sync::LocalSyncServer>) -> serde_json::Value {
+    serde_json::to_value(server.stop()).unwrap_or_else(|_| serde_json::json!({ "ok": false }))
+}
+
+#[tauri::command]
+fn sg_sync_server_status(server: State<'_, local_sync::LocalSyncServer>) -> serde_json::Value {
+    serde_json::to_value(server.info()).unwrap_or_else(|_| serde_json::json!({ "ok": false }))
+}
+
+#[tauri::command]
+fn sg_sync_server_set_backup(
+    server: State<'_, local_sync::LocalSyncServer>,
+    backup: String,
+) -> Result<serde_json::Value, String> {
+    server.set_backup(backup)
+}
+
+#[tauri::command]
+fn sg_sync_server_take_pending(
+    server: State<'_, local_sync::LocalSyncServer>,
+) -> Result<serde_json::Value, String> {
+    server.take_pending()
+}
+
+#[tauri::command]
+async fn sg_sync_peer_pair(url: String, pin: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || local_sync::pair_peer(url, pin))
+        .await
+        .map_err(|_| "sync_task_failed")?
+}
+
+#[tauri::command]
+async fn sg_sync_peer_fetch(url: String, token: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || local_sync::fetch_peer(url, token))
+        .await
+        .map_err(|_| "sync_task_failed")?
+}
+
+#[tauri::command]
+async fn sg_sync_peer_send(
+    url: String,
+    token: String,
+    backup: String,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || local_sync::send_peer(url, token, backup))
+        .await
+        .map_err(|_| "sync_task_failed")?
+}
 
 #[inline]
 fn clamp_master_gain(gain: f32) -> f32 {
@@ -1949,7 +2007,16 @@ fn main() {
         .manage(engine_state)
         .manage(backend_state)
         .manage(licensing_state)
+        .manage(local_sync::LocalSyncServer::default())
         .invoke_handler(tauri::generate_handler![
+            sg_sync_server_start,
+            sg_sync_server_stop,
+            sg_sync_server_status,
+            sg_sync_server_set_backup,
+            sg_sync_server_take_pending,
+            sg_sync_peer_pair,
+            sg_sync_peer_fetch,
+            sg_sync_peer_send,
             sg_show_window,
             sg_note_on,
             sg_note_off,

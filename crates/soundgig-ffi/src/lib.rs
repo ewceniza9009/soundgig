@@ -879,6 +879,8 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
                 } else {
                     all_banks_loaded = false;
                 }
+            } else if lp.enabled && lp.inst.as_deref().is_some_and(|inst| !inst.is_empty()) {
+                all_banks_loaded = false;
             }
         }
 
@@ -912,6 +914,12 @@ pub unsafe extern "C" fn soundgig_sync_studio_patch(
             attack_s: attack,
             release_s: release,
         });
+    }
+
+    // Keep the previous live sound when any requested bank is unresolved. Do not
+    // swap a partially silent patch and rely on the caller to notice afterward.
+    if !all_banks_loaded {
+        return false;
     }
 
     let mut fx = sg.fx.lock().map(|g| *g).unwrap_or_default();
@@ -2466,6 +2474,44 @@ mod tests {
             assert!((rt_fx.master_gain - 2.25).abs() < 1e-4);
             assert!((rt_fx.reverb_mix - 0.61).abs() < 1e-4);
             assert!((rt_fx.delay_mix - 0.22).abs() < 1e-4);
+            soundgig_engine_destroy(eng);
+        }
+    }
+
+    #[test]
+    fn sync_studio_patch_rejects_unresolved_enabled_bank_without_applying_partial_patch() {
+        let eng = soundgig_engine_create(48_000.0);
+        assert!(!eng.is_null());
+        let current_patch = CString::new(
+            r#"{"name":"CurrentVA","layers":[{"name":"L1","vaSpec":{"osc1":"saw","gain1":1.0,"gain2":0.0,"attack":0.002,"release":1.0},"enabled":true,"gain":1.0,"keyLow":0,"keyHigh":127,"velLow":1,"velHigh":127}]}"#,
+        )
+        .unwrap();
+        let patch = CString::new(
+            r#"{"name":"MissingBank","layers":[{"name":"L1","inst":"bank_that_does_not_exist/Program","enabled":true,"gain":0.9,"keyLow":0,"keyHigh":127,"velLow":1,"velHigh":127}]}"#,
+        )
+        .unwrap();
+        let empty_dir = CString::new("").unwrap();
+        unsafe {
+            assert!(soundgig_sync_studio_patch(
+                eng,
+                current_patch.as_ptr(),
+                empty_dir.as_ptr()
+            ));
+            soundgig_note_on(eng, 60, 110);
+            let mut audio = [0.0f32; 256];
+            soundgig_engine_render(eng, audio.as_mut_ptr(), 128);
+            assert!(audio.iter().any(|sample| sample.abs() > 1e-5));
+            assert!((*eng).handle.telemetry.snapshot().active_voices > 0);
+
+            assert!(!soundgig_sync_studio_patch(
+                eng,
+                patch.as_ptr(),
+                empty_dir.as_ptr()
+            ));
+            audio.fill(0.0);
+            soundgig_engine_render(eng, audio.as_mut_ptr(), 128);
+            assert!(audio.iter().any(|sample| sample.abs() > 1e-5));
+            assert!((*eng).handle.telemetry.snapshot().active_voices > 0);
             soundgig_engine_destroy(eng);
         }
     }

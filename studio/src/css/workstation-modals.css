@@ -2037,3 +2037,75 @@
   background: #ffffff;
   border-color: #dde1ec;
 }
+
+/* Spacious license panes; every action stays inside the scrollable dialog. */
+.license-dialog {
+  max-width: 640px;
+}
+
+.tier-grid {
+  gap: 14px;
+}
+
+.tier-col {
+  padding: 13px 14px;
+  border-radius: 9px;
+}
+
+.tier-feature-list {
+  gap: 7px;
+}
+
+.tier-feature-list li {
+  align-items: flex-start;
+  line-height: 1.4;
+}
+
+.tier-feature-list li > span {
+  flex: 0 0 12px;
+  margin-top: 1px;
+}
+
+.license-tab-pane {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.license-tab-pane[data-lic-pane="pro"]:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.license-tab-pane[data-lic-pane="tools"] .key-input-row {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.license-gemini-key-row input {
+  flex: 1 1 220px !important;
+}
+
+.license-backup-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.license-backup-actions .activate-submit-btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  height: auto;
+  padding: 9px 10px;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+@media (max-width: 540px) {
+  .license-backup-actions {
+    grid-template-columns: 1fr;
+  }
+}

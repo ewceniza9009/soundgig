@@ -18,6 +18,7 @@ import {
   toNativeVelCurve,
 } from "../midi/velocity-curve.js";
 import { scaleLock } from "../midi/scale-lock.js";
+import { recordSessionEvent } from "../storage/session-timeline.js";
 
 /** @type {Record<string, number>} */
 const DRONE_PROFILE_MAP = {
@@ -106,6 +107,14 @@ const DRONE_NOTE_MAP = {
 const CONTROL_PLANE_ERROR_COMMANDS = new Set([
   "sg_sync_patch",
   "sg_sync_fx",
+  "sg_sync_server_start",
+  "sg_sync_server_stop",
+  "sg_sync_server_status",
+  "sg_sync_server_set_backup",
+  "sg_sync_server_take_pending",
+  "sg_sync_peer_pair",
+  "sg_sync_peer_fetch",
+  "sg_sync_peer_send",
   "sg_set_audio_device",
   "sg_set_midi_device",
   "sg_recorder_toggle",
@@ -212,6 +221,10 @@ class RustNativeBridge {
     /** @type {ReturnType<typeof setTimeout> | null} */
     this._midiActivityTimer = null;
     this._lastActivityAt = 0;
+    this._lastTimelineMidiDevice = null;
+    this._lastTimelineOutput = null;
+    this._lastTimelinePatchLoading = null;
+    this._lastTimelinePatchError = "";
     /** @type {HudRefs | null} */
     this._hudRefs = null;
     /** @type {{ midiConnected: boolean | null, midiTitle: string | null, latText: string | null, latWarm: boolean | null, latHot: boolean | null, latTitle: string | null, memText: string | null, memState: string | null, loading: boolean | null }} */
@@ -1193,6 +1206,27 @@ class RustNativeBridge {
     if (!t) return;
     this.telemetry = t;
 
+    const midiDevice = t.midiConnected ? String(t.midiDevice || "USB MIDI") : "";
+    if (this._lastTimelineMidiDevice !== null && this._lastTimelineMidiDevice !== midiDevice) {
+      recordSessionEvent("midi", midiDevice ? `MIDI connected: ${midiDevice}` : "MIDI disconnected", { device: midiDevice });
+    }
+    this._lastTimelineMidiDevice = midiDevice;
+    const output = typeof t.audioDevice === "string" ? t.audioDevice : "";
+    if (this._lastTimelineOutput !== null && this._lastTimelineOutput !== output) {
+      recordSessionEvent("audio", `Audio output changed: ${output || "System default"}`, { device: output });
+    }
+    this._lastTimelineOutput = output;
+    const isPatchLoading = Boolean(t.patchLoading ?? t.loading);
+    if (this._lastTimelinePatchLoading === true && !isPatchLoading && !t.patchLoadError) {
+      recordSessionEvent("patch", "Patch load completed", { patch: t.patchName || "" });
+    }
+    this._lastTimelinePatchLoading = isPatchLoading;
+    const patchError = typeof t.patchLoadError === "string" ? t.patchLoadError : "";
+    if (patchError && patchError !== this._lastTimelinePatchError) {
+      recordSessionEvent("patch-error", `Patch load failed: ${patchError}`, { error: patchError });
+    }
+    this._lastTimelinePatchError = patchError;
+
     if (typeof t.patchLoadError === "string" && t.patchLoadError.length > 0) {
       this.patchLoading = false;
       console.warn(
@@ -1539,6 +1573,46 @@ class RustNativeBridge {
       sha256,
       repair: !!repair,
     });
+  }
+
+  async syncServerStart() {
+    if (!this.enabled) return { ok: false, error: "native_sync_unavailable" };
+    return this._invoke("sg_sync_server_start");
+  }
+
+  async syncServerStop() {
+    if (!this.enabled) return { ok: false, error: "native_sync_unavailable" };
+    return this._invoke("sg_sync_server_stop");
+  }
+
+  async syncServerStatus() {
+    if (!this.enabled) return { ok: false, error: "native_sync_unavailable" };
+    return this._invoke("sg_sync_server_status");
+  }
+
+  async syncServerSetBackup(backup) {
+    if (!this.enabled || typeof backup !== "string") return { ok: false, error: "backup_unavailable" };
+    return this._invoke("sg_sync_server_set_backup", { backup });
+  }
+
+  async syncServerTakePending() {
+    if (!this.enabled) return { ok: false, error: "native_sync_unavailable" };
+    return this._invoke("sg_sync_server_take_pending");
+  }
+
+  async syncPeerPair(url, pin) {
+    if (!this.enabled) return { ok: false, error: "native_sync_unavailable" };
+    return this._invoke("sg_sync_peer_pair", { url: String(url || ""), pin: String(pin || "") });
+  }
+
+  async syncPeerFetch(url, token) {
+    if (!this.enabled) return { ok: false, error: "native_sync_unavailable" };
+    return this._invoke("sg_sync_peer_fetch", { url: String(url || ""), token: String(token || "") });
+  }
+
+  async syncPeerSend(url, token, backup) {
+    if (!this.enabled || typeof backup !== "string") return { ok: false, error: "backup_unavailable" };
+    return this._invoke("sg_sync_peer_send", { url: String(url || ""), token: String(token || ""), backup });
   }
 
   async deleteUserBank(id) {

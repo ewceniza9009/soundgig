@@ -47,6 +47,7 @@ import {
   syncSlidingTabIndicator,
 } from "../utils/motion.js";
 import {
+  expandPatchSearchTerms,
   getPatchTone,
   getPatchToneIcon,
   highlightMatchHtml,
@@ -218,6 +219,9 @@ export class TritonWorkstationUI {
     const next = [{ id: prog.id, name: prog.name }, ...prev].slice(0, 8);
     try {
       localStorage.setItem("soundgig_recent_progs_v1", JSON.stringify(next));
+      const counts = JSON.parse(localStorage.getItem("soundgig_patch_use_counts_v1") || "{}");
+      counts[prog.id] = Math.min(100000, (Number(counts[prog.id]) || 0) + 1);
+      localStorage.setItem("soundgig_patch_use_counts_v1", JSON.stringify(counts));
     } catch (_e) {}
   }
 
@@ -3732,6 +3736,7 @@ export class TritonWorkstationUI {
 
   filterSearchPatches(patches, query = "", categoryKey = "all") {
     const q = String(query || "").trim().toLowerCase();
+    const terms = expandPatchSearchTerms(q);
     const cat = normalizeInstrumentCategoryKey(categoryKey);
     const useCategory = cat !== "all" && isValidInstrumentCategory(cat);
     return patches.filter((p) => {
@@ -3740,11 +3745,10 @@ export class TritonWorkstationUI {
         if (patchCat !== cat) return false;
       }
       if (!q) return true;
-      return (
-        (p.name || "").toLowerCase().includes(q) ||
-        (p.category || "").toLowerCase().includes(q) ||
-        (p.bankLabel || "").toLowerCase().includes(q)
-      );
+      const coreHaystack = `${p.name || ""} ${p.category || ""} ${p.bankLabel || ""}`.toLowerCase();
+      const aliasHaystack = terms.length > 1 ? ` ${p.instrumentCategory || ""}`.toLowerCase() : "";
+      const haystack = `${coreHaystack}${aliasHaystack}`;
+      return terms.some((term) => haystack.includes(term));
     });
   }
 
@@ -3880,18 +3884,24 @@ export class TritonWorkstationUI {
           !sheetQuery.trim() && sheetCategory === "all"
             ? this._loadRecentProgs()
             : [];
-        if (recents.length) {
-          recentsMount.innerHTML = `<div class="triton-sheet-recents" aria-label="Recent sounds">
-            <span class="triton-sheet-recents-label">RECENT</span>
-            <div class="triton-sheet-recents-scroll">
-              ${recents
-                .map(
-                  (r) =>
-                    `<button type="button" class="triton-sheet-cat triton-sheet-recent-btn ${r.id === activeId ? "active" : ""}" data-prog-id="${escapeAttr(r.id)}">${escapeHtml(r.name)}</button>`,
-                )
-                .join("")}
-            </div>
-          </div>`;
+        const showShelves = !sheetQuery.trim() && sheetCategory === "all";
+        const favorites = showShelves
+          ? Array.from(this._loadFavorites()).slice(0, 8).map((id) => allPatches.find((p) => p.id === id)).filter(Boolean)
+          : [];
+        let counts = {};
+        try { counts = JSON.parse(localStorage.getItem("soundgig_patch_use_counts_v1") || "{}"); } catch {}
+        const mostUsed = showShelves ? allPatches
+          .filter((p) => Number(counts[p.id]) > 0)
+          .sort((a, b) => Number(counts[b.id]) - Number(counts[a.id]))
+          .slice(0, 8) : [];
+        const renderShelf = (label, items) => items.length ? `<div class="triton-sheet-recents" aria-label="${label} sounds">
+          <span class="triton-sheet-recents-label">${label}</span>
+          <div class="triton-sheet-recents-scroll">
+            ${items.map((p) => `<button type="button" class="triton-sheet-cat triton-sheet-recent-btn ${p.id === activeId ? "active" : ""}" data-prog-id="${escapeAttr(p.id)}">${escapeHtml(p.name)}</button>`).join("")}
+          </div>
+        </div>` : "";
+        if (recents.length || favorites.length || mostUsed.length) {
+          recentsMount.innerHTML = `${renderShelf("RECENT", recents)}${renderShelf("FAVORITES", favorites)}${renderShelf("MOST USED", mostUsed)}`;
           recentsMount.hidden = false;
         } else {
           recentsMount.innerHTML = "";

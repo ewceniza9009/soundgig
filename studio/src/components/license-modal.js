@@ -10,9 +10,14 @@ import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { sgIcon } from "../utils/icons.js";
 import { batterySaver } from "../utils/battery-saver.js";
 import { isKeyRippleEnabled, toggleKeyRipple } from "../utils/key-ripple.js";
+import {
+  isKeyboardChordTraceEnabled,
+  toggleKeyboardChordTrace,
+} from "../utils/keyboard-chord-trace.js";
 import { ACCENT_PRESETS, getAccent, setAccent } from "../utils/accent-theme.js";
 import { getComponent } from "./component-registry.js";
 import { CustomModal } from "./custom-modal.js";
+import { LocalSyncModal } from "./local-sync-modal.js";
 import { animateInputShake } from "../utils/motion.js";
 import { APP_VERSION, BUILD_NUMBER, getFullVersionString } from "../version.js";
 import {
@@ -36,7 +41,9 @@ import {
   getAutoGigBackupInfo,
   hasAutoGigBackup,
   restoreAutoGigBackup,
+  saveAutoGigBackupBeforeRiskyChange,
 } from "../storage/auto-gig-backup.js";
+import { recordSessionEvent } from "../storage/session-timeline.js";
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (m) => ({
@@ -66,6 +73,7 @@ export class LicenseModalUI {
     this.machineCode = "LOADING…";
     this.render();
     this.bindEvents();
+    this.localSyncModal = new LocalSyncModal();
     this.refreshMachineCode();
 
     window.addEventListener("soundgig-open-license-modal", (e) => {
@@ -121,6 +129,7 @@ export class LicenseModalUI {
       (document.documentElement.getAttribute("data-theme") || "dark") === "light";
     const isEco = batterySaver.isEnabled();
     const isRipple = isKeyRippleEnabled();
+    const isChordTrace = isKeyboardChordTraceEnabled();
 
     this.container.innerHTML = `
       <div class="license-modal-backdrop ${this.isOpen ? "open" : ""}" id="license-backdrop">
@@ -155,6 +164,10 @@ export class LicenseModalUI {
               <button type="button" class="license-utility-btn hud-ripple-pill-btn ${isRipple ? "active" : ""}" id="license-key-ripple-btn" title="Toggle Virtual Keyboard Water-Drop Ripple Animation" aria-label="Toggle Key Press Ripple Animation" aria-pressed="${isRipple ? "true" : "false"}">
                 <span class="utility-btn-top">${sgIcon("radio", 13)} <span>${isRipple ? "RIPPLE ON" : "RIPPLE OFF"}</span></span>
                 <span class="utility-btn-sub">Key Wave FX</span>
+              </button>
+              <button type="button" class="license-utility-btn hud-trace-pill-btn ${isChordTrace ? "active" : ""}" id="license-key-trace-btn" title="Toggle broken-chord trace lines over the keyboard" aria-label="Toggle Keyboard Chord Trace" aria-pressed="${isChordTrace ? "true" : "false"}">
+                <span class="utility-btn-top">${sgIcon("synth", 13)} <span>${isChordTrace ? "TRACE ON" : "TRACE OFF"}</span></span>
+                <span class="utility-btn-sub">Chord Line</span>
               </button>
               <button type="button" class="license-utility-btn hud-mem-logger" id="hud-mem-logger" aria-label="Memory Usage and Performance Logger" title="Memory Logger: decoded sample RAM vs budget — tap to inspect performance">
                 <span class="utility-btn-top">${sgIcon("sliders", 13)} <span id="license-mem-readout">${(() => {
@@ -303,7 +316,7 @@ export class LicenseModalUI {
               <div class="activation-form">
                 <div class="form-group">
                   <label>SOUNDBANK LIBRARY MANAGER (THIN INSTALLER PACKS)</label>
-                  <div class="key-input-row" style="align-items:center;gap:6px;">
+                  <div class="key-input-row license-bank-check-row" style="align-items:center;gap:6px;">
                     <button type="button" class="activate-submit-btn" id="license-sb-check-btn" style="width:auto;height:34px;padding:0 12px;">CHECK PACKS</button>
                     <span class="key-help-hint" id="license-sb-summary" style="margin:0;flex:1 1 auto;">Download or repair .sgig packs on demand.</span>
                   </div>
@@ -316,7 +329,7 @@ export class LicenseModalUI {
               <div class="activation-form">
                 <div class="form-group">
                   <label for="license-gemini-key-input">GEMINI AI STUDIO API KEY (OPTIONAL — SETLIST CHORD &amp; LYRIC GENERATOR)</label>
-                  <div class="key-input-row" style="align-items:center;gap:6px;">
+                  <div class="key-input-row license-gemini-key-row" style="align-items:center;gap:6px;">
                     <input type="password" id="license-gemini-key-input" style="flex:1 1 auto;min-width:0;height:34px;box-sizing:border-box;" value="${esc(getGeminiApiKey())}" spellcheck="false" autocomplete="off" placeholder="AIza... (stored locally on this device only)" />
                     <button type="button" class="activate-submit-btn" id="license-gemini-save-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">SAVE</button>
                     <button type="button" class="deactivate-btn" id="license-gemini-clear-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">CLEAR</button>
@@ -333,16 +346,19 @@ export class LicenseModalUI {
                 </div>
                 <div class="form-group" style="margin-top: 10px;">
                   <label>FULL GIG BACKUP (RIGS · SETLISTS · SAVED FX · PLAYLIST)</label>
-                  <div class="key-input-row">
+                  <div class="key-input-row license-backup-actions">
                     <button type="button" class="activate-submit-btn" id="license-backup-export-btn">EXPORT BACKUP (.sgbackup.json)</button>
                     <button type="button" class="activate-submit-btn" id="license-backup-import-btn">IMPORT BACKUP</button>
                     <button type="button" class="activate-submit-btn" id="license-backup-restore-last-btn" ${hasAutoGigBackup() ? "" : "disabled"}>RESTORE LAST GIG</button>
+                    <button type="button" class="activate-submit-btn" id="license-backup-sync-btn">SYNC OVER WI-FI</button>
                     <input type="file" id="license-backup-file-input" accept=".json,.sgbackup.json,application/json" style="display:none;" />
                   </div>
                   <div class="key-help-hint" id="license-backup-status">${(() => {
                     const info = getAutoGigBackupInfo();
                     return info?.timestamp
-                      ? `Automatic recovery snapshot: ${new Date(info.timestamp).toLocaleString()} · ${info.keyCount} sections`
+                      ? `Automatic recovery snapshot: ${new Date(info.timestamp).toLocaleString()} · ${info.keyCount} sections${info.migrated ? " · older format validated" : ""}`
+                      : info?.status === "invalid"
+                        ? `Automatic snapshot is unavailable: ${esc(info.error || "integrity validation failed")}`
                       : "Save or restore your entire gig setup between Windows PC and Android tablet.";
                   })()}</div>
                 </div>
@@ -365,6 +381,7 @@ export class LicenseModalUI {
     const themeBtn = document.getElementById("license-theme-toggle-btn");
     const ecoBtn = document.getElementById("license-battery-saver-btn");
     const rippleBtn = document.getElementById("license-key-ripple-btn");
+    const traceBtn = document.getElementById("license-key-trace-btn");
     const memBtn = document.getElementById("hud-mem-logger");
     const geminiInput = document.getElementById("license-gemini-key-input");
     const geminiModelSelect = document.getElementById("license-gemini-model-select");
@@ -383,6 +400,7 @@ export class LicenseModalUI {
     const backupExportBtn = document.getElementById("license-backup-export-btn");
     const backupImportBtn = document.getElementById("license-backup-import-btn");
     const backupRestoreLastBtn = document.getElementById("license-backup-restore-last-btn");
+    const backupSyncBtn = document.getElementById("license-backup-sync-btn");
     const backupFileInput = document.getElementById("license-backup-file-input");
     const backupStatus = document.getElementById("license-backup-status");
     const a11ySettings = getAccessibilitySettings();
@@ -531,6 +549,7 @@ export class LicenseModalUI {
           const { btn, packId, url, sha256, repair } = item;
           btn.disabled = true;
           btn.textContent = repair ? "REPAIRING..." : "STARTING...";
+          saveAutoGigBackupBeforeRiskyChange();
           const r = await rustBridge.downloadSoundbankPack?.({
             packId,
             url,
@@ -538,6 +557,7 @@ export class LicenseModalUI {
             repair: !!repair,
           });
           if (!r?.ok) {
+            recordSessionEvent("bank-repair-error", `${repair ? "Repair" : "Download"} request failed: ${packId}`, { packId, error: r?.error || "unknown" });
             btn.textContent =
               r?.error === "android_only"
                 ? "ANDROID ONLY"
@@ -562,10 +582,12 @@ export class LicenseModalUI {
             } else {
               clearInterval(poll);
               if (st.lastError) {
+                recordSessionEvent("bank-repair-error", `Soundbank ${repair ? "repair" : "download"} failed: ${packId}`, { packId, error: st.lastError });
                 btn.textContent = "RETRY";
                 btn.disabled = false;
                 sbSummary.textContent = `Download error: ${st.lastError}`;
               } else {
+                recordSessionEvent("bank-repair", `Soundbank ${repair ? "repaired" : "downloaded"}: ${packId}`, { packId });
                 btn.dataset.installed = "1";
                 btn.dataset.repair = "1";
                 btn.innerHTML = sgIcon("refresh", 12);
@@ -726,6 +748,10 @@ export class LicenseModalUI {
       backupFileInput?.click();
     });
 
+    backupSyncBtn?.addEventListener("click", () => {
+      void this.localSyncModal?.open();
+    });
+
     backupRestoreLastBtn?.addEventListener("click", async () => {
       const confirmed = await CustomModal.confirm(
         "Restore Last Gig",
@@ -745,6 +771,7 @@ export class LicenseModalUI {
       if (!file) return;
       try {
         const text = await file.text();
+        saveAutoGigBackupBeforeRiskyChange();
         const res = importFullGigBackup(text);
         if (!res.ok) {
           if (backupStatus) backupStatus.textContent = `Import rejected: ${res.error}`;
@@ -793,6 +820,17 @@ export class LicenseModalUI {
         enabled
           ? "Key press ripple animation enabled"
           : "Key press ripple animation disabled",
+      );
+      this.render();
+      this.bindEvents();
+    });
+
+    traceBtn?.addEventListener("click", () => {
+      const enabled = toggleKeyboardChordTrace();
+      announceStatus(
+        enabled
+          ? "Keyboard chord trace enabled"
+          : "Keyboard chord trace disabled",
       );
       this.render();
       this.bindEvents();
