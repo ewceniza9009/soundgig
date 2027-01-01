@@ -91,15 +91,16 @@ Create the portable archive separately:
 
 ## Build Android APK
 
-Full one-command signed release build:
+Full one-command signed **Thin Installer** release build (`-PthinApk=true`, 5 compact core starter banks, release cert verified):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build-android.ps1
 ```
 
-If Gradle's default 4 GiB daemon hits an out-of-memory error while packaging the ~1.9 GiB release APK, assemble directly with a 6 GiB single-use heap after steps 1–3 (`studio/dist`, `libsoundgig_ffi.so`, `.sgig` sync) complete:
+**Android default: ALWAYS build the Thin Installer APK. NEVER build a full ~2 GB `.sgig`-bundled APK unless the owner explicitly asks for an offline bundled APK.** If explicitly requested, use `-FullBanks`; if Gradle's default 4 GiB daemon then hits an out-of-memory error while packaging the ~1.9 GiB APK, assemble directly with a 6 GiB single-use heap after steps 1–3 (`studio/dist`, `libsoundgig_ffi.so`, `.sgig` sync) complete:
 
 ```powershell
+powershell -ExecutionPolicy Bypass -File .\build-android.ps1 -FullBanks
 .\android\gradlew.bat -p android assembleRelease --no-daemon "-Dorg.gradle.jvmargs=-Xmx6144m -XX:MaxMetaspaceSize=512m"
 ```
 

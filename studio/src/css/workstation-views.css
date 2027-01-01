@@ -690,6 +690,12 @@ body.perform-stage-mode .stage-perform-deck {
 }
 
 .stage-macro-val {
+  flex: 0 0 40px;
+  min-width: 40px;
+  max-width: 40px;
+  overflow: hidden;
+  text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--stage-amber, #fbbf24);
 }

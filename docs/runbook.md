@@ -117,15 +117,17 @@ powershell -ExecutionPolicy Bypass -File .\build-windows.ps1
 # Package Portable Windows archive (< 2 GiB)
 7z a -t7z -mx=5 dist-windows\SoundGig-Studio-Windows-Portable.7z .\dist-windows\SoundGig\*
 
-# 2. Android Signed ARM64 Release APK
+# 2. Android Signed ARM64 Release APK (Thin Installer by default: -PthinApk=true)
 # Optional: supply release keystore via environment variables (never commit keystores)
 # $env:SOUNDGIG_KEYSTORE_FILE = "..."
 # $env:SOUNDGIG_KEYSTORE_PASSWORD = "..."
 # $env:SOUNDGIG_KEY_ALIAS = "..."
 # $env:SOUNDGIG_KEY_PASSWORD = "..."
 powershell -ExecutionPolicy Bypass -File .\build-android.ps1
-# Output: dist-apk-test\SoundGig-Studio-release.apk
-# If Gradle's default 4 GiB daemon hits OOM on large (~1.9 GiB) APK assembly after steps 1–3:
+# Output: dist-apk-test\SoundGig-Studio-vX.Y.Z-release-test.apk (release cert ffe74061... verified)
+# NEVER build a full ~2 GB .sgig-bundled APK unless the owner explicitly asks for an offline bundled APK.
+# If explicitly requested, pass -FullBanks (or omit -PthinApk=true) and allow a 6 GiB Gradle heap:
+# powershell -ExecutionPolicy Bypass -File .\build-android.ps1 -FullBanks
 # .\android\gradlew.bat -p android assembleRelease --no-daemon "-Dorg.gradle.jvmargs=-Xmx6144m -XX:MaxMetaspaceSize=512m"
 ```
 

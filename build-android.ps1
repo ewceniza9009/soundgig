@@ -1,4 +1,5 @@
-# 1-Click Signed Release Android APK Build for SoundGig Studio (Studio UI + Native Rust Oboe + .sgig)
+# 1-Click Signed Thin Installer Android APK Build for SoundGig Studio (Studio UI + Native Rust Oboe + 5 starter .sgig)
+param([switch]$FullBanks)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 
@@ -87,16 +88,37 @@ $jniLibsDir = Join-Path $androidDir "app\src\main\jniLibs\arm64-v8a"
 New-Item -ItemType Directory -Force -Path $jniLibsDir | Out-Null
 Copy-Item (Join-Path $root "target\aarch64-linux-android\release\libsoundgig_ffi.so") (Join-Path $jniLibsDir "libsoundgig_ffi.so") -Force
 
-Write-Host "3/4 Syncing .sgig banks..." -ForegroundColor Cyan
+$coreStarterBanks = @(
+    "korg_acoustic_grand_piano.sgig",
+    "korg_electric_piano_1.sgig",
+    "eos_warmpad.sgig",
+    "korg_string_ensemble_1.sgig",
+    "sf_x5d_rock_organ.sgig"
+)
+
+Write-Host "3/4 Syncing .sgig banks ($(if ($FullBanks) { 'full offline corpus' } else { '5 core starter banks (Thin Installer)' }))..." -ForegroundColor Cyan
 $androidBanksDir = Join-Path $androidDir "app\src\main\assets\banks"
 $sourceBanksDir = Join-Path $root "assets\banks"
+if (Test-Path $androidBanksDir) { Remove-Item $androidBanksDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $androidBanksDir | Out-Null
-robocopy $sourceBanksDir $androidBanksDir *.sgig /NFL /NDL /NJH /NJS /NC /NS | Out-Null
-if ($LASTEXITCODE -ge 8) { throw "robocopy .sgig banks failed" }
+if ($FullBanks) {
+    robocopy $sourceBanksDir $androidBanksDir *.sgig /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "robocopy .sgig banks failed" }
+} else {
+    foreach ($bank in $coreStarterBanks) {
+        $srcBank = Join-Path $sourceBanksDir $bank
+        if (-not (Test-Path $srcBank)) { throw "Missing core starter bank: $srcBank" }
+        Copy-Item $srcBank (Join-Path $androidBanksDir $bank) -Force
+    }
+}
 
-Write-Host "4/4 Building Signed Release APK..." -ForegroundColor Cyan
+Write-Host "4/4 Building Signed $(if ($FullBanks) { 'Full' } else { 'Thin Installer' }) Release APK..." -ForegroundColor Cyan
 Push-Location $androidDir
-.\gradlew.bat assembleRelease
+if ($FullBanks) {
+    .\gradlew.bat assembleRelease
+} else {
+    .\gradlew.bat assembleRelease -PthinApk=true
+}
 if ($LASTEXITCODE -ne 0) { throw "Gradle assembleRelease failed" }
 Pop-Location
 
@@ -107,13 +129,18 @@ $outputApk = Join-Path $distApkDir "SoundGig-Studio-v$appVersion-release-test.ap
 New-Item -ItemType Directory -Force -Path $distApkDir | Out-Null
 Copy-Item (Join-Path $androidDir "app\build\outputs\apk\release\app-release.apk") $outputApk -Force
 
+$releaseCertSha256 = "ffe74061e9c9f35a638c04d5506575c87d0495440bb03a5502609e0284b1d05e"
 $sdkRoot = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "Android\Sdk" } else { $null }
-if ($sdkRoot -and (Test-Path (Join-Path $sdkRoot "build-tools"))) {
-    $apksigner = Get-ChildItem (Join-Path $sdkRoot "build-tools") -Recurse -Filter "apksigner.bat" -ErrorAction SilentlyContinue |
+$apksigner = if ($sdkRoot -and (Test-Path (Join-Path $sdkRoot "build-tools"))) {
+    Get-ChildItem (Join-Path $sdkRoot "build-tools") -Recurse -Filter "apksigner.bat" -ErrorAction SilentlyContinue |
         Sort-Object FullName -Descending | Select-Object -First 1
-    if ($apksigner) {
-        & $apksigner.FullName verify --print-certs $outputApk
-        if ($LASTEXITCODE -ne 0) { throw "apksigner verification failed for $outputApk" }
-    }
+} else { $null }
+if (-not $apksigner) {
+    throw "apksigner not found; refusing to hand over an unverified APK."
 }
-Write-Host "Done! Release APK ready at: $outputApk" -ForegroundColor Green
+$certOutput = & $apksigner.FullName verify --print-certs $outputApk 2>&1 | Out-String
+$certExit = $LASTEXITCODE
+if ($certExit -ne 0 -or $certOutput -notmatch $releaseCertSha256) {
+    throw "Release certificate verification failed for $outputApk (expected ffe74061...). Refusing to hand over a debug-signed APK."
+}
+Write-Host "Done! Signed Thin Installer release APK ready at: $outputApk" -ForegroundColor Green

@@ -91,7 +91,7 @@ jobs:
       - name: Assemble Release APK
         run: |
           chmod +x android/gradlew
-          ./android/gradlew -p android assembleRelease --no-daemon
+          ./android/gradlew -p android assembleRelease --no-daemon -PthinApk=true
 
       - name: Upload Release APK for packaging verification
         uses: actions/upload-artifact@v7

@@ -65,6 +65,7 @@ import { SetlistDrawer } from "./setlist-drawer.js";
 import { setlistStore } from "../storage/setlist-store.js";
 import { patchStorage } from "../storage/patch-storage-manager.js";
 import { splitPresetStore } from "../storage/split-preset-store.js";
+import { notifyLiveFxEdit } from "../storage/fx-patch-memory-runtime.js";
 import { tonicDroneEngine } from "../audio/tonic-drone-engine.js";
 import {
   isStageLocked,
@@ -2142,26 +2143,44 @@ export class GigHudUI {
         });
       });
 
-      const bindMacro = (sliderId, valId, applyFn) => {
+      const macroPainter = (sliderId, valId) => {
         const well = deck.querySelector(`#${sliderId}`);
         const vl = deck.querySelector(`#${valId}`);
-        if (!well) return;
+        if (!well) return () => {};
         const fill = well.querySelector(".stage-fader-fill");
         const cap = well.querySelector(".stage-fader-cap");
+        const card = well.closest?.(".stage-macro-card");
+        return (pct) => {
+          const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+          if (vl) vl.textContent = `${clamped}%`;
+          if (fill) fill.style.height = `${clamped}%`;
+          if (cap) cap.style.bottom = `${clamped}%`;
+          well.setAttribute("aria-valuenow", String(clamped));
+          card?.setAttribute?.("data-val", String(clamped));
+        };
+      };
+
+      const bindMacro = (sliderId, valId, applyFn) => {
+        const well = deck.querySelector(`#${sliderId}`);
+        if (!well) return () => {};
+        const paint = macroPainter(sliderId, valId);
+        let dragging = false;
+        const applyPct = (pct, immediate = false) => {
+          const clamped = Math.max(0, Math.min(100, pct));
+          paint(clamped);
+          applyFn(Math.round(clamped) / 100);
+          // Register as a live per-patch FX edit and coalesce native syncs.
+          // Never invoke onPresetChangeCallback here: forced patch-FX recall
+          // would immediately overwrite the macro tweak with saved history.
+          notifyLiveFxEdit({ immediate });
+          if (immediate) rustBridge.syncFxNow?.(audioCore.fxRack);
+          else rustBridge.queueFxSync?.(audioCore.fxRack);
+        };
         const updateFromY = (clientY) => {
           const rect = well.getBoundingClientRect();
           if (rect.height <= 0) return;
-          const pct = Math.round(
-            Math.max(0, Math.min(1, (rect.bottom - clientY) / rect.height)) * 100,
-          );
-          if (vl) vl.textContent = `${pct}%`;
-          if (fill) fill.style.height = `${pct}%`;
-          if (cap) cap.style.bottom = `${pct}%`;
-          well.setAttribute("aria-valuenow", String(pct));
-          applyFn(pct / 100);
-          rustBridge.syncFxNow?.(audioCore.fxRack);
+          applyPct(((rect.bottom - clientY) / rect.height) * 100);
         };
-        let dragging = false;
         well.addEventListener("pointerdown", (e) => {
           dragging = true;
           well.setPointerCapture?.(e.pointerId);
@@ -2171,46 +2190,78 @@ export class GigHudUI {
           if (!dragging) return;
           updateFromY(e.clientY);
         });
-        well.addEventListener("pointerup", () => {
+        const endDrag = () => {
+          if (!dragging) return;
           dragging = false;
+          applyPct(Number(well.getAttribute("aria-valuenow")) || 0, true);
+        };
+        well.addEventListener("pointerup", endDrag);
+        well.addEventListener("pointercancel", endDrag);
+        well.addEventListener("keydown", (e) => {
+          const step = e.shiftKey ? 10 : 5;
+          const current = Number(well.getAttribute("aria-valuenow")) || 0;
+          let next = null;
+          if (e.key === "ArrowUp" || e.key === "ArrowRight") next = current + step;
+          else if (e.key === "ArrowDown" || e.key === "ArrowLeft") next = current - step;
+          else if (e.key === "PageUp") next = current + 10;
+          else if (e.key === "PageDown") next = current - 10;
+          else if (e.key === "Home") next = 0;
+          else if (e.key === "End") next = 100;
+          if (next === null) return;
+          e.preventDefault();
+          applyPct(Math.max(0, Math.min(100, next)), true);
         });
-        well.addEventListener("pointercancel", () => {
-          dragging = false;
-        });
+        return paint;
       };
 
-      bindMacro("macro-slider-bright", "macro-val-bright", (v) => {
+      const paintBright = bindMacro("macro-slider-bright", "macro-val-bright", (v) => {
         const fx = audioCore.fxRack;
         if (!fx) return;
         fx.masterEq?.setBypass?.(false);
         fx.masterEq?.setHighGain?.((v - 0.5) * 12);
-        fx.onPresetChangeCallback?.();
       });
-      bindMacro("macro-slider-space", "macro-val-space", (v) => {
+      const paintSpace = bindMacro("macro-slider-space", "macro-val-space", (v) => {
         const fx = audioCore.fxRack;
         if (!fx) return;
         fx.reverb?.setBypass?.(v <= 0.01);
         fx.reverb?.setMix?.(v * 0.75);
         fx.reverb?.setDecay?.(1.4 + v * 3.2);
-        fx.onPresetChangeCallback?.();
       });
-      bindMacro("macro-slider-shimmer", "macro-val-shimmer", (v) => {
+      const paintShimmer = bindMacro("macro-slider-shimmer", "macro-val-shimmer", (v) => {
         const fx = audioCore.fxRack;
         if (!fx) return;
         fx.shimmerReverb?.setBypass?.(v <= 0.01);
         fx.shimmerReverb?.setMix?.(v * 0.65);
         fx.shimmerReverb?.setShimmer?.(v * 0.85);
-        fx.onPresetChangeCallback?.();
       });
-      bindMacro("macro-slider-warmth", "macro-val-warmth", (v) => {
+      const paintWarmth = bindMacro("macro-slider-warmth", "macro-val-warmth", (v) => {
         const fx = audioCore.fxRack;
         if (!fx) return;
         fx.chorus?.setBypass?.(v <= 0.01);
         fx.chorus?.setMix?.(v * 0.65);
         fx.masterEq?.setBypass?.(false);
         fx.masterEq?.setLowGain?.((v - 0.3) * 8);
-        fx.onPresetChangeCallback?.();
       });
+
+      // Reflect the active patch's live FX state in the 4 faders so opening
+      // STAGE never shows stale hardcoded percentages or silently cuts an
+      // already-active reverb / shimmer / EQ setting on the first drag.
+      this._paintStageMacros = () => {
+        const fx = audioCore.fxRack;
+        if (!fx) return;
+        const pct = (n) => Math.max(0, Math.min(100, n));
+        const eq = fx.masterEq;
+        const highDb = Number(eq?.highDb ?? eq?.highShelf?.gain?.value ?? 0);
+        const lowDb = Number(eq?.lowDb ?? eq?.lowShelf?.gain?.value ?? 0);
+        paintBright(pct((highDb / 12 + 0.5) * 100));
+        paintSpace(fx.reverb?.enabled === false ? 0 : pct((Number(fx.reverb?.mix ?? 0) / 0.75) * 100));
+        paintShimmer(
+          fx.shimmerReverb?.enabled === false
+            ? 0
+            : pct((Number(fx.shimmerReverb?.mix ?? 0) / 0.65) * 100),
+        );
+        paintWarmth(pct((lowDb / 8 + 0.3) * 100));
+      };
     }
 
     if (isOpen) {
@@ -2226,6 +2277,8 @@ export class GigHudUI {
     if (typeof document === "undefined") return;
     const deck = document.getElementById("stage-perform-deck");
     if (!deck) return;
+
+    this._paintStageMacros?.();
 
     const soundName =
       this.getActiveSoundName?.() ||

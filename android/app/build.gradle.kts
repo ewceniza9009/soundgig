@@ -72,15 +72,17 @@ android {
 
     androidResources {
         noCompress += listOf("flac", "woff2")
-        // Optional Phase B Thin APK mode (-PthinApk=true): exclude all bundled .sgig banks except
-        // 5 core starter sounds so fresh installs are ~40 MB and play immediately out of the box.
+        // Default Thin Installer mode (-PthinApk=true): exclude all bundled .sgig banks except
+        // 5 compact core starter sounds so fresh installs play immediately; remaining banks are
+        // installed on demand via the In-App Soundbank Library Manager.
+        // Omit -PthinApk=true only when the owner explicitly requests a full (~2 GB) offline APK.
         if (providers.gradleProperty("thinApk").orNull == "true") {
             val coreStarterBanks = setOf(
-                "acoustic_grand_piano.sgig",
-                "electric_piano_1.sgig",
-                "warm_pad.sgig",
-                "string_ensemble_1.sgig",
-                "rock_organ.sgig"
+                "korg_acoustic_grand_piano.sgig",
+                "korg_electric_piano_1.sgig",
+                "eos_warmpad.sgig",
+                "korg_string_ensemble_1.sgig",
+                "sf_x5d_rock_organ.sgig"
             )
             val banksDir = file("src/main/assets/banks")
             if (banksDir.isDirectory) {
