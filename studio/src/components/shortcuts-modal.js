@@ -115,6 +115,38 @@ export const SHORTCUT_GROUPS = Object.freeze([
   }),
 ]);
 
+export const QUICK_REFERENCE_GROUPS = Object.freeze([
+  Object.freeze({
+    id: "touch-gestures",
+    title: "Touch Gestures",
+    items: Object.freeze([
+      Object.freeze({ keys: "Swipe left / right", description: "Media visualizer: skip next / previous track" }),
+      Object.freeze({ keys: "Swipe left / right", description: "Setlist drawer: next / previous song preview" }),
+      Object.freeze({ keys: "Drag pan rail", description: "Keybed: pan the 88-key scrollable keybed" }),
+    ]),
+  }),
+  Object.freeze({
+    id: "midi-reference",
+    title: "MIDI Learn & Profiles",
+    items: Object.freeze([
+      Object.freeze({ keys: "Right-click control", description: "Start MIDI Learn for that control" }),
+      Object.freeze({ keys: "Move knob / fader", description: "Bind live CC to the selected target" }),
+      Object.freeze({ keys: "SAVE USER PROFILE", description: "Save current MIDI mappings under a custom name" }),
+      Object.freeze({ keys: "USER · profile", description: "Load a saved user MIDI mapping profile" }),
+    ]),
+  }),
+  Object.freeze({
+    id: "setlist-reference",
+    title: "Setlist Stage Reference",
+    items: Object.freeze([
+      Object.freeze({ keys: "NEXT / PREV", description: "Preview next / previous song before recall" }),
+      Object.freeze({ keys: "NOW", description: "Recall the previewed song immediately" }),
+      Object.freeze({ keys: "CANCEL", description: "Keep the current song and close the preview" }),
+      Object.freeze({ keys: "ASSET RECOVERY", description: "Use linked Rig, remove missing patch link, or re-add a backing track" }),
+    ]),
+  }),
+]);
+
 /**
  * Accessible Keyboard Shortcuts dialog component.
  *
@@ -197,7 +229,24 @@ export class ShortcutsModal {
     const body = document.createElement("div");
     body.className = "sg-shortcuts-body";
 
-    for (const group of this.groups) {
+    const search = document.createElement("input");
+    search.type = "search";
+    search.className = "sg-shortcuts-search";
+    search.placeholder = "Search shortcuts, gestures, MIDI, setlist...";
+    search.setAttribute("aria-label", "Search quick reference");
+    body.appendChild(search);
+
+    const renderGroups = (query = "") => {
+      body.querySelectorAll(".sg-shortcuts-group").forEach((el) => el.remove());
+      const q = query.trim().toLowerCase();
+      for (const group of [...this.groups, ...QUICK_REFERENCE_GROUPS]) {
+        const items = group.items.filter((item) =>
+          !q ||
+          item.keys.toLowerCase().includes(q) ||
+          item.description.toLowerCase().includes(q) ||
+          group.title.toLowerCase().includes(q),
+        );
+        if (!items.length) continue;
       const section = document.createElement("section");
       section.className = "sg-shortcuts-group";
       section.setAttribute("aria-label", group.title);
@@ -210,7 +259,7 @@ export class ShortcutsModal {
       const list = document.createElement("ul");
       list.className = "sg-shortcuts-list";
 
-      for (const item of group.items) {
+      for (const item of items) {
         const li = document.createElement("li");
         li.className = "sg-shortcuts-item";
 
@@ -233,7 +282,10 @@ export class ShortcutsModal {
 
       section.appendChild(list);
       body.appendChild(section);
-    }
+      }
+    };
+    renderGroups();
+    search.addEventListener("input", () => renderGroups(search.value));
 
     // Footer
     const footer = document.createElement("div");

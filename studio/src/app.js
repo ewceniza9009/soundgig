@@ -17,6 +17,10 @@ import { registerComponent } from "./components/component-registry.js";
 import { initMobileDevice } from "./mobile/device.js";
 import { batterySaver } from "./utils/battery-saver.js";
 import { applyStoredAccent } from "./utils/accent-theme.js";
+import { maybeAutoGigBackup } from "./storage/auto-gig-backup.js";
+import { recordSessionEvent } from "./storage/session-timeline.js";
+import { applyStoredAccessibility } from "./utils/accessibility-settings.js";
+import { CrashRecoveryModal } from "./components/crash-recovery-modal.js";
 import { installAkordSelectSheets } from "./components/akord-select-sheet.js";
 import { animateTabIconPop, syncSlidingTabIndicator } from "./utils/motion.js";
 import { initMemoryMonitor, emergencyFlushAll, onMemoryPressure } from "./audio/memory-manager.js";
@@ -39,6 +43,7 @@ class MidiKeyEliteApp {
     this.mediaPlayer = null;
     this.virtualKeyboard = null;
     this.licenseModal = null;
+    this.crashRecoveryModal = new CrashRecoveryModal();
     this.unlocked = false;
   }
 
@@ -48,6 +53,7 @@ class MidiKeyEliteApp {
 
     const report = (msg) => {
       if (!msg) return;
+      recordSessionEvent("crash", String(msg).slice(0, 140), { msg });
       console.error("[MIDIKEY]", msg);
       // Persist crash detail SYNCHRONOUSLY to localStorage — if the crash kills
       // the WebView right after, the Performance Logger can still retrieve it
@@ -94,6 +100,8 @@ class MidiKeyEliteApp {
     installLegacyEventBridge(window);
     console.log("Initializing SoundGig Studio Workstation...");
     this.installGlobalErrorReporter();
+    applyStoredAccessibility();
+    maybeAutoGigBackup();
     window.appCore = {
       multiLayerEngine,
       audioCore,
@@ -343,6 +351,12 @@ class MidiKeyEliteApp {
         this.licenseModal?.open();
       });
       registerComponent("gigHud", this.gigHud);
+      if (wasCrashed) {
+        this.crashRecoveryModal.open({
+          restoredSession,
+          wasCrashed,
+        });
+      }
     } catch (e) {
       console.warn("GigHudUI init:", e);
     }

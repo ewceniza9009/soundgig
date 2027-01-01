@@ -13,6 +13,7 @@ import {
 } from "../audio/multi-layer-engine.js";
 import { audioCore } from "../audio/audio-core.js";
 import { applyCustomPatchFx } from "../audio/fx-rack-snapshot.js";
+import { saveAutoGigBackupBeforeRiskyChange } from "../storage/auto-gig-backup.js";
 import { mediaPlayer } from "../audio/media-player-engine.js";
 import { sampleCache } from "../audio/sample-cache.js";
 import { licenseManager } from "../security/license-manager.js";
@@ -58,6 +59,8 @@ import {
 import { latencyMeter, runLoopbackBench } from "../audio/latency-meter.js";
 import { LoggerUI } from "./logger-ui.js";
 import { CustomModal } from "./custom-modal.js";
+import { PerformanceHealthModal } from "./performance-health-modal.js";
+import { recordSessionEvent } from "../storage/session-timeline.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import { getDeviceConfig } from "../audio/device-capabilities.js";
 import { nativeAudioCockpit } from "./native-audio-cockpit.js";
@@ -77,8 +80,11 @@ import { notifyLiveFxEdit } from "../storage/fx-patch-memory-runtime.js";
 import { tonicDroneEngine } from "../audio/tonic-drone-engine.js";
 import {
   isStageLocked,
+  isLiveGigSafety,
+  loadPersistedLiveGigSafety,
   loadPersistedStageLock,
   setStageLocked,
+  setLiveGigSafety,
 } from "../utils/stage-lock.js";
 
 import {
@@ -112,6 +118,7 @@ export class GigHudUI {
         "color: #94a3b8;",
       );
     }
+
     this.sunlightMode = localStorage.getItem("soundgig_sunlight_mode") === "1";
     this._vuRunning = false;
     this.vuAnimationId = null;
@@ -164,7 +171,12 @@ export class GigHudUI {
         this.syncModifierChips();
       },
     });
-
+    this.healthModal = new PerformanceHealthModal({
+      getContext: () => ({
+        patchName: this.getActiveSoundName(),
+        rig: `${registrationManager.currentBank}-${registrationManager.currentSlot}`,
+      }),
+    });
     const savedTools = localStorage.getItem("midikey_tools_expanded");
     if (savedTools !== null) {
       this.toolsExpanded = savedTools === "1";
@@ -251,6 +263,28 @@ export class GigHudUI {
     };
   }
 
+  syncLiveGigSafety() {
+    const enabled = isLiveGigSafety();
+    const btn = document.getElementById("hud-live-safety-btn");
+    const label = document.getElementById("hud-live-safety-label");
+    const status = document.getElementById("hud-live-safety-status");
+    const setlist = document.getElementById("hud-live-safety-setlist");
+    btn?.classList.toggle("active", enabled);
+    btn?.setAttribute("aria-pressed", enabled ? "true" : "false");
+    if (label) label.textContent = enabled ? "LOCKED" : "SAFE";
+    if (status) status.hidden = !enabled;
+    if (setlist) setlist.hidden = !enabled;
+  }
+
+  syncStageLockButton() {
+    const btn = document.getElementById("hud-stage-lock-btn");
+    const active = isStageLocked();
+    btn?.classList.toggle("active", active);
+    btn?.setAttribute("aria-pressed", active ? "true" : "false");
+    const label = btn?.querySelector("#hud-stage-lock-label");
+    if (label) label.textContent = active ? "LOCKED" : "LOCK";
+  }
+
   refresh() {
     // PF-1: Render static HUD shell once; subsequent refreshes patch cached DOM nodes in place.
     if (this._shellRendered && this.container?.firstElementChild) {
@@ -276,6 +310,52 @@ export class GigHudUI {
 
   getPerformancePresetGroups() {
     return getHudPerformancePresetGroups();
+  }
+
+  syncRigHistoryStrip() {
+    const mount = document.getElementById("hud-rig-history-buttons");
+    const favToggle = document.getElementById("hud-rig-favorite-toggle");
+    if (!mount) return;
+    const read = (key) => {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+    const favorites = read("soundgig_favorite_rigs_v1");
+    const recent = read("soundgig_recent_rigs_v1");
+    const entries = [];
+    for (const item of favorites) {
+      if (item?.bank && item?.slot) entries.push({ ...item, favorite: true });
+    }
+    for (const item of recent) {
+      if (
+        item?.bank &&
+        item?.slot &&
+        !entries.some((e) => e.bank === item.bank && e.slot === item.slot)
+      ) {
+        entries.push({ ...item, favorite: false });
+      }
+    }
+    mount.innerHTML = entries
+      .slice(0, 10)
+      .map((item) => {
+        const key = `${item.bank}-${item.slot}`;
+        const name = item.name || `Rig ${key}`;
+        return `<button type="button" class="hud-rig-history-btn ${item.favorite ? "is-favorite" : ""}" data-rig-bank="${escapeAttr(item.bank)}" data-rig-slot="${item.slot}" title="${escapeAttr(`${key}: ${name}`)}">${item.favorite ? "★" : "•"} ${escapeHtml(key)}</button>`;
+      })
+      .join("");
+    if (favToggle instanceof HTMLButtonElement) {
+      const isFav = favorites.some(
+        (item) => item?.bank === registrationManager.currentBank &&
+          item?.slot === registrationManager.currentSlot,
+      );
+      favToggle.textContent = isFav ? "★" : "☆";
+      favToggle.setAttribute("aria-pressed", isFav ? "true" : "false");
+      favToggle.title = isFav ? "Remove current rig from favorites" : "Favorite current rig";
+    }
   }
 
   getActiveSoundId() {
@@ -506,8 +586,18 @@ export class GigHudUI {
           <!-- LEFT: Brand & Live Performance Readout + Stacks Selector -->
           <div class="hud-section hud-left-group">
             <div class="brand-logo">
-              <div class="brand-logo-main"><span class="logo-accent">SOUNDGIG</span><span class="brand-sub"> PRO</span></div>
-              <span class="brand-credit-note">by EWC</span>
+              <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M4 14V10" />
+                  <path d="M9 18V6" />
+                  <path d="M14 15V9" />
+                  <path d="M19 17V7" />
+                </svg>
+              </span>
+              <span class="brand-lockup">
+                <span class="brand-logo-main"><span class="logo-accent">SOUNDGIG</span><span class="brand-sub">PRO</span></span>
+                <span class="brand-credit-note">by EWC</span>
+              </span>
             </div>
 
             <!-- Integrated Master Sound Cockpit (Touch-friendly searchable sheet trigger) -->
@@ -544,6 +634,11 @@ export class GigHudUI {
               <span class="hud-mod-chip hud-mod-transpose" id="hud-mod-transpose" role="status" hidden></span>
               <button type="button" class="hud-mod-chip hud-mod-fx-dirty" id="hud-mod-fx-dirty" aria-label="FX has unsaved edits. Open FX Rack" title="FX has unsaved edits — click to open FX Rack" hidden>FX*</button>
             </div>
+          </div>
+          <div class="hud-rig-history-strip" id="hud-rig-history-strip" aria-label="Recent and favorite rigs">
+            <span class="hud-rig-history-label">RECENT / FAV</span>
+            <div class="hud-rig-history-buttons" id="hud-rig-history-buttons"></div>
+            <button type="button" class="hud-rig-favorite-toggle" id="hud-rig-favorite-toggle" aria-label="Favorite current rig" title="Favorite current rig">☆</button>
           </div>
 
           <!-- CENTER: Workspace Navigation Engine (Fills the center void) -->
@@ -583,6 +678,13 @@ export class GigHudUI {
 
             <div class="hud-quick-actions">
               <button type="button" class="hud-btn panic-btn hud-panic-fallback" id="hud-panic-btn" aria-label="Panic: Silence All Notes" title="Silence All Notes (ESC)">PANIC</button>
+              <button type="button" class="hud-health-btn" id="hud-health-btn" aria-label="Open Performance Health Dashboard" title="Performance Health Dashboard">HEALTH</button>
+              <button type="button" class="hud-live-safety-btn" id="hud-live-safety-btn" aria-label="Toggle Live Gig Safety Mode" aria-pressed="false" title="Live Gig Safety: lock destructive controls and simplify the HUD for performance">
+                <span aria-hidden="true">${sgIcon("shield", 12)}</span>
+                <span id="hud-live-safety-label">SAFE</span>
+              </button>
+              <span class="hud-live-safety-status" id="hud-live-safety-status" aria-live="polite" hidden>LIVE SAFETY</span>
+              <button type="button" class="hud-live-safety-setlist" id="hud-live-safety-setlist" aria-label="Open Live Setlist" title="Open Live Setlist" hidden>${sgIcon("music", 12)}<span>SETLIST</span></button>
               <!-- 1-Tap PERFORM Stage Mode Toggle -->
               <button class="hud-tools-toggle hud-perform-toggle" id="btn-hud-perform-mode" aria-label="Toggle Perform Stage Mode" aria-pressed="false" title="1-Tap Perform Stage Mode (Big Readout + 4 Live Stage Macros)">
                 <span aria-hidden="true">${sgIcon("spark", 12)}</span>
@@ -821,7 +923,7 @@ export class GigHudUI {
 
     slotBtns.forEach((btn) => {
       let lastTap = 0;
-      const handleSlot = (e) => {
+      const handleSlot = async (e) => {
         if (e && e.type === "pointerdown") {
           e.preventDefault();
         }
@@ -1144,6 +1246,9 @@ export class GigHudUI {
 
   applySelectedSound(selectedId, opts = {}) {
     if (!selectedId) return;
+    announceStatus(`Patch selected: ${selectedId}`);
+    saveAutoGigBackupBeforeRiskyChange();
+    recordSessionEvent("patch", `Patch selected: ${selectedId}`, { selectedId });
 
     const clearStaleNonVa = () => {
       try { localStorage.removeItem("soundgig_active_patch_id"); } catch (_e) {}
@@ -1505,6 +1610,7 @@ export class GigHudUI {
       if (saveBtn.title !== nextSaveTitle) saveBtn.title = nextSaveTitle;
     }
     this.syncActiveRigChip();
+    this.syncRigHistoryStrip();
     this._syncPerformStageDeck();
   }
 
@@ -1690,6 +1796,70 @@ export class GigHudUI {
           : "Stage Lock disabled",
       );
     });
+    const liveSafetyBtn = document.getElementById("hud-live-safety-btn");
+    liveSafetyBtn?.addEventListener("click", () => {
+      const enabled = !isLiveGigSafety();
+      setLiveGigSafety(enabled);
+      this.syncLiveGigSafety();
+      this.syncStageLockButton();
+      announceStatus(
+        enabled
+          ? "Live Gig Safety enabled — destructive controls locked"
+          : "Live Gig Safety disabled — Stage Lock remains enabled",
+      );
+    });
+    document
+      .getElementById("hud-live-safety-setlist")
+      ?.addEventListener("click", () => {
+        document.getElementById("hud-setlist-drawer-btn")?.click();
+      });
+    document
+      .getElementById("hud-health-btn")
+      ?.addEventListener("click", () => this.healthModal?.open());
+    document
+      .getElementById("hud-rig-history-buttons")
+      ?.addEventListener("click", (e) => {
+        const btn = e.target?.closest?.("[data-rig-bank][data-rig-slot]");
+        if (!btn) return;
+        const bank = btn.getAttribute("data-rig-bank");
+        const slot = Number.parseInt(btn.getAttribute("data-rig-slot") || "0", 10);
+        if (bank && slot > 0) {
+          registrationManager.recallSlot(bank, slot);
+        }
+      });
+    document
+      .getElementById("hud-rig-favorite-toggle")
+      ?.addEventListener("click", () => {
+        const key = "soundgig_favorite_rigs_v1";
+        let favorites = [];
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+          favorites = Array.isArray(parsed) ? parsed : [];
+        } catch {}
+        const bank = registrationManager.currentBank;
+        const slot = registrationManager.currentSlot;
+        const exists = favorites.some((item) => item?.bank === bank && item?.slot === slot);
+        favorites = exists
+          ? favorites.filter((item) => !(item?.bank === bank && item?.slot === slot))
+          : [
+              ...favorites,
+              {
+                bank,
+                slot,
+                name: registrationManager.banks[bank]?.[slot - 1]?.name ||
+                  this.getActiveSoundName?.() ||
+                  `Rig ${bank}-${slot}`,
+              },
+            ];
+        try {
+          localStorage.setItem(key, JSON.stringify(favorites.slice(0, 16)));
+        } catch {}
+        this.syncRigHistoryStrip();
+      });
+    this.syncRigHistoryStrip();
+    loadPersistedLiveGigSafety();
+    this.syncLiveGigSafety();
+    this.syncStageLockButton();
 
     // Ambient Pad Sidechain Ducking Toggle
     const duckBtn = document.getElementById("btn-toggle-duck");
@@ -2610,10 +2780,18 @@ export class GigHudUI {
         ? setlistStore.activeIndex
         : 0;
     const nextIdx = (cur + delta + songs.length) % songs.length;
-    this.setlistDrawer.recallIndex(nextIdx);
+    if (delta > 0) {
+      this.setlistDrawer.previewRecallIndex(nextIdx);
+    } else {
+      this.setlistDrawer.recallIndex(nextIdx);
+    }
     const song = songs[nextIdx];
     if (song) {
-      announceStatus(`Song ${nextIdx + 1} of ${songs.length}: ${song.title}`);
+      announceStatus(
+        delta > 0
+          ? `Next song preview: ${song.title}`
+          : `Song ${nextIdx + 1} of ${songs.length}: ${song.title}`,
+      );
     }
     this.syncSetlistMiniTransport();
     this.syncModifierChips();
@@ -3458,6 +3636,11 @@ export class GigHudUI {
         audioCore.setSinkId(deviceSelect.value).then((ok) => {
           status.className = `latency-device-status ${ok ? "is-ready" : "is-error"}`;
           status.textContent = ok ? "READY" : "RECONNECT FAILED";
+          recordSessionEvent(
+            "audio",
+            ok ? "Audio output changed" : "Audio output reconnect failed",
+            { deviceId: deviceSelect.value, ok },
+          );
         });
       });
     }
@@ -3867,6 +4050,8 @@ export class GigHudUI {
         : baseGroups;
     const tabs = [
       { id: "all", label: "ALL" },
+      { id: "recent", label: "RECENT" },
+      { id: "fav", label: "FAV" },
       ...groups.map((g, idx) => ({
         id: `grp_${idx}`,
         label: g.label.replace(/^[^\w]+/, "").trim() || g.label,
@@ -3882,6 +4067,16 @@ export class GigHudUI {
     });
 
     const activeSoundId = this.getActiveSoundId();
+    const readSoundIds = (key) => {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+    const recentIds = readSoundIds("soundgig_recent_sounds_v1");
+    const favoriteIds = readSoundIds("soundgig_favorite_sounds_v1");
     const savedTabLabel = (() => {
       try {
         return localStorage.getItem("soundgig_sound_picker_group") || "";
@@ -3968,6 +4163,15 @@ export class GigHudUI {
 
     const pickSound = (soundId) => {
       if (!soundId) return;
+      try {
+        const key = "soundgig_recent_sounds_v1";
+        const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+        const recent = Array.isArray(parsed) ? parsed : [];
+        localStorage.setItem(
+          key,
+          JSON.stringify([soundId, ...recent.filter((id) => id !== soundId)].slice(0, 12)),
+        );
+      } catch {}
       this.applySelectedSound(soundId);
       const perfSel = document.getElementById("hud-perf-select");
       if (perfSel) perfSel.value = soundId;
@@ -3978,12 +4182,43 @@ export class GigHudUI {
 
     const renderResults = (animateDir = null) => {
       const q = query.trim().toLowerCase();
-      const filtered = items.filter((item) => {
-        if (activeTab !== "all" && item.tabId !== activeTab) return false;
+      let visibleItems = items;
+      if (activeTab === "recent") {
+        visibleItems = recentIds
+          .map((id) => items.find((item) => item.id === id))
+          .filter(Boolean);
+      } else if (activeTab === "fav") {
+        visibleItems = favoriteIds
+          .map((id) => items.find((item) => item.id === id))
+          .filter(Boolean);
+      }
+      const filtered = visibleItems.filter((item) => {
+        if (
+          !["all", "recent", "fav"].includes(activeTab) &&
+          item.tabId !== activeTab
+        ) {
+          return false;
+        }
         if (!q) return true;
+        const tone = getPatchTone(`${item.tabLabel || ""} ${item.name || ""}`);
+        const keywordText =
+          tone === "piano" ? "piano grand keyboard" :
+          tone === "ep" ? "electric piano ep rhodes wurlitzer" :
+          tone === "synth" ? "synth lead pad polysynth" :
+          tone === "strings" ? "strings ensemble violin cello" :
+          tone === "brass" ? "brass horn trumpet sax" :
+          tone === "guitar" ? "guitar electric acoustic lead" :
+          tone === "bass" ? "bass sub low" :
+          tone === "organ" ? "organ drawbar church" :
+          tone === "choir" ? "choir vocal voice" :
+          tone === "pad" ? "pad ambient swell" :
+          tone === "lead" ? "lead solo shred" :
+          tone === "rhythm" ? "rhythm groove drums" :
+          tone;
         return (
           item.name.toLowerCase().includes(q) ||
-          item.tabLabel.toLowerCase().includes(q)
+          item.tabLabel.toLowerCase().includes(q) ||
+          keywordText.toLowerCase().includes(q)
         );
       });
       if (countEl) countEl.textContent = `${filtered.length}`;
@@ -4009,6 +4244,7 @@ export class GigHudUI {
               <span class="hud-layer-tile-cat">${escapeHtml(item.tabLabel)}</span>
             </span>
             ${isActive ? `<span class="sg-active-dot" aria-hidden="true"></span>` : ""}
+            <span class="hud-sound-favorite ${favoriteIds.includes(item.id) ? "active" : ""}" data-favorite-id="${escapeAttr(item.id)}" aria-hidden="true">${favoriteIds.includes(item.id) ? "★" : "☆"}</span>
           </button>
         `;
         })
@@ -4084,6 +4320,21 @@ export class GigHudUI {
     });
 
     resultsEl?.addEventListener("click", (e) => {
+      const fav = e.target?.closest?.("[data-favorite-id]");
+      if (fav) {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = fav.getAttribute("data-favorite-id");
+        const next = favoriteIds.includes(id)
+          ? favoriteIds.filter((x) => x !== id)
+          : [id, ...favoriteIds];
+        try {
+          localStorage.setItem("soundgig_favorite_sounds_v1", JSON.stringify(next.slice(0, 32)));
+        } catch {}
+        favoriteIds.splice(0, favoriteIds.length, ...next);
+        renderResults();
+        return;
+      }
       const tile = e.target.closest?.(".hud-layer-tile");
       if (tile) pickSound(tile.getAttribute("data-sound-id"));
     });

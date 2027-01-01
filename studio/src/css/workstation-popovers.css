@@ -1190,6 +1190,135 @@ select.midi-out-select[multiple] option:disabled {
   gap: 3px;
 }
 
+.setlist-missing-assets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 12px 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 113, 133, 0.42);
+  background: rgba(251, 113, 133, 0.08);
+  color: #fecdd3;
+}
+
+.setlist-confidence-preview {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 10020;
+  width: min(520px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--stage-amber-border, rgba(245, 158, 11, 0.55));
+  background: rgba(15, 23, 42, 0.96);
+  color: #f8fafc;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.48);
+}
+
+.setlist-confidence-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.setlist-confidence-head span {
+  flex-shrink: 0;
+  font-family: var(--font-family-mono);
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--stage-amber, #f59e0b);
+}
+
+.setlist-confidence-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.92rem;
+}
+
+.setlist-confidence-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+  font-family: var(--font-family-mono);
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.setlist-confidence-meta span {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.setlist-confidence-warning {
+  margin-top: 6px;
+  color: #fb7185;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.setlist-confidence-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.setlist-confidence-actions button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px solid var(--stage-amber-border);
+  background: var(--stage-amber-bg);
+  color: var(--stage-amber);
+  font-family: var(--font-family-mono);
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.setlist-missing-title {
+  font-family: var(--font-family-mono);
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fb7185;
+}
+
+.setlist-missing-label {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+.setlist-missing-btn {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(251, 113, 133, 0.42);
+  background: rgba(15, 23, 42, 0.72);
+  color: #fecdd3;
+  font-family: var(--font-family-mono);
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
 .latency-device-status {
   margin-top: 5px;
   min-height: 16px;
@@ -2124,6 +2253,60 @@ select.midi-out-select[multiple] option:disabled {
   color: #bae6fd;
   border-radius: 0 5px 5px 0;
   font-weight: 700;
+}
+
+.setlist-section-timeline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  background: rgba(245, 158, 11, 0.07);
+}
+
+.setlist-section-timeline-label {
+  flex: 0 0 auto;
+  font-family: var(--font-family-mono);
+  font-size: 0.52rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fbbf24;
+}
+
+.setlist-section-timeline-buttons {
+  display: flex;
+  flex: 1 1 180px;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.setlist-section-timeline-buttons button {
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde68a;
+  font-size: 0.58rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.setlist-next-cue {
+  flex: 1 1 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-family-mono);
+  font-size: 0.58rem;
+  font-weight: 900;
+  color: #7dd3fc;
 }
 
 .setlist-note-line {

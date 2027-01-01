@@ -165,6 +165,8 @@
 /* Light theme override (Sunlight Light Mode — WCAG AA >= 4.5:1 text, >= 3:1 controls) */
 [data-theme="light"] {
   color-scheme: light;
+  --brand-accent: #9a3412;
+  --accent-amber-glow: rgba(154, 52, 18, 0.12);
   --bg-deep: #e8eaed;
   --bg-base: #f8fafc;
   --bg-surface: #f1f3f5;
@@ -211,6 +213,7 @@
 /* Selectable Accent Color Themes (Amber is default; overrides both Dark & Sunlight Light) */
 :root,
 html {
+  --brand-accent: var(--accent-amber);
   --accent-main: var(--accent-amber);
   --accent-main-bright: var(--accent-amber-bright);
   --accent-main-glow: var(--accent-amber-glow);
@@ -232,6 +235,7 @@ html[data-accent="blue"] body {
 }
 html[data-theme="light"][data-accent="blue"],
 html[data-theme="light"][data-accent="blue"] body {
+  --brand-accent: #0284c7;
   --accent-amber: #0284c7;
   --accent-amber-bright: #0369a1;
   --accent-amber-glow: rgba(2, 132, 199, 0.25);
@@ -261,6 +265,7 @@ html[data-accent="emerald"] body {
 }
 html[data-theme="light"][data-accent="emerald"],
 html[data-theme="light"][data-accent="emerald"] body {
+  --brand-accent: #059669;
   --accent-amber: #059669;
   --accent-amber-bright: #047857;
   --accent-amber-glow: rgba(5, 150, 105, 0.25);
@@ -290,6 +295,7 @@ html[data-accent="violet"] body {
 }
 html[data-theme="light"][data-accent="violet"],
 html[data-theme="light"][data-accent="violet"] body {
+  --brand-accent: #7c3aed;
   --accent-amber: #7c3aed;
   --accent-amber-bright: #6d28d9;
   --accent-amber-glow: rgba(124, 58, 237, 0.25);
@@ -319,6 +325,7 @@ html[data-accent="rose"] body {
 }
 html[data-theme="light"][data-accent="rose"],
 html[data-theme="light"][data-accent="rose"] body {
+  --brand-accent: #e11d48;
   --accent-amber: #e11d48;
   --accent-amber-bright: #be123c;
   --accent-amber-glow: rgba(225, 29, 72, 0.25);

@@ -39,6 +39,7 @@ export class MidiLearnManager {
     this._lastGuidedBindAt = 0;
     this._triggerState = new Map();
     this.lastSeenCc = null;
+    this.lastMapped = null;
     this.detectedDeviceName = "";
     this.onMappingChange = null;
     this._listeners = new Set();
@@ -56,6 +57,63 @@ export class MidiLearnManager {
     this.initContextMenuListeners();
     if (typeof rustBridge?.setMidiControlSink === "function") {
       rustBridge.setMidiControlSink(this);
+    }
+
+  }
+
+  getUserProfiles() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem("soundgig_midi_user_profiles_v1") || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  saveUserProfile(name) {
+    const label = String(name || "").trim().slice(0, 40);
+    if (!label) return null;
+    const profiles = this.getUserProfiles();
+    const id = `user_${Date.now()}`;
+    const profile = {
+      id,
+      name: label,
+      mappings: { ...this.mappings },
+      savedAt: new Date().toISOString(),
+    };
+    profiles.unshift(profile);
+    try {
+      localStorage.setItem(
+        "soundgig_midi_user_profiles_v1",
+        JSON.stringify(profiles.slice(0, 12)),
+      );
+      this._notify();
+      return profile;
+    } catch {
+      return null;
+    }
+  }
+
+  loadUserProfile(id) {
+    const profile = this.getUserProfiles().find((p) => p.id === id);
+    if (!profile?.mappings) return false;
+    this.mappings = this._cloneMappings(profile.mappings);
+    this.userCustomized = true;
+    this.activeProfileId = id;
+    this.saveMappings();
+    this._saveMeta();
+    this._notify();
+    return true;
+  }
+
+  deleteUserProfile(id) {
+    const next = this.getUserProfiles().filter((p) => p.id !== id);
+    try {
+      localStorage.setItem("soundgig_midi_user_profiles_v1", JSON.stringify(next));
+      this._notify();
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -123,6 +181,7 @@ export class MidiLearnManager {
       userCustomized: this.userCustomized,
       detectedDeviceName: this.detectedDeviceName,
       lastSeenCc: this.lastSeenCc,
+      lastMapped: this.lastMapped,
       mappings: { ...this.mappings },
     };
   }
@@ -379,6 +438,13 @@ export class MidiLearnManager {
           mapping.channel === channel)
       ) {
         this.applyParameterValue(paramId, val);
+        this.lastMapped = {
+          paramId,
+          cc,
+          channel,
+          value: val,
+          ts: now,
+        };
         handled = true;
       }
     }

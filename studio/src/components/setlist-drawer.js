@@ -13,6 +13,7 @@ import {
   formatSetlistNotesHtml,
   setlistStore,
   transposeChartText,
+  buildSetlistTimeline,
 } from "../storage/setlist-store.js";
 import { mediaPlayer } from "../audio/media-player-engine.js";
 import { generateChordChart, getKeyChordChips, getGeminiApiKey } from "../utils/ai-chord-chart.js";
@@ -27,6 +28,9 @@ import { escapeAttr, escapeHtml } from "../utils/escape-html.js";
 import { licenseManager } from "../security/license-manager.js";
 import { createSetlistUiStore } from "../state/ui-store.js";
 import { isStageLocked } from "../utils/stage-lock.js";
+import { saveAutoGigBackupBeforeRiskyChange } from "../storage/auto-gig-backup.js";
+import { isTouchGestureEnabled } from "../utils/touch-gesture-settings.js";
+import { recordSessionEvent } from "../storage/session-timeline.js";
 import {
   animateDirectionalSlide,
   animateDragLift,
@@ -69,6 +73,9 @@ export class SetlistDrawer {
     this._autoScrollRaf = 0;
     this._autoScrollLastTs = 0;
     this._shareFlashTimer = null;
+    this._previewTimer = null;
+    this._previewCountdownTimer = null;
+    this._previewEl = null;
 
     this._onKeyDown = (e) => {
       if (!this.isOpen) return;
@@ -91,7 +98,7 @@ export class SetlistDrawer {
         if (setlistStore.songs.length > 1) {
           e.preventDefault();
           const nextIdx = (setlistStore.activeIndex + 1) % setlistStore.songs.length;
-          this.recallIndex(nextIdx);
+          this.previewRecallIndex(nextIdx);
         }
       }
     };
@@ -133,10 +140,17 @@ export class SetlistDrawer {
         .then((all) => {
           if (Array.isArray(all) && all.length > 0) {
             this._savedCustomPatches = all;
+            if (this.isOpen) this._renderContents();
           }
         })
         .catch(() => {});
     }
+    mediaPlayer
+      .restore()
+      .then(() => {
+        if (this.isOpen) this._renderContents();
+      })
+      .catch(() => {});
     this._mount();
     window.addEventListener("keydown", this._onKeyDown);
   }
@@ -216,7 +230,9 @@ export class SetlistDrawer {
       licenseManager.requirePro("Live Setlist & Song Notes");
       return;
     }
+
     if (index < 0 || index >= setlistStore.songs.length) return;
+    saveAutoGigBackupBeforeRiskyChange();
     setlistStore.activeIndex = index;
     const song = setlistStore.songs[index];
     if (!song) return;
@@ -261,12 +277,91 @@ export class SetlistDrawer {
     }
 
     this.onRecall?.(song);
+    recordSessionEvent("setlist", `Setlist song recalled: ${song.title}`, {
+      songId: song.id,
+      title: song.title,
+      index,
+    });
     this._renderContents();
     animateDirectionalSlide(
       this._backdrop?.querySelector("#setlist-notes-reader"),
       1,
       "setlist-notes-reader",
     );
+  }
+
+  previewRecallIndex(index) {
+    if (
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= setlistStore.songs.length
+    ) {
+      return;
+    }
+    const song = setlistStore.songs[index];
+    if (!song) return;
+    this._clearConfidencePreview();
+    const missing = this._resolveMissingAssets(song);
+    const missingText = missing
+      .map((item) => item.type === "patch" ? "MISSING PATCH" : "MISSING TRACK")
+      .join(" · ");
+    const el = document.createElement("div");
+    el.className = "setlist-confidence-preview";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    el.innerHTML = `
+      <div class="setlist-confidence-head">
+        <span>NEXT SONG · 3s</span>
+        <strong>${escapeHtml(song.title)}</strong>
+      </div>
+      <div class="setlist-confidence-meta">
+        <span>${escapeHtml(song.patchId ? song.patchName || song.patchId : `RIG ${song.bank}${song.slot}`)}</span>
+        ${song.key ? `<span>KEY ${escapeHtml(song.key)}</span>` : ""}
+        ${song.bpm ? `<span>${song.bpm} BPM</span>` : ""}
+        <span>TR ${song.transpose > 0 ? `+${song.transpose}` : song.transpose}</span>
+        ${song.backingTrackId ? `<span>TRACK ${escapeHtml(song.backingTrackName || song.backingTrackId)}</span>` : ""}
+      </div>
+      ${missingText ? `<div class="setlist-confidence-warning">${escapeHtml(missingText)}</div>` : ""}
+      <div class="setlist-confidence-actions">
+        <button type="button" data-confidence-action="now">NOW</button>
+        <button type="button" data-confidence-action="cancel">CANCEL</button>
+      </div>
+    `;
+    document.body.appendChild(el);
+    this._previewEl = el;
+    const recall = () => {
+      this._clearConfidencePreview();
+      this.recallIndex(index);
+      animateDirectionalSlide(
+        this._backdrop?.querySelector(".setlist-now-title"),
+        1,
+        "setlist-now-title",
+      );
+    };
+    el.querySelector('[data-confidence-action="now"]')
+      ?.addEventListener("click", recall);
+    el.querySelector('[data-confidence-action="cancel"]')
+      ?.addEventListener("click", () => this._clearConfidencePreview());
+    let remaining = 3;
+    const count = el.querySelector(".setlist-confidence-head span");
+    this._previewCountdownTimer = setInterval(() => {
+      remaining -= 1;
+      if (count) count.textContent = remaining > 0 ? `NEXT SONG · ${remaining}s` : "NEXT SONG";
+    }, 1000);
+    this._previewTimer = setTimeout(recall, 3000);
+  }
+
+  _clearConfidencePreview() {
+    if (this._previewTimer) {
+      clearTimeout(this._previewTimer);
+      this._previewTimer = null;
+    }
+    if (this._previewCountdownTimer) {
+      clearInterval(this._previewCountdownTimer);
+      this._previewCountdownTimer = null;
+    }
+    this._previewEl?.remove();
+    this._previewEl = null;
   }
 
   _flashSavedIndicator() {
@@ -327,6 +422,53 @@ export class SetlistDrawer {
     `;
   }
 
+  _resolveMissingAssets(song) {
+    if (!song) return [];
+    const missing = [];
+    if (song.patchId) {
+      const groups =
+        this.getPatchGroups?.() ||
+        getComponent("gigHud")?.getPerformancePresetGroups?.() ||
+        [];
+      const foundInGroups = groups.some((group) =>
+        Array.isArray(group?.items)
+          ? group.items.some((item) => item?.id === song.patchId)
+          : false,
+      );
+      const mountedPatches =
+        getComponent("multiLayerConsole")?.customPatchBrowser?.patches || [];
+      const savedPatches =
+        Array.isArray(mountedPatches) && mountedPatches.length > 0
+          ? mountedPatches
+          : this._savedCustomPatches || [];
+      const customFound =
+        song.patchId.startsWith("custom:") &&
+        savedPatches.some((p) => `custom:${p?.id}` === song.patchId);
+      const splitFound =
+        (song.patchId.startsWith("split_user:") &&
+          splitPresetStore
+            .getAll()
+            .some((p) => `split_user:${p.id}` === song.patchId)) ||
+        (song.patchId.startsWith("split:") && foundInGroups);
+      if (!foundInGroups && !customFound && !splitFound) {
+        missing.push({
+          type: "patch",
+          label: song.patchName || song.patchId,
+        });
+      }
+    }
+    if (
+      song.backingTrackId &&
+      !mediaPlayer.playlist.some((track) => track.id === song.backingTrackId)
+    ) {
+      missing.push({
+        type: "track",
+        label: song.backingTrackName || song.backingTrackId,
+      });
+    }
+    return missing;
+  }
+
   _mount() {
     const existing = document.getElementById("sg-setlist-drawer-backdrop");
     if (existing) existing.remove();
@@ -360,6 +502,7 @@ export class SetlistDrawer {
     const songs = setlistStore.songs;
     const active = setlistStore.getActiveSong();
     const activeIdx = setlistStore.activeIndex;
+    const missingAssets = this._resolveMissingAssets(active);
     const nextIdx =
       songs.length > 1 ? (activeIdx + 1) % songs.length : -1;
     const nextSong =
@@ -389,6 +532,7 @@ export class SetlistDrawer {
               songs.length > 0 ? `${activeIdx + 1} / ${songs.length}` : "0 SONGS"
             }</span>
           </div>
+
           <div class="setlist-drawer-header-actions">
             <button type="button" class="setlist-btn" id="btn-setlist-export" ${songs.length === 0 ? "disabled" : ""} title="Export setlist as JSON">
               ${sgIcon("download", 12)} <span>EXP</span>
@@ -413,6 +557,28 @@ export class SetlistDrawer {
             </button>
           </div>
         </div>
+
+        ${
+          missingAssets.length > 0
+            ? `<div class="setlist-missing-assets" role="status">
+                <span class="setlist-missing-title">ASSET RECOVERY</span>
+                <span class="setlist-missing-label">Missing: ${escapeHtml(missingAssets.map((a) => a.label).join(", "))}</span>
+                ${
+                  missingAssets.some((a) => a.type === "patch")
+                    ? `<button type="button" class="setlist-missing-btn" data-missing-action="use-rig">USE LINKED RIG</button>
+                       <button type="button" class="setlist-missing-btn" data-missing-action="remove-patch">REMOVE PATCH LINK</button>`
+                    : ""
+                }
+                ${
+                  missingAssets.some((a) => a.type === "track")
+                    ? `<button type="button" class="setlist-missing-btn" data-missing-action="open-player">RE-ADD TRACK</button>
+                       <button type="button" class="setlist-missing-btn" data-missing-action="remove-track">REMOVE TRACK LINK</button>`
+                    : ""
+                }
+                <button type="button" class="setlist-missing-btn" data-missing-action="recheck">RECHECK</button>
+              </div>`
+            : ""
+        }
 
         <div class="setlist-stage-transport">
           <button type="button" class="setlist-nav-btn" id="btn-setlist-prev" ${songs.length < 2 ? "disabled" : ""} aria-label="Previous song">
@@ -615,6 +781,27 @@ export class SetlistDrawer {
                       `
                       : this._stageMode
                         ? `
+                          ${
+                            active
+                              ? (() => {
+                                  const timeline = buildSetlistTimeline(
+                                    transposeChartText(active.notes, this._chartTranspose),
+                                  );
+                                  const nextCue = timeline.cues[0];
+                                  return `
+                                    <div class="setlist-section-timeline" aria-label="Song section timeline">
+                                      <span class="setlist-section-timeline-label">SECTIONS</span>
+                                      <div class="setlist-section-timeline-buttons">
+                                        ${timeline.sections.map((section) =>
+                                          `<button type="button" data-section-label="${escapeAttr(section.label)}">${escapeHtml(section.label)}</button>`
+                                        ).join("")}
+                                      </div>
+                                      ${nextCue ? `<span class="setlist-next-cue">NEXT CUE: ${escapeHtml(nextCue.text)}</span>` : ""}
+                                    </div>
+                                  `;
+                                })()
+                              : ""
+                          }
                           <div class="setlist-notes-reader" id="setlist-notes-reader" style="font-size:${this._notesFontPx}px">
                             ${active ? formatSetlistNotesHtml(transposeChartText(active.notes, this._chartTranspose)) : ""}
                           </div>
@@ -929,6 +1116,7 @@ export class SetlistDrawer {
             this._suppressNextRowClick = false;
           }, 80);
           if (targetId && targetId !== sourceId && setlistStore.reorderSong(sourceId, targetId)) {
+            saveAutoGigBackupBeforeRiskyChange();
             this._lastMovedSongId = sourceId;
             this._renderContents();
           }
@@ -949,6 +1137,68 @@ export class SetlistDrawer {
   _bindEvents() {
     if (!this._backdrop) return;
 
+    if (isTouchGestureEnabled("setlistSwipe")) {
+      const panel = this._backdrop.querySelector(".setlist-drawer-panel");
+      let startX = 0;
+      let startY = 0;
+      panel?.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      }, { passive: true });
+      panel?.addEventListener("touchend", (e) => {
+        if (!e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        const songs = setlistStore.songs;
+        if (songs.length < 2) return;
+        const nextIdx = dx < 0
+          ? (setlistStore.activeIndex + 1) % songs.length
+          : (setlistStore.activeIndex - 1 + songs.length) % songs.length;
+        this.previewRecallIndex(nextIdx);
+      }, { passive: true });
+    }
+
+    this._backdrop
+      .querySelectorAll("[data-missing-action]")
+      .forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const active = setlistStore.getActiveSong();
+          if (!active) return;
+          const action = btn.getAttribute("data-missing-action");
+          if (action === "use-rig") {
+            setlistStore.updateSong(active.id, {
+              patchId: "",
+              patchName: "",
+            });
+            this.recallIndex(setlistStore.activeIndex);
+          } else if (action === "remove-patch") {
+            setlistStore.updateSong(active.id, {
+              patchId: "",
+              patchName: "",
+            });
+            this._renderContents();
+          } else if (action === "remove-track") {
+            setlistStore.updateSong(active.id, {
+              backingTrackId: "",
+              backingTrackName: "",
+            });
+            this._renderContents();
+          } else if (action === "open-player") {
+            document.querySelector('.ws-tab-btn[data-view="player"]')?.click();
+            setTimeout(() => {
+              document.getElementById("btn-media-open")?.click();
+            }, 250);
+          } else if (action === "recheck") {
+            mediaPlayer
+              .restore()
+              .then(() => this._renderContents())
+              .catch(() => this._renderContents());
+          }
+        });
+      });
+
     this._backdrop
       .querySelector("#btn-setlist-close")
       ?.addEventListener("click", () => this.close());
@@ -958,6 +1208,7 @@ export class SetlistDrawer {
       this._stageMode = false;
       this._searchQuery = "";
       const ctx = this._captureCurrentRigContext();
+      saveAutoGigBackupBeforeRiskyChange();
       setlistStore.addSong(ctx);
       this._renderContents();
       const titleInput = this._backdrop?.querySelector("#setlist-edit-title");
@@ -1015,6 +1266,17 @@ export class SetlistDrawer {
     const readerEl = this._backdrop.querySelector("#setlist-notes-reader");
     if (readerEl) {
       bindReaderSections(readerEl);
+      this._backdrop
+        .querySelectorAll("[data-section-label]")
+        .forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const label = btn.getAttribute("data-section-label");
+            const target = Array.from(
+              readerEl.querySelectorAll(".setlist-note-section"),
+            ).find((sec) => sec.textContent?.trim() === label);
+            target?.click();
+          });
+        });
       const pauseOnTouch = () => {
         if (this._autoScrollActive) this._stopAutoScroll();
       };
@@ -1185,12 +1447,7 @@ export class SetlistDrawer {
       ?.addEventListener("click", () => {
         if (setlistStore.songs.length === 0) return;
         const nextIdx = (setlistStore.activeIndex + 1) % setlistStore.songs.length;
-        this.recallIndex(nextIdx);
-        animateDirectionalSlide(
-          this._backdrop?.querySelector(".setlist-now-title"),
-          1,
-          "setlist-now-title",
-        );
+        this.previewRecallIndex(nextIdx);
       });
 
     const searchInput = this._backdrop.querySelector("#setlist-search-input");
@@ -1249,6 +1506,7 @@ export class SetlistDrawer {
             clearTimeout(this._confirmDeleteTimer);
             this._confirmDeleteTimer = null;
           }
+          saveAutoGigBackupBeforeRiskyChange();
           if (setlistStore.removeSong(id)) this._renderContents();
           return;
         }

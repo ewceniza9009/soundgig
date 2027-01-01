@@ -426,6 +426,31 @@ describe("B4 Visual Design Tokens, Contrast & Non-Overlap Guards", () => {
     expect(demoCss).toMatch(/\.theory-module-tab\.active\s*\{[^}]*box-shadow:\s*none;/);
   });
 
+  it("V-15: premium top brand lockup follows the selected accent in dark and light modes", () => {
+    const hudSrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/gig-hud.js"),
+      "utf8",
+    );
+    const hudCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/workstation-hud.css"),
+      "utf8",
+    );
+
+    expect(hudSrc).toContain('class="brand-mark"');
+    expect(hudSrc).toContain('class="brand-lockup"');
+    expect(hudSrc).toContain('class="brand-sub">PRO</span>');
+    expect(hudSrc).toContain('class="brand-credit-note">by EWC</span>');
+    expect(hudCss).toMatch(/\.brand-mark\s*\{[^}]*color:\s*var\(--brand-accent/);
+    expect(hudCss).toMatch(/\.brand-sub\s*\{[^}]*border:\s*1px solid var\(--brand-accent/);
+    expect(hudCss).toMatch(/\.brand-sub\s*\{[^}]*background:\s*var\(--accent-amber-glow\)/);
+    expect(themeCss).toContain("--brand-accent: #9a3412;");
+    expect(themeCss).toContain("--brand-accent: #0284c7;");
+    expect(themeCss).toContain("--brand-accent: #059669;");
+    expect(themeCss).toContain("--brand-accent: #7c3aed;");
+    expect(themeCss).toContain("--brand-accent: #e11d48;");
+    expect(lightAppCss).toMatch(/\[data-theme="light"\]\s+\.logo-accent,\s*\[data-theme="light"\]\s+\.brand-credit-note\s*\{[^}]*color:\s*var\(--brand-accent/);
+  });
+
   it("V-13: enforces Android swipe-only pad bars, even PHONE KEYS height, compact MAIN subtab/+IMPORT bar, and fixed-width dynamic HUD/layer controls", () => {
     const controlsCss = fs.readFileSync(
       path.join(STUDIO_SRC, "css/studio-controls.css"),

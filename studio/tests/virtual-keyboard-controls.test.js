@@ -24,6 +24,10 @@ const keyboardCss = fs.readFileSync(
   path.join(STUDIO_SRC, "css/keyboard.css"),
   "utf8",
 );
+const akordThemeCss = fs.readFileSync(
+  path.join(STUDIO_SRC, "css/akord-theme.css"),
+  "utf8",
+);
 
 function createMockElement(id = "", rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) {
   const classes = new Set();
@@ -164,6 +168,24 @@ describe("Virtual Keyboard Controls — Felt Pan Rail, Key-Width Popover & Deskt
       25,
     );
     expect(point).toEqual({ x: 2031, y: 145.8 });
+  });
+
+  it("uses a contrast underlay and accent dashed line for chord traces", () => {
+    expect(keyboardSrc).toContain('makeLine("vk-chord-trace-shadow")');
+    expect(keyboardSrc).toContain('makeLine("vk-chord-trace-highlight")');
+    expect(keyboardSrc).toContain('makeLine("vk-chord-trace-line")');
+    expect(keyboardCss).toContain("stroke: var(--akord-accent");
+    expect(keyboardCss).toContain("stroke-dasharray: 10 6");
+    expect(keyboardCss).toContain("stroke: rgba(2, 6, 23, 0.92)");
+  });
+
+  it("uses selected accent-derived colors for keyboard ripples", () => {
+    expect(akordThemeCss).toContain("--akord-wave-border: rgba(245, 158, 11, 0.85)");
+    expect(akordThemeCss).toContain(":root[data-accent=\"blue\"]");
+    expect(akordThemeCss).toContain("--akord-wave-border: rgba(56, 189, 248, 0.85)");
+    expect(akordThemeCss).toContain("--akord-wave-border: rgba(52, 211, 153, 0.85)");
+    expect(akordThemeCss).toContain("--akord-wave-border: rgba(124, 92, 255, 0.85)");
+    expect(akordThemeCss).toContain("--akord-wave-border: rgba(251, 113, 133, 0.85)");
   });
 
   function dispatchWindow(type, evt = {}) {

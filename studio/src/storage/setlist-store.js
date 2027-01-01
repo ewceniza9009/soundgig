@@ -22,6 +22,7 @@ export function formatSetlistNotesHtml(raw) {
   if (!text) {
     return `<div class="setlist-reader-empty">No song notes yet — switch to EDIT to add chords, cues, or structure.</div>`;
   }
+
   const lines = text.split(/\r?\n/);
   return lines
     .map((line) => {
@@ -36,6 +37,30 @@ export function formatSetlistNotesHtml(raw) {
       return `<div class="setlist-note-line">${escapeHtml(line)}</div>`;
     })
     .join("");
+}
+
+/**
+ * Builds a tap-to-jump section timeline and ordered cue list from stage notes.
+ * @param {string} raw
+ * @returns {{ sections: Array<{ label: string, line: number }>, cues: Array<{ text: string, line: number }> }}
+ */
+export function buildSetlistTimeline(raw) {
+  const sections = [];
+  const cues = [];
+  const lines = String(raw || "").split(/\r?\n/);
+  lines.forEach((line, index) => {
+    const trimmed = line.trim();
+    const section = trimmed.match(/^\[([^\]]{1,40})\]$/);
+    if (section) {
+      sections.push({ label: section[1], line: index });
+      return;
+    }
+    const cue = trimmed.match(/^cue\s*:\s*(.+)$/i);
+    if (cue) {
+      cues.push({ text: cue[1].trim(), line: index });
+    }
+  });
+  return { sections, cues };
 }
 
 const SHARP_NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];

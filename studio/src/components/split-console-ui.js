@@ -15,7 +15,9 @@ import { getComponent } from "./component-registry.js";
 import { timbreSearchModal } from "./timbre-search-modal.js";
 import { isStageLocked } from "../utils/stage-lock.js";
 import { sgIcon } from "../utils/icons.js";
+import { saveAutoGigBackupBeforeRiskyChange } from "../storage/auto-gig-backup.js";
 import { animateSplitBoundaryMorph } from "../utils/motion.js";
+import { announceStatus } from "../utils/keyboard-note-helper.js";
 
 const esc = s => String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
@@ -496,7 +498,9 @@ export class SplitConsoleUI {
     this.container?.querySelector("#split-console-point-select")?.addEventListener("change", e => {
       const target = /** @type {HTMLSelectElement} */ (e.target);
       splitPresetStore.clearActiveIfFactory();
+      saveAutoGigBackupBeforeRiskyChange();
       multiLayerEngine.setSplitPointMidi(parseInt(target.value, 10));
+      announceStatus(`Split point set to ${midiName(parseInt(target.value, 10))}`);
     });
 
     const splitMap = this.container?.querySelector("#split-visual-map");
@@ -514,6 +518,7 @@ export class SplitConsoleUI {
         const pt = /** @type {PointerEvent} */ (e);
         if (pt.cancelable) pt.preventDefault();
         dragging = true;
+        saveAutoGigBackupBeforeRiskyChange();
         splitMap.classList.add("dragging");
         try {
           splitMap.setPointerCapture?.(pt.pointerId);
@@ -561,6 +566,7 @@ export class SplitConsoleUI {
         if (next !== null) {
           ke.preventDefault();
           splitPresetStore.clearActiveIfFactory();
+          saveAutoGigBackupBeforeRiskyChange();
           multiLayerEngine.setSplitPointMidi(
             Math.max(SPLIT_MIN_MIDI, Math.min(SPLIT_MAX_MIDI, next)),
           );

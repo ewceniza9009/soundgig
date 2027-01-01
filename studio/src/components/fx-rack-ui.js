@@ -26,6 +26,7 @@ import {
   renderSaturationCurveSvg,
 } from "../utils/fx-curve-svg.js";
 import { animateNumericValues, animateSvgStrokeDraw } from "../utils/motion.js";
+import { recordSessionEvent } from "../storage/session-timeline.js";
 
 /**
  * Formats a knob value for its unit, shared by both the global sync path
@@ -600,6 +601,7 @@ export class FxRackUI {
         if (rustBridge.enabled) rustBridge.syncFxNow(rack);
         this._syncFxPatchMemory();
         this.syncWithRack({ skipPatchMemory: true });
+        recordSessionEvent("fx", `FX preset loaded: ${label}`, { preset: name });
         this._animateKnobRecall(fromMap);
         audioCore._diagToast?.(`FX preset loaded: ${label}`);
       } catch (error) {

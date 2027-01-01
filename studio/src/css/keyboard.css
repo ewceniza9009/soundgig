@@ -700,9 +700,33 @@
   animation: chordTraceDraw 260ms ease-out both;
 }
 
+.vk-chord-trace-shadow,
+.vk-chord-trace-highlight {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.vk-chord-trace-shadow {
+  stroke: rgba(2, 6, 23, 0.92);
+  stroke-width: 5;
+}
+
+.vk-chord-trace-highlight {
+  stroke: rgba(255, 255, 255, 0.78);
+  stroke-width: 3;
+}
+
+.vk-chord-trace-line {
+  stroke-width: 2.25;
+  opacity: 0.96;
+  stroke-dasharray: 10 6;
+}
+
 @keyframes chordTraceDraw {
   from { opacity: 0; stroke-dashoffset: 24; }
-  to { opacity: 0.72; stroke-dashoffset: 0; }
+  to { opacity: 0.96; stroke-dashoffset: 0; }
 }
 
 /* Hide scrollbar completely across all browsers */

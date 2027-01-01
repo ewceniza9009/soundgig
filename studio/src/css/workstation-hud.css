@@ -337,8 +337,10 @@ body.piano-collapsed .keyboard-controls-bar {
 /* Brand Logo */
 .brand-logo {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   justify-content: center;
+  align-items: center;
+  gap: 6px;
   line-height: 1;
   font-size: 0.85rem;
   font-weight: 900;
@@ -347,8 +349,56 @@ body.piano-collapsed .keyboard-controls-bar {
   white-space: nowrap;
 }
 
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 24px;
+  flex: 0 0 18px;
+  color: var(--brand-accent, var(--accent-amber));
+}
+
+.brand-mark svg {
+  width: 18px;
+  height: 24px;
+  overflow: visible;
+}
+
+.brand-mark path {
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.brand-lockup {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
 .brand-logo-main {
+  display: flex;
+  align-items: center;
   line-height: 1.05;
+  letter-spacing: 0.075em;
+}
+
+.brand-sub {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 5px;
+  padding: 1px 4px 2px;
+  border: 1px solid var(--brand-accent, var(--accent-amber));
+  border-radius: 4px;
+  background: var(--accent-amber-glow);
+  color: var(--brand-accent, var(--accent-amber));
+  font-family: var(--font-family-mono);
+  font-size: 0.48rem;
+  line-height: 1;
+  letter-spacing: 0.1em;
 }
 
 .brand-credit-note {
@@ -356,13 +406,14 @@ body.piano-collapsed .keyboard-controls-bar {
   font-size: 0.48rem;
   font-weight: 700;
   letter-spacing: 0.14em;
-  color: rgba(226, 232, 240, 0.56);
+  color: var(--brand-accent, var(--accent-amber));
+  opacity: 0.72;
   margin-top: 1px;
   line-height: 1;
 }
 
 .logo-accent {
-  color: var(--accent-amber);
+  color: var(--brand-accent, var(--accent-amber));
 }
 
 /* Floating Non-Invasive License Pill Widget (Draggable — defaults to left of master volume, behind modals/sheets) */
@@ -951,6 +1002,71 @@ html.sg-android-native .hud-tools-license-pill {
   box-shadow: none;
 }
 
+.hud-rig-history-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin-top: 4px;
+  padding: 3px 5px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+  background: var(--bg-surface, #141722);
+}
+
+.hud-rig-history-label {
+  flex: 0 0 auto;
+  font-family: var(--font-family-mono);
+  font-size: 0.48rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--text-muted, #94a3b8);
+}
+
+.hud-rig-history-buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.hud-rig-history-btn,
+.hud-rig-favorite-toggle {
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+  background: var(--bg-card, #202636);
+  color: var(--text-secondary, #cbd5e1);
+  font-family: var(--font-family-mono);
+  font-size: 0.52rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.hud-rig-history-btn.is-favorite,
+.hud-rig-favorite-toggle[aria-pressed="true"] {
+  color: var(--accent-amber);
+  border-color: var(--accent-amber);
+}
+
+.hud-sound-favorite {
+  position: absolute;
+  right: 5px;
+  top: 4px;
+  color: var(--text-muted, #94a3b8);
+  font-size: 0.72rem;
+  line-height: 1;
+  pointer-events: auto;
+}
+
+.hud-sound-favorite.active {
+  color: var(--accent-amber);
+}
+
 .rig-label {
   font-size: 0.58rem;
   font-weight: 900;
@@ -1502,6 +1618,78 @@ html.sg-android-native .hud-tools-license-pill {
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
+.hud-live-safety-btn,
+.hud-health-btn,
+.hud-live-safety-setlist {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+  background: var(--bg-surface, #141722);
+  color: var(--text-secondary, #94a3b8);
+  font-family: var(--font-family-mono);
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hud-health-btn {
+  padding: 0 7px;
+  font-size: 0.52rem;
+}
+
+.hud-live-safety-btn.active,
+.hud-live-safety-setlist {
+  color: #ffffff;
+  background: var(--accent-amber);
+  border-color: var(--accent-amber);
+}
+
+.hud-live-safety-status {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--stage-amber-border);
+  background: var(--stage-amber-bg);
+  color: var(--stage-amber);
+  font-family: var(--font-family-mono);
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+body.live-gig-safety .ws-tabs-buttons .ws-tab-btn:not([data-view="fx"]) {
+  display: none !important;
+}
+
+body.live-gig-safety .ws-tabs-buttons .ws-tab-btn[data-view="fx"] {
+  display: inline-flex !important;
+}
+
+body.live-gig-safety .hud-tools-toggle,
+body.live-gig-safety .shortcuts-help-btn,
+body.live-gig-safety .fullscreen-btn,
+body.live-gig-safety .hud-perform-toggle {
+  display: none !important;
+}
+
+body.live-gig-safety .hud-live-safety-setlist {
+  display: inline-flex !important;
+}
+
+body.live-gig-safety .hud-live-safety-status {
+  display: inline-flex !important;
+}
+
 .hud-stage-lock-btn:hover {
   border-color: rgba(245, 158, 11, 0.5);
   color: #fde68a;
@@ -1602,6 +1790,21 @@ html.sg-android-native .hud-tools-license-pill {
   background: #ffffff;
   border-color: #cbd5e1;
   color: #334155;
+}
+
+[data-theme="light"] .hud-live-safety-btn,
+[data-theme="light"] .hud-health-btn,
+[data-theme="light"] .hud-live-safety-setlist {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+[data-theme="light"] .hud-live-safety-btn.active,
+[data-theme="light"] .hud-live-safety-setlist {
+  background: var(--accent-amber);
+  border-color: var(--accent-amber);
+  color: #ffffff;
 }
 
 [data-theme="light"] .hud-stage-lock-btn.active {
@@ -1863,6 +2066,17 @@ html.sg-android-native .hud-center-group {
 
 html.sg-android-native .brand-logo {
   font-size: 0.76rem;
+}
+
+html.sg-android-native .brand-mark {
+  width: 15px;
+  height: 20px;
+  flex-basis: 15px;
+}
+
+html.sg-android-native .brand-mark svg {
+  width: 15px;
+  height: 20px;
 }
 
 html.sg-android-native .hud-sound-cockpit {

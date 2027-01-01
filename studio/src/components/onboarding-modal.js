@@ -214,7 +214,19 @@ export class OnboardingModal {
     nextBtn.textContent = isLast ? "START PLAYING" : "NEXT";
     nextBtn.addEventListener("click", () => this.next());
 
-    nav.append(prevBtn, nextBtn);
+    const tryBtn = document.createElement("button");
+    tryBtn.type = "button";
+    tryBtn.className = "sg-onboarding-btn";
+    tryBtn.textContent = "TRY THIS";
+    tryBtn.addEventListener("click", () => {
+      const target = step.targetSelector
+        ? document.querySelector(step.targetSelector)
+        : null;
+      target?.click?.();
+      target?.focus?.();
+    });
+
+    nav.append(prevBtn, tryBtn, nextBtn);
     footer.append(dots, nav);
 
     this._dialog.append(header, body, footer);

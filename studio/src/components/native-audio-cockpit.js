@@ -13,6 +13,7 @@ import {
   midiLearnManager,
 } from "../midi/midi-learn.js";
 import { getVelocityCurve, setVelocityCurve } from "../midi/velocity-curve.js";
+import { CustomModal } from "./custom-modal.js";
 
 class NativeAudioCockpit {
   constructor() {
@@ -574,6 +575,10 @@ class NativeAudioCockpit {
     const lastCcText = st.lastSeenCc
       ? `CC #${st.lastSeenCc.cc} = ${st.lastSeenCc.value}`
       : "Move any knob or fader";
+    const lastMappedText = st.lastMapped
+      ? `MAPPED: ${getTargetMeta(st.lastMapped.paramId)?.label || st.lastMapped.paramId} → CC #${st.lastMapped.cc}`
+      : "No new mapping";
+    const userProfiles = midiLearnManager.getUserProfiles();
 
     body.innerHTML = `
       <div style="margin-bottom:10px">
@@ -588,7 +593,14 @@ class NativeAudioCockpit {
             (prof) =>
               `<option value="${this._esc(prof.id)}" ${prof.id === st.activeProfileId ? "selected" : ""}>${this._esc(prof.name)}</option>`,
           ).join("")}
+          ${userProfiles.map((profile) =>
+            `<option value="${this._esc(profile.id)}" ${profile.id === st.activeProfileId ? "selected" : ""}>USER · ${this._esc(profile.name)}</option>`
+          ).join("")}
         </select>
+        <div style="display:flex;gap:6px;margin-top:6px">
+          <button id="sg-ml-profile-save" type="button" style="flex:1;height:30px;border-radius:6px;border:1px solid ${p.wizardBorder};background:${p.wizardBg};color:${p.wizardText};font-size:10px;font-weight:700;cursor:pointer">SAVE USER PROFILE</button>
+          <button id="sg-ml-profile-delete" type="button" style="height:30px;padding:0 9px;border-radius:6px;border:1px solid ${p.clearBorder};background:${p.clearBg};color:${p.clearText};font-size:10px;font-weight:700;cursor:pointer">DELETE USER</button>
+        </div>
         <div style="font-size:10px;color:${p.muted};margin-top:4px;display:flex;justify-content:space-between">
           <span>${st.detectedDeviceName ? `Detected: ${this._esc(st.detectedDeviceName)}` : "No USB MIDI device connected"}</span>
           <span>${st.userCustomized ? "Custom" : "Profile"}</span>
@@ -621,6 +633,10 @@ class NativeAudioCockpit {
       <div style="display:flex;align-items:center;justify-content:space-between;background:${p.cardBg};border:1px solid ${p.cardBorder};border-radius:7px;padding:6px 10px;margin-bottom:8px;font-size:11px">
         <span style="color:${p.muted}">LIVE CC: <strong id="sg-ml-live-cc" style="color:${p.dspColor};font-family:'JetBrains Mono',monospace">${this._esc(lastCcText)}</strong></span>
         <button id="sg-ml-reset" type="button" style="background:${p.clearBg};border:1px solid ${p.clearBorder};color:${p.clearText};border-radius:5px;padding:2px 8px;font-size:10px;font-weight:700;cursor:pointer">RESET</button>
+      </div>
+      <div id="sg-ml-mapped-confirm" style="margin-bottom:8px;padding:6px 8px;border-radius:7px;border:1px solid ${p.learnActiveBorder};background:${p.learnActiveBg};font-size:10px;color:${p.wizardText};font-weight:700">
+        ${this._esc(lastMappedText)}
+        ${st.lastMapped ? `<div style="height:4px;margin-top:5px;border-radius:999px;background:${p.clearBg};overflow:hidden"><div style="width:${Math.round((st.lastMapped.value / 127) * 100)}%;height:100%;background:${p.autoOnBorder};border-radius:999px"></div></div>` : ""}
       </div>
 
       <div id="sg-ml-list" style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding-right:2px">
@@ -658,7 +674,31 @@ class NativeAudioCockpit {
     });
 
     body.querySelector("#sg-ml-profile")?.addEventListener("change", (e) => {
-      midiLearnManager.applyProfile(e.target.value);
+      const id = e.target.value;
+      if (id.startsWith("user_")) {
+        midiLearnManager.loadUserProfile(id);
+      } else {
+        midiLearnManager.applyProfile(id);
+      }
+    });
+
+    body.querySelector("#sg-ml-profile-save")?.addEventListener("click", async () => {
+      const name = await CustomModal.prompt(
+        "Save MIDI Mapping Profile",
+        "Enter a name for your current MIDI mappings:",
+        "e.g. Stage Keyboard, Akai MPK, Practice",
+      );
+      if (name) midiLearnManager.saveUserProfile(name);
+    });
+
+    body.querySelector("#sg-ml-profile-delete")?.addEventListener("click", async () => {
+      const id = st.activeProfileId;
+      if (!id.startsWith("user_")) return;
+      const confirmed = await CustomModal.confirm(
+        "Delete MIDI Profile",
+        "Delete the selected user MIDI mapping profile?",
+      );
+      if (confirmed) midiLearnManager.deleteUserProfile(id);
     });
 
     body.querySelector("#sg-ml-guided-start")?.addEventListener("click", () => {

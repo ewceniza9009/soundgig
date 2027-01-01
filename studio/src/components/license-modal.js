@@ -24,6 +24,19 @@ import {
   setGeminiModel,
 } from "../utils/ai-chord-chart.js";
 import { exportFullGigBackup, importFullGigBackup } from "../storage/full-gig-backup.js";
+import {
+  getAccessibilitySettings,
+  setAccessibilitySetting,
+} from "../utils/accessibility-settings.js";
+import {
+  getTouchGestureSettings,
+  setTouchGestureEnabled,
+} from "../utils/touch-gesture-settings.js";
+import {
+  getAutoGigBackupInfo,
+  hasAutoGigBackup,
+  restoreAutoGigBackup,
+} from "../storage/auto-gig-backup.js";
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (m) => ({
@@ -254,6 +267,27 @@ export class LicenseModalUI {
                   <textarea id="license-code-input" class="license-code-input" rows="3" spellcheck="false" autocomplete="off" placeholder="{&quot;schema&quot;:&quot;sglic-v1&quot;,...}"></textarea>
                   <button class="activate-submit-btn" id="license-code-btn">IMPORT CODE</button>
                 </div>
+                <div class="form-group" style="margin-top: 10px;">
+                  <label>ACCESSIBILITY</label>
+                  <div class="key-input-row" style="gap:8px;flex-wrap:wrap">
+                    <label for="license-a11y-text-size">TEXT SIZE</label>
+                    <select id="license-a11y-text-size">
+                      <option value="normal">NORMAL</option>
+                      <option value="large">LARGE</option>
+                      <option value="xl">EXTRA LARGE</option>
+                    </select>
+                    <label><input type="checkbox" id="license-a11y-no-motion" /> NO MOTION</label>
+                    <label><input type="checkbox" id="license-a11y-high-contrast" /> HIGH CONTRAST</label>
+                  </div>
+                </div>
+                <div class="form-group" style="margin-top: 10px;">
+                  <label>TOUCH GESTURES</label>
+                  <div class="key-input-row" style="gap:8px;flex-wrap:wrap">
+                    <label><input type="checkbox" id="license-gesture-media" /> Media swipe track skip</label>
+                    <label><input type="checkbox" id="license-gesture-setlist" /> Setlist swipe next/prev</label>
+                    <label><input type="checkbox" id="license-gesture-pan" /> Keybed pan rail touch</label>
+                  </div>
+                </div>
                 <div class="activation-msg" id="activation-msg"></div>
               </div>
             `
@@ -302,9 +336,15 @@ export class LicenseModalUI {
                   <div class="key-input-row">
                     <button type="button" class="activate-submit-btn" id="license-backup-export-btn">EXPORT BACKUP (.sgbackup.json)</button>
                     <button type="button" class="activate-submit-btn" id="license-backup-import-btn">IMPORT BACKUP</button>
+                    <button type="button" class="activate-submit-btn" id="license-backup-restore-last-btn" ${hasAutoGigBackup() ? "" : "disabled"}>RESTORE LAST GIG</button>
                     <input type="file" id="license-backup-file-input" accept=".json,.sgbackup.json,application/json" style="display:none;" />
                   </div>
-                  <div class="key-help-hint" id="license-backup-status">Save or restore your entire gig setup between Windows PC and Android tablet.</div>
+                  <div class="key-help-hint" id="license-backup-status">${(() => {
+                    const info = getAutoGigBackupInfo();
+                    return info?.timestamp
+                      ? `Automatic recovery snapshot: ${new Date(info.timestamp).toLocaleString()} · ${info.keyCount} sections`
+                      : "Save or restore your entire gig setup between Windows PC and Android tablet.";
+                  })()}</div>
                 </div>
               </div>
             </div>
@@ -342,8 +382,38 @@ export class LicenseModalUI {
     });
     const backupExportBtn = document.getElementById("license-backup-export-btn");
     const backupImportBtn = document.getElementById("license-backup-import-btn");
+    const backupRestoreLastBtn = document.getElementById("license-backup-restore-last-btn");
     const backupFileInput = document.getElementById("license-backup-file-input");
     const backupStatus = document.getElementById("license-backup-status");
+    const a11ySettings = getAccessibilitySettings();
+    const a11yText = document.getElementById("license-a11y-text-size");
+    const a11yNoMotion = document.getElementById("license-a11y-no-motion");
+    const a11yHighContrast = document.getElementById("license-a11y-high-contrast");
+    if (a11yText instanceof HTMLSelectElement) a11yText.value = a11ySettings.textSize;
+    if (a11yNoMotion instanceof HTMLInputElement) a11yNoMotion.checked = a11ySettings.noMotion;
+    if (a11yHighContrast instanceof HTMLInputElement) a11yHighContrast.checked = a11ySettings.highContrast;
+    a11yText?.addEventListener("change", () => {
+      setAccessibilitySetting("textSize", a11yText.value);
+      announceStatus(`Text size set to ${a11yText.value}`);
+    });
+    a11yNoMotion?.addEventListener("change", () => {
+      setAccessibilitySetting("noMotion", a11yNoMotion.checked);
+      announceStatus(a11yNoMotion.checked ? "Motion disabled" : "Motion enabled");
+    });
+    a11yHighContrast?.addEventListener("change", () => {
+      setAccessibilitySetting("highContrast", a11yHighContrast.checked);
+      announceStatus(a11yHighContrast.checked ? "High contrast enabled" : "High contrast disabled");
+    });
+    const gestureSettings = getTouchGestureSettings();
+    const gestureMedia = document.getElementById("license-gesture-media");
+    const gestureSetlist = document.getElementById("license-gesture-setlist");
+    const gesturePan = document.getElementById("license-gesture-pan");
+    if (gestureMedia instanceof HTMLInputElement) gestureMedia.checked = gestureSettings.mediaSwipe;
+    if (gestureSetlist instanceof HTMLInputElement) gestureSetlist.checked = gestureSettings.setlistSwipe;
+    if (gesturePan instanceof HTMLInputElement) gesturePan.checked = gestureSettings.keybedPan;
+    gestureMedia?.addEventListener("change", () => setTouchGestureEnabled("mediaSwipe", gestureMedia.checked));
+    gestureSetlist?.addEventListener("change", () => setTouchGestureEnabled("setlistSwipe", gestureSetlist.checked));
+    gesturePan?.addEventListener("change", () => setTouchGestureEnabled("keybedPan", gesturePan.checked));
     const sbCheckBtn = document.getElementById("license-sb-check-btn");
     const sbSummary = document.getElementById("license-sb-summary");
     const sbList = document.getElementById("license-sb-list");
@@ -654,6 +724,20 @@ export class LicenseModalUI {
 
     backupImportBtn?.addEventListener("click", () => {
       backupFileInput?.click();
+    });
+
+    backupRestoreLastBtn?.addEventListener("click", async () => {
+      const confirmed = await CustomModal.confirm(
+        "Restore Last Gig",
+        "Restore the latest automatic recovery snapshot? The app will reload.",
+      );
+      if (!confirmed) return;
+      const restored = restoreAutoGigBackup();
+      if (backupStatus) {
+        backupStatus.textContent = restored
+          ? "Restoring automatic gig snapshot..."
+          : "Automatic gig snapshot could not be restored.";
+      }
     });
 
     backupFileInput?.addEventListener("change", async (e) => {

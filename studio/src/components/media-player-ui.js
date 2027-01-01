@@ -6,6 +6,7 @@ import { sgIcon } from "../utils/icons.js";
 import { batterySaver } from "../utils/battery-saver.js";
 import { CustomModal } from "./custom-modal.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
+import { isTouchGestureEnabled } from "../utils/touch-gesture-settings.js";
 import {
   animateDirectionalSlide,
   animateTextCrossfade,
@@ -811,7 +812,7 @@ export class MediaPlayerUI {
     });
 
     // Poweramp-style swipe left/right on the visualizer canvas to skip tracks
-    if (this.canvas) {
+    if (this.canvas && isTouchGestureEnabled("mediaSwipe")) {
       let swipeStartX = 0;
       let swipeStartY = 0;
       this.canvas.addEventListener(

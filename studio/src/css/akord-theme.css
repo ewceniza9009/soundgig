@@ -10,11 +10,11 @@
   --akord-accent-light: #d97706;
   --akord-accent-soft: #fff7ed;
   --akord-accent-ink: #7c2d12;
-  --akord-wave-border: rgba(103, 232, 249, 0.85);
-  --akord-wave-fill: rgba(103, 232, 249, 0.22);
-  --akord-wave-inner: rgba(207, 250, 254, 0.75);
-  --akord-wave-light-border: rgba(14, 116, 144, 0.82);
-  --akord-wave-light-fill: rgba(14, 116, 144, 0.18);
+  --akord-wave-border: rgba(245, 158, 11, 0.85);
+  --akord-wave-fill: rgba(245, 158, 11, 0.22);
+  --akord-wave-inner: rgba(255, 247, 237, 0.75);
+  --akord-wave-light-border: rgba(217, 119, 6, 0.82);
+  --akord-wave-light-fill: rgba(217, 119, 6, 0.18);
 }
 
 :root[data-accent="blue"] {
@@ -22,11 +22,11 @@
   --akord-accent-light: #0284c7;
   --akord-accent-soft: #e0f2fe;
   --akord-accent-ink: #0c4a6e;
-  --akord-wave-border: rgba(129, 140, 248, 0.85);
-  --akord-wave-fill: rgba(129, 140, 248, 0.22);
-  --akord-wave-inner: rgba(224, 231, 255, 0.75);
-  --akord-wave-light-border: rgba(67, 56, 202, 0.82);
-  --akord-wave-light-fill: rgba(67, 56, 202, 0.18);
+  --akord-wave-border: rgba(56, 189, 248, 0.85);
+  --akord-wave-fill: rgba(56, 189, 248, 0.22);
+  --akord-wave-inner: rgba(224, 242, 254, 0.75);
+  --akord-wave-light-border: rgba(2, 132, 199, 0.82);
+  --akord-wave-light-fill: rgba(2, 132, 199, 0.18);
 }
 
 :root[data-accent="emerald"] {
@@ -34,11 +34,11 @@
   --akord-accent-light: #059669;
   --akord-accent-soft: #d1fae5;
   --akord-accent-ink: #064e3b;
-  --akord-wave-border: rgba(94, 234, 212, 0.85);
-  --akord-wave-fill: rgba(94, 234, 212, 0.22);
-  --akord-wave-inner: rgba(204, 251, 241, 0.75);
-  --akord-wave-light-border: rgba(15, 118, 110, 0.82);
-  --akord-wave-light-fill: rgba(15, 118, 110, 0.18);
+  --akord-wave-border: rgba(52, 211, 153, 0.85);
+  --akord-wave-fill: rgba(52, 211, 153, 0.22);
+  --akord-wave-inner: rgba(209, 250, 229, 0.75);
+  --akord-wave-light-border: rgba(5, 150, 105, 0.82);
+  --akord-wave-light-fill: rgba(5, 150, 105, 0.18);
 }
 
 :root[data-accent="violet"] {
@@ -46,11 +46,11 @@
   --akord-accent-light: #6d4aff;
   --akord-accent-soft: #ede9fe;
   --akord-accent-ink: #1e1b4b;
-  --akord-wave-border: rgba(147, 197, 253, 0.85);
-  --akord-wave-fill: rgba(147, 197, 253, 0.22);
-  --akord-wave-inner: rgba(219, 234, 254, 0.75);
-  --akord-wave-light-border: rgba(79, 70, 229, 0.82);
-  --akord-wave-light-fill: rgba(79, 70, 229, 0.18);
+  --akord-wave-border: rgba(124, 92, 255, 0.85);
+  --akord-wave-fill: rgba(124, 92, 255, 0.22);
+  --akord-wave-inner: rgba(237, 233, 254, 0.75);
+  --akord-wave-light-border: rgba(109, 74, 255, 0.82);
+  --akord-wave-light-fill: rgba(109, 74, 255, 0.18);
 }
 
 :root[data-accent="rose"] {
@@ -58,11 +58,11 @@
   --akord-accent-light: #e11d48;
   --akord-accent-soft: #ffe4e6;
   --akord-accent-ink: #881337;
-  --akord-wave-border: rgba(253, 186, 116, 0.85);
-  --akord-wave-fill: rgba(253, 186, 116, 0.22);
-  --akord-wave-inner: rgba(255, 237, 213, 0.75);
-  --akord-wave-light-border: rgba(194, 65, 12, 0.82);
-  --akord-wave-light-fill: rgba(194, 65, 12, 0.18);
+  --akord-wave-border: rgba(251, 113, 133, 0.85);
+  --akord-wave-fill: rgba(251, 113, 133, 0.22);
+  --akord-wave-inner: rgba(255, 228, 230, 0.75);
+  --akord-wave-light-border: rgba(225, 29, 72, 0.82);
+  --akord-wave-light-fill: rgba(225, 29, 72, 0.18);
 }
 
 /* 1. GLOBAL FLAT-MATTE RESET (Zero protruding shadows or legacy 3D bevels) */
@@ -2927,6 +2927,38 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
   .timbre-card {
     animation: none !important;
     transition-duration: 0.01ms !important;
+  }
+
+  html[data-a11y-text-size="large"] {
+    font-size: 112.5%;
+  }
+
+  html[data-a11y-text-size="xl"] {
+    font-size: 125%;
+  }
+
+  html[data-a11y-no-motion="true"] *,
+  html[data-a11y-no-motion="true"] *::before,
+  html[data-a11y-no-motion="true"] *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  html[data-a11y-high-contrast="true"] {
+    --focus-ring-color: #ffffff;
+    --border-subtle: rgba(255, 255, 255, 0.42);
+    --border-medium: rgba(255, 255, 255, 0.68);
+    --text-secondary: #ffffff;
+    --text-muted: #e5e7eb;
+  }
+
+  html[data-theme="light"][data-a11y-high-contrast="true"] {
+    --focus-ring-color: #000000;
+    --border-subtle: rgba(0, 0, 0, 0.42);
+    --border-medium: rgba(0, 0, 0, 0.68);
+    --text-secondary: #000000;
+    --text-muted: #334155;
   }
 }
 

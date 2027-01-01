@@ -18,7 +18,9 @@ import {
 } from "../storage/rig-backup.js";
 import { getComponent } from "./component-registry.js";
 import { isStageLocked } from "../utils/stage-lock.js";
+import { saveAutoGigBackupBeforeRiskyChange } from "../storage/auto-gig-backup.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
+import { recordSessionEvent } from "../storage/session-timeline.js";
 
 export class RegistrationManager {
   constructor() {
@@ -236,6 +238,23 @@ export class RegistrationManager {
     const slotIdx = slotNumber - 1;
     const item = this.banks[bank]?.[slotIdx];
     if (!item) return;
+    recordSessionEvent("rig", `Rig recalled: ${bank}-${slotNumber}`, {
+      bank,
+      slot: slotNumber,
+      name: item.name || "",
+    });
+    announceStatus(`Rig recalled: ${bank}-${slotNumber}: ${item.name || "Rig"}`);
+    saveAutoGigBackupBeforeRiskyChange();
+    try {
+      const key = "soundgig_recent_rigs_v1";
+      const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+      const recent = Array.isArray(parsed) ? parsed : [];
+      const next = [
+        { bank, slot: slotNumber, name: item.name || `Rig ${bank}-${slotNumber}` },
+        ...recent.filter((r) => !(r?.bank === bank && r?.slot === slotNumber)),
+      ].slice(0, 8);
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {}
 
     this.currentBank = bank;
     this.currentSlot = slotNumber;

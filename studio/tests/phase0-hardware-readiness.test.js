@@ -118,11 +118,21 @@ describe("Phase 0 — Real Stage Lock & Rig Backup Label Clarity", () => {
     expect(hud).toContain("Export Full Rig Backup (.mkgig)");
     expect(hud).toContain("Import Full Rig Backup (.mkgig)");
     expect(hud).toContain("isStageLocked()");
+    expect(hud).toContain("isLiveGigSafety()");
+    expect(hud).toContain("hud-live-safety-btn");
+    expect(hud).toContain("saveAutoGigBackupBeforeRiskyChange");
+    expect(hud).toContain("hud-health-btn");
+    expect(hud).toContain("recordSessionEvent");
+    expect(hud).toContain("hud-rig-history-strip");
 
     const reg = readSrc("src/components/registration-manager.js");
     expect(reg).toContain("if (isStageLocked())");
 
     const setlist = readSrc("src/components/setlist-drawer.js");
+    expect(setlist).toContain("_resolveMissingAssets(active)");
+    expect(setlist).toContain("data-missing-action");
+    expect(setlist).toContain("saveAutoGigBackupBeforeRiskyChange()");
+    expect(setlist).toContain("previewRecallIndex(index)");
     expect(setlist).toContain("if (isStageLocked()) return;");
     expect(setlist).toContain("this._stageMode = true;");
     const lockGuardCount = (setlist.match(/if \(isStageLocked\(\)\) return;/g) || []).length;

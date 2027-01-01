@@ -43,6 +43,7 @@ import {
   announceStatus,
 } from "../utils/keyboard-note-helper.js";
 import { sgIcon } from "../utils/icons.js";
+import { isTouchGestureEnabled } from "../utils/touch-gesture-settings.js";
 
 const NOTE_NAMES = [
   "C",
@@ -2316,6 +2317,7 @@ export class VirtualKeyboardUI {
   }
 
   bindPanRail() {
+    if (!isTouchGestureEnabled("keybedPan")) return;
     const rail = document.getElementById("piano-pan-rail");
     const thumb = document.getElementById("piano-pan-thumb");
     const roll = document.getElementById("piano-roll-container");
@@ -2661,10 +2663,16 @@ export class VirtualKeyboardUI {
       svg.replaceChildren();
       return;
     }
-    const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-    poly.setAttribute("points", points.join(" "));
-    poly.setAttribute("class", "vk-chord-trace-line");
-    svg.replaceChildren(poly);
+    const makeLine = (className) => {
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+      line.setAttribute("points", points.join(" "));
+      line.setAttribute("class", className);
+      return line;
+    };
+    const shadow = makeLine("vk-chord-trace-shadow");
+    const highlight = makeLine("vk-chord-trace-highlight");
+    const accent = makeLine("vk-chord-trace-line");
+    svg.replaceChildren(shadow, highlight, accent);
   }
 
   updateHudState() {
