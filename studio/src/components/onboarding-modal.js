@@ -56,7 +56,7 @@ export const ONBOARDING_STEPS = Object.freeze([
       "Press ? anytime to open Keyboard Shortcuts or replay this Quick-Start Tour.",
       "Tap the floating License pill to toggle Dark Studio / Sunlight Light, ECO, or RAM Logger.",
     ]),
-    targetSelector: "#fx-rack-mount",
+    targetSelector: '.ws-tab-btn[data-view="fx"], #hud-ws-tabs-select',
   }),
 ]);
 
@@ -84,6 +84,10 @@ export class OnboardingModal {
     this._dialog = null;
     this._previousFocus = null;
     this._onKeyDown = (e) => this._handleKeyDown(e);
+    this._onResize = () => {
+      if (!this.isOpen) return;
+      this._paintSpotlight(ONBOARDING_STEPS[this.stepIndex]?.targetSelector);
+    };
   }
 
   /**
@@ -127,6 +131,9 @@ export class OnboardingModal {
     this.isOpen = true;
 
     document.addEventListener("keydown", this._onKeyDown, true);
+    if (typeof window !== "undefined") {
+      window.addEventListener("resize", this._onResize);
+    }
     this._renderStep();
     announceStatus("Quick-start tour opened");
     return dialog;
@@ -219,11 +226,12 @@ export class OnboardingModal {
     tryBtn.className = "sg-onboarding-btn";
     tryBtn.textContent = "TRY THIS";
     tryBtn.addEventListener("click", () => {
-      const target = step.targetSelector
-        ? document.querySelector(step.targetSelector)
-        : null;
-      target?.click?.();
-      target?.focus?.();
+      const target = this._resolveVisibleTarget(step.targetSelector);
+      if (target) {
+        this.close({ markComplete: false });
+        target.click?.();
+        target.focus?.();
+      }
     });
 
     nav.append(prevBtn, tryBtn, nextBtn);
@@ -234,16 +242,36 @@ export class OnboardingModal {
     nextBtn.focus?.();
   }
 
-  _paintSpotlight(selector) {
+  _resolveVisibleTarget(selector) {
     if (
       !selector ||
       typeof document === "undefined" ||
       typeof document.querySelector !== "function"
     ) {
+      return null;
+    }
+    const candidates = String(selector)
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const sel of candidates) {
+      const el = document.querySelector(sel);
+      if (!el || typeof el.getBoundingClientRect !== "function") continue;
+      const rect = el.getBoundingClientRect();
+      if (rect && rect.width >= 4 && rect.height >= 4) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  _paintSpotlight(selector) {
+    const target = this._resolveVisibleTarget(selector);
+    if (!target) {
+      document.getElementById("sg-onboarding-spotlight")?.remove();
+      this._backdrop?.classList?.remove("has-spotlight");
       return;
     }
-    const target = document.querySelector(selector);
-    if (!target) return;
     let spotlight = document.getElementById("sg-onboarding-spotlight");
     if (!spotlight) {
       spotlight = document.createElement("div");
@@ -256,6 +284,7 @@ export class OnboardingModal {
     spotlight.style.top = `${Math.max(4, rect.top - 6)}px`;
     spotlight.style.width = `${Math.max(12, rect.width + 12)}px`;
     spotlight.style.height = `${Math.max(12, rect.height + 12)}px`;
+    this._backdrop?.classList?.add("has-spotlight");
     spotlight.classList.remove("is-painting");
     void spotlight.offsetWidth;
     spotlight.classList.add("is-painting");
@@ -290,6 +319,9 @@ export class OnboardingModal {
 
     if (typeof document !== "undefined") {
       document.removeEventListener("keydown", this._onKeyDown, true);
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("resize", this._onResize);
     }
     this._backdrop?.remove?.();
     const restoreTarget = this._previousFocus;

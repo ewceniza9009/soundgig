@@ -284,9 +284,9 @@ html:not([data-theme="light"]) .activate-submit-btn {
 
 html:not([data-theme="light"]) .hud-active-rig-chip {
   background: #232531 !important;
-  border: 1px solid var(--akord-accent) !important;
+  border: 1px solid #3a3d52 !important;
   color: #e8e9f0 !important;
-  border-radius: 7px !important;
+  border-radius: 5px !important;
 }
 
 html:not([data-theme="light"]) .ws-tab-btn.active,
@@ -400,10 +400,22 @@ html:not([data-theme="light"]) .hud-perform-toggle.active {
 }
 
 [data-theme="light"] .hud-active-rig-chip {
-  background: var(--akord-accent-soft) !important;
-  border: 1px solid var(--akord-accent-light) !important;
-  color: var(--akord-accent-ink) !important;
-  border-radius: 7px !important;
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  border-radius: 5px !important;
+}
+
+html:not([data-theme="light"]) .hud-active-rig-chip:hover {
+  border-color: var(--akord-accent) !important;
+}
+
+html:not([data-theme="light"]) .hud-active-rig-code {
+  color: var(--akord-accent, #fbbf24) !important;
+}
+
+html[data-theme="light"] .hud-active-rig-code {
+  color: var(--akord-accent-ink, #9a3412) !important;
 }
 
 [data-theme="light"] .ws-tab-btn.active,
@@ -2773,7 +2785,8 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
 .nav-cluster-left,
 .triton-browse-mode-toggle,
 #media-folder-tabs,
-.setlist-subtabs {
+.setlist-subtabs,
+.combi-view-mode-toggle {
   position: relative !important;
 }
 
@@ -2805,6 +2818,21 @@ html:not([data-theme="light"]) .ak-select-option.is-selected {
 [data-theme="light"] .setlist-subtabs .sg-tab-slider,
 [data-theme="light"] .combi-view-mode-toggle .sg-tab-slider {
   background: var(--akord-accent-light, #0284c7);
+}
+
+html:not([data-theme="light"]) .ws-tabs-buttons.has-tab-slider .ws-tab-btn.active,
+html[data-theme="light"] .ws-tabs-buttons.has-tab-slider .ws-tab-btn.active,
+html:not([data-theme="light"]) .nav-cluster-left.has-tab-slider .active,
+html[data-theme="light"] .nav-cluster-left.has-tab-slider .active,
+html:not([data-theme="light"]) .triton-browse-mode-toggle.has-tab-slider .active,
+html[data-theme="light"] .triton-browse-mode-toggle.has-tab-slider .active,
+html:not([data-theme="light"]) #media-folder-tabs.has-tab-slider .active,
+html[data-theme="light"] #media-folder-tabs.has-tab-slider .active,
+html:not([data-theme="light"]) .setlist-subtabs.has-tab-slider .active,
+html[data-theme="light"] .setlist-subtabs.has-tab-slider .active,
+html:not([data-theme="light"]) .combi-view-mode-toggle.has-tab-slider .active,
+html[data-theme="light"] .combi-view-mode-toggle.has-tab-slider .active {
+  box-shadow: none !important;
 }
 
 .hud-tools-drawer {
@@ -3903,6 +3931,26 @@ html[data-theme="light"] .rig-save-btn {
 html[data-theme="light"] .rig-save-btn:hover {
   background: #ffffff !important;
   color: #0284c7 !important;
+}
+
+/* Sunlight Light: + ACTIONS / LESS toggle needs dark ink on a flat light surface
+   (legacy pale-cyan text on a pale-blue chip made the label invisible). */
+html[data-theme="light"] .rig-actions-toggle {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0369a1 !important;
+}
+
+html[data-theme="light"] .rig-actions-toggle:hover,
+html[data-theme="light"] .rig-actions-toggle[aria-expanded="true"] {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+}
+
+html[data-theme="light"] .rig-actions-toggle .sg-svg-ico {
+  color: #0369a1 !important;
+  stroke: #0369a1 !important;
 }
 
 /* 30c. 3-Digit BPM Readout Fix (fixed width prevents HUD shifting and clipping) */

@@ -108,6 +108,40 @@ class BridgeSecurityUnitTest {
                 "https://objects.githubusercontent.com/github-production-release-asset-123/pack.zip"
             )
         )
+        val signedReleaseAssetsRedirect =
+            "https://release-assets.githubusercontent.com/github-production-release-asset/1475254733/abc?rsct=application%2Foctet-stream&sig=EiKLQUmSCRyUX9%2Fw1wZ%3D&response-content-type=application%2Foctet-stream"
+        assertEquals(
+            signedReleaseAssetsRedirect,
+            MainActivity.resolveAllowedSoundbankRedirect(
+                "https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/manifest.json",
+                signedReleaseAssetsRedirect
+            )
+        )
+        val signedGithubReleasesRedirect =
+            "https://github-releases.githubusercontent.com/1475254733/pack.zip?rsct=application%2Foctet-stream&sig=abc%2Fdef%3D"
+        assertEquals(
+            signedGithubReleasesRedirect,
+            MainActivity.resolveAllowedSoundbankRedirect(
+                "https://github.com/ewceniza9009/soundgig/releases/download/soundbanks-v1/pack.zip",
+                signedGithubReleasesRedirect
+            )
+        )
+        assertFalse(
+            "Path traversal encoded in URL path must still be rejected",
+            MainActivity.isAllowedSoundbankUrl("https://release-assets.githubusercontent.com/%2e%2e/secret")
+        )
+        assertFalse(
+            "Encoded slash in URL path must still be rejected",
+            MainActivity.isAllowedSoundbankUrl("https://release-assets.githubusercontent.com/a%2Fb/pack.zip")
+        )
+        assertFalse(
+            "Null byte in query string must still be rejected",
+            MainActivity.isAllowedSoundbankUrl("https://release-assets.githubusercontent.com/pack.zip?x=%00")
+        )
+        assertFalse(
+            "Untrusted GitHub repo release URL must be rejected",
+            MainActivity.isAllowedSoundbankUrl("https://github.com/other/repo/releases/download/v1/x.zip")
+        )
         assertEquals(
             null,
             MainActivity.resolveAllowedSoundbankRedirect(

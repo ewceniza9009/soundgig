@@ -467,6 +467,56 @@ export function animateStageDeckEnter(deck) {
 }
 
 /**
+ * @typedef {{
+ *   activeBtn: HTMLElement | null;
+ *   observedBtn: HTMLElement | null;
+ *   observer: ResizeObserver | null;
+ *   rafId: number;
+ *   fontsHooked: boolean;
+ * }} TabSliderState
+ */
+
+/** @type {WeakMap<HTMLElement, TabSliderState>} */
+const _tabSliderRegistry = new WeakMap();
+
+/**
+ * Measures activeBtn inside tablistEl (accounting for border clientLeft and scrollLeft)
+ * and positions the GPU-composited underline bar.
+ * @param {HTMLElement} tablistEl
+ * @param {HTMLElement} slider
+ * @param {HTMLElement | null | undefined} activeBtn
+ */
+function _positionTabSlider(tablistEl, slider, activeBtn) {
+  if (
+    !activeBtn ||
+    typeof activeBtn.getBoundingClientRect !== "function" ||
+    typeof tablistEl.getBoundingClientRect !== "function"
+  ) {
+    slider.style.opacity = "0";
+    tablistEl.classList?.remove("has-tab-slider");
+    return;
+  }
+  const tabRect = activeBtn.getBoundingClientRect();
+  const listRect = tablistEl.getBoundingClientRect();
+  if (!tabRect || tabRect.width <= 0) {
+    slider.style.opacity = "0";
+    tablistEl.classList?.remove("has-tab-slider");
+    return;
+  }
+  const inset = tabRect.width > 20 ? 6 : 2;
+  const width = Math.max(8, Math.round(tabRect.width - inset * 2));
+  const clientLeft = Number(tablistEl.clientLeft) || 0;
+  const scrollLeft = Number(tablistEl.scrollLeft) || 0;
+  const x = Math.round(
+    tabRect.left - listRect.left - clientLeft + scrollLeft + inset,
+  );
+  slider.style.width = `${width}px`;
+  slider.style.transform = `translateX(${x}px)`;
+  slider.style.opacity = "1";
+  tablistEl.classList?.add("has-tab-slider");
+}
+
+/**
  * Slides a GPU-composited underline bar smoothly beneath the active tab button.
  * @param {HTMLElement | null | undefined} tablistEl
  * @param {HTMLElement | null | undefined} activeBtn
@@ -486,22 +536,87 @@ export function syncSlidingTabIndicator(tablistEl, activeBtn) {
       tablistEl.appendChild(slider);
     }
   }
-  if (!activeBtn || typeof activeBtn.getBoundingClientRect !== "function" || typeof tablistEl.getBoundingClientRect !== "function") {
-    slider.style.opacity = "0";
-    return;
+  _positionTabSlider(tablistEl, slider, activeBtn);
+
+  let state = _tabSliderRegistry.get(tablistEl);
+  if (!state) {
+    state = {
+      activeBtn: activeBtn || null,
+      observedBtn: null,
+      observer: null,
+      rafId: 0,
+      fontsHooked: false,
+    };
+    _tabSliderRegistry.set(tablistEl, state);
+  } else {
+    state.activeBtn = activeBtn || null;
   }
-  const tabRect = activeBtn.getBoundingClientRect();
-  const listRect = tablistEl.getBoundingClientRect();
-  if (!tabRect || tabRect.width <= 0) {
-    slider.style.opacity = "0";
-    return;
+
+  const resync = () => {
+    const currentSlider =
+      typeof tablistEl.querySelector === "function"
+        ? tablistEl.querySelector(".sg-tab-slider")
+        : slider;
+    if (!currentSlider || !state) return;
+    const btn =
+      state.activeBtn && state.activeBtn.isConnected !== false
+        ? state.activeBtn
+        : typeof tablistEl.querySelector === "function"
+          ? /** @type {HTMLElement | null} */ (
+              tablistEl.querySelector(".active")
+            )
+          : null;
+    _positionTabSlider(
+      tablistEl,
+      /** @type {HTMLElement} */ (currentSlider),
+      btn,
+    );
+  };
+
+  if (typeof ResizeObserver === "function") {
+    if (!state.observer) {
+      try {
+        state.observer = new ResizeObserver(() => {
+          if (!state) return;
+          if (typeof requestAnimationFrame === "function") {
+            if (state.rafId) return;
+            state.rafId = requestAnimationFrame(() => {
+              if (!state) return;
+              state.rafId = 0;
+              resync();
+            });
+          } else {
+            resync();
+          }
+        });
+        state.observer.observe(tablistEl);
+      } catch {
+        state.observer = null;
+      }
+    }
+    if (state.observer && state.observedBtn !== (activeBtn || null)) {
+      if (state.observedBtn) {
+        try {
+          state.observer.unobserve(state.observedBtn);
+        } catch {}
+      }
+      if (activeBtn) {
+        try {
+          state.observer.observe(activeBtn);
+        } catch {}
+      }
+      state.observedBtn = activeBtn || null;
+    }
   }
-  const inset = tabRect.width > 20 ? 6 : 2;
-  const width = Math.max(8, Math.round(tabRect.width - inset * 2));
-  const x = Math.round(tabRect.left - listRect.left + inset);
-  slider.style.width = `${width}px`;
-  slider.style.transform = `translateX(${x}px)`;
-  slider.style.opacity = "1";
+
+  if (
+    !state.fontsHooked &&
+    typeof document !== "undefined" &&
+    typeof document.fonts?.ready?.then === "function"
+  ) {
+    state.fontsHooked = true;
+    document.fonts.ready.then(resync);
+  }
 }
 
 /**

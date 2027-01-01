@@ -659,13 +659,15 @@ class MidiKeyEliteApp {
     };
     requestAnimationFrame(syncActiveTabSlider);
     let tabSliderRaf = 0;
-    window.addEventListener("resize", () => {
+    const scheduleTabSliderSync = () => {
       if (tabSliderRaf) cancelAnimationFrame(tabSliderRaf);
       tabSliderRaf = requestAnimationFrame(() => {
         tabSliderRaf = 0;
         syncActiveTabSlider();
       });
-    });
+    };
+    window.addEventListener("resize", scheduleTabSliderSync);
+    window.addEventListener("orientationchange", scheduleTabSliderSync);
 
     // 13. Fullscreen state sync from fullscreenchange
     const syncFullscreenState = () => {

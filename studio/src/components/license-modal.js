@@ -71,6 +71,7 @@ export class LicenseModalUI {
     this.promptReason = null;
     this.importing = false;
     this.machineCode = "LOADING…";
+    this._sbPollTimer = null;
     this.render();
     this.bindEvents();
     this.localSyncModal = new LocalSyncModal();
@@ -539,8 +540,99 @@ export class LicenseModalUI {
           ? `${status.installedCount} banks installed · ${status.freeSpaceMb} MB free`
           : `${manifest?.totalBanks || 364} banks in library`;
         sbSummary.textContent = installedText;
+        if (this._sbPollTimer) {
+          clearInterval(this._sbPollTimer);
+          this._sbPollTimer = null;
+        }
         const sbQueue = [];
         let sbQueueRunning = false;
+
+        const restoreBtnIdle = (btn, repair) => {
+          if (!btn) return;
+          btn.disabled = false;
+          if (btn.dataset.installed === "1") {
+            btn.innerHTML = sgIcon("refresh", 12);
+          } else if (repair) {
+            btn.innerHTML = `${sgIcon("refresh", 11)} FIX`;
+          } else {
+            btn.innerHTML = `${sgIcon("download", 11)} GET`;
+          }
+        };
+
+        const attachProgressPoll = (btn, packId, repair) => {
+          if (this._sbPollTimer) {
+            clearInterval(this._sbPollTimer);
+            this._sbPollTimer = null;
+          }
+          let pollBusy = false;
+          this._sbPollTimer = setInterval(async () => {
+            if (pollBusy) return;
+            pollBusy = true;
+            try {
+              if (!btn.isConnected) {
+                clearInterval(this._sbPollTimer);
+                this._sbPollTimer = null;
+                sbQueueRunning = false;
+                return;
+              }
+              const st = await rustBridge.getSoundbankStatus?.();
+              if (!st) {
+                clearInterval(this._sbPollTimer);
+                this._sbPollTimer = null;
+                restoreBtnIdle(btn, repair);
+                sbQueueRunning = false;
+                runNextQueuedPack();
+                return;
+              }
+              if (st.downloading) {
+                btn.disabled = true;
+                btn.textContent = `${st.progressPct ?? 0}%`;
+              } else {
+                clearInterval(this._sbPollTimer);
+                this._sbPollTimer = null;
+                if (st.lastError) {
+                  recordSessionEvent(
+                    "bank-repair-error",
+                    `Soundbank ${repair ? "repair" : "download"} failed: ${packId}`,
+                    { packId, error: st.lastError },
+                  );
+                  restoreBtnIdle(btn, repair);
+                  sbSummary.textContent = `Download error: ${st.lastError}`;
+                } else {
+                  recordSessionEvent(
+                    "bank-repair",
+                    `Soundbank ${repair ? "repaired" : "downloaded"}: ${packId}`,
+                    { packId },
+                  );
+                  btn.dataset.installed = "1";
+                  btn.dataset.repair = "1";
+                  btn.innerHTML = sgIcon("refresh", 12);
+                  btn.title = "Repair / Re-download pack";
+                  btn.setAttribute("aria-label", `Repair ${packId}`);
+                  btn.style.cssText =
+                    "width:28px;height:28px;padding:0;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);";
+                  btn.disabled = false;
+                  const badge = btn.parentElement?.querySelector(".sb-installed-badge");
+                  if (badge) {
+                    badge.style.display = "inline-flex";
+                  }
+                  sbSummary.textContent = `${st.installedCount} banks · ${st.freeSpaceMb} MB free`;
+                }
+                sbQueueRunning = false;
+                runNextQueuedPack();
+              }
+            } catch (err) {
+              clearInterval(this._sbPollTimer);
+              this._sbPollTimer = null;
+              restoreBtnIdle(btn, repair);
+              sbSummary.textContent = `Download status error: ${err?.message || "interrupted"}`;
+              sbQueueRunning = false;
+              runNextQueuedPack();
+            } finally {
+              pollBusy = false;
+            }
+          }, 800);
+        };
 
         const runNextQueuedPack = async () => {
           if (sbQueueRunning || sbQueue.length === 0) return;
@@ -550,68 +642,68 @@ export class LicenseModalUI {
           btn.disabled = true;
           btn.textContent = repair ? "REPAIRING..." : "STARTING...";
           saveAutoGigBackupBeforeRiskyChange();
-          const r = await rustBridge.downloadSoundbankPack?.({
-            packId,
-            url,
-            sha256,
-            repair: !!repair,
-          });
+          let r = null;
+          try {
+            r = await rustBridge.downloadSoundbankPack?.({
+              packId,
+              url,
+              sha256,
+              repair: !!repair,
+            });
+          } catch (err) {
+            r = { ok: false, error: err?.message || "invoke_failed" };
+          }
           if (!r?.ok) {
-            recordSessionEvent("bank-repair-error", `${repair ? "Repair" : "Download"} request failed: ${packId}`, { packId, error: r?.error || "unknown" });
-            btn.textContent =
-              r?.error === "android_only"
-                ? "ANDROID ONLY"
-                : repair
-                  ? "REPAIR"
-                  : "RETRY";
-            btn.disabled = false;
+            if (r?.error === "download_already_in_progress") {
+              try {
+                const st = await rustBridge.getSoundbankStatus?.();
+                if (st?.downloading) {
+                  const activeId = st.activePackId || "";
+                  if (activeId && activeId !== packId) {
+                    sbQueue.unshift(item);
+                    const activeBtn = Array.from(
+                      sbList.querySelectorAll(".sb-dl-btn"),
+                    ).find((b) => b.getAttribute("data-pack-id") === activeId);
+                    if (activeBtn) {
+                      activeBtn.disabled = true;
+                      activeBtn.textContent = `${st.progressPct ?? 0}%`;
+                      attachProgressPoll(
+                        activeBtn,
+                        activeId,
+                        activeBtn.dataset.repair === "1",
+                      );
+                      return;
+                    }
+                  }
+                  attachProgressPoll(btn, activeId || packId, !!repair);
+                  return;
+                }
+              } catch {}
+            }
+            recordSessionEvent(
+              "bank-repair-error",
+              `${repair ? "Repair" : "Download"} request failed: ${packId}`,
+              { packId, error: r?.error || "unknown" },
+            );
+            if (r?.error === "android_only") {
+              btn.textContent = "ANDROID ONLY";
+              btn.disabled = false;
+            } else {
+              restoreBtnIdle(btn, repair);
+              sbSummary.textContent = `Download error: ${r?.error || "interrupted"}`;
+            }
             sbQueueRunning = false;
             runNextQueuedPack();
             return;
           }
-          const poll = setInterval(async () => {
-            const st = await rustBridge.getSoundbankStatus?.();
-            if (!st) {
-              clearInterval(poll);
-              sbQueueRunning = false;
-              runNextQueuedPack();
-              return;
-            }
-            if (st.downloading) {
-              btn.textContent = `${st.progressPct}%`;
-            } else {
-              clearInterval(poll);
-              if (st.lastError) {
-                recordSessionEvent("bank-repair-error", `Soundbank ${repair ? "repair" : "download"} failed: ${packId}`, { packId, error: st.lastError });
-                btn.textContent = "RETRY";
-                btn.disabled = false;
-                sbSummary.textContent = `Download error: ${st.lastError}`;
-              } else {
-                recordSessionEvent("bank-repair", `Soundbank ${repair ? "repaired" : "downloaded"}: ${packId}`, { packId });
-                btn.dataset.installed = "1";
-                btn.dataset.repair = "1";
-                btn.innerHTML = sgIcon("refresh", 12);
-                btn.title = "Repair / Re-download pack";
-                btn.setAttribute("aria-label", `Repair ${packId}`);
-                btn.style.cssText =
-                  "width:28px;height:28px;padding:0;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);";
-                btn.disabled = false;
-                const badge = btn.parentElement?.querySelector(".sb-installed-badge");
-                if (badge) {
-                  badge.style.display = "inline-flex";
-                }
-                sbSummary.textContent = `${st.installedCount} banks · ${st.freeSpaceMb} MB free`;
-              }
-              sbQueueRunning = false;
-              runNextQueuedPack();
-            }
-          }, 800);
+          attachProgressPoll(btn, packId, !!repair);
         };
 
         const enqueuePackBtn = (btn, forceRepair = false) => {
           if (btn.disabled) return;
           const isRepair = forceRepair || btn.dataset.repair === "1";
           const packId = btn.getAttribute("data-pack-id") || "";
+          if (sbQueue.some((q) => q.packId === packId)) return;
           const url = btn.getAttribute("data-url") || "";
           const sha256 = btn.getAttribute("data-sha") || "";
           btn.disabled = true;
@@ -695,6 +787,21 @@ export class LicenseModalUI {
         sbList.querySelectorAll(".sb-dl-btn").forEach((btn) => {
           btn.addEventListener("click", () => enqueuePackBtn(btn));
         });
+        if (status?.downloading && status.activePackId) {
+          const activeBtn = Array.from(
+            sbList.querySelectorAll(".sb-dl-btn"),
+          ).find((b) => b.getAttribute("data-pack-id") === status.activePackId);
+          if (activeBtn) {
+            activeBtn.disabled = true;
+            activeBtn.textContent = `${status.progressPct || 0}%`;
+            sbQueueRunning = true;
+            attachProgressPoll(
+              activeBtn,
+              status.activePackId,
+              activeBtn.dataset.repair === "1",
+            );
+          }
+        }
       } catch (err) {
         sbSummary.textContent = `Manifest not published yet (${err?.message || "offline"}).`;
       } finally {
@@ -960,6 +1067,10 @@ export class LicenseModalUI {
   close() {
     this.isOpen = false;
     this.promptReason = null;
+    if (this._sbPollTimer) {
+      clearInterval(this._sbPollTimer);
+      this._sbPollTimer = null;
+    }
     const backdrop = document.getElementById("license-backdrop");
     if (backdrop) backdrop.classList.remove("open");
   }

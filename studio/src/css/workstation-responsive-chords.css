@@ -17,7 +17,7 @@
   .brand-logo { font-size: 0.85rem !important; }
   .brand-mark { width: 16px !important; height: 22px !important; flex-basis: 16px !important; }
   .brand-mark svg { width: 16px !important; height: 22px !important; }
-  .brand-sub { display: inline-block !important; font-size: 0.52rem !important; opacity: 0.75; }
+  .brand-sub { display: inline-flex !important; align-items: center !important; justify-content: center !important; height: 14px !important; padding: 0 5px !important; font-size: 0.48rem !important; line-height: 1 !important; opacity: 1 !important; }
 
   /* Sleek Master Sound Cockpit */
   .hud-sound-cockpit {
@@ -1435,11 +1435,23 @@ html.sg-android-native .bank-selector-scroll {
 }
 
 .hud-active-rig-chip {
-  flex: 0 0 76px !important;
-  width: 76px !important;
-  min-width: 76px !important;
-  max-width: 76px !important;
+  flex: 0 0 80px !important;
+  width: 80px !important;
+  min-width: 80px !important;
+  max-width: 80px !important;
+  height: 24px !important;
+  padding: 0 6px !important;
+  justify-content: center !important;
   overflow: hidden;
+  font-size: 0.58rem !important;
+  letter-spacing: 0.01em;
+}
+
+.hud-active-rig-code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hud-active-rig-name {
@@ -1499,14 +1511,16 @@ html.sg-android-native .bank-selector-scroll {
 }
 
 .hud-volume-unit {
-  flex: 0 0 152px;
-  width: 152px;
-  padding: 2px 6px;
-  gap: 5px;
+  flex: 0 0 118px !important;
+  width: 118px !important;
+  padding: 2px 6px !important;
+  gap: 4px !important;
+  height: 26px !important;
 }
 
 .hud-vol-slider {
-  width: 60px;
+  width: 52px !important;
+  height: 4px !important;
 }
 
 .hud-quick-actions {
@@ -1537,10 +1551,10 @@ html.sg-android-native .bank-selector-scroll {
   }
 
   .hud-active-rig-chip {
-    flex-basis: 60px !important;
-    width: 60px !important;
-    min-width: 60px !important;
-    max-width: 60px !important;
+    flex-basis: 74px !important;
+    width: 74px !important;
+    min-width: 74px !important;
+    max-width: 74px !important;
     padding: 2px 4px !important;
   }
 
@@ -1549,8 +1563,8 @@ html.sg-android-native .bank-selector-scroll {
   }
 
   .hud-volume-unit {
-    flex-basis: 126px;
-    width: 126px;
+    flex-basis: 108px !important;
+    width: 108px !important;
   }
 
   .hud-vol-slider {
@@ -1585,10 +1599,10 @@ html.sg-android-native .bank-selector-scroll {
   }
 
   .hud-volume-unit {
-    flex-basis: 104px;
-    width: 104px;
-    gap: 2px;
-    padding: 2px 3px;
+    flex-basis: 96px !important;
+    width: 96px !important;
+    gap: 2px !important;
+    padding: 2px 3px !important;
   }
 
   .hud-vol-slider {

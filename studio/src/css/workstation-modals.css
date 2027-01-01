@@ -891,23 +891,31 @@
 .sg-onboarding-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 9500;
+  z-index: 10003;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
   background: rgba(6, 9, 15, 0.72);
   backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.sg-onboarding-backdrop.has-spotlight {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 #sg-onboarding-spotlight {
   position: fixed;
-  z-index: 10003;
+  z-index: 10002;
   pointer-events: none;
+  background: transparent;
   border: 2px solid var(--akord-accent, #f59e0b);
   border-radius: 10px;
-  box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.18);
-  opacity: 0;
+  box-shadow: 0 0 0 9999px rgba(6, 9, 15, 0.64);
+  opacity: 1;
 }
 
 #sg-onboarding-spotlight.is-painting {
@@ -1043,6 +1051,17 @@
 
 :root[data-theme="light"] .sg-onboarding-backdrop {
   background: rgba(15, 23, 42, 0.45);
+}
+
+:root[data-theme="light"] .sg-onboarding-backdrop.has-spotlight {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:root[data-theme="light"] #sg-onboarding-spotlight {
+  border-color: var(--akord-accent-light, #d97706);
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.48);
 }
 
 :root[data-theme="light"] .sg-onboarding-dialog {

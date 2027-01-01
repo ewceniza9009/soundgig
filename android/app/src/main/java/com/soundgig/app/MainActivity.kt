@@ -98,12 +98,14 @@ class MainActivity : ComponentActivity() {
         )
 
         private fun hasUnsafeUrlTraversal(url: String): Boolean {
-            if (url.contains("..") || url.contains('\\') || url.contains('\u0000')) return true
-            val lower = url.lowercase()
-            return lower.contains("%2e") ||
-                lower.contains("%2f") ||
-                lower.contains("%5c") ||
-                lower.contains("%00")
+            val lowerFull = url.lowercase()
+            if (url.contains('\u0000') || lowerFull.contains("%00")) return true
+            val pathPart = url.substringBefore('?').substringBefore('#')
+            if (pathPart.contains("..") || pathPart.contains('\\')) return true
+            val lowerPath = pathPart.lowercase()
+            return lowerPath.contains("%2e") ||
+                lowerPath.contains("%2f") ||
+                lowerPath.contains("%5c")
         }
 
         internal fun isTrustedStudioOrigin(url: String?): Boolean {
@@ -133,9 +135,11 @@ class MainActivity : ComponentActivity() {
         internal fun isAllowedSoundbankUrl(url: String?): Boolean {
             if (url.isNullOrBlank()) return false
             if (hasUnsafeUrlTraversal(url)) return false
-            return url.startsWith("https://github.com/ewceniza9009/soundgig/releases/download/") ||
-                url.startsWith("https://objects.githubusercontent.com/") ||
-                url.startsWith("https://release-assets.githubusercontent.com/")
+            val lowerUrl = url.lowercase()
+            return lowerUrl.startsWith("https://github.com/ewceniza9009/soundgig/releases/download/") ||
+                lowerUrl.startsWith("https://objects.githubusercontent.com/") ||
+                lowerUrl.startsWith("https://release-assets.githubusercontent.com/") ||
+                lowerUrl.startsWith("https://github-releases.githubusercontent.com/")
         }
 
         internal fun resolveAllowedSoundbankRedirect(fromUrl: String, locationHeader: String?): String? {
@@ -349,6 +353,7 @@ class MainActivity : ComponentActivity() {
     private val allowedImportPaths = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val ioExec = Executors.newSingleThreadExecutor()
     private val sfxExec = Executors.newSingleThreadExecutor()
+    private val soundbankExec = Executors.newSingleThreadExecutor()
     private val syncExec = Executors.newSingleThreadExecutor()
     private val localSyncServer = LocalSyncServer()
     private val midiDeviceName = AtomicReference("No MIDI Device")
@@ -369,6 +374,8 @@ class MainActivity : ComponentActivity() {
     private val soundbankProgressPct = java.util.concurrent.atomic.AtomicInteger(0)
     private val soundbankActivePackId = AtomicReference<String>("")
     private val soundbankLastError = AtomicReference<String>("")
+    private val soundbankLastProgressMs = java.util.concurrent.atomic.AtomicLong(0L)
+    private val activeSoundbankConn = AtomicReference<java.net.HttpURLConnection?>(null)
 
     // Native Android file picker bridge for WebView <input type="file"> (Media Player audio/video & .mkgig)
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
@@ -800,6 +807,8 @@ class MainActivity : ComponentActivity() {
         webView = null
         ioExec.shutdownNow()
         sfxExec.shutdownNow()
+        runCatching { activeSoundbankConn.getAndSet(null)?.disconnect() }
+        soundbankExec.shutdownNow()
         // Safe stop: NativeAudio.stop() acquires exclusive mEngineLock before freeing Rust SgEngine
         NativeAudio.stop()
     }
@@ -1233,6 +1242,14 @@ class MainActivity : ComponentActivity() {
                     val url = args.optString("url", "").trim()
                     val expectedSha = args.optString("sha256", "").trim().lowercase()
                     val repair = args.optBoolean("repair", false)
+                    val lastProg = soundbankLastProgressMs.get()
+                    if (soundbankDownloading.get() && lastProg > 0L && (System.currentTimeMillis() - lastProg) > 45_000L) {
+                        Log.w("SoundGig", "Resetting stalled soundbank download (pack=${soundbankActivePackId.get()})")
+                        runCatching { activeSoundbankConn.getAndSet(null)?.disconnect() }
+                        soundbankActivePackId.set("")
+                        soundbankLastProgressMs.set(0L)
+                        soundbankDownloading.set(false)
+                    }
                     if (!isAllowedSoundbankUrl(url)) {
                         """{"ok":false,"error":"untrusted_soundbank_url"}"""
                     } else if (!soundbankDownloading.compareAndSet(false, true)) {
@@ -1241,10 +1258,20 @@ class MainActivity : ComponentActivity() {
                         soundbankActivePackId.set(packId)
                         soundbankProgressPct.set(0)
                         soundbankLastError.set("")
-                        ioExec.execute {
-                            downloadAndExtractSoundbankPack(packId, url, expectedSha, repair)
+                        soundbankLastProgressMs.set(System.currentTimeMillis())
+                        try {
+                            soundbankExec.execute {
+                                downloadAndExtractSoundbankPack(packId, url, expectedSha, repair)
+                            }
+                            """{"ok":true,"started":true}"""
+                        } catch (t: Throwable) {
+                            Log.e("SoundGig", "Failed to start soundbank download", t)
+                            soundbankActivePackId.set("")
+                            soundbankLastProgressMs.set(0L)
+                            soundbankLastError.set(t.message ?: t.javaClass.simpleName)
+                            soundbankDownloading.set(false)
+                            """{"ok":false,"error":"download_start_failed"}"""
                         }
-                        """{"ok":true,"started":true}"""
                     }
                 }
 
@@ -1578,9 +1605,12 @@ class MainActivity : ComponentActivity() {
                     readTimeout = 30000
                     requestMethod = "GET"
                 }
+                activeSoundbankConn.set(c)
+                soundbankLastProgressMs.set(System.currentTimeMillis())
                 val code = c.responseCode
                 if (code in setOf(301, 302, 303, 307, 308)) {
                     val location = c.getHeaderField("Location")
+                    activeSoundbankConn.compareAndSet(c, null)
                     c.disconnect()
                     if (hops >= 5) {
                         throw SecurityException("Too many soundbank redirects")
@@ -1592,6 +1622,7 @@ class MainActivity : ComponentActivity() {
                     continue
                 }
                 if (code !in 200..299) {
+                    activeSoundbankConn.compareAndSet(c, null)
                     c.disconnect()
                     throw IllegalStateException("HTTP $code")
                 }
@@ -1611,6 +1642,7 @@ class MainActivity : ComponentActivity() {
                         out.write(buf, 0, n)
                         digest.update(buf, 0, n)
                         downloaded += n
+                        soundbankLastProgressMs.set(System.currentTimeMillis())
                         if (totalBytes > 0L) {
                             val pct = ((downloaded * 90L) / totalBytes).toInt().coerceIn(0, 90)
                             soundbankProgressPct.set(pct)
@@ -1618,7 +1650,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            activeSoundbankConn.compareAndSet(activeConn, null)
             activeConn.disconnect()
+            if (totalBytes > 0L && downloaded < totalBytes) {
+                throw java.io.IOException("Download interrupted (${downloaded / 1048576}/${totalBytes / 1048576} MB)")
+            }
 
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
             if (normalizedExpectedSha.isNotEmpty() && !actualSha.equals(normalizedExpectedSha, ignoreCase = true)) {
@@ -1629,6 +1665,7 @@ class MainActivity : ComponentActivity() {
             java.util.zip.ZipInputStream(tmpZip.inputStream().buffered()).use { zis ->
                 while (true) {
                     val entry = zis.nextEntry ?: break
+                    soundbankLastProgressMs.set(System.currentTimeMillis())
                     val name = entry.name
                     if (!entry.isDirectory &&
                         name.endsWith(".sgig") &&
@@ -1686,7 +1723,10 @@ class MainActivity : ComponentActivity() {
             Log.e("SoundGig", "Soundbank pack download failed", t)
             soundbankLastError.set(t.message ?: t.javaClass.simpleName)
         } finally {
+            runCatching { activeSoundbankConn.getAndSet(null)?.disconnect() }
             runCatching { if (tmpZip.exists()) tmpZip.delete() }
+            soundbankActivePackId.set("")
+            soundbankLastProgressMs.set(0L)
             soundbankDownloading.set(false)
         }
     }

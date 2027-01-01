@@ -531,4 +531,45 @@ describe("B4 Visual Design Tokens, Contrast & Non-Overlap Guards", () => {
     expect(performCss).toMatch(/\.perform-layer-row\s*\{[^}]*height:\s*36px;/);
     expect(controlsCss).toMatch(/\.perform-pad-btn\s*\{[^}]*height:\s*22px;/);
   });
+
+  it("V-16: compact HUD rig chip and master volume, with readable + ACTIONS label in Sunlight Light", () => {
+    const responsiveCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/workstation-responsive-chords.css"),
+      "utf8",
+    );
+    const popoversCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/workstation-popovers.css"),
+      "utf8",
+    );
+    const akordCss = fs.readFileSync(
+      path.join(STUDIO_SRC, "css/akord-theme.css"),
+      "utf8",
+    );
+    const hudSrc = fs.readFileSync(
+      path.join(STUDIO_SRC, "components/gig-hud.js"),
+      "utf8",
+    );
+
+    expect(hudSrc).toContain('<span id="hud-patch-loading-badge" aria-hidden="true"></span>');
+
+    // Compact live rig chip: full "RIG A-1" code fits without clipping or loud amber/purple clash.
+    expect(responsiveCss).toMatch(/\.hud-active-rig-chip\s*\{[^}]*width:\s*80px\s*!important;/);
+    expect(responsiveCss).toMatch(/\.hud-active-rig-code\s*\{[^}]*text-overflow:\s*ellipsis;/);
+    expect(workstationCss).toMatch(/#hud-patch-loading-badge:empty\s*\{[^}]*display:\s*none\s*!important;/);
+    expect(workstationCss).toMatch(/\.hud-active-rig-chip\.is-loading\s+#hud-patch-loading-badge:not\(:empty\)/);
+    expect(akordCss).toMatch(/html:not\(\[data-theme="light"\]\) \.hud-active-rig-chip\s*\{[^}]*border:\s*1px solid #3a3d52\s*!important;/);
+    expect(akordCss).toMatch(/html:not\(\[data-theme="light"\]\) \.hud-active-rig-code\s*\{[^}]*color:\s*var\(--akord-accent/);
+    expect(akordCss).toMatch(/html\[data-theme="light"\] \.hud-active-rig-code\s*\{[^}]*color:\s*var\(--akord-accent-ink/);
+
+    // Compact master volume with fixed-width readout (no HUD shifting).
+    expect(responsiveCss).toMatch(/\.hud-volume-unit\s*\{[^}]*width:\s*118px\s*!important;/);
+    expect(responsiveCss).toMatch(/\.hud-vol-slider\s*\{[^}]*width:\s*52px\s*!important;/);
+    expect(workstationCss).toMatch(/\.hud-vol-readout\s*\{[^}]*flex:\s*0 0 30px;[^}]*text-overflow:\s*ellipsis;/);
+    expect(popoversCss).toMatch(/\.hud-vol-slider::-webkit-slider-thumb\s*\{[^}]*box-shadow:\s*none;/);
+
+    // Sunlight Light + ACTIONS toggle: dark ink on a flat light surface, icon included.
+    expect(akordCss).toMatch(/html\[data-theme="light"\] \.rig-actions-toggle\s*\{[^}]*color:\s*#0369a1\s*!important;/);
+    expect(akordCss).toMatch(/html\[data-theme="light"\] \.rig-actions-toggle \.sg-svg-ico\s*\{[^}]*stroke:\s*#0369a1\s*!important;/);
+    expect(workstationCss).toMatch(/\.rig-actions-toggle-label\s*\{[^}]*visibility:\s*visible\s*!important;/);
+  });
 });

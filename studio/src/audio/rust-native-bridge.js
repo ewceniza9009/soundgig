@@ -1401,6 +1401,9 @@ class RustNativeBridge {
       if (refs?.patchLoadBadge) {
         refs.patchLoadBadge.textContent = isLoading ? "LOADING" : "";
         refs.patchLoadBadge.setAttribute("aria-hidden", isLoading ? "false" : "true");
+        refs.patchLoadBadge
+          .closest?.("#hud-active-rig-chip")
+          ?.classList.toggle("is-loading", isLoading);
       }
     }
 

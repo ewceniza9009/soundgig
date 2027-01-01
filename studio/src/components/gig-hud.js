@@ -28,8 +28,8 @@ import { midiManager } from "../midi/midi-manager.js";
 import { midiOutManager } from "../midi/midi-out.js";
 import {
   APP_VERSION,
-  BUILD_NUMBER,
   BUILD_DATE,
+  BUILD_NUMBER,
   getFullVersionString,
 } from "../version.js";
 import { getComponent } from "./component-registry.js";
@@ -281,7 +281,7 @@ export class GigHudUI {
     btn?.classList.toggle("active", active);
     btn?.setAttribute("aria-pressed", active ? "true" : "false");
     const label = btn?.querySelector("#hud-stage-lock-label");
-    if (label) label.textContent = active ? "LOCKED" : "LOCK";
+    if (label) label.textContent = active ? "ON" : "LOCK";
   }
 
   refresh() {
@@ -581,7 +581,7 @@ export class GigHudUI {
             <button type="button" class="hud-active-rig-chip ${this.toolsExpanded ? "is-drawer-open" : ""}" id="hud-active-rig-chip" aria-label="${escapeAttr(`${activeRigDescription}. Open Stage Tools`)}" title="${escapeAttr(`${activeRigDescription}. Click to open Stage Tools`)}">
               <span class="hud-active-rig-code">RIG ${escapeHtml(activeRig.bank)}-${escapeHtml(activeRig.slot)}</span>
               <span class="hud-active-rig-name">${escapeHtml(activeRig.name)}</span>
-              <span id="hud-patch-loading-badge" aria-hidden="true" style="display:inline-block;width:54px;min-width:54px;max-width:54px;flex:0 0 54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:9px;letter-spacing:0.06em;text-align:right;opacity:0.8;"></span>
+              <span id="hud-patch-loading-badge" aria-hidden="true"></span>
             </button>
             <div class="hud-modifier-chips" id="hud-modifier-chips" aria-label="Active Stage Modifiers">
               <span class="hud-mod-chip hud-mod-transpose" id="hud-mod-transpose" role="status" hidden></span>
@@ -734,10 +734,8 @@ export class GigHudUI {
             </div>
 
             <div class="hud-drawer-bay hud-secondary-shortcuts" role="group" aria-label="Secondary performance controls">
-              <button type="button" class="hud-health-btn" id="hud-health-btn" aria-label="Open Performance Health Dashboard" title="Performance Health Dashboard">HEALTH</button>
-              <button type="button" class="hud-live-safety-btn" id="hud-live-safety-btn" aria-label="Toggle Live Gig Safety Mode" aria-pressed="false" title="Live Gig Safety: lock destructive controls and simplify the HUD for performance">
-                <span aria-hidden="true">${sgIcon("shield", 12)}</span>
-                <span id="hud-live-safety-label">SAFE</span>
+              <button type="button" class="hud-tools-toggle" id="btn-hud-system-popover" aria-label="System Controls: Live Gig Safety, Health Dashboard, Stage Lock, License" aria-expanded="false" aria-controls="hud-system-popover" aria-haspopup="dialog" title="System Controls">
+                <span class="tools-btn-icon" aria-hidden="true">${sgIcon("sliders", 12)}</span>
               </button>
               ${shortcutsHelpButton}
               <button class="ws-tab-btn fullscreen-btn" id="btn-toggle-fullscreen" aria-label="Toggle Fullscreen" aria-pressed="false" title="Toggle Fullscreen">${sgIcon("maximize", 12)}</button>
@@ -782,6 +780,22 @@ export class GigHudUI {
       </div>
     `;
     this._shellRendered = true;
+
+    // SYSTEM popover click handler - use direct click handler on button element
+    const sysBtn = document.getElementById("btn-hud-system-popover");
+    if (sysBtn && !this._systemPopoverBound) {
+      this._systemPopoverBound = true;
+      sysBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const isOpen = Boolean(document.getElementById("hud-system-popover"));
+        if (isOpen) {
+          this._closeSystemPopover();
+        } else {
+          this._renderSystemPopover();
+        }
+      });
+    }
   }
 
   bindRecorder() {
@@ -1759,7 +1773,7 @@ export class GigHudUI {
       stageLockBtn.classList.toggle("active", active);
       stageLockBtn.setAttribute("aria-pressed", active ? "true" : "false");
       const lbl = stageLockBtn.querySelector("#hud-stage-lock-label");
-      if (lbl) lbl.textContent = active ? "LOCKED" : "LOCK";
+      if (lbl) lbl.textContent = active ? "ON" : "LOCK";
     };
     syncStageLock(loadPersistedStageLock());
     stageLockBtn?.addEventListener("click", () => {
@@ -1771,21 +1785,6 @@ export class GigHudUI {
           : "Stage Lock disabled",
       );
     });
-    const liveSafetyBtn = document.getElementById("hud-live-safety-btn");
-    liveSafetyBtn?.addEventListener("click", () => {
-      const enabled = !isLiveGigSafety();
-      setLiveGigSafety(enabled);
-      this.syncLiveGigSafety();
-      this.syncStageLockButton();
-      announceStatus(
-        enabled
-          ? "Live Gig Safety enabled — destructive controls locked"
-          : "Live Gig Safety disabled — Stage Lock remains enabled",
-      );
-    });
-    document
-      .getElementById("hud-health-btn")
-      ?.addEventListener("click", () => this.healthModal?.open());
     loadPersistedLiveGigSafety();
     this.syncLiveGigSafety();
     this.syncStageLockButton();
@@ -2791,7 +2790,8 @@ export class GigHudUI {
     }
     const fxChip = document.getElementById("hud-mod-fx-dirty");
     if (fxChip) {
-      const isDirty = Boolean(getComponent("fxRackUI")?.fxPatchMemory?.dirty);
+      const controller = getComponent("fxRackUI")?.fxPatchMemory;
+      const isDirty = Boolean(controller?.dirty && controller?.activeEntry);
       fxChip.hidden = !isDirty;
     }
   }
@@ -4322,5 +4322,192 @@ export class GigHudUI {
   _closeLatencyPopover() {
     const pop = document.getElementById("hud-latency-popover");
     if (pop) pop.remove();
+  }
+
+  _closeSystemPopover() {
+    const pop = document.getElementById("hud-system-popover");
+    if (pop) pop.remove();
+    const toggle = document.getElementById("btn-hud-system-popover");
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.classList.remove("active");
+    }
+    if (this._systemPopoverCleanup) {
+      this._systemPopoverCleanup();
+      this._systemPopoverCleanup = null;
+    }
+  }
+
+  _renderSystemPopover() {
+    this._closeSystemPopover();
+    this._closeLatencyPopover();
+
+    const toggle = document.getElementById("btn-hud-system-popover");
+    if (!toggle) return;
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.classList.add("active");
+
+    const popW = Math.min(280, Math.max(220, Math.round(window.innerWidth * 0.3)));
+    const rect = toggle.getBoundingClientRect();
+    const isHiddenDrawer = rect.width === 0 && rect.height === 0;
+    const top = isHiddenDrawer ? 60 : rect.bottom + 4;
+    const rawRight = isHiddenDrawer ? 16 : Math.max(8, window.innerWidth - rect.right);
+    const right = Math.min(rawRight, Math.max(8, window.innerWidth - popW - 8));
+
+    const isLiveSafety = isLiveGigSafety();
+    const stageLocked = isStageLocked();
+    const access = licenseManager.getAccessStatus();
+
+    const pop = document.createElement("div");
+    pop.className = "hud-system-popover";
+    pop.id = "hud-system-popover";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-modal", "true");
+    pop.setAttribute("aria-label", "System Controls");
+    const maxH = Math.max(200, window.innerHeight - top - 12);
+    pop.style.cssText = `
+      position: fixed;
+      top: ${top}px;
+      right: ${right}px;
+      z-index: 10060;
+      width: ${popW}px;
+      max-height: ${maxH}px;
+      overflow: hidden;
+    `;
+
+    pop.innerHTML = `
+      <div class="hud-system-popover-panel">
+        <div class="hud-system-popover-header">
+          <span class="hud-system-popover-title">SYSTEM CONTROLS</span>
+          <button type="button" class="hud-system-popover-close" aria-label="Close" title="Close (Esc)">${sgIcon("close", 14)}</button>
+        </div>
+        <div class="hud-system-popover-body">
+          <div class="hud-system-popover-section">
+            <div class="hud-system-popover-row">
+              <span class="hud-system-popover-label">Live Gig Safety</span>
+              <button type="button" class="hud-system-popover-toggle ${isLiveSafety ? "active" : ""}" id="sys-live-safety-toggle" aria-pressed="${isLiveSafety ? "true" : "false"}" title="${isLiveSafety ? "Disable Live Gig Safety" : "Enable Live Gig Safety"}" data-on="ON" data-off="OFF"></button>
+            </div>
+            <div class="hud-system-popover-row">
+              <span class="hud-system-popover-label">Stage Lock</span>
+              <button type="button" class="hud-system-popover-toggle ${stageLocked ? "active" : ""}" id="sys-stage-lock-toggle" aria-pressed="${stageLocked ? "true" : "false"}" title="${stageLocked ? "Disable Stage Lock" : "Enable Stage Lock"}" data-on="ON" data-off="OFF"></button>
+            </div>
+          </div>
+          <div class="hud-system-popover-divider"></div>
+          <div class="hud-system-popover-section">
+            <button type="button" class="hud-system-popover-btn" id="sys-health-btn">
+              <span class="hud-system-popover-btn-icon">${sgIcon("synth", 14)}</span>
+              <span class="hud-system-popover-btn-text">Performance Health Dashboard</span>
+              <span class="hud-system-popover-btn-chevron">${sgIcon("chevronRight", 12)}</span>
+            </button>
+          </div>
+          <div class="hud-system-popover-divider"></div>
+          <div class="hud-system-popover-section">
+            <button type="button" class="hud-system-popover-btn hud-system-popover-license" id="sys-license-btn">
+              <span class="hud-system-popover-license-dot ${escapeAttr(access.badgeClass || "")}"></span>
+              <span class="hud-system-popover-license-text">${escapeHtml(access.badgeText || "FREE")}</span>
+              <span class="hud-system-popover-btn-chevron">${sgIcon("chevronRight", 12)}</span>
+            </button>
+          </div>
+          <div class="hud-system-popover-divider"></div>
+          <div class="hud-system-popover-section">
+            <button type="button" class="hud-system-popover-btn" id="sys-fullscreen-btn">
+              <span class="hud-system-popover-btn-icon">${sgIcon("maximize", 14)}</span>
+              <span class="hud-system-popover-btn-text">Toggle Fullscreen</span>
+              <span class="hud-system-popover-btn-chevron">${sgIcon("chevronRight", 12)}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(pop);
+
+    const openedAt = Date.now();
+    pop.style.opacity = "1";
+    pop.style.pointerEvents = "auto";
+    pop.classList.add("open");
+
+    const panel = pop.querySelector(".hud-system-popover-panel");
+    animateDrawerIn(pop, panel);
+
+    const onDocClick = (e) => {
+      if (Date.now() - openedAt < 200) return;
+      const target = e.target;
+      if (target instanceof Node && !pop.contains(target) && !toggle.contains(target)) {
+        this._closeSystemPopover();
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        this._closeSystemPopover();
+      }
+    };
+
+    document.addEventListener("click", onDocClick);
+    window.addEventListener("keydown", onKeyDown);
+
+    const closeBtn = pop.querySelector(".hud-system-popover-close");
+    closeBtn?.addEventListener("click", () => this._closeSystemPopover());
+
+    // Live Gig Safety toggle
+    const safetyToggle = pop.querySelector("#sys-live-safety-toggle");
+    safetyToggle?.addEventListener("click", () => {
+      const enabled = !isLiveGigSafety();
+      setLiveGigSafety(enabled);
+      this.syncLiveGigSafety();
+      this.syncStageLockButton();
+      safetyToggle.classList.toggle("active", enabled);
+      safetyToggle.setAttribute("aria-pressed", enabled ? "true" : "false");
+      announceStatus(
+        enabled
+          ? "Live Gig Safety enabled — destructive controls locked"
+          : "Live Gig Safety disabled — Stage Lock remains enabled",
+      );
+      this._closeSystemPopover();
+    });
+
+    // Stage Lock toggle
+    const lockToggle = pop.querySelector("#sys-stage-lock-toggle");
+    lockToggle?.addEventListener("click", () => {
+      const locked = !isStageLocked();
+      setStageLocked(locked);
+      this.syncStageLockButton();
+      lockToggle.classList.toggle("active", locked);
+      lockToggle.setAttribute("aria-pressed", locked ? "true" : "false");
+      announceStatus(
+        locked
+          ? "Stage Lock enabled — editing buttons frozen"
+          : "Stage Lock disabled",
+      );
+      this._closeSystemPopover();
+    });
+
+    // Health Dashboard button
+    const healthBtn = pop.querySelector("#sys-health-btn");
+    healthBtn?.addEventListener("click", () => {
+      this.healthModal?.open();
+      this._closeSystemPopover();
+    });
+
+    // License button
+    const licenseBtn = pop.querySelector("#sys-license-btn");
+    licenseBtn?.addEventListener("click", () => {
+      this._closeSystemPopover();
+      window.dispatchEvent(new CustomEvent("soundgig-open-license-modal"));
+    });
+
+    // Fullscreen button
+    const fsBtn = pop.querySelector("#sys-fullscreen-btn");
+    fsBtn?.addEventListener("click", () => {
+      const fsBtn2 = document.getElementById("btn-toggle-fullscreen");
+      fsBtn2?.click();
+      this._closeSystemPopover();
+    });
+
+    this._systemPopoverCleanup = () => {
+      document.removeEventListener("click", onDocClick);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }
 }

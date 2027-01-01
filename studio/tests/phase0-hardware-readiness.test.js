@@ -119,11 +119,31 @@ describe("Phase 0 — Real Stage Lock & Rig Backup Label Clarity", () => {
     expect(hud).toContain("Import Full Rig Backup (.mkgig)");
     expect(hud).toContain("isStageLocked()");
     expect(hud).toContain("isLiveGigSafety()");
-    expect(hud).toContain("hud-live-safety-btn");
+    // HEALTH/SAFE moved to SYSTEM popover in top HUD
+    expect(hud).toContain("btn-hud-system-popover");
+    expect(hud).toContain("_renderSystemPopover");
+    expect(hud).toContain("_closeSystemPopover");
+    expect(hud).toContain("hud-system-popover");
+    expect(hud).not.toMatch(/const\s+isStageLocked\s*=\s*isStageLocked\(/);
+    expect(hud).toContain("const stageLocked = isStageLocked();");
+    expect(hud).toContain("z-index: 10060");
+    expect(hud).toContain('if (sysBtn && !this._systemPopoverBound)');
+    expect(hud).not.toContain('sgIcon("activity"');
+    expect(hud).toContain("sys-license-btn");
+    expect(hud).toContain("soundgig-open-license-modal");
+    expect(hud).toContain("window.innerWidth - popW - 8");
+    const renderSysStart = hud.indexOf("_renderSystemPopover() {");
+    const renderSysSlice = hud.slice(renderSysStart, renderSysStart + 600);
+    const closeIdx = renderSysSlice.indexOf("this._closeSystemPopover();");
+    const expandedIdx = renderSysSlice.indexOf('toggle.setAttribute("aria-expanded", "true");');
+    expect(closeIdx).toBeGreaterThan(-1);
+    expect(expandedIdx).toBeGreaterThan(closeIdx);
+    expect(hud).toContain("date: BUILD_DATE");
     expect(hud).toContain("saveAutoGigBackupBeforeRiskyChange");
-    expect(hud).toContain("hud-health-btn");
     expect(hud).toContain("recordSessionEvent");
-    expect(hud).toContain("hud-rig-history-strip");
+    // Compact HUD keeps the active rig chip and tucked action capsule instead of the old history strip.
+    expect(hud).toContain("hud-active-rig-chip");
+    expect(hud).toContain("hud-rig-actions-toggle");
 
     const reg = readSrc("src/components/registration-manager.js");
     expect(reg).toContain("if (isStageLocked())");
@@ -158,6 +178,8 @@ describe("Phase 0 — Real Stage Lock & Rig Backup Label Clarity", () => {
     }
 
     const hudCss = readSrc("src/css/workstation-hud.css");
+    expect(hudCss).toContain(":not(#btn-hud-system-popover)");
+    expect(hudCss).toContain("body.live-gig-safety #btn-hud-system-popover");
     for (const sel of [
       "#btn-setlist-stage-mode",
       ".setlist-drag-grip",

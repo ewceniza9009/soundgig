@@ -256,6 +256,35 @@ body.piano-collapsed .keyboard-controls-bar {
   text-overflow: ellipsis;
 }
 
+/* Empty LOADING badge must not reserve width inside the compact rig chip. */
+#hud-patch-loading-badge {
+  display: none;
+  flex: 0 0 54px;
+  width: 54px;
+  max-width: 54px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.5rem;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--akord-accent, #f59e0b);
+}
+
+#hud-patch-loading-badge:empty {
+  display: none !important;
+}
+
+.hud-active-rig-chip.is-loading .hud-active-rig-code,
+.hud-active-rig-chip.is-loading .hud-active-rig-name {
+  display: none !important;
+}
+
+.hud-active-rig-chip.is-loading #hud-patch-loading-badge:not(:empty) {
+  display: inline-block !important;
+}
+
 /* Tools Shelf Collapse / Expand Toggle Button */
 .hud-tools-toggle {
   display: inline-flex;
@@ -372,7 +401,7 @@ body.piano-collapsed .keyboard-controls-bar {
   flex-direction: row;
   justify-content: center;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   line-height: 1;
   font-size: 0.85rem;
   font-weight: 900;
@@ -407,40 +436,46 @@ body.piano-collapsed .keyboard-controls-bar {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  gap: 2px;
   min-width: 0;
 }
 
 .brand-logo-main {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  line-height: 1.05;
-  letter-spacing: 0.075em;
+  gap: 5px;
+  line-height: 1;
+  letter-spacing: 0.08em;
 }
 
 .brand-sub {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-left: 5px;
-  padding: 1px 4px 2px;
+  height: 14px;
+  padding: 0 5px;
+  box-sizing: border-box;
   border: 1px solid var(--brand-accent, var(--accent-amber));
   border-radius: 4px;
   background: var(--accent-amber-glow);
   color: var(--brand-accent, var(--accent-amber));
   font-family: var(--font-family-mono);
   font-size: 0.48rem;
+  font-weight: 800;
   line-height: 1;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
+  text-indent: 0.08em;
 }
 
 .brand-credit-note {
   font-family: var(--font-family-mono);
-  font-size: 0.48rem;
+  font-size: 0.46rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   color: var(--brand-accent, var(--accent-amber));
-  opacity: 0.72;
-  margin-top: 1px;
+  opacity: 0.76;
+  margin-top: 0;
   line-height: 1;
 }
 
@@ -1208,9 +1243,9 @@ html.sg-android-native .hud-tools-license-pill {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-width: 68px;
-  height: 28px;
-  padding: 0 6px;
+  min-width: 64px;
+  height: 26px;
+  padding: 0 5px;
   border: 1px solid rgba(56, 189, 248, 0.28);
   border-radius: 5px;
   background: rgba(56, 189, 248, 0.08);
@@ -1427,11 +1462,17 @@ html.sg-android-native .hud-tools-license-pill {
 }
 
 .hud-vol-readout {
-  font-size: 0.62rem;
+  font-size: 0.6rem;
   font-weight: 800;
   color: #fb923c;
   font-family: var(--font-family-mono);
-  min-width: 28px;
+  flex: 0 0 30px;
+  min-width: 30px;
+  max-width: 30px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   text-align: right;
   display: inline-block !important;
 }
@@ -1734,13 +1775,14 @@ html.sg-android-native .hud-tools-license-pill {
   white-space: nowrap;
 }
 
-body.live-gig-safety .hud-tools-toggle:not(#btn-hud-toggle-tools),
+body.live-gig-safety .hud-tools-toggle:not(#btn-hud-toggle-tools):not(#btn-hud-system-popover),
 body.live-gig-safety .shortcuts-help-btn,
 body.live-gig-safety .fullscreen-btn {
   display: none !important;
 }
 
-body.live-gig-safety #btn-hud-toggle-tools {
+body.live-gig-safety #btn-hud-toggle-tools,
+body.live-gig-safety #btn-hud-system-popover {
   display: inline-flex !important;
 }
 
@@ -2451,7 +2493,7 @@ html.sg-android-native .hud-tools-license-pill::after {
 }
 
 .hud-active-rig-code {
-  color: #a78bfa;
+  color: var(--akord-accent, #fbbf24);
 }
 
 .ws-tab-btn.active,

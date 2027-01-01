@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   getVelocityCurvePoints,
   getVelocityCurveSvgPoints,
@@ -30,14 +33,27 @@ function createMemoryStorage() {
 function createFakeDom() {
   const listeners = new Map();
   const makeEl = (tag) => {
+    const classes = new Set();
     const el = {
       tagName: tag.toUpperCase(),
       id: "",
       className: "",
       textContent: "",
       disabled: false,
+      style: {},
       children: [],
       attributes: new Map(),
+      classList: {
+        add: (...names) => names.forEach((n) => classes.add(n)),
+        remove: (...names) => names.forEach((n) => classes.delete(n)),
+        contains: (n) => classes.has(n),
+        toggle: (n, force) => {
+          const next = force === undefined ? !classes.has(n) : Boolean(force);
+          if (next) classes.add(n);
+          else classes.delete(n);
+          return next;
+        },
+      },
       setAttribute(k, v) {
         this.attributes.set(k, String(v));
       },
@@ -169,6 +185,58 @@ describe("UI/UX Enhancements (P1–P7)", () => {
       expect(document.getElementById("sg-onboarding-dialog")).toBeNull();
       expect(localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBe("1");
       expect(shouldShowOnboarding()).toBe(false);
+    });
+
+    it("skips 0x0 hidden targets, highlights visible targets sharply, and cleans up on close", () => {
+      expect(ONBOARDING_STEPS[3].targetSelector).toContain('.ws-tab-btn[data-view="fx"]');
+      expect(ONBOARDING_STEPS[3].targetSelector).not.toContain("#fx-rack-mount");
+
+      const hiddenEl = document.createElement("div");
+      hiddenEl.getBoundingClientRect = () => ({ left: 0, top: 0, width: 0, height: 0 });
+      const visibleEl = document.createElement("button");
+      visibleEl.getBoundingClientRect = () => ({ left: 100, top: 20, width: 120, height: 36 });
+
+      const origQuerySelector = document.querySelector;
+      let activeTarget = hiddenEl;
+      document.querySelector = (sel) => (sel === "#test-target" ? activeTarget : null);
+      try {
+        const modal = new OnboardingModal();
+        modal.open();
+
+        // Hidden 0x0 target: no ghost spotlight, no .has-spotlight class
+        modal._paintSpotlight("#test-target");
+        expect(document.getElementById("sg-onboarding-spotlight")).toBeNull();
+        expect(modal._backdrop?.classList.contains("has-spotlight")).toBe(false);
+
+        // Visible target: spotlight painted around rect and backdrop cleared to cutout
+        activeTarget = visibleEl;
+        modal._paintSpotlight("#test-target");
+        const spot = document.getElementById("sg-onboarding-spotlight");
+        expect(spot).not.toBeNull();
+        expect(spot.style.left).toBe("94px");
+        expect(spot.style.top).toBe("14px");
+        expect(spot.style.width).toBe("132px");
+        expect(spot.style.height).toBe("48px");
+        expect(modal._backdrop?.classList.contains("has-spotlight")).toBe(true);
+
+        modal.close({ markComplete: false });
+        expect(document.getElementById("sg-onboarding-spotlight")).toBeNull();
+      } finally {
+        document.querySelector = origQuerySelector;
+      }
+
+      const __dirname = path.dirname(fileURLToPath(import.meta.url));
+      const modalsCss = fs.readFileSync(
+        path.resolve(__dirname, "../src/css/workstation-modals.css"),
+        "utf8",
+      );
+      expect(modalsCss).toMatch(/\.sg-onboarding-backdrop\s*\{[^}]*z-index:\s*10003;/);
+      expect(modalsCss).toMatch(
+        /\.sg-onboarding-backdrop\.has-spotlight\s*\{[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/,
+      );
+      expect(modalsCss).toMatch(
+        /#sg-onboarding-spotlight\s*\{[^}]*z-index:\s*10002;[^}]*opacity:\s*1;/,
+      );
     });
   });
 

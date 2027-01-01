@@ -322,6 +322,54 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     });
     syncSlidingTabIndicator(tablist, hiddenTab);
     expect(sliderEl.style.opacity).toBe("0");
+
+    // Border clientLeft + scrollLeft offset & ResizeObserver re-sync after tab shrinks
+    let roCallback = null;
+    const observed = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class FakeResizeObserver {
+        constructor(cb) {
+          roCallback = cb;
+        }
+        observe(el) {
+          observed.push(el);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal("requestAnimationFrame", (fn) => {
+      fn();
+      return 1;
+    });
+    let borderTabRect = { left: 180, right: 260, top: 0, bottom: 32, width: 80, height: 32 };
+    let borderSliderEl = null;
+    const borderTablist = makeNode("div", {
+      clientLeft: 1,
+      scrollLeft: 20,
+      getBoundingClientRect: () => ({ left: 100, right: 500, top: 0, bottom: 32, width: 400, height: 32 }),
+      querySelector: (sel) => (sel === ".sg-tab-slider" ? borderSliderEl : null),
+      appendChild: (el) => {
+        borderSliderEl = el;
+        return el;
+      },
+    });
+    const borderActiveTab = makeNode("button", {
+      isConnected: true,
+      getBoundingClientRect: () => borderTabRect,
+    });
+    syncSlidingTabIndicator(borderTablist, borderActiveTab);
+    expect(borderSliderEl.style.width).toBe("68px");
+    expect(borderSliderEl.style.transform).toBe("translateX(105px)");
+    expect(observed).toContain(borderTablist);
+    expect(observed).toContain(borderActiveTab);
+
+    borderTabRect = { left: 150, right: 202, top: 0, bottom: 32, width: 52, height: 32 };
+    roCallback?.();
+    expect(borderSliderEl.style.width).toBe("40px");
+    expect(borderSliderEl.style.transform).toBe("translateX(75px)");
+    vi.unstubAllGlobals();
   });
 
   it("keeps Media Deck playing across tab switches, routes every Trance scene (incl. alchemy), and preserves sub-tab scroll positions", () => {
