@@ -173,6 +173,17 @@ export class MultiLayerUI {
   }
 
   dispose() {
+    if (this._browserMountTimer) {
+      clearTimeout(this._browserMountTimer);
+      this._browserMountTimer = null;
+    }
+    if (
+      this.customPatchBrowser &&
+      typeof this.customPatchBrowser.destroy === "function"
+    ) {
+      this.customPatchBrowser.destroy();
+      this.customPatchBrowser = null;
+    }
     if (this._droneChangeListener) {
       tonicDroneEngine.removeChangeListener?.(this._droneChangeListener);
       this._droneChangeListener = null;
@@ -1311,7 +1322,12 @@ export class MultiLayerUI {
       });
 
     // Mount the Custom Patch Browser UI inside this tab
-    setTimeout(() => {
+    if (this._browserMountTimer) {
+      clearTimeout(this._browserMountTimer);
+      this._browserMountTimer = null;
+    }
+    this._browserMountTimer = setTimeout(() => {
+      this._browserMountTimer = null;
       if (
         this.customPatchBrowser &&
         typeof this.customPatchBrowser.destroy === "function"

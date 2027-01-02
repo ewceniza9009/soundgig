@@ -245,6 +245,14 @@ describe("Global Undo/Redo history", () => {
           this.activeProg = null;
         },
       });
+      registerComponent("multiLayerConsole", {
+        render() {
+          callOrder.push("multiRender");
+        },
+        bindEvents() {
+          callOrder.push("multiBindEvents");
+        },
+      });
       registerComponent("gigHud", {
         refresh() {},
         syncRegistrationUi() {},
@@ -260,8 +268,12 @@ describe("Global Undo/Redo history", () => {
       expect(multiLayerEngine.activeCombi).toBeNull();
       expect(callOrder.indexOf("reconcile")).toBeGreaterThanOrEqual(0);
       expect(callOrder.indexOf("hudSync")).toBeGreaterThan(callOrder.indexOf("reconcile"));
+      const renderIdx = callOrder.indexOf("multiRender");
+      expect(renderIdx).toBeGreaterThanOrEqual(0);
+      expect(callOrder.indexOf("multiBindEvents")).toBe(renderIdx + 1);
     } finally {
       if (registerComponent) {
+        registerComponent("multiLayerConsole", null);
         registerComponent("tritonConsole", null);
         registerComponent("gigHud", null);
       }

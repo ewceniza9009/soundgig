@@ -139,7 +139,10 @@ export function applyLiveGigStateRestore(opts = {}) {
   // Reconcile mounted UI views without reloading the page.
   try {
     const multi = getComponent("multiLayerConsole");
-    multi?.render?.();
+    if (multi) {
+      multi.render?.();
+      multi.bindEvents?.();
+    }
   } catch {}
   try {
     const split = getComponent("splitConsole");
