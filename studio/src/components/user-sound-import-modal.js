@@ -16,6 +16,7 @@ import { recordSessionEvent } from "../storage/session-timeline.js";
 import { saveAutoGigBackupBeforeRiskyChange } from "../storage/auto-gig-backup.js";
 import { syncActivePatchFxMemory } from "../storage/fx-patch-memory-runtime.js";
 import { escapeHtml } from "../utils/escape-html.js";
+import { sgIcon } from "../utils/icons.js";
 import {
   DEFAULT_WAV_ROOT_NOTE,
   detectedWavRootNote,
@@ -317,14 +318,14 @@ export class UserSoundImportModal {
             </div>
             ${wavRootHtml}
             <div class="sg-ui-actions">
-              <button type="button" class="sg-ui-btn sg-ui-btn--primary" id="sg-ui-import-btn"${this.busy ? " disabled" : ""}>IMPORT &amp; LOAD</button>
+              <button type="button" class="sg-ui-btn sg-ui-btn--primary" id="sg-ui-import-btn"${this.busy ? " disabled" : ""}>${sgIcon("upload", 13)}<span>IMPORT &amp; LOAD</span></button>
               <button type="button" class="sg-ui-btn" id="sg-ui-repick-btn"${this.busy ? " disabled" : ""}>PICK ANOTHER FILE</button>
             </div>
           </div>`
       : `
           <div class="sg-ui-empty">
             <p>Import your own <strong>.sf2 SoundFont</strong> or <strong>.wav sample</strong> into the persistent <strong>USER</strong> bank. Imported sounds work in <strong>MAIN</strong>, <strong>STAGE</strong> (4-layer Combis), and <strong>SPLIT</strong>.</p>
-            <button type="button" class="sg-ui-btn sg-ui-btn--primary" id="sg-ui-pick-btn"${this.busy ? " disabled" : ""}>+ PICK .SF2 OR .WAV FILE</button>
+            <button type="button" class="sg-ui-btn sg-ui-btn--primary" id="sg-ui-pick-btn"${this.busy ? " disabled" : ""}>${sgIcon("upload", 13)}<span>PICK .SF2 OR .WAV FILE</span></button>
           </div>`;
 
     const listHtml = banks.length
@@ -334,8 +335,8 @@ export class UserSoundImportModal {
             <div class="sg-ui-bank-row">
               <span class="sg-ui-bank-badge">USER</span>
               <span class="sg-ui-bank-name">${escapeHtml(b.name)}</span>
-              <button type="button" class="sg-ui-btn sg-ui-btn--sm" data-play-id="${escapeHtml(b.id)}">PLAY</button>
-              <button type="button" class="sg-ui-btn sg-ui-btn--sm sg-ui-btn--danger" data-del-id="${escapeHtml(b.id)}" aria-label="Delete ${escapeHtml(b.name)}">&times;</button>
+              <button type="button" class="sg-ui-btn sg-ui-btn--sm" data-play-id="${escapeHtml(b.id)}">${sgIcon("play", 10)}<span>PLAY</span></button>
+              <button type="button" class="sg-ui-btn sg-ui-btn--sm sg-ui-btn--danger" data-del-id="${escapeHtml(b.id)}" aria-label="Delete ${escapeHtml(b.name)}">${sgIcon("close", 12)}</button>
             </div>`,
           )
           .join("")
@@ -344,8 +345,11 @@ export class UserSoundImportModal {
     this.el.innerHTML = `
       <div class="sg-user-import-card">
         <div class="sg-ui-header">
-          <div class="sg-ui-title">USER SOUNDFONT &amp; WAV IMPORT</div>
-          <button type="button" class="sg-ui-close" id="sg-ui-close-btn" aria-label="Close">&times;</button>
+          <div class="sg-ui-title-wrap">
+            <span class="sg-ui-eyebrow">CUSTOM SAMPLES · .SF2 &amp; .WAV</span>
+            <div class="sg-ui-title">USER SOUNDFONT &amp; WAV IMPORT</div>
+          </div>
+          <button type="button" class="sg-ui-close" id="sg-ui-close-btn" aria-label="Close">${sgIcon("close", 14)}</button>
         </div>
         ${statusHtml}
         ${pickedFormHtml}

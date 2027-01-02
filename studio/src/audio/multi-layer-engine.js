@@ -536,6 +536,10 @@ export class MultiLayerEngine {
 
   restoreSession() {
     try {
+      clearTimeout(this._sessTimer);
+      this._sessTimer = null;
+    } catch (e) {}
+    try {
       if (typeof localStorage === "undefined") return null;
       const raw = localStorage.getItem("soundgig_session_v1");
       if (!raw) return null;
@@ -567,6 +571,7 @@ export class MultiLayerEngine {
       if (!this.isTritonVaMode) {
         this.isCombiMode = s.isCombiMode !== false;
         this.isSynthMode = false;
+        this.activeCombi = null;
         if (this.isCombiMode && s.activeCombiId) {
           this.activeCombi = COMBI_PRESETS[s.activeCombiId] || {
             id: s.activeCombiId,
@@ -2458,6 +2463,10 @@ export class MultiLayerEngine {
         when,
         audioCore.now(),
       );
+      if (this.heldNotes.size === 0 && (this._lastSlideModSent || 0) > (this._modWheelBase || 0)) {
+        this._lastSlideModSent = this._modWheelBase || 0;
+        rustBridge.modWheel(this._lastSlideModSent);
+      }
       return;
     }
 
@@ -2645,7 +2654,18 @@ export class MultiLayerEngine {
   }
 
   setNoteExpression(midiNote, relativeY) {
-    if (rustBridge.enabled) return;
+    if (rustBridge.enabled) {
+      const y = Number.isFinite(relativeY) ? Math.max(0, Math.min(1, relativeY)) : 1;
+      const slide = y < 0.85 ? (0.85 - y) / 0.85 : 0;
+      const base = this._modWheelBase || 0;
+      const effectiveMod = Math.max(base, slide * 0.65);
+      const prev = this._lastSlideModSent || 0;
+      if (Math.abs(effectiveMod - prev) >= 0.02 || effectiveMod === base) {
+        this._lastSlideModSent = effectiveMod;
+        rustBridge.modWheel(effectiveMod);
+      }
+      return;
+    }
     if (!this.pcmEngine) this.init();
 
     if (this.isSplitMode) {
@@ -2732,6 +2752,10 @@ export class MultiLayerEngine {
   _clearHeldNoteState() {
     this._clearAllHeldNoteTimers();
     this.heldNotes.clear();
+    if (rustBridge.enabled && (this._lastSlideModSent || 0) > (this._modWheelBase || 0)) {
+      this._lastSlideModSent = this._modWheelBase || 0;
+      rustBridge.modWheel(this._lastSlideModSent);
+    }
   }
 
   // Scheduled visual releases/presses share the scheduler clock. In native mode
@@ -2903,7 +2927,13 @@ export class MultiLayerEngine {
     const norm = Math.max(0, Math.min(1.0, (Number(pressure) || 0) / 127));
     this.aftertouchAmount = norm;
     // Route channel pressure to subtle filter brilliance / vibrato expression
-    const effectiveMod = Math.max(this.pcmEngine?.modWheelAmount || 0, norm * 0.65);
+    const baseMod = this._modWheelBase || this.pcmEngine?.modWheelAmount || 0;
+    const effectiveMod = Math.max(baseMod, norm * 0.65);
+    if (rustBridge.enabled) {
+      this._lastSlideModSent = effectiveMod;
+      rustBridge.modWheel(effectiveMod);
+      return;
+    }
     if (this.pcmEngine) this.pcmEngine.setModWheel(effectiveMod);
     tritonVaEngine.setModWheel(effectiveMod);
     this._vaEngines.forEach((eng) => {
@@ -2976,8 +3006,11 @@ export class MultiLayerEngine {
 
   setModWheel(amount) {
     if (!this.pcmEngine) this.init();
+    const norm = Math.max(0, Math.min(1, Number.isFinite(Number(amount)) ? Number(amount) : 0));
+    this._modWheelBase = norm;
+    this._lastSlideModSent = norm;
     if (rustBridge.enabled) {
-      rustBridge.modWheel(amount);
+      rustBridge.modWheel(norm);
       return;
     }
     if (this.pcmEngine) this.pcmEngine.setModWheel(amount);

@@ -238,11 +238,27 @@ fn rt_zero_alloc_across_render_notes_patch_swap_arp_looper_media_oneshot_recorde
         bpm: 180.0,
         octaves: 3,
         gate: 0.7,
+        swing: 0.25,
     });
     for n in 36..84u8 {
         handle.note_on(n, 95);
     }
     assert_zero_rt_heap("arpeggiator_48_notes_and_step_advance", || {
+        for _ in 0..16 {
+            engine.render(&mut out);
+        }
+    });
+    handle.set_arp(ArpConfig {
+        enabled: true,
+        latch: true,
+        pattern: ArpPattern::GospelRoll,
+        division: ArpDivision::GospelSwing,
+        bpm: 140.0,
+        octaves: 2,
+        gate: 0.75,
+        swing: 0.35,
+    });
+    assert_zero_rt_heap("arpeggiator_gospel_roll_swing_zero_alloc", || {
         for _ in 0..16 {
             engine.render(&mut out);
         }
@@ -376,6 +392,7 @@ fn rt_zero_alloc_across_render_notes_patch_swap_arp_looper_media_oneshot_recorde
         gate: 0.5,
         octaves: 2,
         latch: false,
+        swing: 0.25,
     });
     arp_handle.note_on(60, 100);
     arp_handle.note_on(64, 100);

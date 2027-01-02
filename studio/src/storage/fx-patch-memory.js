@@ -160,6 +160,13 @@ export class FxPatchMemoryStore {
     this._data = this._read();
   }
 
+  /** Reload persisted patch FX memory from storage in place (used by live Global Undo/Redo). */
+  reload() {
+    this._readError = null;
+    this._data = this._read();
+    return this._data;
+  }
+
   /** @returns {FxPatchMemoryData} */
   _emptyData() {
     return { version: FX_HISTORY_VERSION, patches: {} };

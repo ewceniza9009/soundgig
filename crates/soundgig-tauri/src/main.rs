@@ -963,9 +963,12 @@ fn sg_expression(amount: f32, eng: State<'_, EngineState>) {
 }
 
 #[tauri::command]
-fn sg_filter_cutoff(scale: f32, eng: State<'_, EngineState>) {
+fn sg_filter_cutoff(scale: f32, resonance: Option<f32>, eng: State<'_, EngineState>) {
     eng.handle()
         .filter_cutoff_scale(finite_clamp(scale, 0.15, 2.0, 1.0));
+    if let Some(q) = resonance {
+        eng.handle().filter_resonance(q);
+    }
 }
 
 fn show_and_maximize(window: &tauri::WebviewWindow) {
@@ -1247,6 +1250,7 @@ fn sg_set_arp(
     bpm: f32,
     octaves: Option<u8>,
     gate: Option<f32>,
+    swing: Option<f32>,
     eng: State<'_, EngineState>,
     backend: State<'_, Mutex<AppBackend>>,
 ) -> Result<(), String> {
@@ -1254,12 +1258,16 @@ fn sg_set_arp(
         "down" => ArpPattern::Down,
         "up_down" | "up/down" | "updown" => ArpPattern::UpDown,
         "random" => ArpPattern::Random,
+        "chord_strum" | "strum" => ArpPattern::ChordStrum,
+        "gospel_roll" | "gospel" => ArpPattern::GospelRoll,
         _ => ArpPattern::Up,
     };
     let div = match division.to_ascii_lowercase().trim() {
         "1/4" | "quarter" => ArpDivision::Quarter,
         "1/16" | "sixteenth" => ArpDivision::Sixteenth,
         "1/8t" | "triplet" | "eighth_triplet" => ArpDivision::EighthTriplet,
+        "1/16t" | "sixteenth_triplet" => ArpDivision::SixteenthTriplet,
+        "gospel_swing" | "swing" => ArpDivision::GospelSwing,
         _ => ArpDivision::Eighth,
     };
     let cfg = ArpConfig {
@@ -1270,6 +1278,7 @@ fn sg_set_arp(
         bpm: finite_clamp(bpm, 30.0, 300.0, 120.0),
         octaves: octaves.unwrap_or(1).clamp(1, 4),
         gate: finite_clamp(gate.unwrap_or(0.75), 0.1, 1.0, 0.75),
+        swing: finite_clamp(swing.unwrap_or(0.0), 0.0, 0.75, 0.0),
     };
     let mut b = backend.lock().map_err(|e| e.to_string())?;
     b.arp_state = cfg;

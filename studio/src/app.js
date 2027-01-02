@@ -20,6 +20,7 @@ import { applyStoredAccent } from "./utils/accent-theme.js";
 import { maybeAutoGigBackup } from "./storage/auto-gig-backup.js";
 import { recordSessionEvent } from "./storage/session-timeline.js";
 import { initializeGlobalHistory, stepGlobalHistory } from "./storage/global-history.js";
+import { installGlobalHistoryRuntime } from "./storage/global-history-runtime.js";
 import { applyStoredAccessibility } from "./utils/accessibility-settings.js";
 import { CrashRecoveryModal } from "./components/crash-recovery-modal.js";
 import { installAkordSelectSheets } from "./components/akord-select-sheet.js";
@@ -162,6 +163,7 @@ class SoundGigStudioApp {
     } catch (e) {
       console.warn("Session restore:", e);
     }
+    installGlobalHistoryRuntime();
     initializeGlobalHistory();
     if (!window.__soundgigGlobalHistoryKeysBound) {
       window.__soundgigGlobalHistoryKeysBound = true;
@@ -454,6 +456,7 @@ class SoundGigStudioApp {
         try {
           const { SplitConsoleUI } = await import("./components/split-console-ui.js");
           this.splitConsole = new SplitConsoleUI("split-console-mount");
+          registerComponent("splitConsole", this.splitConsole);
           this._viewsRendered.add("split");
         } catch (e) { console.warn("SplitConsoleUI lazy init:", e); }
       },

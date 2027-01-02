@@ -148,6 +148,7 @@ pub enum EngineCommand {
     ModWheel(f32),
     Expression(f32),
     FilterCutoffScale(f32),
+    FilterResonance(f32),
     PitchBend {
         semitones: f32,
     },
@@ -446,6 +447,16 @@ impl EngineHandle {
         )));
     }
 
+    /// Explicit Kaoss X/Y filter resonance (`0.0` restores auto-sweep Q, positive clamps `0.5..=8.0`).
+    pub fn filter_resonance(&self, q: f32) {
+        let sanitized = if q.is_finite() && q > 0.01 {
+            q.clamp(0.5, 8.0)
+        } else {
+            0.0
+        };
+        self.send(EngineCommand::FilterResonance(sanitized));
+    }
+
     pub fn pitch_bend(&self, semitones: f32) {
         self.send(EngineCommand::PitchBend {
             semitones: finite_clamp(semitones, -12.0, 12.0, 0.0),
@@ -694,6 +705,7 @@ pub struct Engine {
     expression: f32,
     expression_smooth: f32,
     filter_cutoff_scale: f32,
+    filter_resonance: f32,
     pitch_bend_semitones: f32,
     last_va_freq: Option<f32>,
     scale: ScaleType,
@@ -774,6 +786,7 @@ impl Engine {
             expression: 1.0,
             expression_smooth: 1.0,
             filter_cutoff_scale: 1.0,
+            filter_resonance: 0.0,
             pitch_bend_semitones: 0.0,
             last_va_freq: None,
             scale: ScaleType::Chromatic,
@@ -968,9 +981,14 @@ impl Engine {
                 (target_kaoss_hz - self.kaoss_cutoff_smooth) * self.param_smooth_coeff;
             if self.kaoss_cutoff_smooth < 17200.0 {
                 if !self.kaoss_was_active || (self.kaoss_mod_counter & 15) == 0 {
-                    // Musical synth resonance rises gently during mid/low Kaoss sweeps
-                    let sweep_norm = ((self.kaoss_cutoff_smooth - 180.0) / 17020.0).clamp(0.0, 1.0);
-                    let kaoss_q = 0.85 + (1.0 - sweep_norm) * 1.45;
+                    // Explicit Kaoss Q when provided, otherwise gentle auto-sweep resonance
+                    let kaoss_q = if self.filter_resonance > 0.01 {
+                        self.filter_resonance
+                    } else {
+                        let sweep_norm =
+                            ((self.kaoss_cutoff_smooth - 180.0) / 17020.0).clamp(0.0, 1.0);
+                        0.85 + (1.0 - sweep_norm) * 1.45
+                    };
                     self.kaoss_lp_l
                         .set_params(self.kaoss_cutoff_smooth, kaoss_q, self.sample_rate);
                     self.kaoss_lp_r
@@ -1199,6 +1217,13 @@ impl Engine {
             }
             EngineCommand::FilterCutoffScale(scale) => {
                 self.filter_cutoff_scale = finite_clamp(scale, 0.01, 2.0, 1.0);
+            }
+            EngineCommand::FilterResonance(q) => {
+                self.filter_resonance = if q.is_finite() && q > 0.01 {
+                    q.clamp(0.5, 8.0)
+                } else {
+                    0.0
+                };
             }
             EngineCommand::PitchBend { semitones } => {
                 self.pitch_bend_semitones = finite_clamp(semitones, -12.0, 12.0, 0.0);
@@ -1434,6 +1459,11 @@ impl Engine {
                 self.sustain_down = false;
                 self.sostenuto_down = false;
                 self.soft_pedal_down = false;
+                self.channel_pressure = 0.0;
+                self.filter_resonance = 0.0;
+                self.drone.panic();
+                self.looper.stop();
+                self.media.playing = false;
                 let mut displaced: [Option<Arc<Vec<i16>>>; MAX_VOICES] =
                     [const { None }; MAX_VOICES];
                 let mut n_displaced = 0usize;
@@ -1998,5 +2028,47 @@ mod tests {
         assert!((engine.patch.fx.eq_high_db + 2.0).abs() < 1e-6);
         assert!((engine.patch.fx.master_gain - 2.15).abs() < 1e-6);
         handle.drain_garbage();
+    }
+
+    #[test]
+    fn panic_stops_continuous_sources_while_preserving_patch_fx() {
+        let (mut engine, handle) = Engine::new(48_000.0);
+        handle.set_fx(FxConfig {
+            reverb_mix: 0.55,
+            ..FxConfig::default()
+        });
+        handle.set_drone(true, 48, 0.6, 1200.0);
+        handle.looper_rec_play();
+        handle.media_load(Arc::new(vec![0.4_f32; 4096]), 2, 48_000);
+
+        let mut buf = [0.0_f32; 256];
+        engine.render(&mut buf);
+        assert!(engine.media.playing);
+
+        handle.panic();
+        engine.render(&mut buf);
+
+        assert!(!engine.media.playing);
+        assert!(buf.iter().all(|s| s.abs() < 1e-4));
+        assert!((engine.patch.fx.reverb_mix - 0.55).abs() < 1e-6);
+        handle.drain_garbage();
+    }
+
+    #[test]
+    fn filter_resonance_clamps_finite_values_and_resets_non_finite_to_auto() {
+        let (mut engine, handle) = Engine::new(48_000.0);
+        let mut buf = [0.0_f32; 64];
+
+        handle.filter_resonance(4.5);
+        engine.render(&mut buf);
+        assert!((engine.filter_resonance - 4.5).abs() < 1e-6);
+
+        handle.filter_resonance(99.0);
+        engine.render(&mut buf);
+        assert!((engine.filter_resonance - 8.0).abs() < 1e-6);
+
+        handle.filter_resonance(f32::NAN);
+        engine.render(&mut buf);
+        assert_eq!(engine.filter_resonance, 0.0);
     }
 }

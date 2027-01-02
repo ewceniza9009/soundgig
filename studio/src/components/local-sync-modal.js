@@ -3,7 +3,13 @@
 
 import "../css/local-sync.css";
 import { rustBridge } from "../audio/rust-native-bridge.js";
-import { exportFullGigBackup, importFullGigBackup } from "../storage/full-gig-backup.js";
+import {
+  exportFullGigBackup,
+  importFullGigBackup,
+  mergeFullGigBackup,
+} from "../storage/full-gig-backup.js";
+import { applyLiveGigStateRestore } from "../storage/global-history-runtime.js";
+import { pushGlobalHistoryState } from "../storage/global-history.js";
 import { saveAutoGigBackupBeforeRiskyChange } from "../storage/auto-gig-backup.js";
 import { recordSessionEvent } from "../storage/session-timeline.js";
 import { CustomModal } from "./custom-modal.js";
@@ -23,6 +29,8 @@ export class LocalSyncModal {
     this._peer = null;
     this._hostedBackupJson = "";
     this._pendingIncomingBackup = "";
+    /** @type {"merge" | "replace"} */
+    this._importMode = "merge";
   }
 
   _loadPeers() {
@@ -80,6 +88,10 @@ export class LocalSyncModal {
             <label class="sg-sync-field"><span>PEER PIN</span><input class="sg-sync-peer-pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit PIN"></label>
             <button type="button" class="sg-sync-pair-btn">PAIR DEVICE</button>
           </div>
+          <div class="sg-sync-mode-row" role="group" aria-label="Incoming backup import mode">
+            <button type="button" class="sg-sync-mode-btn ${this._importMode === "merge" ? "active" : ""}" data-sync-import-mode="merge" aria-pressed="${this._importMode === "merge"}">MERGE (KEEP LOCAL)</button>
+            <button type="button" class="sg-sync-mode-btn ${this._importMode === "replace" ? "active" : ""}" data-sync-import-mode="replace" aria-pressed="${this._importMode === "replace"}">REPLACE ALL</button>
+          </div>
           <div class="sg-sync-transfer-row">
             <button type="button" class="sg-sync-send-btn" disabled>SEND THIS GIG</button>
             <button type="button" class="sg-sync-receive-btn" disabled>RECEIVE PEER GIG</button>
@@ -93,6 +105,18 @@ export class LocalSyncModal {
     this._el.querySelector(".sg-sync-pair-btn")?.addEventListener("click", () => void this._pair());
     this._el.querySelector(".sg-sync-send-btn")?.addEventListener("click", () => void this._send());
     this._el.querySelector(".sg-sync-receive-btn")?.addEventListener("click", () => void this._receive());
+    this._el.querySelectorAll("[data-sync-import-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-sync-import-mode");
+        if (mode !== "merge" && mode !== "replace") return;
+        this._importMode = mode;
+        this._el?.querySelectorAll("[data-sync-import-mode]").forEach((other) => {
+          const active = other.getAttribute("data-sync-import-mode") === mode;
+          other.classList.toggle("active", active);
+          other.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+      });
+    });
     this._el.querySelector(".sg-sync-peer-select")?.addEventListener("change", (event) => {
       const target = event.target;
       const url = target instanceof HTMLSelectElement ? target.value : "";
@@ -246,30 +270,58 @@ export class LocalSyncModal {
       recordSessionEvent("sync-error", "Gig sync receive failed", { peer: this._peer.url, error: result?.error || "empty peer backup" });
       return;
     }
-    await this._importBackup(result.backup, "Replace this device’s gig data with the paired peer backup?");
+    await this._importBackup(
+      result.backup,
+      this._importMode === "merge"
+        ? "Merge the paired peer backup into this device’s gig data?"
+        : "Replace this device’s gig data with the paired peer backup?",
+    );
   }
 
   async _importBackup(raw, prompt) {
-    const confirmed = await CustomModal.confirm("Receive Gig Backup", `${prompt} The current gig will be backed up first, then the app will reload.`, {
-      confirmLabel: "IMPORT & RELOAD",
-      cancelLabel: "KEEP CURRENT",
-    });
+    const isMerge = this._importMode === "merge";
+    const confirmed = await CustomModal.confirm(
+      isMerge ? "Merge Gig Backup" : "Replace Gig Backup",
+      `${prompt} The current gig will be backed up first and applied live with no reload (undoable with Global Undo).`,
+      {
+        confirmLabel: isMerge ? "MERGE LIVE" : "REPLACE LIVE",
+        cancelLabel: "KEEP CURRENT",
+      },
+    );
     if (!confirmed) {
       this._setStatus("Incoming gig kept pending while this app stays open.");
       return false;
     }
     saveAutoGigBackupBeforeRiskyChange();
-    const result = importFullGigBackup(raw);
+    const result = isMerge ? mergeFullGigBackup(raw) : importFullGigBackup(raw);
     if (!result.ok) {
       this._pendingIncomingBackup = "";
       this._setStatus(`Backup rejected: ${result.error}`, true);
       recordSessionEvent("sync-error", "Incoming gig backup rejected", { error: result.error });
       return false;
     }
-    recordSessionEvent("sync-receive", "Gig backup received", { restoredSections: result.restoredCount });
+    const addedCount =
+      "addedCount" in result && typeof result.addedCount === "number"
+        ? result.addedCount
+        : result.restoredCount;
+    recordSessionEvent("sync-receive", isMerge ? "Gig backup merged live" : "Gig backup replaced live", {
+      mode: this._importMode,
+      restoredSections: result.restoredCount,
+      addedCount,
+    });
     this._pendingIncomingBackup = "";
-    this._setStatus(`Imported ${result.restoredCount} gig sections. Reloading…`);
-    window.location.reload();
+    applyLiveGigStateRestore({
+      toastMessage: isMerge
+        ? `Merged peer gig (${addedCount} new items)`
+        : `Loaded peer gig (${result.restoredCount} sections)`,
+    });
+    pushGlobalHistoryState();
+    await this._refreshHostedBackup();
+    this._setStatus(
+      isMerge
+        ? `Merged ${result.restoredCount} gig sections live (${addedCount} new items, no reload).`
+        : `Replaced ${result.restoredCount} gig sections live (no reload).`,
+    );
     return true;
   }
 

@@ -233,6 +233,14 @@ impl TonicDrone {
         }
     }
 
+    /// Immediately silences the tonic drone and clears its filter state (zero-alloc, RT-safe).
+    pub fn panic(&mut self) {
+        self.enabled = false;
+        self.env_gain = 0.0;
+        self.filter_l.reset();
+        self.filter_r.reset();
+    }
+
     #[inline]
     fn spec(&self) -> &DroneProfileSpec {
         &PROFILE_SPECS[self.profile as usize]

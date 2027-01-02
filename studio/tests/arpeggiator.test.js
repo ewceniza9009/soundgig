@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { audioCore } from "../src/audio/audio-core.js";
 import { multiLayerEngine } from "../src/audio/multi-layer-engine.js";
 import { noteScheduler } from "../src/audio/lookahead-scheduler.js";
+import { rustBridge } from "../src/audio/rust-native-bridge.js";
 import { Arpeggiator } from "../src/audio/arpeggiator.js";
 
 describe("Arpeggiator — never mutes notes & works on monotonic native clock", () => {
@@ -127,5 +128,37 @@ describe("Arpeggiator — never mutes notes & works on monotonic native clock", 
     expect(src).toContain("soundgig_easy_edit_v1");
     expect(src).toContain("_restoreEasyEditForProg(");
     expect(src).toContain("_saveEasyEditForProg(");
+  });
+
+  it("delegates chord_strum, gospel_roll, 1/16T, and gospel_swing natively and forwards swing", () => {
+    const prevEnabled = rustBridge.enabled;
+    const prevInvoke = rustBridge._invoke;
+    const calls = [];
+    rustBridge.enabled = true;
+    rustBridge._invoke = (cmd, args) => {
+      calls.push({ cmd, args });
+      return Promise.resolve(null);
+    };
+    try {
+      const a = new Arpeggiator();
+      a.setPattern("gospel_roll");
+      a.setRate("gospel_swing");
+      a.setSwing(0.45);
+      expect(a.isNativeDelegated()).toBe(true);
+
+      a.setPattern("chord_strum");
+      a.setRate("1/16T");
+      expect(a.isNativeDelegated()).toBe(true);
+
+      rustBridge.syncArp(a);
+      const last = calls.at(-1);
+      expect(last?.cmd).toBe("sg_set_arp");
+      expect(last?.args?.pattern).toBe("chord_strum");
+      expect(last?.args?.division).toBe("1/16T");
+      expect(last?.args?.swing).toBeCloseTo(0.45, 5);
+    } finally {
+      rustBridge.enabled = prevEnabled;
+      rustBridge._invoke = prevInvoke;
+    }
   });
 });

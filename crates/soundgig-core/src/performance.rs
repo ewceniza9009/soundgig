@@ -127,14 +127,18 @@ pub enum ArpPattern {
     Down,
     UpDown,
     Random,
+    ChordStrum,
+    GospelRoll,
 }
 
 impl ArpPattern {
-    pub const ALL: [ArpPattern; 4] = [
+    pub const ALL: [ArpPattern; 6] = [
         ArpPattern::Up,
         ArpPattern::Down,
         ArpPattern::UpDown,
         ArpPattern::Random,
+        ArpPattern::ChordStrum,
+        ArpPattern::GospelRoll,
     ];
 
     pub fn label(self) -> &'static str {
@@ -143,6 +147,8 @@ impl ArpPattern {
             ArpPattern::Down => "Down",
             ArpPattern::UpDown => "Up / Down",
             ArpPattern::Random => "Random",
+            ArpPattern::ChordStrum => "Chord Strum",
+            ArpPattern::GospelRoll => "Gospel Roll",
         }
     }
 }

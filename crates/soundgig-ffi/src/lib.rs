@@ -437,11 +437,16 @@ pub unsafe extern "C" fn soundgig_expression(ptr: *mut SgEngine, amount: f32) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn soundgig_filter_cutoff_scale(ptr: *mut SgEngine, scale: f32) {
+pub unsafe extern "C" fn soundgig_filter_cutoff_scale(
+    ptr: *mut SgEngine,
+    scale: f32,
+    resonance: f32,
+) {
     if !ptr.is_null() {
         (*ptr)
             .handle
             .filter_cutoff_scale(finite_clamp(scale, 0.05, 4.0, 1.0));
+        (*ptr).handle.filter_resonance(resonance);
     }
 }
 
@@ -611,6 +616,7 @@ pub unsafe extern "C" fn soundgig_set_arp(
     bpm: f32,
     octaves: u8,
     gate: f32,
+    swing: f32,
 ) {
     if ptr.is_null() {
         return;
@@ -631,6 +637,7 @@ pub unsafe extern "C" fn soundgig_set_arp(
         bpm: finite_clamp(bpm, 30.0, 300.0, 120.0),
         octaves: octaves.clamp(1, 4),
         gate: finite_clamp(gate, 0.1, 1.0, 0.75),
+        swing: finite_clamp(swing, 0.0, 0.75, 0.0),
     });
 }
 
@@ -2145,7 +2152,7 @@ mod tests {
             soundgig_soft_pedal(null_eng, true);
             soundgig_mod_wheel(null_eng, f32::NAN);
             soundgig_expression(null_eng, f32::NEG_INFINITY);
-            soundgig_filter_cutoff_scale(null_eng, f32::INFINITY);
+            soundgig_filter_cutoff_scale(null_eng, f32::INFINITY, f32::NAN);
             soundgig_pitch_bend(null_eng, f32::NAN);
             soundgig_panic(null_eng);
             soundgig_set_master_volume(null_eng, f32::NAN);
@@ -2156,7 +2163,17 @@ mod tests {
             soundgig_set_drone(null_eng, true, 255, f32::NAN, f32::INFINITY);
             soundgig_set_drone_profile(null_eng, 255);
             soundgig_set_performance(null_eng, 255, 255, 255);
-            soundgig_set_arp(null_eng, true, true, 255, 255, f32::NAN, 255, f32::INFINITY);
+            soundgig_set_arp(
+                null_eng,
+                true,
+                true,
+                255,
+                255,
+                f32::NAN,
+                255,
+                f32::INFINITY,
+                f32::NAN,
+            );
             soundgig_register_available_banks(null_eng, empty_c.as_ptr());
             let mut out_buf = [0u8; 32];
             assert_eq!(
@@ -2321,11 +2338,21 @@ mod tests {
 
             // Exercise expression, arp, drone, performance, looper, out-of-range MIDI notes, and telemetry with null/non-null outs
             soundgig_set_performance(eng, 255, 255, 255);
-            soundgig_set_arp(eng, true, true, 255, 255, f32::NAN, 0, f32::NEG_INFINITY);
+            soundgig_set_arp(
+                eng,
+                true,
+                true,
+                255,
+                255,
+                f32::NAN,
+                0,
+                f32::NEG_INFINITY,
+                f32::INFINITY,
+            );
             soundgig_set_drone(eng, true, 255, f32::INFINITY, f32::NAN);
             soundgig_mod_wheel(eng, f32::NAN);
             soundgig_expression(eng, f32::NEG_INFINITY);
-            soundgig_filter_cutoff_scale(eng, f32::INFINITY);
+            soundgig_filter_cutoff_scale(eng, f32::INFINITY, f32::NAN);
             soundgig_pitch_bend(eng, f32::NAN);
             soundgig_set_master_volume(eng, f32::INFINITY);
             soundgig_looper_volume(eng, f32::NAN);

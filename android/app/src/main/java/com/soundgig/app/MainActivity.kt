@@ -85,6 +85,24 @@ class MainActivity : ComponentActivity() {
             else -> "Audio Output"
         }
 
+        internal fun resolveActiveAudioRouteName(
+            streamDeviceId: Int,
+            outputTypesById: Map<Int, Int>
+        ): String? {
+            if (streamDeviceId > 0) {
+                val activeType = outputTypesById[streamDeviceId]
+                if (activeType != null) return shortAudioRouteName(activeType)
+            }
+            val hasExternal = outputTypesById.values.any { externalRoutePriority(it) > 0 }
+            if (!hasExternal && outputTypesById.values.any {
+                    it == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                }
+            ) {
+                return "Built-in Speaker"
+            }
+            return null
+        }
+
         internal fun formatAudioRouteLabel(deviceType: Int, productName: String?, id: Int): String {
             val clean = productName?.trim()?.replace(Regex("\\s+"), " ") ?: ""
             val base = when (deviceType) {
@@ -328,6 +346,8 @@ class MainActivity : ComponentActivity() {
                 "down" -> 1
                 "up_down", "up/down", "updown" -> 2
                 "random" -> 3
+                "chord_strum", "strum" -> 4
+                "gospel_roll", "gospel" -> 5
                 else -> 0
             }
 
@@ -336,6 +356,8 @@ class MainActivity : ComponentActivity() {
                 "1/4", "quarter" -> 0
                 "1/16", "sixteenth" -> 2
                 "1/8t", "triplet", "eighth_triplet" -> 3
+                "1/16t", "sixteenth_triplet" -> 4
+                "gospel_swing", "swing" -> 5
                 else -> 1
             }
 
@@ -1124,7 +1146,16 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun filterCutoff(scale: Float) {
             if (!isDirectCallAllowed()) return
-            NativeAudio.filterCutoffScale(clampFinite(scale, 0.05f, 4f, 1f))
+            NativeAudio.filterCutoffScale(clampFinite(scale, 0.05f, 4f, 1f), 0f)
+        }
+
+        @JavascriptInterface
+        fun filterCutoffQ(scale: Float, resonance: Float) {
+            if (!isDirectCallAllowed()) return
+            NativeAudio.filterCutoffScale(
+                clampFinite(scale, 0.05f, 4f, 1f),
+                clampFinite(resonance, 0f, 8f, 0f)
+            )
         }
 
         @JavascriptInterface
@@ -1180,7 +1211,13 @@ class MainActivity : ComponentActivity() {
                     "null"
                 }
                 "sg_filter_cutoff" -> {
-                    NativeAudio.filterCutoffScale(clampFinite(args.optDouble("scale", 1.0).toFloat(), 0.05f, 4f, 1f))
+                    val scale = clampFinite(args.optDouble("scale", 1.0).toFloat(), 0.05f, 4f, 1f)
+                    val resonance = if (args.has("resonance")) {
+                        clampFinite(args.optDouble("resonance", 0.0).toFloat(), 0f, 8f, 0f)
+                    } else {
+                        0f
+                    }
+                    NativeAudio.filterCutoffScale(scale, resonance)
                     "null"
                 }
                 "sg_panic" -> {
@@ -1223,7 +1260,8 @@ class MainActivity : ComponentActivity() {
                     val bpm = clampFinite(args.optDouble("bpm", 120.0).toFloat(), 30f, 300f, 120f)
                     val octaves = args.optInt("octaves", 1).coerceIn(1, 4)
                     val gate = clampFinite(args.optDouble("gate", 0.75).toFloat(), 0.1f, 1.0f, 0.75f)
-                    NativeAudio.setArp(enabled, latch, patIdx, divIdx, bpm, octaves, gate)
+                    val swing = clampFinite(args.optDouble("swing", 0.0).toFloat(), 0f, 0.75f, 0f)
+                    NativeAudio.setArp(enabled, latch, patIdx, divIdx, bpm, octaves, gate, swing)
                     "null"
                 }
                 "sg_set_cue_routing" -> {
@@ -1515,15 +1553,16 @@ class MainActivity : ComponentActivity() {
                     base.put("patchLoadError", lastPatchLoadError.getAndSet(null) ?: JSONObject.NULL)
                     base.put("recording", activeRecordingPath.get() != null)
                     val streamDevId = NativeAudio.getStreamDeviceId()
-                    if (streamDevId > 0) {
-                        val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
-                        val activeDev = runCatching {
-                            am?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
-                                ?.firstOrNull { it.id == streamDevId }
-                        }.getOrNull()
-                        if (activeDev != null) {
-                            base.put("audioRoute", shortAudioRouteName(activeDev.type))
-                        }
+                    val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                    val outputTypes = runCatching {
+                        am?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+                            ?.filter { it.isSink }
+                            ?.associate { it.id to it.type }
+                            ?: emptyMap()
+                    }.getOrDefault(emptyMap())
+                    val activeRouteName = resolveActiveAudioRouteName(streamDevId, outputTypes)
+                    if (activeRouteName != null) {
+                        base.put("audioRoute", activeRouteName)
                     }
                     base.toString()
                 }

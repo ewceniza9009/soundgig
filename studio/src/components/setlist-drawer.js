@@ -16,6 +16,14 @@ import {
   buildSetlistTimeline,
 } from "../storage/setlist-store.js";
 import { mediaPlayer } from "../audio/media-player-engine.js";
+import { audioCore } from "../audio/audio-core.js";
+import { multiLayerEngine } from "../audio/multi-layer-engine.js";
+import { rustBridge } from "../audio/rust-native-bridge.js";
+import {
+  applyFxSnapshot,
+  captureFxSnapshot,
+} from "../audio/fx-rack-snapshot.js";
+import { cancelPendingLiveFxEdit } from "../storage/fx-patch-memory-runtime.js";
 import {
   extractChartMetadata,
   generateChordChart,
@@ -50,6 +58,22 @@ import {
 const FONT_SIZE_KEY = "soundgig_setlist_font_px";
 const SIDE_WIDTH_KEY = "soundgig_setlist_side_width";
 const SECTION_CHIPS = ["[Intro]", "[Verse]", "[Chorus]", "[Bridge]", "[Outro]", "Cue: "];
+const SONG_FX_PRESETS = [
+  { id: "", label: "— Patch Default —" },
+  { id: "grand", label: "Studio Concert Grand" },
+  { id: "whitney_ballad", label: "Ballad Cathedral" },
+  { id: "worship_shimmer", label: "Worship Shimmer" },
+  { id: "dx7_ep1", label: "DX7 Electric Piano" },
+  { id: "rnb_ep", label: "R&B Neo-Soul EP" },
+  { id: "m1_organ", label: "M1 Organ" },
+  { id: "warm_strings", label: "Warm Strings" },
+  { id: "juno_synth_pad", label: "Juno Synth Pad" },
+  { id: "reggae_dub", label: "Reggae Dub Echo" },
+  { id: "funk_auto_wah", label: "Funk Auto-Wah" },
+  { id: "talkbox_vocal", label: "Talkbox Vocal" },
+  { id: "lofi_vinyl_tape", label: "Lo-Fi Vinyl Tape" },
+  { id: "rock_lead", label: "Rock Lead" },
+];
 
 export { formatSetlistNotesHtml };
 
@@ -114,6 +138,7 @@ export class SetlistDrawer {
     this.uiState = createSetlistUiStore();
     this._backdrop = null;
     this._stageMode = true; // Default to STAGE (big clean reader) every open
+    this._manualLinePinUntil = 0;
     this._searchQuery = "";
     this._confirmDeleteId = null;
     this._confirmDeleteTimer = null;
@@ -352,6 +377,41 @@ export class SetlistDrawer {
       // Ignore if keyboard not mounted
     }
 
+    if (song.splitPresetId && licenseManager.hasProAccess("Split Keyboard Zones")) {
+      try {
+        if (song.splitPresetId.startsWith("factory:")) {
+          const factory = splitPresetStore.getFactoryById(song.splitPresetId.slice(8));
+          if (factory) {
+            splitPresetStore.applyToEngine(factory, multiLayerEngine, "factory");
+            if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
+          }
+        } else if (song.splitPresetId.startsWith("user:")) {
+          const userPreset = splitPresetStore.getById(song.splitPresetId.slice(5));
+          if (userPreset) {
+            splitPresetStore.applyToEngine(userPreset, multiLayerEngine, "user");
+            if (rustBridge.enabled) rustBridge.syncPatchNow(multiLayerEngine);
+          }
+        }
+      } catch {
+        // Non-fatal if split preset was deleted
+      }
+    }
+
+    if ((song.fxSnapshot || song.fxPreset) && audioCore.fxRack) {
+      try {
+        cancelPendingLiveFxEdit();
+        if (song.fxSnapshot) {
+          applyFxSnapshot(audioCore.fxRack, song.fxSnapshot);
+        } else if (song.fxPreset && typeof audioCore.fxRack.applyPresetSync === "function") {
+          audioCore.fxRack.applyPresetSync(song.fxPreset);
+        }
+        if (rustBridge.enabled) rustBridge.syncFxNow(audioCore.fxRack);
+        getComponent("fxRackUI")?.syncWithRack?.({ skipPatchMemory: true });
+      } catch {
+        // Non-fatal if FX unit is unavailable
+      }
+    }
+
     if (song.backingTrackId) {
       try {
         mediaPlayer.select(song.backingTrackId);
@@ -403,6 +463,9 @@ export class SetlistDrawer {
         ${song.key ? `<span>KEY ${escapeHtml(song.key)}</span>` : ""}
         ${song.bpm ? `<span>${song.bpm} BPM</span>` : ""}
         <span>TR ${song.transpose > 0 ? `+${song.transpose}` : song.transpose}</span>
+        ${song.splitPresetId ? `<span>SPLIT</span>` : ""}
+        ${song.fxSnapshot || song.fxPreset ? `<span>FX</span>` : ""}
+        ${song.clickEnabled ? `<span>CLICK</span>` : ""}
         ${song.backingTrackId ? `<span>TRACK ${escapeHtml(song.backingTrackName || song.backingTrackId)}</span>` : ""}
       </div>
       ${missingText ? `<div class="setlist-confidence-warning">${escapeHtml(missingText)}</div>` : ""}
@@ -503,6 +566,9 @@ export class SetlistDrawer {
       ${soundPill}
       ${song.bpm ? `<span class="setlist-meta-pill">${song.bpm} BPM</span>` : ""}
       <span class="setlist-meta-pill">TR ${escapeHtml(trStr)}</span>
+      ${song.splitPresetId ? `<span class="setlist-meta-pill">SPLIT</span>` : ""}
+      ${song.fxSnapshot || song.fxPreset ? `<span class="setlist-meta-pill">${song.fxSnapshot ? "FX SNAP" : "FX"}</span>` : ""}
+      ${song.clickEnabled ? `<span class="setlist-meta-pill">CLICK</span>` : ""}
     `;
   }
 
@@ -758,6 +824,10 @@ export class SetlistDrawer {
                                   <button type="button" class="setlist-btn setlist-btn-subtle" id="btn-setlist-sync-rig" title="Update this song's Rig Bank/Slot and Transpose to your current live sound">
                                     ${sgIcon("refresh", 11)} <span>USE LIVE RIG</span>
                                   </button>
+                                  <label class="setlist-inline-field" title="Enable metronome click track on recall">
+                                    <input type="checkbox" id="setlist-edit-click" ${active.clickEnabled ? "checked" : ""} />
+                                    <span>CLICK</span>
+                                  </label>
                                 </div>
                                 <div class="setlist-meta-row setlist-meta-row-patch">
                                   <label class="setlist-inline-field setlist-patch-field">
@@ -767,6 +837,21 @@ export class SetlistDrawer {
                                   <button type="button" class="setlist-btn setlist-btn-subtle" id="btn-setlist-use-live-patch" title="Assign your currently loaded sound directly to this song">
                                     ${sgIcon("music", 11)} <span>USE LIVE PATCH</span>
                                   </button>
+                                </div>
+                                <div class="setlist-meta-row setlist-meta-row-patch">
+                                  <label class="setlist-inline-field setlist-patch-field">
+                                    <span>FX SCENE</span>
+                                    <select id="setlist-edit-fx-preset" class="setlist-select setlist-select-patch" aria-label="Per-song FX scene"></select>
+                                  </label>
+                                  <button type="button" class="setlist-btn setlist-btn-subtle" id="btn-setlist-capture-fx" title="${active.fxSnapshot ? "Clear captured live FX snapshot for this song" : "Capture current FX rack knobs to recall atomically with this song"}">
+                                    ${sgIcon("sliders", 11)} <span>${active.fxSnapshot ? "CLEAR FX" : "CAPTURE FX"}</span>
+                                  </button>
+                                </div>
+                                <div class="setlist-meta-row setlist-meta-row-patch">
+                                  <label class="setlist-inline-field setlist-patch-field">
+                                    <span>SPLIT</span>
+                                    <select id="setlist-edit-split-preset" class="setlist-select setlist-select-patch" aria-label="Per-song split preset"></select>
+                                  </label>
                                 </div>
                                 <div class="setlist-meta-row setlist-meta-row-patch">
                                   <label class="setlist-inline-field setlist-patch-field">
@@ -980,6 +1065,61 @@ export class SetlistDrawer {
       renderBackingOptions();
       if ((mediaPlayer.playlist || []).length === 0) {
         mediaPlayer.restore().then(() => renderBackingOptions()).catch(() => {});
+      }
+    }
+    const fxSel = this._backdrop.querySelector("#setlist-edit-fx-preset");
+    if (fxSel) {
+      fxSel.innerHTML = "";
+      for (const preset of SONG_FX_PRESETS) {
+        const opt = document.createElement("option");
+        opt.value = preset.id;
+        opt.textContent = preset.label;
+        if ((active.fxPreset || "") === preset.id) opt.selected = true;
+        fxSel.appendChild(opt);
+      }
+      if (active.fxPreset && !SONG_FX_PRESETS.some((p) => p.id === active.fxPreset)) {
+        const customOpt = document.createElement("option");
+        customOpt.value = active.fxPreset;
+        customOpt.textContent = active.fxPreset;
+        customOpt.selected = true;
+        fxSel.appendChild(customOpt);
+      }
+    }
+    const splitSel = this._backdrop.querySelector("#setlist-edit-split-preset");
+    if (splitSel) {
+      splitSel.innerHTML = "";
+      const noneOpt = document.createElement("option");
+      noneOpt.value = "";
+      noneOpt.textContent = "— None —";
+      if (!active.splitPresetId) noneOpt.selected = true;
+      splitSel.appendChild(noneOpt);
+      const factories = splitPresetStore.getFactoryPresets?.() || [];
+      if (factories.length > 0) {
+        const grp = document.createElement("optgroup");
+        grp.label = "FACTORY SPLITS";
+        for (const p of factories) {
+          const val = `factory:${p.id}`;
+          const opt = document.createElement("option");
+          opt.value = val;
+          opt.textContent = p.name || p.id;
+          if (active.splitPresetId === val) opt.selected = true;
+          grp.appendChild(opt);
+        }
+        splitSel.appendChild(grp);
+      }
+      const users = splitPresetStore.getAll?.() || [];
+      if (users.length > 0) {
+        const grp = document.createElement("optgroup");
+        grp.label = "USER SPLITS";
+        for (const p of users) {
+          const val = `user:${p.id}`;
+          const opt = document.createElement("option");
+          opt.value = val;
+          opt.textContent = p.name || p.id;
+          if (active.splitPresetId === val) opt.selected = true;
+          grp.appendChild(opt);
+        }
+        splitSel.appendChild(grp);
       }
     }
     this._populateSlotOptions(active.bank, active.slot);
@@ -1345,6 +1485,7 @@ export class SetlistDrawer {
         line.setAttribute("tabindex", "0");
         line.setAttribute("aria-pressed", "false");
         const highlight = () => {
+          this._manualLinePinUntil = Date.now() + 2500;
           for (const other of lyricLines) {
             const active = other === line;
             other.classList.toggle("active", active);
@@ -1383,6 +1524,27 @@ export class SetlistDrawer {
             const current = sectionNodes[currentSection]?.textContent?.trim();
             button.classList.toggle("active", button.getAttribute("data-section-label") === current);
           });
+        }
+        if (Date.now() >= this._manualLinePinUntil) {
+          const lines = Array.from(readerEl.querySelectorAll(".setlist-note-line, .setlist-note-cue"));
+          if (lines.length > 0) {
+            const readerRect = readerEl.getBoundingClientRect();
+            const anchorY = readerRect.top + Math.min(96, (readerEl.clientHeight || 240) * 0.28);
+            let bestLine = lines[0];
+            let bestDist = Infinity;
+            for (const ln of lines) {
+              const dist = Math.abs(ln.getBoundingClientRect().top - anchorY);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestLine = ln;
+              }
+            }
+            for (const ln of lines) {
+              const isAct = ln === bestLine;
+              ln.classList.toggle("active", isAct);
+              ln.setAttribute("aria-pressed", isAct ? "true" : "false");
+            }
+          }
         }
         if (!nextCueButton || !cueButtons.length) return;
         const readerTop = readerEl.getBoundingClientRect().top;
@@ -2047,6 +2209,57 @@ export class SetlistDrawer {
     });
 
     const backingSel = this._backdrop.querySelector("#setlist-edit-backing-track");
+    const fxSel = this._backdrop.querySelector("#setlist-edit-fx-preset");
+    const captureFxBtn = this._backdrop.querySelector("#btn-setlist-capture-fx");
+    const splitSel = this._backdrop.querySelector("#setlist-edit-split-preset");
+    const clickToggle = this._backdrop.querySelector("#setlist-edit-click");
+
+    fxSel?.addEventListener("change", () => {
+      if (isStageLocked()) return;
+      const active = setlistStore.getActiveSong();
+      if (!active) return;
+      setlistStore.updateSong(active.id, { fxPreset: fxSel.value || "" });
+      this._flashSavedIndicator();
+      const metaWrap = this._backdrop?.querySelector("#setlist-now-meta");
+      const updated = setlistStore.getActiveSong();
+      if (metaWrap && updated) metaWrap.innerHTML = this._renderNowMetaHtml(updated);
+    });
+
+    captureFxBtn?.addEventListener("click", () => {
+      if (isStageLocked()) return;
+      const active = setlistStore.getActiveSong();
+      if (!active) return;
+      if (active.fxSnapshot) {
+        setlistStore.updateSong(active.id, { fxSnapshot: null });
+      } else if (audioCore.fxRack) {
+        const snap = captureFxSnapshot(audioCore.fxRack);
+        setlistStore.updateSong(active.id, { fxSnapshot: snap });
+      }
+      this._renderContents();
+      this._flashSavedIndicator();
+    });
+
+    splitSel?.addEventListener("change", () => {
+      if (isStageLocked()) return;
+      const active = setlistStore.getActiveSong();
+      if (!active) return;
+      setlistStore.updateSong(active.id, { splitPresetId: splitSel.value || "" });
+      this._flashSavedIndicator();
+      const metaWrap = this._backdrop?.querySelector("#setlist-now-meta");
+      const updated = setlistStore.getActiveSong();
+      if (metaWrap && updated) metaWrap.innerHTML = this._renderNowMetaHtml(updated);
+    });
+
+    clickToggle?.addEventListener("change", () => {
+      if (isStageLocked()) return;
+      const active = setlistStore.getActiveSong();
+      if (!active) return;
+      setlistStore.updateSong(active.id, { clickEnabled: Boolean(clickToggle.checked) });
+      this._flashSavedIndicator();
+      const metaWrap = this._backdrop?.querySelector("#setlist-now-meta");
+      const updated = setlistStore.getActiveSong();
+      if (metaWrap && updated) metaWrap.innerHTML = this._renderNowMetaHtml(updated);
+    });
     const playBackingBtn = this._backdrop.querySelector("#btn-setlist-play-backing");
     const stagePlayBackingBtn = this._backdrop.querySelector("#btn-setlist-stage-play-backing");
     const aiPromptEl = this._backdrop.querySelector("#setlist-ai-prompt");

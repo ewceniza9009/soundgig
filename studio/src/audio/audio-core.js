@@ -776,7 +776,7 @@ export class AudioCore {
     const clampedCutoff = Math.max(150, Math.min(20000, cutoffHz));
     const clampedQ = Math.max(0.1, Math.min(10.0, resonance));
     if (rustBridge.enabled) {
-      rustBridge.filterCutoff(clampedCutoff / 18000);
+      rustBridge.filterCutoff(clampedCutoff / 18000, clampedQ);
     }
     if (!this.masterFilter || !this.ctx) return;
     const now = this.ctx.currentTime;

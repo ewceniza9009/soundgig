@@ -101,6 +101,122 @@ internal fun formatMidiDeviceName(
     return candidate
 }
 
+internal interface AndroidMidiSink {
+    fun onNoteOn(note: Int, velocity: Int)
+    fun onNoteOff(note: Int)
+    fun onPolyAftertouch(note: Int, pressure: Int)
+    fun onControlChange(cc: Int, value: Int)
+    fun onProgramChange(program: Int)
+    fun onChannelPressure(pressure: Int)
+    fun onPitchBend(semitones: Float)
+    fun onSystemRealtime(statusByte: Int)
+}
+
+/**
+ * Zero-allocation byte-stream MIDI parser matching `soundgig-host::midi_io::MidiStreamParser`.
+ * Supports Running Status, multi-message packets, System Real-Time interleaving (`0xF8..0xFF`),
+ * SysEx skipping (`0xF0..0xF7`), Poly Aftertouch (`0xA0`), and Channel Pressure (`0xD0`).
+ */
+internal class AndroidMidiStreamParser {
+    private var runningStatus = 0
+    private var data0 = 0
+    private var dataLen = 0
+    private var inSysex = false
+    private var sysCommonSkip = 0
+
+    fun reset() {
+        runningStatus = 0
+        data0 = 0
+        dataLen = 0
+        inSysex = false
+        sysCommonSkip = 0
+    }
+
+    private fun expectedDataBytes(status: Int): Int = when (status and 0xF0) {
+        0xC0, 0xD0 -> 1
+        0x80, 0x90, 0xA0, 0xB0, 0xE0 -> 2
+        else -> 0
+    }
+
+    fun feed(msg: ByteArray, offset: Int, count: Int, sink: AndroidMidiSink) {
+        if (count <= 0 || offset < 0) return
+        val end = (offset + count).coerceAtMost(msg.size)
+        for (i in offset until end) {
+            val b = msg[i].toInt() and 0xFF
+            if (b >= 0xF8) {
+                sink.onSystemRealtime(b)
+                continue
+            }
+            if (b >= 0xF0) {
+                runningStatus = 0
+                dataLen = 0
+                when (b) {
+                    0xF0 -> {
+                        inSysex = true
+                        sysCommonSkip = 0
+                    }
+                    0xF7 -> {
+                        inSysex = false
+                        sysCommonSkip = 0
+                    }
+                    0xF1, 0xF3 -> {
+                        inSysex = false
+                        sysCommonSkip = 1
+                    }
+                    0xF2 -> {
+                        inSysex = false
+                        sysCommonSkip = 2
+                    }
+                    else -> {
+                        inSysex = false
+                        sysCommonSkip = 0
+                    }
+                }
+                continue
+            }
+            if (b >= 0x80) {
+                inSysex = false
+                sysCommonSkip = 0
+                runningStatus = b
+                dataLen = 0
+                continue
+            }
+            if (inSysex) continue
+            if (sysCommonSkip > 0) {
+                sysCommonSkip -= 1
+                continue
+            }
+            val expected = expectedDataBytes(runningStatus)
+            if (expected == 0) continue
+            val d = b and 0x7F
+            if (expected == 1) {
+                dataLen = 0
+                when (runningStatus and 0xF0) {
+                    0xC0 -> sink.onProgramChange(d)
+                    0xD0 -> sink.onChannelPressure(d)
+                }
+            } else if (dataLen == 0) {
+                data0 = d
+                dataLen = 1
+            } else {
+                val d0 = data0
+                val d1 = d
+                dataLen = 0
+                when (runningStatus and 0xF0) {
+                    0x80 -> sink.onNoteOff(d0)
+                    0x90 -> if (d1 == 0) sink.onNoteOff(d0) else sink.onNoteOn(d0, d1)
+                    0xA0 -> sink.onPolyAftertouch(d0, d1)
+                    0xB0 -> sink.onControlChange(d0, d1)
+                    0xE0 -> {
+                        val raw = ((d1 shl 7) or d0) - 8192
+                        sink.onPitchBend((raw / 8192f) * 2f)
+                    }
+                }
+            }
+        }
+    }
+}
+
 class MidiInputManager(
     context: Context,
     private val onActivity: () -> Unit,
@@ -147,50 +263,53 @@ class MidiInputManager(
             val port = device.openOutputPort(0) ?: return@openDevice
             openPorts.add(port)
             onDeviceChanged(name)
+            val parser = AndroidMidiStreamParser()
+            var lastModWheel = 0f
+            val sink = object : AndroidMidiSink {
+                override fun onNoteOn(note: Int, velocity: Int) = NativeAudio.noteOn(note, velocity)
+                override fun onNoteOff(note: Int) = NativeAudio.noteOff(note)
+                override fun onPolyAftertouch(note: Int, pressure: Int) {
+                    val eff = maxOf(lastModWheel, (pressure / 127f) * 0.55f)
+                    NativeAudio.modWheel(eff)
+                }
+                override fun onChannelPressure(pressure: Int) {
+                    val eff = maxOf(lastModWheel, (pressure / 127f) * 0.55f)
+                    NativeAudio.modWheel(eff)
+                }
+                override fun onControlChange(cc: Int, value: Int) {
+                    val norm = value / 127f
+                    feedback.pushCc(cc, value)
+                    when (cc) {
+                        1 -> {
+                            lastModWheel = norm
+                            NativeAudio.modWheel(norm)
+                        }
+                        7, 11 -> NativeAudio.expression(norm)
+                        64 -> {
+                            val down = value >= 64
+                            feedback.recordSustain(down)
+                            NativeAudio.sustain(down)
+                        }
+                        66 -> NativeAudio.sostenuto(value >= 64)
+                        67 -> NativeAudio.softPedal(value >= 64)
+                        74 -> NativeAudio.filterCutoffScale(0.25f + norm * 1.5f, 0f)
+                        120, 123 -> {
+                            lastModWheel = 0f
+                            NativeAudio.panic()
+                        }
+                    }
+                }
+                override fun onProgramChange(program: Int) = feedback.recordProgramChange(program)
+                override fun onPitchBend(semitones: Float) = NativeAudio.pitchBend(semitones)
+                override fun onSystemRealtime(statusByte: Int) {
+                    // Consumed without disturbing Running Status or pending data bytes.
+                }
+            }
             port.connect(object : MidiReceiver() {
                 override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
                     if (count <= 0) return
                     onActivity()
-                    val status = msg[offset].toInt() and 0xF0
-                    when (status) {
-                        0x90 -> if (count >= 3) {
-                            val note = msg[offset + 1].toInt() and 0x7F
-                            val vel = msg[offset + 2].toInt() and 0x7F
-                            if (vel == 0) NativeAudio.noteOff(note) else NativeAudio.noteOn(note, vel)
-                        }
-                        0x80 -> if (count >= 3) {
-                            NativeAudio.noteOff(msg[offset + 1].toInt() and 0x7F)
-                        }
-                        0xB0 -> if (count >= 3) {
-                            val cc = msg[offset + 1].toInt() and 0x7F
-                            val val7 = msg[offset + 2].toInt() and 0x7F
-                            val norm = val7 / 127f
-                            feedback.pushCc(cc, val7)
-                            when (cc) {
-                                1 -> NativeAudio.modWheel(norm)
-                                7, 11 -> NativeAudio.expression(norm)
-                                64 -> {
-                                    val down = val7 >= 64
-                                    feedback.recordSustain(down)
-                                    NativeAudio.sustain(down)
-                                }
-                                66 -> NativeAudio.sostenuto(val7 >= 64)
-                                67 -> NativeAudio.softPedal(val7 >= 64)
-                                74 -> NativeAudio.filterCutoffScale(0.25f + norm * 1.5f)
-                                120, 123 -> NativeAudio.panic()
-                            }
-                        }
-                        0xC0 -> if (count >= 2) {
-                            val program = msg[offset + 1].toInt() and 0x7F
-                            feedback.recordProgramChange(program)
-                        }
-                        0xE0 -> if (count >= 3) {
-                            val lsb = msg[offset + 1].toInt() and 0x7F
-                            val msb = msg[offset + 2].toInt() and 0x7F
-                            val raw = ((msb shl 7) or lsb) - 8192
-                            NativeAudio.pitchBend((raw / 8192f) * 2f)
-                        }
-                    }
+                    parser.feed(msg, offset, count, sink)
                 }
             })
         }, handler)

@@ -421,6 +421,10 @@ class BridgeSecurityUnitTest {
         assertEquals(1, MainActivity.parseArpDivisionIndex("1/8"))
         assertEquals(2, MainActivity.parseArpDivisionIndex("1/16"))
         assertEquals(3, MainActivity.parseArpDivisionIndex("1/8T"))
+        assertEquals(4, MainActivity.parseArpDivisionIndex("1/16T"))
+        assertEquals(5, MainActivity.parseArpDivisionIndex("gospel_swing"))
+        assertEquals(4, MainActivity.parseArpPatternIndex("chord_strum"))
+        assertEquals(5, MainActivity.parseArpPatternIndex("gospel_roll"))
     }
 
     @Test
@@ -466,5 +470,74 @@ class BridgeSecurityUnitTest {
         assertFalse(MainActivity.shouldPauseAudioOnBackground(true, false, false))
         assertFalse(MainActivity.shouldPauseAudioOnBackground(false, true, false))
         assertFalse(MainActivity.shouldPauseAudioOnBackground(false, false, true))
+    }
+
+    @Test
+    fun activeAudioRouteName_neverClaimsBuiltinSpeakerWhenExternalPresent() {
+        val speakerId = 1
+        val usbId = 42
+        val onlySpeaker = mapOf(
+            speakerId to android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        )
+        val withUsb = mapOf(
+            speakerId to android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+            usbId to android.media.AudioDeviceInfo.TYPE_USB_DEVICE
+        )
+        assertEquals(
+            "Built-in Speaker",
+            MainActivity.resolveActiveAudioRouteName(speakerId, onlySpeaker)
+        )
+        assertEquals(
+            "Built-in Speaker",
+            MainActivity.resolveActiveAudioRouteName(0, onlySpeaker)
+        )
+        assertEquals(
+            "USB DAC",
+            MainActivity.resolveActiveAudioRouteName(usbId, withUsb)
+        )
+        assertEquals(
+            null,
+            MainActivity.resolveActiveAudioRouteName(0, withUsb)
+        )
+    }
+
+    @Test
+    fun midiStreamParser_handlesRunningStatusInterleavedClockSysexAndAftertouch() {
+        val events = mutableListOf<String>()
+        val parser = AndroidMidiStreamParser()
+        val sink = object : AndroidMidiSink {
+            override fun onNoteOn(note: Int, velocity: Int) { events.add("on:$note:$velocity") }
+            override fun onNoteOff(note: Int) { events.add("off:$note") }
+            override fun onPolyAftertouch(note: Int, pressure: Int) { events.add("pat:$note:$pressure") }
+            override fun onControlChange(cc: Int, value: Int) { events.add("cc:$cc:$value") }
+            override fun onProgramChange(program: Int) { events.add("pc:$program") }
+            override fun onChannelPressure(pressure: Int) { events.add("cp:$pressure") }
+            override fun onPitchBend(semitones: Float) { events.add("pb") }
+            override fun onSystemRealtime(statusByte: Int) { events.add("rt:$statusByte") }
+        }
+
+        val packet = byteArrayOf(
+            0x40, 0x50,                         // orphaned leading data bytes (ignored)
+            0x90.toByte(), 0x3C, 0xF8.toByte(), 0x64, // NoteOn 60/100 with interleaved Clock
+            0x40, 0x00,                         // Running Status NoteOn vel 0 -> NoteOff 64
+            0xA0.toByte(), 0x3C, 0x55,          // Poly Aftertouch 60/85
+            0xD0.toByte(), 0x42,                // Channel Pressure 66
+            0xF0.toByte(), 0x7E, 0x01, 0xF7.toByte(), // SysEx skipped + clears Running Status
+            0x3C, 0x64,                         // ignored after SysEx cleared Running Status
+            0x90.toByte(), 0x43, 0x7F           // NoteOn 67/127
+        )
+        parser.feed(packet, 0, packet.size, sink)
+
+        assertEquals(
+            listOf(
+                "rt:248",
+                "on:60:100",
+                "off:64",
+                "pat:60:85",
+                "cp:66",
+                "on:67:127"
+            ),
+            events
+        )
     }
 }

@@ -372,7 +372,7 @@ export class LicenseModalUI {
                   <div class="key-input-row license-gemini-key-row" style="align-items:center;gap:6px;">
                     <input type="password" id="license-gemini-key-input" style="flex:1 1 auto;min-width:0;height:34px;box-sizing:border-box;" value="${esc(currentKey)}" spellcheck="false" autocomplete="off" placeholder="${esc(placeholder)}" />
                     <button type="button" class="activate-submit-btn" id="license-gemini-save-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">SAVE</button>
-                    <button type="button" class="activate-submit-btn" id="license-ai-test-btn" style="width:auto;min-width:58px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 10px;margin:0;box-sizing:border-box;">TEST</button>
+                    <button type="button" class="lic-tool-btn lic-tool-btn--compact" id="license-ai-test-btn">TEST</button>
                     <button type="button" class="deactivate-btn" id="license-gemini-clear-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">CLEAR</button>
                   </div>
                   <div class="key-input-row" style="margin-top:6px;align-items:center;gap:6px;">
@@ -390,10 +390,10 @@ export class LicenseModalUI {
                 <div class="form-group" style="margin-top: 10px;">
                   <label>FULL GIG BACKUP (RIGS · SETLISTS · SAVED FX · PLAYLIST)</label>
                   <div class="key-input-row license-backup-actions">
-                    <button type="button" class="activate-submit-btn" id="license-backup-export-btn">EXPORT BACKUP (.sgbackup.json)</button>
-                    <button type="button" class="activate-submit-btn" id="license-backup-import-btn">IMPORT BACKUP</button>
-                    <button type="button" class="activate-submit-btn" id="license-backup-restore-last-btn" ${hasAutoGigBackup() ? "" : "disabled"}>RESTORE LAST GIG</button>
-                    <button type="button" class="activate-submit-btn" id="license-backup-sync-btn">SYNC OVER WI-FI</button>
+                    <button type="button" class="lic-tool-btn lic-tool-btn--primary" id="license-backup-export-btn">${sgIcon("download", 13)}<span>EXPORT BACKUP</span></button>
+                    <button type="button" class="lic-tool-btn" id="license-backup-import-btn">${sgIcon("upload", 13)}<span>IMPORT BACKUP</span></button>
+                    <button type="button" class="lic-tool-btn" id="license-backup-restore-last-btn" ${hasAutoGigBackup() ? "" : "disabled"}>${sgIcon("refresh", 13)}<span>RESTORE LAST GIG</span></button>
+                    <button type="button" class="lic-tool-btn" id="license-backup-sync-btn">${sgIcon("radio", 13)}<span>SYNC OVER WI-FI</span></button>
                     <input type="file" id="license-backup-file-input" accept=".json,.sgbackup.json,application/json" style="display:none;" />
                   </div>
                   <div class="key-help-hint" id="license-backup-status">${(() => {
@@ -635,14 +635,27 @@ export class LicenseModalUI {
         const sbQueue = [];
         let sbQueueRunning = false;
 
+        const setRowStatus = (btn, text, tone = "") => {
+          const row = btn?.closest?.(".sb-pack-row");
+          const el = row?.querySelector(".sb-row-status");
+          if (!el) return;
+          el.textContent = text || "";
+          el.className = `sb-row-status${tone ? ` is-${tone}` : ""}`;
+        };
+
         const restoreBtnIdle = (btn, repair) => {
           if (!btn) return;
           btn.disabled = false;
+          btn.classList.remove("is-busy");
           if (btn.dataset.installed === "1") {
+            btn.classList.add("is-icon");
             btn.innerHTML = sgIcon("refresh", 12);
           } else if (repair) {
+            btn.classList.remove("is-icon");
+            btn.classList.add("is-corrupt");
             btn.innerHTML = `${sgIcon("refresh", 11)} FIX`;
           } else {
+            btn.classList.remove("is-icon", "is-corrupt");
             btn.innerHTML = `${sgIcon("download", 11)} GET`;
           }
         };
@@ -674,7 +687,14 @@ export class LicenseModalUI {
               }
               if (st.downloading) {
                 btn.disabled = true;
+                btn.classList.remove("is-icon");
+                btn.classList.add("is-busy");
                 btn.textContent = `${st.progressPct ?? 0}%`;
+                setRowStatus(
+                  btn,
+                  repair ? `Repairing… ${st.progressPct ?? 0}%` : `Downloading… ${st.progressPct ?? 0}%`,
+                  "busy",
+                );
               } else {
                 clearInterval(this._sbPollTimer);
                 this._sbPollTimer = null;
@@ -685,6 +705,7 @@ export class LicenseModalUI {
                     { packId, error: st.lastError },
                   );
                   restoreBtnIdle(btn, repair);
+                  setRowStatus(btn, "Failed — tap to retry", "error");
                   sbSummary.textContent = `Download error: ${st.lastError}`;
                 } else {
                   recordSessionEvent(
@@ -694,16 +715,17 @@ export class LicenseModalUI {
                   );
                   btn.dataset.installed = "1";
                   btn.dataset.repair = "1";
+                  btn.classList.remove("is-busy", "is-corrupt");
+                  btn.classList.add("is-icon");
                   btn.innerHTML = sgIcon("refresh", 12);
                   btn.title = "Repair / Re-download pack";
                   btn.setAttribute("aria-label", `Repair ${packId}`);
-                  btn.style.cssText =
-                    "width:28px;height:28px;padding:0;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);";
                   btn.disabled = false;
                   const badge = btn.parentElement?.querySelector(".sb-installed-badge");
                   if (badge) {
                     badge.style.display = "inline-flex";
                   }
+                  setRowStatus(btn, repair ? "Verified & repaired" : "Installed & verified", "ok");
                   sbSummary.textContent = `${st.installedCount} banks · ${st.freeSpaceMb} MB free`;
                 }
                 sbQueueRunning = false;
@@ -713,6 +735,7 @@ export class LicenseModalUI {
               clearInterval(this._sbPollTimer);
               this._sbPollTimer = null;
               restoreBtnIdle(btn, repair);
+              setRowStatus(btn, "Status interrupted", "error");
               sbSummary.textContent = `Download status error: ${err?.message || "interrupted"}`;
               sbQueueRunning = false;
               runNextQueuedPack();
@@ -728,7 +751,10 @@ export class LicenseModalUI {
           const item = sbQueue.shift();
           const { btn, packId, url, sha256, repair } = item;
           btn.disabled = true;
-          btn.textContent = repair ? "REPAIRING..." : "STARTING...";
+          btn.classList.remove("is-icon");
+          btn.classList.add("is-busy");
+          btn.textContent = "…";
+          setRowStatus(btn, repair ? "Repairing…" : "Starting download…", "busy");
           saveAutoGigBackupBeforeRiskyChange();
           let r = null;
           try {
@@ -754,7 +780,10 @@ export class LicenseModalUI {
                     ).find((b) => b.getAttribute("data-pack-id") === activeId);
                     if (activeBtn) {
                       activeBtn.disabled = true;
+                      activeBtn.classList.remove("is-icon");
+                      activeBtn.classList.add("is-busy");
                       activeBtn.textContent = `${st.progressPct ?? 0}%`;
+                      setRowStatus(activeBtn, `Downloading… ${st.progressPct ?? 0}%`, "busy");
                       attachProgressPoll(
                         activeBtn,
                         activeId,
@@ -774,10 +803,12 @@ export class LicenseModalUI {
               { packId, error: r?.error || "unknown" },
             );
             if (r?.error === "android_only") {
-              btn.textContent = "ANDROID ONLY";
-              btn.disabled = false;
+              restoreBtnIdle(btn, repair);
+              setRowStatus(btn, "Android only — download on tablet", "error");
+              sbSummary.textContent = "Pack downloads are available on the Android app.";
             } else {
               restoreBtnIdle(btn, repair);
+              setRowStatus(btn, "Request failed — tap to retry", "error");
               sbSummary.textContent = `Download error: ${r?.error || "interrupted"}`;
             }
             sbQueueRunning = false;
@@ -795,7 +826,10 @@ export class LicenseModalUI {
           const url = btn.getAttribute("data-url") || "";
           const sha256 = btn.getAttribute("data-sha") || "";
           btn.disabled = true;
+          btn.classList.remove("is-icon");
+          btn.classList.add("is-busy");
           btn.textContent = sbQueueRunning ? "…" : "0%";
+          setRowStatus(btn, sbQueueRunning ? "Queued…" : isRepair ? "Repairing…" : "Starting…", "busy");
           sbQueue.push({ btn, packId, url, sha256, repair: isRepair });
           runNextQueuedPack();
         };
@@ -847,20 +881,21 @@ export class LicenseModalUI {
                 : isCorrupt
                   ? "Repair missing or corrupted files"
                   : "Download soundbank pack";
-              const btnStyle = isInstalled
-                ? "width:28px;height:28px;padding:0;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);"
+              const btnClass = isInstalled
+                ? "sb-dl-btn is-icon"
                 : isCorrupt
-                  ? "width:auto;height:28px;padding:0 9px;flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;background:#d97706;color:#fff;font-size:10px;"
-                  : "width:auto;height:28px;padding:0 9px;flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font-size:10px;";
+                  ? "sb-dl-btn is-corrupt"
+                  : "sb-dl-btn";
               return `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);">
-                <div style="min-width:0;">
-                  <div style="font-size:12px;font-weight:700;">${esc(p.label)} <span style="font-weight:500;opacity:0.7;">(${p.bankCount} · ${(p.sizeBytes / 1048576).toFixed(0)}MB)</span></div>
-                  <div style="font-size:10px;opacity:0.7;">${esc(p.description || "")}</div>
+              <div class="sb-pack-row">
+                <div class="sb-pack-info">
+                  <div class="sb-pack-name">${esc(p.label)} <span class="sb-pack-meta">(${p.bankCount} · ${(p.sizeBytes / 1048576).toFixed(0)}MB)</span></div>
+                  <div class="sb-pack-desc">${esc(p.description || "")}</div>
+                  <span class="sb-row-status" aria-live="polite"></span>
                 </div>
-                <div style="display:flex;align-items:center;gap:5px;flex:0 0 auto;">
-                  <span class="sb-installed-badge" title="Installed & verified" style="display:${isInstalled ? "inline-flex" : "none"};align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(16,185,129,0.35);">${sgIcon("check", 12)}</span>
-                  <button type="button" class="activate-submit-btn sb-dl-btn" data-pack-id="${esc(p.id)}" data-url="${esc(p.url)}" data-sha="${esc(p.sha256 || "")}" data-installed="${isInstalled ? "1" : "0"}" data-repair="${isInstalled || isCorrupt ? "1" : "0"}" title="${btnTitle}" aria-label="${btnTitle}" style="${btnStyle}">${btnHtml}</button>
+                <div class="sb-pack-actions">
+                  <span class="sb-installed-badge" title="Installed &amp; verified" style="display:${isInstalled ? "inline-flex" : "none"};">${sgIcon("check", 12)}</span>
+                  <button type="button" class="${btnClass}" data-pack-id="${esc(p.id)}" data-url="${esc(p.url)}" data-sha="${esc(p.sha256 || "")}" data-installed="${isInstalled ? "1" : "0"}" data-repair="${isInstalled || isCorrupt ? "1" : "0"}" title="${btnTitle}" aria-label="${btnTitle}">${btnHtml}</button>
                 </div>
               </div>
             `;

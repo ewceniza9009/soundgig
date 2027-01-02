@@ -19,6 +19,11 @@ import { sampleCache } from "../audio/sample-cache.js";
 import { licenseManager } from "../security/license-manager.js";
 import { masterRecorder } from "../audio/master-recorder.js";
 import { arpeggiator } from "../audio/arpeggiator.js";
+import {
+  readSpeakerReliefMode,
+  resolveSpeakerReliefActive,
+  writeSpeakerReliefMode,
+} from "../audio/speaker-relief-mode.js";
 import { registrationManager } from "./registration-manager.js";
 import {
   getTritonProgramById,
@@ -165,6 +170,27 @@ export class GigHudUI {
         }
         if (song?.key) {
           tonicDroneEngine.syncToSongKey(song.key);
+        }
+        if (typeof song?.clickEnabled === "boolean" && rustBridge.enabled) {
+          let cue = {
+            splitMonoCue: false,
+            clickEnabled: false,
+            clickBpm: song.bpm || this.bpm || 120,
+            clickGain: 0.5,
+          };
+          try {
+            const saved = JSON.parse(localStorage.getItem("soundgig_cue_routing") || "null");
+            if (saved && typeof saved === "object") cue = { ...cue, ...saved };
+          } catch {}
+          const nextCue = {
+            ...cue,
+            clickEnabled: song.clickEnabled,
+            clickBpm: song.bpm || cue.clickBpm || this.bpm || 120,
+          };
+          try {
+            localStorage.setItem("soundgig_cue_routing", JSON.stringify(nextCue));
+          } catch {}
+          rustBridge.setCueRouting(nextCue);
         }
         this.syncRegistrationUi?.();
         this.syncSoundDisplay();
@@ -2242,8 +2268,8 @@ export class GigHudUI {
           <div class="stage-meter-card" aria-label="Stereo Output Meter">
             <div class="stage-meter-head">OUT</div>
             <div class="stage-meter-bars">
-              <div class="stage-meter-track"><div class="stage-meter-fill" id="stage-meter-bar-l" style="height:0%"></div></div>
-              <div class="stage-meter-track"><div class="stage-meter-fill" id="stage-meter-bar-r" style="height:0%"></div></div>
+              <div class="stage-meter-track"><div class="stage-meter-fill" id="stage-meter-bar-l" style="transform:scaleY(0)"></div></div>
+              <div class="stage-meter-track"><div class="stage-meter-fill" id="stage-meter-bar-r" style="transform:scaleY(0)"></div></div>
             </div>
             <div class="stage-meter-db" id="stage-meter-db">L · R</div>
           </div>
@@ -2552,15 +2578,28 @@ export class GigHudUI {
       prevPressed = pressedCount;
 
       const voices = Number(rustBridge.telemetry?.activeVoices || 0);
+      const rawPeakL = Number(rustBridge.telemetry?.peakL || 0);
+      const rawPeakR = Number(rustBridge.telemetry?.peakR || 0);
+      const realPeakL =
+        Number.isFinite(rawPeakL) && rawPeakL > 0.001
+          ? Math.min(1, Math.pow(rawPeakL, 0.65))
+          : 0;
+      const realPeakR =
+        Number.isFinite(rawPeakR) && rawPeakR > 0.001
+          ? Math.min(1, Math.pow(rawPeakR, 0.65))
+          : 0;
+      if (voices > 0 || pressedCount > 0 || realPeakL > 0 || realPeakR > 0) {
+        rustBridge.wakeTelemetry?.();
+      }
       const volEl =
         this._refs?.volSlider || document.getElementById("hud-master-vol");
       const volNorm = volEl
         ? Math.max(0, Math.min(1, parseFloat(volEl.value) / 100))
         : 0.75;
 
-      let nativeL = 0;
-      let nativeR = 0;
-      if (voices > 0 || pressedCount > 0) {
+      let fallbackL = 0;
+      let fallbackR = 0;
+      if (realPeakL === 0 && realPeakR === 0 && (voices > 0 || pressedCount > 0)) {
         const t = performance.now() * 0.001;
         const base = Math.min(
           0.96,
@@ -2568,9 +2607,11 @@ export class GigHudUI {
             strikeBoost) *
             (0.25 + volNorm * 0.75),
         );
-        nativeL = Math.max(0, Math.min(1, base + Math.sin(t * 7.3) * 0.04));
-        nativeR = Math.max(0, Math.min(1, base + Math.cos(t * 6.1) * 0.04));
+        fallbackL = Math.max(0, Math.min(1, base + Math.sin(t * 7.3) * 0.04));
+        fallbackR = Math.max(0, Math.min(1, base + Math.cos(t * 6.1) * 0.04));
       }
+      const nativeL = realPeakL > 0 ? realPeakL : fallbackL;
+      const nativeR = realPeakR > 0 ? realPeakR : fallbackR;
 
       const targetL = Math.max(webPeak || 0, mediaLvls?.left || 0, nativeL);
       const targetR = Math.max(webPeak || 0, mediaLvls?.right || 0, nativeR);
@@ -3227,23 +3268,45 @@ export class GigHudUI {
           </div>
           <div class="latency-profile-section" id="latency-speaker-relief-section">
             <div class="latency-profile-title">SPEAKER RELIEF (OPT-IN · TABLET SPEAKERS)</div>
-            ${
-              typeof window !== "undefined" &&
-              Boolean(window.__SOUNDGIG_ANDROID__) &&
-              localStorage.getItem("soundgig_speaker_relief") !== "1" &&
-              localStorage.getItem("soundgig_speaker_relief_hint_dismissed") !== "1"
-                ? `<div class="latency-pop-reco" id="latency-speaker-relief-hint" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-                    <span>Crackle on built-in tablet speakers? Enable opt-in Speaker Relief below (leave OFF for PA/headphones).</span>
-                    <button type="button" id="latency-btn-speaker-relief-hint-dismiss" aria-label="Dismiss speaker relief tip" style="flex:0 0 auto;background:transparent;border:none;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:2px 4px;">×</button>
-                  </div>`
-                : ""
-            }
-            <div class="latency-profile-pills">
-              <button class="latency-prof-btn ${localStorage.getItem("soundgig_speaker_relief") === "1" ? "active" : ""}" id="latency-btn-speaker-relief" type="button" title="95 Hz high-pass + -3 dB headroom trim for built-in tablet speakers. Leave OFF for PA/headphones.">
-                <span class="prof-title">${localStorage.getItem("soundgig_speaker_relief") === "1" ? "SPEAKER RELIEF: ON" : "SPEAKER RELIEF: OFF"}</span>
-                <span class="prof-sub">95 Hz HPF · −3 dB (OFF for PA)</span>
-              </button>
-            </div>
+            ${(() => {
+              const reliefMode = readSpeakerReliefMode();
+              const routeName = rustBridge.telemetry?.audioRoute || "";
+              const reliefActive = resolveSpeakerReliefActive(reliefMode, routeName);
+              const showHint =
+                typeof window !== "undefined" &&
+                Boolean(window.__SOUNDGIG_ANDROID__) &&
+                reliefMode === "off" &&
+                localStorage.getItem("soundgig_speaker_relief_hint_dismissed") !== "1";
+              return `
+                ${
+                  showHint
+                    ? `<div class="latency-pop-reco" id="latency-speaker-relief-hint" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                        <span>Crackle on built-in tablet speakers? Choose <b>AUTO</b> below (stays bypassed on USB DAC / PA / headphones).</span>
+                        <button type="button" id="latency-btn-speaker-relief-hint-dismiss" aria-label="Dismiss speaker relief tip" style="flex:0 0 auto;background:transparent;border:none;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:2px 4px;">×</button>
+                      </div>`
+                    : ""
+                }
+                <div class="latency-profile-pills" role="group" aria-label="Speaker relief mode">
+                  <button class="latency-prof-btn ${reliefMode === "off" ? "active" : ""}" data-speaker-relief-mode="off" type="button" aria-pressed="${reliefMode === "off"}" title="Bit-for-bit bypassed on all outputs (default for PA/headphones).">
+                    <span class="prof-title">OFF</span>
+                    <span class="prof-sub">Bypassed · PA / IEM</span>
+                  </button>
+                  <button class="latency-prof-btn ${reliefMode === "auto" ? "active" : ""}" data-speaker-relief-mode="auto" type="button" aria-pressed="${reliefMode === "auto"}" title="Enables 95 Hz HPF + -3 dB trim only on built-in speakers; bypassed on USB DAC / wired headphones.">
+                    <span class="prof-title">AUTO</span>
+                    <span class="prof-sub">Built-in only</span>
+                  </button>
+                  <button class="latency-prof-btn ${reliefMode === "on" ? "active" : ""}" data-speaker-relief-mode="on" type="button" aria-pressed="${reliefMode === "on"}" title="Always apply 95 Hz high-pass + -3 dB headroom trim.">
+                    <span class="prof-title">ON</span>
+                    <span class="prof-sub">95 Hz · −3 dB</span>
+                  </button>
+                </div>
+                <div class="cache-usage-row" id="latency-speaker-relief-status">${
+                  routeName
+                    ? `Route: ${escapeHtml(routeName)} · ${reliefActive ? "Relief active" : "Bit-for-bit bypassed"}`
+                    : `Status: ${reliefActive ? "Relief active" : reliefMode === "auto" ? "Waiting for built-in speaker route" : "Bit-for-bit bypassed"}`
+                }</div>
+              `;
+            })()}
           </div>
           <div class="latency-pop-body" id="latency-pop-metrics">${rows}</div>
           ${
@@ -3476,14 +3539,14 @@ export class GigHudUI {
       });
     });
 
-    pop.querySelector("#latency-btn-speaker-relief")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const next = localStorage.getItem("soundgig_speaker_relief") !== "1";
-      try {
-        localStorage.setItem("soundgig_speaker_relief", next ? "1" : "0");
-      } catch (_err) {}
-      rustBridge.setSpeakerRelief(next);
-      this._renderLatencyPopover(l, this._latencySmoothed, true);
+    pop.querySelectorAll("[data-speaker-relief-mode]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const mode = btn.getAttribute("data-speaker-relief-mode") || "off";
+        writeSpeakerReliefMode(mode);
+        rustBridge.syncSpeakerReliefForRoute(rustBridge.telemetry?.audioRoute);
+        this._renderLatencyPopover(l, this._latencySmoothed, true);
+      });
     });
 
     pop.querySelector("#latency-btn-speaker-relief-hint-dismiss")?.addEventListener("click", (e) => {

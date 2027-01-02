@@ -32,7 +32,7 @@ extern "C" {
     void soundgig_soft_pedal(SgEngine* ptr, bool down);
     void soundgig_mod_wheel(SgEngine* ptr, float amount);
     void soundgig_expression(SgEngine* ptr, float amount);
-    void soundgig_filter_cutoff_scale(SgEngine* ptr, float scale);
+    void soundgig_filter_cutoff_scale(SgEngine* ptr, float scale, float resonance);
     void soundgig_pitch_bend(SgEngine* ptr, float semitones);
     void soundgig_panic(SgEngine* ptr);
     void soundgig_set_master_volume(SgEngine* ptr, float gain);
@@ -48,7 +48,7 @@ extern "C" {
     void soundgig_set_performance(SgEngine* ptr, uint8_t scale_idx, uint8_t scale_root, uint8_t vel_curve_idx);
     void soundgig_set_arp(
         SgEngine* ptr, bool enabled, bool latch, uint8_t pattern_idx,
-        uint8_t division_idx, float bpm, uint8_t octaves, float gate
+        uint8_t division_idx, float bpm, uint8_t octaves, float gate, float swing
     );
     void soundgig_set_cue_routing(
         SgEngine* ptr, bool split_mono_cue, bool click_enabled, float click_bpm, float click_gain
@@ -400,7 +400,7 @@ private:
                     uint8_t scaleIdx = 0, scaleRoot = 0, velCurveIdx = 0;
                     bool hasArp = false, arpEnabled = false, arpLatch = false;
                     uint8_t arpPat = 0, arpDiv = 1, arpOct = 1;
-                    float arpBpm = 120.0f, arpGate = 0.75f;
+                    float arpBpm = 120.0f, arpGate = 0.75f, arpSwing = 0.0f;
                     bool hasDrone = false, droneEnabled = false;
                     uint8_t droneRoot = 36, droneProfile = 0;
                     float droneVol = 0.45f, droneBright = 950.0f;
@@ -427,6 +427,7 @@ private:
                         arpOct = mArpOct;
                         arpBpm = mArpBpm;
                         arpGate = mArpGate;
+                        arpSwing = mArpSwing;
                         hasDrone = mHasDrone;
                         droneEnabled = mDroneEnabled;
                         droneRoot = mDroneRoot;
@@ -457,7 +458,7 @@ private:
                         soundgig_set_performance(mEngine, scaleIdx, scaleRoot, velCurveIdx);
                     }
                     if (hasArp) {
-                        soundgig_set_arp(mEngine, arpEnabled, arpLatch, arpPat, arpDiv, arpBpm, arpOct, arpGate);
+                        soundgig_set_arp(mEngine, arpEnabled, arpLatch, arpPat, arpDiv, arpBpm, arpOct, arpGate, arpSwing);
                     }
                     if (hasDrone) {
                         soundgig_set_drone_profile(mEngine, droneProfile);
@@ -726,7 +727,7 @@ public:
         }
     }
 
-    void setArpAndCache(bool enabled, bool latch, uint8_t patIdx, uint8_t divIdx, float bpm, uint8_t octaves, float gate) {
+    void setArpAndCache(bool enabled, bool latch, uint8_t patIdx, uint8_t divIdx, float bpm, uint8_t octaves, float gate, float swing) {
         {
             std::lock_guard<std::mutex> clk(mCacheMutex);
             mHasArp = true;
@@ -737,10 +738,11 @@ public:
             mArpBpm = bpm;
             mArpOct = octaves;
             mArpGate = gate;
+            mArpSwing = swing;
         }
         std::shared_lock<std::shared_mutex> elock(mEngineLock);
         if (mEngine) {
-            soundgig_set_arp(mEngine, enabled, latch, patIdx, divIdx, bpm, octaves, gate);
+            soundgig_set_arp(mEngine, enabled, latch, patIdx, divIdx, bpm, octaves, gate, swing);
         }
     }
 
@@ -883,6 +885,7 @@ private:
     uint8_t mArpOct = 1;
     float mArpBpm = 120.0f;
     float mArpGate = 0.75f;
+    float mArpSwing = 0.0f;
     bool mHasDrone = false;
     bool mDroneEnabled = false;
     uint8_t mDroneRoot = 36;
@@ -1049,10 +1052,10 @@ Java_com_soundgig_app_NativeAudio_expression(JNIEnv*, jobject, jfloat amount) {
 }
 
 JNIEXPORT void JNICALL
-Java_com_soundgig_app_NativeAudio_filterCutoffScale(JNIEnv*, jobject, jfloat scale) {
+Java_com_soundgig_app_NativeAudio_filterCutoffScale(JNIEnv*, jobject, jfloat scale, jfloat resonance) {
     std::shared_lock<std::shared_mutex> lk(gOboe.engineLock());
     if (auto* eng = gOboe.engine()) {
-        soundgig_filter_cutoff_scale(eng, scale);
+        soundgig_filter_cutoff_scale(eng, scale, resonance);
     }
 }
 
@@ -1128,12 +1131,12 @@ Java_com_soundgig_app_NativeAudio_setPerformance(
 JNIEXPORT void JNICALL
 Java_com_soundgig_app_NativeAudio_setArp(
     JNIEnv*, jobject, jboolean enabled, jboolean latch, jint patIdx,
-    jint divIdx, jfloat bpm, jint octaves, jfloat gate
+    jint divIdx, jfloat bpm, jint octaves, jfloat gate, jfloat swing
 ) {
     gOboe.setArpAndCache(
         enabled == JNI_TRUE, latch == JNI_TRUE,
-        clampU8(patIdx, 0, 3), clampU8(divIdx, 0, 3),
-        bpm, clampU8(octaves, 1, 4), gate
+        clampU8(patIdx, 0, 5), clampU8(divIdx, 0, 5),
+        bpm, clampU8(octaves, 1, 4), gate, swing
     );
 }
 

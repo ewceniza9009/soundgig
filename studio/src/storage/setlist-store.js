@@ -176,7 +176,11 @@ export function transposeChartText(raw, semitones) {
  *   backingTrackName: string,
  *   bpm: number | null,
  *   transpose: number,
- *   notes: string
+ *   notes: string,
+ *   fxPreset: string,
+ *   fxSnapshot: Record<string, unknown> | null,
+ *   splitPresetId: string,
+ *   clickEnabled: boolean
  * }} SetlistSong
  */
 
@@ -219,11 +223,45 @@ export function normalizeSetlistSong(raw, idx = 0) {
   const trNum = Math.trunc(Number(r.transpose) || 0);
   const transpose = Math.max(-6, Math.min(6, trNum));
   const notes = String(r.notes || "").slice(0, 4000);
+  const fxPreset =
+    typeof r.fxPreset === "string" ? r.fxPreset.trim().slice(0, 64) : "";
+  /** @type {Record<string, unknown> | null} */
+  let fxSnapshot = null;
+  if (r.fxSnapshot && typeof r.fxSnapshot === "object" && !Array.isArray(r.fxSnapshot)) {
+    try {
+      const serialized = JSON.stringify(r.fxSnapshot);
+      if (serialized.length <= 16384) {
+        fxSnapshot = /** @type {Record<string, unknown>} */ (JSON.parse(serialized));
+      }
+    } catch {
+      fxSnapshot = null;
+    }
+  }
+  const splitPresetId =
+    typeof r.splitPresetId === "string" ? r.splitPresetId.trim().slice(0, 96) : "";
+  const clickEnabled = Boolean(r.clickEnabled);
   const id =
     typeof r.id === "string" && r.id.trim().length > 0
       ? r.id.trim().slice(0, 64)
       : `song_${Date.now()}_${idx}`;
-  return { id, title, key, bank, slot, patchId, patchName, backingTrackId, backingTrackName, bpm, transpose, notes };
+  return {
+    id,
+    title,
+    key,
+    bank,
+    slot,
+    patchId,
+    patchName,
+    backingTrackId,
+    backingTrackName,
+    bpm,
+    transpose,
+    notes,
+    fxPreset,
+    fxSnapshot,
+    splitPresetId,
+    clickEnabled,
+  };
 }
 
 export class SetlistStore {

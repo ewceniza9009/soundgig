@@ -2435,6 +2435,8 @@ select.midi-out-select[multiple] option:disabled {
 .setlist-note-cue.active {
   border-radius: 4px;
   outline: 1px solid rgba(56, 189, 248, 0.58);
+  border-left: 3px solid var(--sg-accent-info, #38bdf8);
+  padding-left: 8px;
   background: rgba(56, 189, 248, 0.11);
 }
 

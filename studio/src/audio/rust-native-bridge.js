@@ -19,6 +19,10 @@ import {
 } from "../midi/velocity-curve.js";
 import { scaleLock } from "../midi/scale-lock.js";
 import { recordSessionEvent } from "../storage/session-timeline.js";
+import {
+  readSpeakerReliefMode,
+  resolveSpeakerReliefActive,
+} from "./speaker-relief-mode.js";
 
 /** @type {Record<string, number>} */
 const DRONE_PROFILE_MAP = {
@@ -44,7 +48,8 @@ const DRONE_PROFILE_MAP = {
  *   sustain?: (down: boolean) => void,
  *   pitchBend?: (semitones: number) => void,
  *   modWheel?: (amount: number) => void,
- *   filterCutoff?: (scale: number) => void
+ *   filterCutoff?: (scale: number) => void,
+ *   filterCutoffQ?: (scale: number, resonance: number) => void
  * }} AndroidBridge
  * @typedef {Window & {
  *   __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<any> },
@@ -267,6 +272,8 @@ class RustNativeBridge {
     this._midiControlSink = null;
     this._lastDetectedMidiDevice = "";
     this._perfSyncBound = false;
+    /** @type {boolean | null} */
+    this._lastSpeakerReliefSent = null;
   }
 
   /** @param {any} sink */
@@ -479,16 +486,26 @@ class RustNativeBridge {
     this._invoke("sg_expression", { amount: Number(amount) || 1 });
   }
 
-  filterCutoff(scale) {
+  /**
+   * @param {number} scale
+   * @param {number} [resonance]
+   */
+  filterCutoff(scale, resonance = 0) {
     if (!this.enabled) return;
     const sc = Number(scale);
     const val = Number.isFinite(sc) ? sc : 1.0;
+    const q = Number(resonance);
+    const qVal = Number.isFinite(q) && q > 0.01 ? Math.max(0.5, Math.min(8.0, q)) : 0;
     const android = getAndroidBridge();
-    if (android && typeof android.filterCutoff === "function") {
+    if (android && typeof android.filterCutoffQ === "function") {
+      android.filterCutoffQ(val, qVal);
+      return;
+    }
+    if (qVal <= 0 && android && typeof android.filterCutoff === "function") {
       android.filterCutoff(val);
       return;
     }
-    this._invoke("sg_filter_cutoff", { scale: val });
+    this._invoke("sg_filter_cutoff", { scale: val, resonance: qVal });
   }
 
   panic() {
@@ -556,7 +573,23 @@ class RustNativeBridge {
    */
   setSpeakerRelief(enabled) {
     if (!this.enabled) return;
-    this._invoke("sg_set_speaker_relief", { enabled: Boolean(enabled) });
+    const active = Boolean(enabled);
+    this._lastSpeakerReliefSent = active;
+    this._invoke("sg_set_speaker_relief", { enabled: active });
+  }
+
+  /**
+   * Applies the user's `off | auto | on` Speaker Relief mode for the active route.
+   * Only sends to native when the effective boolean changes.
+   * @param {string | null | undefined} [audioRoute]
+   */
+  syncSpeakerReliefForRoute(audioRoute = this.telemetry?.audioRoute) {
+    if (!this.enabled) return false;
+    const active = resolveSpeakerReliefActive(readSpeakerReliefMode(), audioRoute);
+    if (this._lastSpeakerReliefSent !== active) {
+      this.setSpeakerRelief(active);
+    }
+    return active;
   }
 
   syncPerformance(scaleName, scaleRoot, velCurve) {
@@ -582,6 +615,7 @@ class RustNativeBridge {
     onVelocityCurveChange(() => this.syncCurrentPerformance());
     scaleLock.addListener(() => this.syncCurrentPerformance());
     this.syncCurrentPerformance();
+    this.syncSpeakerReliefForRoute(this.telemetry?.audioRoute);
   }
 
   /** @param {any} arp */
@@ -599,6 +633,7 @@ class RustNativeBridge {
       bpm: Number(arp.bpm) || 120,
       octaves: Number(arp.octaves) || 1,
       gate: Number(arp.gate) || 0.75,
+      swing: Number.isFinite(Number(arp.swing)) ? Number(arp.swing) : 0,
     });
   }
 
@@ -1420,6 +1455,7 @@ class RustNativeBridge {
     }
 
     this.syncMemoryPill(t);
+    this.syncSpeakerReliefForRoute(t.audioRoute);
 
     for (const cb of this._telemetryListeners) {
       try {

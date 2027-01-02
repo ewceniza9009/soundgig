@@ -38,7 +38,7 @@ object NativeAudio {
     external fun softPedal(down: Boolean)
     external fun modWheel(amount: Float)
     external fun expression(amount: Float)
-    external fun filterCutoffScale(scale: Float)
+    external fun filterCutoffScale(scale: Float, resonance: Float = 0f)
     external fun pitchBend(semitones: Float)
     external fun panic()
     external fun setMasterVolume(gain: Float)
@@ -54,7 +54,7 @@ object NativeAudio {
     external fun setPerformance(scaleIdx: Int, scaleRoot: Int, velCurveIdx: Int)
     external fun setArp(
         enabled: Boolean, latch: Boolean, patIdx: Int,
-        divIdx: Int, bpm: Float, octaves: Int, gate: Float
+        divIdx: Int, bpm: Float, octaves: Int, gate: Float, swing: Float
     )
     external fun setCueRouting(
         splitMonoCue: Boolean, clickEnabled: Boolean, clickBpm: Float, clickGain: Float

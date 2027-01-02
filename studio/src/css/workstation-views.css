@@ -650,6 +650,11 @@ body.perform-stage-mode .stage-perform-deck {
   overflow: hidden;
 }
 
+.stage-meter-card .stage-meter-fill {
+  height: 100% !important;
+  transform-origin: bottom center;
+}
+
 .stage-meter-fill {
   position: absolute;
   left: 0;

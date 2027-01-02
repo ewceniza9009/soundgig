@@ -18,6 +18,7 @@ import {
   cancelPendingLiveFxEdit,
 } from "../storage/fx-patch-memory-runtime.js";
 import { applyFxSnapshot, captureFxSnapshot } from "../audio/fx-rack-snapshot.js";
+import { pushGlobalHistoryState } from "../storage/global-history.js";
 import {
   renderCompressorCurveSvg,
   renderReverbEnvelopeSvg,
@@ -435,6 +436,18 @@ export class FxRackUI {
     }
   }
 
+  syncAfterGlobalHistoryRestore({ prevKey = null, nextKey = null, prevFxSnapshot = null } = {}) {
+    if (prevKey && nextKey && prevKey !== nextKey) {
+      this._undoStack = [];
+    } else if (prevFxSnapshot) {
+      this._undoStack.push(prevFxSnapshot);
+      if (this._undoStack.length > 15) this._undoStack.shift();
+    }
+    this._updateUndoButton();
+    this._syncUiFromRack();
+    this._syncFxPatchMemory();
+  }
+
   _bindFxPatchMemoryControls() {
     const bindings = [
       ["fx-power-btn", (controller) => {
@@ -460,6 +473,7 @@ export class FxRackUI {
         applyFxSnapshot(rack, snap);
         notifyLiveFxEdit({ immediate: true });
         if (rustBridge.enabled) rustBridge.syncFxNow(rack);
+        pushGlobalHistoryState();
         this._syncUiFromRack();
         this._syncFxPatchMemory();
         return "Undid last FX tweak";

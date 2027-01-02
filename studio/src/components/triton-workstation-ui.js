@@ -60,6 +60,7 @@ import {
   notifyLiveFxEdit,
   syncActivePatchFxMemory,
 } from "../storage/fx-patch-memory-runtime.js";
+import { recordSessionEvent } from "../storage/session-timeline.js";
 
 const TRITON_SUBTAB_KEY = "soundgig_triton_active_subtab";
 const EASY_EDIT_STORAGE_KEY = "soundgig_easy_edit_v1";
@@ -2648,7 +2649,104 @@ export class TritonWorkstationUI {
     }
   }
 
+  /**
+   * Reconciles `activeProg` and the LCD/grid selection after an in-place
+   * Global Undo/Redo or live gig restore. Must run before FX memory recall
+   * and `gigHud.syncSoundDisplay()` so the top HUD combobox never shows a
+   * stale Triton program.
+   */
+  reconcileActiveProgFromRestoredState() {
+    let savedBank = "";
+    let savedProgId = null;
+    try {
+      savedBank = localStorage.getItem("soundgig_triton_active_bank") || "";
+      savedProgId = localStorage.getItem("soundgig_triton_active_prog_id");
+    } catch (_e) {}
+
+    let savedProg = null;
+    if (savedBank === "COMBI") {
+      if (savedProgId && COMBI_PRESETS[savedProgId]) {
+        savedProg = COMBI_PRESETS[savedProgId];
+      }
+    } else if (savedBank && TRITON_BANKS[savedBank]) {
+      const bankProgs = TRITON_BANKS[savedBank].programs || [];
+      if (savedProgId) {
+        savedProg = bankProgs.find((p) => p.id === savedProgId) || null;
+      }
+    }
+
+    if (multiLayerEngine.isSplitMode) {
+      this.activeProg = null;
+    } else if (multiLayerEngine.isCombiMode && multiLayerEngine.activeCombi) {
+      this.activeProg = multiLayerEngine.activeCombi;
+      if (COMBI_PRESETS[multiLayerEngine.activeCombi.id]) {
+        this.activeBankId = "COMBI";
+      }
+    } else if (
+      multiLayerEngine.isTritonVaMode &&
+      multiLayerEngine.activeTritonVaProg
+    ) {
+      this.activeProg = multiLayerEngine.activeTritonVaProg;
+    } else if (!multiLayerEngine.isCombiMode && multiLayerEngine.activeSingleInst) {
+      if (savedProg) {
+        const resolved = resolveTritonProgram(savedProg);
+        const initInstKey =
+          (resolved?.type === "pcm" ? resolved.instKey : null) ||
+          savedProg.instId ||
+          null;
+        const canonicalInit =
+          initInstKey && typeof multiLayerEngine.resolveBankKey === "function"
+            ? multiLayerEngine.resolveBankKey(initInstKey)
+            : initInstKey;
+        const canonicalActive =
+          typeof multiLayerEngine.resolveBankKey === "function"
+            ? multiLayerEngine.resolveBankKey(multiLayerEngine.activeSingleInst)
+            : multiLayerEngine.activeSingleInst;
+        if (canonicalInit && canonicalInit === canonicalActive) {
+          this.activeProg = savedProg;
+          if (savedBank) this.activeBankId = savedBank;
+        } else {
+          this.activeProg = null;
+        }
+      } else {
+        this.activeProg = null;
+      }
+    } else {
+      this.activeProg = null;
+    }
+
+    if (this.activeProg) {
+      this.focusedProgramId = this.activeProg.id;
+      this._restoreEasyEditForProg?.(this.activeProg);
+      this.updateLcdAndGridHighlight(
+        this.activeProg.id,
+        this.activeProg.name,
+        this.activeBankId === "COMBI"
+          ? "BANK: COMBI"
+          : `BANK: ${(this.activeBankId || "RIG").replace("_", " ")} ${this.activeProg.num || ""}`.trim(),
+        `CATEGORY: ${(this.activeProg.category || "").toUpperCase()}`,
+      );
+    } else {
+      this.syncLcdFromRigSelection?.();
+    }
+  }
+
   applyTritonProgram(prog, _isUserExplicit = false) {
+    if (!prog) return;
+    try {
+      this._applyTritonProgramBody(prog, _isUserExplicit);
+    } finally {
+      if (_isUserExplicit && prog.id) {
+        recordSessionEvent(
+          "patch",
+          `Program selected: ${prog.name || prog.id}`,
+          { programId: prog.id },
+        );
+      }
+    }
+  }
+
+  _applyTritonProgramBody(prog, _isUserExplicit = false) {
     if (!prog) return;
     this._restoreEasyEditForProg(prog);
     if (_isUserExplicit && prog.id && prog.name) {

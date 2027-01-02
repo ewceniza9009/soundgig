@@ -32,8 +32,22 @@ export const ARP_RATES = {
   "gospel_swing": 0.5,
 };
 
-const NATIVE_ARP_PATTERNS = new Set(["up", "down", "up_down", "random"]);
-const NATIVE_ARP_RATES = new Set(["1/4", "1/8", "1/16", "1/8T"]);
+const NATIVE_ARP_PATTERNS = new Set([
+  "up",
+  "down",
+  "up_down",
+  "random",
+  "chord_strum",
+  "gospel_roll",
+]);
+const NATIVE_ARP_RATES = new Set([
+  "1/4",
+  "1/8",
+  "1/16",
+  "1/8T",
+  "1/16T",
+  "gospel_swing",
+]);
 const ARP_PREFS_STORAGE_KEY = "soundgig_arp_prefs_v1";
 
 export class Arpeggiator {
@@ -45,7 +59,7 @@ export class Arpeggiator {
     this.pattern = saved.pattern;
     this.octaves = saved.octaves; // 1, 2, or 3 octaves
     this.gate = 0.75; // Note duration ratio (50% to 90%)
-    this.swing = 0.25; // Gospel swing offset ratio
+    this.swing = saved.swing; // Gospel swing offset ratio (0 to 0.75)
 
     this.heldNotes = new Set(); // Currently physically held MIDI notes
     this.currentSequence = [];
@@ -68,6 +82,7 @@ export class Arpeggiator {
       rate: "1/8",
       pattern: ARP_PATTERNS.UP,
       octaves: 1,
+      swing: 0.25,
     };
     try {
       if (typeof localStorage === "undefined") return defaults;
@@ -88,7 +103,11 @@ export class Arpeggiator {
       const octaves = Number.isFinite(octRaw)
         ? Math.max(1, Math.min(3, Math.round(octRaw)))
         : defaults.octaves;
-      return { rate, pattern, octaves };
+      const swingRaw = Number(parsed.swing);
+      const swing = Number.isFinite(swingRaw)
+        ? Math.max(0, Math.min(0.75, swingRaw))
+        : defaults.swing;
+      return { rate, pattern, octaves, swing };
     } catch {
       return defaults;
     }
@@ -103,6 +122,7 @@ export class Arpeggiator {
           rate: this.rate,
           pattern: this.pattern,
           octaves: this.octaves,
+          swing: this.swing,
         }),
       );
     } catch {}
@@ -207,6 +227,13 @@ export class Arpeggiator {
     this.octaves = Math.max(1, Math.min(3, Math.round(oct)));
     this._savePrefs();
     this.rebuildSequence();
+    this._syncNative();
+  }
+
+  setSwing(swing) {
+    const num = Number(swing);
+    this.swing = Number.isFinite(num) ? Math.max(0, Math.min(0.75, num)) : 0.25;
+    this._savePrefs();
     this._syncNative();
   }
 

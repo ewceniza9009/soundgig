@@ -3771,21 +3771,96 @@
   color: #ffffff !important;
 }
 
-/* 7 · Side Wheels & Kaoss X/Y Pad bays */
+/* 7 · Side Wheels & Kaoss X/Y Pad bays (Akord Daylight) */
 [data-theme="light"] .side-wheels-bay,
 [data-theme="light"] .xy-pad-widget {
-  background: #f8fafc !important;
+  background: #ffffff !important;
+  border: 1px solid #d5dbe6 !important;
+  border-radius: 8px !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .xy-pad-title {
+  color: var(--akord-accent-light, #0284c7) !important;
+}
+[data-theme="light"] .xy-mini-btn {
+  background: #f1f5f9 !important;
   border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  border-radius: 4px !important;
+}
+[data-theme="light"] .xy-mini-btn:hover {
+  background: #e2e8f0 !important;
   color: #0f172a !important;
 }
-[data-theme="light"] .side-wheel-title,
-[data-theme="light"] .xy-readout-strip {
-  color: #334155 !important;
+[data-theme="light"] .xy-mini-btn.active {
+  background: var(--akord-accent-soft, #e0f2fe) !important;
+  border-color: var(--akord-accent-light, #0284c7) !important;
+  color: var(--akord-accent-ink, #0c4a6e) !important;
 }
-[data-theme="light"] .side-wheel-badge {
-  background: #e0f2fe !important;
-  border: 1px solid #7dd3fc !important;
-  color: #0369a1 !important;
+[data-theme="light"] .xy-touch-surface {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+}
+[data-theme="light"] .xy-grid-bg {
+  background-image:
+    linear-gradient(rgba(15, 23, 42, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.09) 1px, transparent 1px) !important;
+  background-size: 20px 20px !important;
+}
+[data-theme="light"] .xy-crosshair-x,
+[data-theme="light"] .xy-crosshair-y {
+  background: var(--akord-accent-light, #0284c7) !important;
+  opacity: 0.38;
+}
+[data-theme="light"] .xy-touch-puck {
+  background: var(--akord-accent-light, #0284c7) !important;
+  border: 2.5px solid #ffffff !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28) !important;
+}
+[data-theme="light"] .xy-puck-glow {
+  border-color: var(--akord-accent-light, #0284c7) !important;
+  opacity: 0.45;
+}
+[data-theme="light"] .xy-readout-strip {
+  color: #1e293b !important;
+  background: rgba(255, 255, 255, 0.86);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+[data-theme="light"] .side-wheel-title {
+  color: #475569 !important;
+}
+[data-theme="light"] .side-wheel-badge,
+[data-theme="light"] #side-mod-badge {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .side-wheel-track {
+  background: #e2e8f0 !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.12) !important;
+}
+[data-theme="light"] .side-wheel-center-line {
+  background: rgba(15, 23, 42, 0.24) !important;
+}
+[data-theme="light"] .side-wheel-roller {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 52%, #e2e8f0 100%) !important;
+  border: 1px solid #94a3b8 !important;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.18) !important;
+}
+[data-theme="light"] .side-wheel-rib {
+  background: rgba(15, 23, 42, 0.22) !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .side-wheel-rib-center {
+  background: var(--akord-accent-light, #e11d48) !important;
+}
+[data-theme="light"] .side-wheel-rib-active {
+  background: var(--akord-accent-light, #0284c7) !important;
 }
 
 /* 8 · Chords & Looper mobile pane toggle & controls */

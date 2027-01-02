@@ -289,10 +289,11 @@ describe("Phase 0 — Triton ARP UI & Native sg_set_arp Bridge Sync", () => {
       arp.handleNoteOff(60);
       expect(noteOff).toHaveBeenCalledWith(60);
 
-      // Gospel roll is JS-only and must not delegate to native
+      // Native Rust ARP now has parity for gospel_roll and gospel_swing
       arp.setPattern("gospel_roll");
-      expect(arp.isNativeDelegated()).toBe(false);
-      expect(arp.isNativeArpActive()).toBe(false);
+      arp.setRate("gospel_swing");
+      expect(arp.isNativeDelegated()).toBe(true);
+      expect(arp.isNativeArpActive()).toBe(true);
     } finally {
       arp.setEnabled(false);
       rustBridge.enabled = prevEnabled;
