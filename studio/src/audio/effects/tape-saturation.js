@@ -1,5 +1,5 @@
 /**
- * MidiKey Elite - Master Bus Tape Saturation ("Warm Lo-Fi Polish & Glue")
+ * SoundGig Studio - Master Bus Tape Saturation ("Warm Lo-Fi Polish & Glue")
  * Introduces subtle harmonic saturation, dynamic compression, and soft clipping
  * mimicking analog magnetic master tape.
  * Features:

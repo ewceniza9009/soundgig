@@ -339,7 +339,7 @@ export function installAkordSelectSheets() {
   document.addEventListener(
     "touchstart",
     (e) => {
-      const el = e.target?.closest?.("select");
+      const el = e.target instanceof Element ? e.target.closest("select") : null;
       if (!isEligibleSelect(el) || e.touches.length !== 1) {
         touchTarget = null;
         return;
@@ -378,7 +378,7 @@ export function installAkordSelectSheets() {
     "mousedown",
     (e) => {
       if (e.button !== 0) return;
-      const el = e.target?.closest?.("select");
+      const el = e.target instanceof Element ? e.target.closest("select") : null;
       if (!isEligibleSelect(el)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -391,7 +391,7 @@ export function installAkordSelectSheets() {
   document.addEventListener(
     "click",
     (e) => {
-      const el = e.target?.closest?.("select");
+      const el = e.target instanceof Element ? e.target.closest("select") : null;
       if (!isEligibleSelect(el)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -403,7 +403,7 @@ export function installAkordSelectSheets() {
     "keydown",
     (e) => {
       const el = e.target;
-      if (!isEligibleSelect(el)) return;
+      if (!(el instanceof HTMLSelectElement) || !isEligibleSelect(el)) return;
       if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         e.stopPropagation();

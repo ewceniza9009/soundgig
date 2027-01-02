@@ -172,6 +172,8 @@ export function transposeChartText(raw, semitones) {
  *   slot: number,
  *   patchId: string,
  *   patchName: string,
+ *   backingTrackId: string,
+ *   backingTrackName: string,
  *   bpm: number | null,
  *   transpose: number,
  *   notes: string

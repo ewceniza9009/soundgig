@@ -32,7 +32,7 @@ import {
   syncActivePatchFxMemory,
 } from "./storage/fx-patch-memory-runtime.js";
 
-class MidiKeyEliteApp {
+class SoundGigStudioApp {
   constructor() {
     this.gigHud = null;
     this.tritonConsole = null;
@@ -810,7 +810,7 @@ class MidiKeyEliteApp {
 
 // Immediate execution supporting both loaded and loading states
 function bootstrap() {
-  const app = new MidiKeyEliteApp();
+  const app = new SoundGigStudioApp();
   applyStoredAccent();
   installAkordSelectSheets();
   app.start();

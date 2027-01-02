@@ -1,5 +1,5 @@
 /**
- * MidiKey Elite - Vintage Slapback Tape Delay ("Vocal Attitude")
+ * SoundGig Studio - Vintage Slapback Tape Delay ("Vocal Attitude")
  * Creates a single, distinct, and rapid echo mimicking early vintage tape machines.
  * Features:
  * - 75ms to 120ms short rapid delay

@@ -1,5 +1,5 @@
 /**
- * MidiKey Elite - Synthesizer You Sample & FX Engine
+ * SoundGig Studio - Synthesizer You Sample & FX Engine
  * Manages low-latency playback of all authentic sound effects, stems, and loops
  * ripped directly from "Synthesizer You".
  */

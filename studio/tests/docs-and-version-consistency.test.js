@@ -455,4 +455,90 @@ describe("M-4 & M-5: Required Documentation Presence, Link Integrity, and Hygien
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("keeps FFI symbol count, Android ALLOWED_COMMANDS count, and accessibility baseline version in sync with source", () => {
+    // 1. FFI symbol parity against crates/soundgig-ffi/src/lib.rs
+    const ffiSrc = fs.readFileSync(
+      path.join(REPO_ROOT, "crates", "soundgig-ffi", "src", "lib.rs"),
+      "utf8",
+    );
+    const ffiSymbols = [
+      ...ffiSrc.matchAll(/pub\s+(?:unsafe\s+)?extern\s+"C"\s+fn\s+(\w+)/g),
+    ].map((m) => m[1]);
+    expect(ffiSymbols.length).toBeGreaterThan(0);
+
+    const ffiDoc = fs.readFileSync(
+      path.join(REPO_ROOT, "docs", "ffi-invariants.md"),
+      "utf8",
+    );
+    expect(ffiDoc).toContain(
+      `Exported \`extern "C"\` Symbol Audit Table (${ffiSymbols.length} Symbols)`,
+    );
+    const missingFfiSymbols = ffiSymbols.filter(
+      (sym) => !new RegExp(`\\b${sym}\\b`).test(ffiDoc),
+    );
+    expect(
+      missingFfiSymbols,
+      `docs/ffi-invariants.md is missing exported FFI symbols: ${missingFfiSymbols.join(", ")}`,
+    ).toEqual([]);
+
+    const ffiCountDocs = [
+      "docs/architecture.md",
+      "docs/LLM_PROJECT_GUIDE.md",
+      "AGENTS.md",
+      ".opencode/skills/soundgig-implementation/SKILL.md",
+    ];
+    for (const rel of ffiCountDocs) {
+      const text = fs.readFileSync(path.join(REPO_ROOT, rel), "utf8");
+      expect(text, `${rel} must reference ${ffiSymbols.length} FFI symbols`).toContain(
+        String(ffiSymbols.length),
+      );
+      expect(text, `${rel} must not contain stale 41/47-symbol C-ABI counts`).not.toMatch(
+        /\b(?:41|47)[- ]symbol\b|\b47 exported symbols\b/i,
+      );
+    }
+
+    // 2. Android ALLOWED_COMMANDS parity against MainActivity.kt
+    const mainActivity = fs.readFileSync(
+      path.join(
+        REPO_ROOT,
+        "android",
+        "app",
+        "src",
+        "main",
+        "java",
+        "com",
+        "soundgig",
+        "app",
+        "MainActivity.kt",
+      ),
+      "utf8",
+    );
+    const allowListMatch = mainActivity.match(
+      /internal val ALLOWED_COMMANDS = setOf\(([\s\S]*?)\)/,
+    );
+    expect(allowListMatch, "MainActivity.kt must define ALLOWED_COMMANDS").toBeTruthy();
+    const cmdCount = [...allowListMatch[1].matchAll(/"([^"]+)"/g)].length;
+    expect(cmdCount).toBeGreaterThan(0);
+
+    const llmGuide = fs.readFileSync(
+      path.join(REPO_ROOT, "docs", "LLM_PROJECT_GUIDE.md"),
+      "utf8",
+    );
+    expect(llmGuide).toContain(`\`ALLOWED_COMMANDS\` (${cmdCount} commands)`);
+    expect(llmGuide).not.toMatch(
+      /\b(?:38|40|50)\s+allow-listed\b|`ALLOWED_COMMANDS`\s*\(40 commands\)/i,
+    );
+
+    const agentsMd = fs.readFileSync(path.join(REPO_ROOT, "AGENTS.md"), "utf8");
+    expect(agentsMd).toContain(`${cmdCount} allow-listed`);
+    expect(agentsMd).not.toMatch(/\b(?:38|50)\s+allow-listed\b/i);
+
+    // 3. Accessibility baseline version matches APP_VERSION
+    const a11yDoc = fs.readFileSync(
+      path.join(REPO_ROOT, "docs", "accessibility-audit.md"),
+      "utf8",
+    );
+    expect(a11yDoc).toContain(`current repo baseline is \`v${APP_VERSION}\``);
+  });
 });

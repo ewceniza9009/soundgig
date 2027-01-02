@@ -4,6 +4,18 @@
  * Kept dependency-free so dashboard behavior can be tested without native/MIDI boot.
  */
 
+/**
+ * @param {{
+ *   telemetry?: Record<string, any> | null,
+ *   context?: Record<string, any>,
+ *   batteryLevel?: number | null,
+ *   crashLog?: Array<{ msg?: string, ts?: string }>,
+ *   nativeMode?: boolean,
+ *   currentSink?: string,
+ *   selectedMidiOutputs?: unknown[],
+ *   batterySaverEnabled?: boolean,
+ * }} [opts]
+ */
 export function buildHealthSnapshot({
   telemetry = null,
   context = {},

@@ -1,5 +1,5 @@
 /**
- * MidiKey Elite - Synchronized Backing Groove & Sample Music Player
+ * SoundGig Studio - Synchronized Backing Groove & Sample Music Player
  * Generates tempo-synchronized multi-track backing rhythm loops across 5 genres
  * (90s House, Neo-Soul Chillhop, Worship Ballad, Funk Groove, Trap 808)
  * for live jamming, keyboard accompaniment, and solo performance.

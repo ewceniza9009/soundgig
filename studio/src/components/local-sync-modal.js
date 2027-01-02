@@ -94,10 +94,11 @@ export class LocalSyncModal {
     this._el.querySelector(".sg-sync-send-btn")?.addEventListener("click", () => void this._send());
     this._el.querySelector(".sg-sync-receive-btn")?.addEventListener("click", () => void this._receive());
     this._el.querySelector(".sg-sync-peer-select")?.addEventListener("change", (event) => {
-      const url = event.target?.value || "";
+      const target = event.target;
+      const url = target instanceof HTMLSelectElement ? target.value : "";
       this._peer = this._loadPeers().find((peer) => peer.url === url) || null;
       const urlInput = this._el?.querySelector(".sg-sync-peer-url");
-      if (urlInput) urlInput.value = this._peer?.url || "";
+      if (urlInput instanceof HTMLInputElement) urlInput.value = this._peer?.url || "";
       this._syncControls();
     });
     this._syncControls();
@@ -116,8 +117,8 @@ export class LocalSyncModal {
     const active = Boolean(this._peer?.url && this._peer?.token);
     const send = this._el.querySelector(".sg-sync-send-btn");
     const receive = this._el.querySelector(".sg-sync-receive-btn");
-    if (send) send.disabled = !active;
-    if (receive) receive.disabled = !active;
+    if (send instanceof HTMLButtonElement) send.disabled = !active;
+    if (receive instanceof HTMLButtonElement) receive.disabled = !active;
   }
 
   _paintServer(info) {
@@ -129,7 +130,7 @@ export class LocalSyncModal {
     const pin = this._el.querySelector(".sg-sync-pin");
     if (state) state.textContent = info?.running ? "Server running" : "Server stopped";
     if (toggle) toggle.textContent = info?.running ? "STOP SERVER" : "START SERVER";
-    if (url) url.value = info?.url || "";
+    if (url instanceof HTMLInputElement) url.value = info?.url || "";
     if (pin) pin.textContent = info?.pin || "------";
   }
 
@@ -202,8 +203,10 @@ export class LocalSyncModal {
   }
 
   async _pair() {
-    const url = this._el?.querySelector(".sg-sync-peer-url")?.value?.trim() || "";
-    const pin = this._el?.querySelector(".sg-sync-peer-pin")?.value?.trim() || "";
+    const urlInput = this._el?.querySelector(".sg-sync-peer-url");
+    const pinInput = this._el?.querySelector(".sg-sync-peer-pin");
+    const url = urlInput instanceof HTMLInputElement ? urlInput.value.trim() : "";
+    const pin = pinInput instanceof HTMLInputElement ? pinInput.value.trim() : "";
     if (!url || !/^\d{6}$/.test(pin)) {
       this._setStatus("Enter the peer address and its six-digit pairing PIN.", true);
       return;

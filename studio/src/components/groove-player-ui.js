@@ -1,5 +1,5 @@
 /**
- * MidiKey Elite - Groove Station & SFX Performance Soundboard UI
+ * SoundGig Studio - Groove Station & SFX Performance Soundboard UI
  * Provides full controls for:
  * 1. Synchronized Backing Groove & Sample Music Player (5 Genres, BPM tempo, volume, live 16-step LED visualizer)
  * 2. Instant Soundboard for Nature Sounds, Human Vox, Weird Sci-Fi FX, DJ Drops, and TR-808/World Percussions.

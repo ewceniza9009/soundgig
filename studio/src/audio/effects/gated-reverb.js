@@ -1,5 +1,5 @@
 /**
- * MidiKey Elite - Non-Linear Gated Reverb ("Rhythm Section Cannon")
+ * SoundGig Studio - Non-Linear Gated Reverb ("Rhythm Section Cannon")
  * 100% Native Web Audio Node Network (Zero JS loops, Zero Convolver blocking).
  * Dense multi-tap reflection with sharp gate truncation for explosive 80s snares.
  */

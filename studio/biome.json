@@ -15,37 +15,45 @@
       "preset": "none",
       "correctness": {
         "noConstAssign": "error",
+        "noEmptyPattern": "error",
+        "noGlobalObjectCalls": "error",
+        "noInvalidConstructorSuper": "error",
         "noInvalidUseBeforeDeclaration": "error",
+        "noPrecisionLoss": "error",
+        "noSelfAssign": "error",
         "noSetterReturn": "error",
+        "noSwitchDeclarations": "error",
         "noUndeclaredVariables": "error",
         "noUnreachable": "error",
         "noUnsafeFinally": "error",
+        "noUnsafeOptionalChaining": "error",
         "noUnusedVariables": "warn",
         "useIsNan": "error",
-        "useValidTypeof": "error"
+        "useValidTypeof": "error",
+        "useYield": "error"
       },
       "suspicious": {
+        "noAsyncPromiseExecutor": "error",
+        "noCatchAssign": "error",
+        "noClassAssign": "error",
         "noCompareNegZero": "error",
         "noDuplicateCase": "error",
         "noDuplicateObjectKeys": "error",
         "noDuplicateParameters": "error",
+        "noFallthroughSwitchClause": "error",
+        "noFunctionAssign": "error",
+        "noGlobalAssign": "error",
+        "noImportAssign": "error",
+        "noRedeclare": "error",
         "noSelfCompare": "error",
-        "noShadowRestrictedNames": "error"
+        "noShadowRestrictedNames": "error",
+        "noSparseArray": "error",
+        "noUnsafeNegation": "error",
+        "noWith": "error",
+        "useGetterReturn": "error"
       }
     }
   },
-  "overrides": [
-    {
-      "includes": ["src/audio/soundbanks.js"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noDuplicateObjectKeys": "warn"
-          }
-        }
-      }
-    }
-  ],
   "javascript": {
     "globals": [
       "window",

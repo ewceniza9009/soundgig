@@ -1,5 +1,5 @@
 /**
- * MidiKey Elite - Professional SFX, Nature, Vox & Percussion Synthesis Engine
+ * SoundGig Studio - Professional SFX, Nature, Vox & Percussion Synthesis Engine
  * Generates realistic nature ambience, human vocal expressions, sci-fi glitches,
  * DJ/cinematic sound effects, and analog/acoustic drum percussion using pure Web Audio DSP.
  */

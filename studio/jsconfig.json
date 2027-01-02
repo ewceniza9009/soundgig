@@ -14,11 +14,17 @@
     "resolveJsonModule": true
   },
   "include": [
+    "src/types/*.d.ts",
     "src/audio/rust-native-bridge.js",
-    "src/storage/fx-patch-memory.js",
     "src/audio/fx-rack-snapshot.js",
     "src/audio/master-volume.js",
+    "src/components/akord-select-sheet.js",
+    "src/components/crash-recovery-modal.js",
+    "src/components/local-sync-modal.js",
+    "src/components/performance-health-modal.js",
     "src/security/*.js",
-    "src/state/*.js"
+    "src/state/*.js",
+    "src/storage/*.js",
+    "src/utils/*.js"
   ]
 }

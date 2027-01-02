@@ -15,7 +15,7 @@ This document is the authoritative C-ABI audit table for `crates/soundgig-ffi/sr
 
 Every floating-point input entering `soundgig-ffi` or `soundgig-tauri` (directly or deserialized from JSON) passes through `soundgig_core::{finite_clamp, sanitize_fx}`. Raw `.clamp()` is never used on untrusted floats because Rust's `f32::NAN.clamp(lo, hi)` returns `NaN`.
 
-## Exported `extern "C"` Symbol Audit Table (47 Symbols)
+## Exported `extern "C"` Symbol Audit Table (48 Symbols)
 
 | # | Symbol | Pointer Invariants | Length / Integer Bounds | Float / JSON Sanitization | Concurrency / RT Safety |
 |---|---|---|---|---|---|
@@ -66,6 +66,7 @@ Every floating-point input entering `soundgig-ffi` or `soundgig-tauri` (directly
 | 45 | `soundgig_import_user_sound` | Null `ptr` / `out_buf` -> `0` | `src_path <= 4096`, `kind <= 16`, `name <= 128`, file `<= 128 MiB` | Strict slug + SF2/WAV validation; writes `user_*.sgig` | Control / IO thread; evicts old cache entry via `deferred_drops` |
 | 46 | `soundgig_delete_user_bank` | Null `ptr` / `id` -> `false` | `id <= 128`, strictly `user_[a-z0-9_]+` | Canonical path containment check inside `user_banks_dir` | Control / IO thread; evicts via `deferred_drops` |
 | 47 | `soundgig_set_cue_routing` | `ptr == null` = no-op | `bool` flags | `click_bpm` (`40..=240`, `120`), `click_gain` (`0..=1.0`, `0.5`) | Lock-free SPSC ring via `EngineHandle` |
+| 48 | `soundgig_set_speaker_relief` | `ptr == null` = no-op | `bool` | N/A | Lock-free SPSC ring via `EngineHandle`; opt-in (OFF by default), cached & replayed across Oboe `startLocked()` |
 
 
 ## Patch & FX Concurrency Contract

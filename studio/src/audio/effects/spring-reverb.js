@@ -1,5 +1,5 @@
 /**
- * MidiKey Elite - Vintage Spring Reverb ("The Surf Foundation")
+ * SoundGig Studio - Vintage Spring Reverb ("The Surf Foundation")
  * 100% Native Web Audio Node Network (Zero JS loops, Zero Convolver blocking).
  * Emulates coiled springs in vintage guitar amps with metallic dispersion & 2k-5k resonant drip.
  */

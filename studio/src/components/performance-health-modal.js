@@ -30,7 +30,7 @@ export class PerformanceHealthModal {
 
   async _readBattery() {
     try {
-      const battery = await navigator.getBattery?.();
+      const battery = await /** @type {Navigator & { getBattery?: () => Promise<{ level?: number }> }} */ (navigator).getBattery?.();
       if (battery && typeof battery.level === "number") {
         this._batteryLevel = battery.level;
       }
@@ -48,6 +48,7 @@ export class PerformanceHealthModal {
 
   _render(snapshot) {
     if (!this._el) return;
+    /** @type {Array<[string, Array<[string, string]>]>} */
     const sections = [
       ["AUDIO", [["MODE", snapshot.mode], ["OUTPUT", snapshot.output], ["SHARING", snapshot.sharing], ["LATENCY", snapshot.latency], ["XRUNS", String(snapshot.xruns)], ["DSP", snapshot.render], ["VOICES", snapshot.voices]]],
       ["SOUND LIBRARY", [["BANKS", snapshot.banks], ["MISSING BANKS", String(snapshot.missingBanks)], ["PATCH", snapshot.patch], ["RIG", snapshot.rig]]],
@@ -173,7 +174,7 @@ export class PerformanceHealthModal {
       el.querySelector(".sg-health-clear-crash")?.addEventListener("click", () => {
         try {
           localStorage.removeItem("soundgig_crash_log");
-          window.__midikeyCrashLog = [];
+          /** @type {Window & { __midikeyCrashLog?: unknown[] }} */ (window).__midikeyCrashLog = [];
         } catch {}
         this._paint();
       });

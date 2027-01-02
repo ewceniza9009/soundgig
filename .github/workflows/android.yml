@@ -88,9 +88,9 @@ jobs:
           chmod +x android/gradlew
           ./android/gradlew -p android lint test --no-daemon
 
-  # Heavy APK assembly & emulator verification: RELEASE TAGS / NIGHTLY / MANUAL ONLY (never on PRs)
+  # Heavy APK assembly: RELEASE TAGS / NIGHTLY / MANUAL ONLY (never on PRs)
   android-release-and-emulator:
-    name: Android Release APK & API 35 Emulator (Tags / Nightly)
+    name: Android Release APK (Tags / Nightly)
     needs: android-native-and-lint
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
