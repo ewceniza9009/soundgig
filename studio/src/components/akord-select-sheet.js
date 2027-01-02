@@ -79,7 +79,33 @@ export function openAkordSelectSheet(selectEl) {
   closeBtn.type = "button";
   closeBtn.className = "ak-select-close";
   closeBtn.setAttribute("aria-label", "Close");
-  closeBtn.textContent = "×";
+  if (typeof document.createElementNS === "function") {
+    const closeSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    closeSvg.setAttribute("class", "sg-svg-ico");
+    closeSvg.setAttribute("width", "14");
+    closeSvg.setAttribute("height", "14");
+    closeSvg.setAttribute("viewBox", "0 0 24 24");
+    closeSvg.setAttribute("fill", "none");
+    closeSvg.setAttribute("stroke", "currentColor");
+    closeSvg.setAttribute("stroke-width", "1.75");
+    closeSvg.setAttribute("stroke-linecap", "round");
+    closeSvg.setAttribute("stroke-linejoin", "round");
+    closeSvg.setAttribute("aria-hidden", "true");
+    const line1 = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line1.setAttribute("x1", "18");
+    line1.setAttribute("y1", "6");
+    line1.setAttribute("x2", "6");
+    line1.setAttribute("y2", "18");
+    const line2 = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line2.setAttribute("x1", "6");
+    line2.setAttribute("y1", "6");
+    line2.setAttribute("x2", "18");
+    line2.setAttribute("y2", "18");
+    closeSvg.append(line1, line2);
+    closeBtn.appendChild(closeSvg);
+  } else {
+    closeBtn.textContent = "×";
+  }
   closeBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     closeAkordSelectSheet();

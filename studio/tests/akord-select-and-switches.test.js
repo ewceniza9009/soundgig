@@ -460,17 +460,29 @@ describe("Akord Select Popover, Pro Switches, Bare Telemetry & Flat ARP/MIX-ADV"
     expect(oboeSrc).toContain("setFormatConversionAllowed(true)");
     expect(oboeSrc).toContain("setChannelConversionAllowed(true)");
     expect(oboeSrc).toContain("setSampleRateConversionQuality(");
+    expect(oboeSrc).toContain("oboe::AudioFormat::I24");
+    expect(oboeSrc).toContain("oboe::AudioFormat::I32");
+    expect(oboeSrc).toContain("setSpatializationBehavior(oboe::SpatializationBehavior::Never)");
+    expect(oboeSrc).toContain("setPerformanceHintEnabled(true)");
+    expect(oboeSrc).toContain("oboe::LatencyTuner");
+    expect(oboeSrc).toContain("oboe::OboeExtensions::isMMapUsed");
     expect(oboeSrc).toContain("Java_com_soundgig_app_NativeAudio_restartStream");
+    expect(oboeSrc).toContain("Java_com_soundgig_app_NativeAudio_configureAudioRoute");
     expect(oboeSrc).toContain('\\"framesPerBurst\\":%d');
     expect(oboeSrc).toContain('\\"sharingMode\\":\\"%s\\"');
+    expect(oboeSrc).toContain('\\"audioFormat\\":\\"%s\\"');
+    expect(oboeSrc).toContain('\\"mmap\\":%s');
     expect(oboeSrc).toContain('\\"xrunCount\\":%d');
 
     expect(mainKtSrc).toContain("registerAudioDeviceCallback(");
     expect(mainKtSrc).toContain("unregisterAudioDeviceCallback(");
     expect(mainKtSrc).toContain("NativeAudio.restartStream()");
+    expect(mainKtSrc).toContain("NativeAudio.configureAudioRoute(");
 
     expect(cockpitSrc).toContain('id="sg-cp-stream-meta"');
     expect(cockpitSrc).toContain("_formatStreamMeta(");
+    expect(cockpitSrc).toContain("Ultra-Low (1× Burst · Snappiest)");
+    expect(cockpitSrc).toContain("MMAP");
   });
 
   it("wires bespoke MAIN sub-tab/mode motion, living dual-theme search modals, smooth STAGE Setlist slide, and pad recoil", () => {

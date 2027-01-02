@@ -1690,11 +1690,6 @@
 [data-theme="light"] .hardware-id-card label {
   color: #0f172a !important;
 }
-[data-theme="light"] .dialog-close-btn {
-  background: #ffffff !important;
-  border-color: #cbd5e1 !important;
-  color: #334155 !important;
-}
 [data-theme="light"] .license-card,
 [data-theme="light"] .license-status-card,
 [data-theme="light"] .license-tier-box,

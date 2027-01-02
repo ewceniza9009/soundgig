@@ -2305,12 +2305,6 @@ button:not(:disabled):active {
   opacity: 0.48 !important;
 }
 
-[data-theme="light"] .setlist-btn-close {
-  background-color: #f1f5f9 !important;
-  border: 1px solid #cbd5e1 !important;
-  color: #0f172a !important;
-}
-
 [data-theme="light"] .setlist-chip-btn {
   background-color: #fef3c7 !important;
   border: 1px solid #f59e0b !important;
@@ -5885,24 +5879,326 @@ html[data-theme="light"] .triton-prog-cell.active {
   padding: 12px 16px;
 }
 
+.dialog-close-btn,
+.hud-vol-pop-close,
+.hud-system-popover-close,
 .setlist-btn-close,
 .sg-health-close,
 .sg-sync-close,
 .latency-pop-close,
-.hud-system-popover-close {
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  min-height: 28px;
-  flex: 0 0 28px;
-  border-radius: 7px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  font-size: 16px;
-  padding: 0;
-  transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+.timbre-modal-close,
+.triton-sheet-close,
+.logger-modal-close,
+.dsp-close-btn,
+.curve-editor-close,
+.sg-shortcuts-close,
+.ak-select-close,
+#sg-cockpit-close {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  max-width: 28px !important;
+  max-height: 28px !important;
+  flex: 0 0 28px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease, transform 90ms ease;
+}
+
+html:not([data-theme="light"]) .dialog-close-btn,
+html:not([data-theme="light"]) .hud-vol-pop-close,
+html:not([data-theme="light"]) .hud-system-popover-close,
+html:not([data-theme="light"]) .setlist-btn-close,
+html:not([data-theme="light"]) .sg-health-close,
+html:not([data-theme="light"]) .sg-sync-close,
+html:not([data-theme="light"]) .latency-pop-close,
+html:not([data-theme="light"]) .timbre-modal-close,
+html:not([data-theme="light"]) .triton-sheet-close,
+html:not([data-theme="light"]) .logger-modal-close,
+html:not([data-theme="light"]) .dsp-close-btn,
+html:not([data-theme="light"]) .curve-editor-close,
+html:not([data-theme="light"]) .sg-shortcuts-close,
+html:not([data-theme="light"]) .ak-select-close,
+html:not([data-theme="light"]) #sg-cockpit-close {
+  color: #94a3b8 !important;
+}
+
+html:not([data-theme="light"]) .dialog-close-btn:hover,
+html:not([data-theme="light"]) .hud-vol-pop-close:hover,
+html:not([data-theme="light"]) .hud-system-popover-close:hover,
+html:not([data-theme="light"]) .setlist-btn-close:hover,
+html:not([data-theme="light"]) .sg-health-close:hover,
+html:not([data-theme="light"]) .sg-sync-close:hover,
+html:not([data-theme="light"]) .latency-pop-close:hover,
+html:not([data-theme="light"]) .timbre-modal-close:hover,
+html:not([data-theme="light"]) .triton-sheet-close:hover,
+html:not([data-theme="light"]) .logger-modal-close:hover,
+html:not([data-theme="light"]) .dsp-close-btn:hover,
+html:not([data-theme="light"]) .curve-editor-close:hover,
+html:not([data-theme="light"]) .sg-shortcuts-close:hover,
+html:not([data-theme="light"]) .ak-select-close:hover,
+html:not([data-theme="light"]) #sg-cockpit-close:hover {
+  background: rgba(255, 255, 255, 0.10) !important;
+  color: #f8fafc !important;
+}
+
+html[data-theme="light"] .dialog-close-btn,
+html[data-theme="light"] .hud-vol-pop-close,
+html[data-theme="light"] .hud-system-popover-close,
+html[data-theme="light"] .setlist-btn-close,
+html[data-theme="light"] .sg-health-close,
+html[data-theme="light"] .sg-sync-close,
+html[data-theme="light"] .latency-pop-close,
+html[data-theme="light"] .timbre-modal-close,
+html[data-theme="light"] .triton-sheet-close,
+html[data-theme="light"] .logger-modal-close,
+html[data-theme="light"] .dsp-close-btn,
+html[data-theme="light"] .curve-editor-close,
+html[data-theme="light"] .sg-shortcuts-close,
+html[data-theme="light"] .ak-select-close,
+html[data-theme="light"] #sg-cockpit-close {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .dialog-close-btn:hover,
+html[data-theme="light"] .hud-vol-pop-close:hover,
+html[data-theme="light"] .hud-system-popover-close:hover,
+html[data-theme="light"] .setlist-btn-close:hover,
+html[data-theme="light"] .sg-health-close:hover,
+html[data-theme="light"] .sg-sync-close:hover,
+html[data-theme="light"] .latency-pop-close:hover,
+html[data-theme="light"] .timbre-modal-close:hover,
+html[data-theme="light"] .triton-sheet-close:hover,
+html[data-theme="light"] .logger-modal-close:hover,
+html[data-theme="light"] .dsp-close-btn:hover,
+html[data-theme="light"] .curve-editor-close:hover,
+html[data-theme="light"] .sg-shortcuts-close:hover,
+html[data-theme="light"] .ak-select-close:hover,
+html[data-theme="light"] #sg-cockpit-close:hover {
+  background: rgba(15, 23, 42, 0.08) !important;
+  color: #0f172a !important;
+}
+
+.dialog-close-btn:active,
+.hud-vol-pop-close:active,
+.hud-system-popover-close:active,
+.setlist-btn-close:active,
+.sg-health-close:active,
+.sg-sync-close:active,
+.latency-pop-close:active,
+.timbre-modal-close:active,
+.triton-sheet-close:active,
+.logger-modal-close:active,
+.dsp-close-btn:active,
+.curve-editor-close:active,
+.sg-shortcuts-close:active,
+.ak-select-close:active,
+#sg-cockpit-close:active {
+  transform: scale(0.92);
+}
+
+.dialog-close-btn .sg-svg-ico,
+.hud-vol-pop-close .sg-svg-ico,
+.hud-system-popover-close .sg-svg-ico,
+.setlist-btn-close .sg-svg-ico,
+.sg-health-close .sg-svg-ico,
+.sg-sync-close .sg-svg-ico,
+.latency-pop-close .sg-svg-ico,
+.timbre-modal-close .sg-svg-ico,
+.triton-sheet-close .sg-svg-ico,
+.logger-modal-close .sg-svg-ico,
+.dsp-close-btn .sg-svg-ico,
+.curve-editor-close .sg-svg-ico,
+.sg-shortcuts-close .sg-svg-ico,
+.ak-select-close .sg-svg-ico,
+#sg-cockpit-close .sg-svg-ico {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+
+/* Compact square & pill arrow steppers (Combi header, Stage songs, Setlist sidebar) */
+.preset-arrow-btn:not(.stage-song-nav-btn) {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  max-height: 26px !important;
+  flex: 0 0 26px !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: none !important;
+}
+
+.preset-arrow-btn.stage-song-nav-btn {
+  width: auto !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 9px !important;
+  gap: 4px !important;
+  border-radius: 6px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+}
+
+.preset-arrow-btn .sg-svg-ico {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.2;
+}
+
+html:not([data-theme="light"]) .preset-arrow-btn {
+  background: #1a1d28 !important;
+  border: 1px solid #2e3244 !important;
+  color: #cbd5e1 !important;
+}
+
+html:not([data-theme="light"]) .preset-arrow-btn:hover {
+  background: #252a3a !important;
+  border-color: #444a62 !important;
+  color: #f8fafc !important;
+}
+
+html[data-theme="light"] .preset-arrow-btn {
+  background: #f1f5f9 !important;
+  border: 1px solid #d5dce8 !important;
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .preset-arrow-btn:hover {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+/* Compact Setlist sidebar controls (arrows, + SAVE, SYNC, FADE) */
+#multi-layer-mount .patch-nav-btn {
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  min-height: 22px !important;
+  padding: 0 !important;
+  border-radius: 5px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+#multi-layer-mount .save-btn {
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  padding: 0 7px !important;
+  border-radius: 5px !important;
+  font-size: 9.5px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+
+#multi-layer-mount .drone-sync-btn,
+#multi-layer-mount .drone-stop-btn {
+  height: 20px !important;
+  min-height: 20px !important;
+  max-height: 20px !important;
+  padding: 0 6px !important;
+  border-radius: 4px !important;
+  font-size: 9px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* Keep Master Volume popover live accent-filled slider track in both themes */
+html[data-theme="light"] #hud-volume-popover .hud-vol-pop-slider,
+html:not([data-theme="light"]) #hud-volume-popover .hud-vol-pop-slider {
+  background: linear-gradient(
+    to right,
+    var(--akord-accent, #f59e0b) var(--vol-pct, 80%),
+    rgba(148, 163, 184, 0.25) var(--vol-pct, 80%)
+  ) !important;
+  height: 6px !important;
+  border-radius: 999px !important;
+}
+
+html[data-theme="light"] #hud-volume-popover .hud-vol-pop-slider {
+  background: linear-gradient(
+    to right,
+    var(--akord-accent-light, #d97706) var(--vol-pct, 80%),
+    rgba(15, 23, 42, 0.14) var(--vol-pct, 80%)
+  ) !important;
+}
+
+#hud-volume-popover .hud-vol-pop-slider::-webkit-slider-runnable-track,
+#hud-volume-popover .hud-vol-pop-slider::-moz-range-track {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  height: 6px !important;
+}
+
+#hud-volume-popover .hud-vol-pop-slider::-webkit-slider-thumb {
+  width: 18px !important;
+  height: 18px !important;
+  margin-top: -6px !important;
+  border-radius: 50% !important;
+  background: var(--akord-accent, #f59e0b) !important;
+  border: 2px solid #ffffff !important;
+}
+
+html[data-theme="light"] #hud-volume-popover .hud-vol-pop-slider::-webkit-slider-thumb {
+  background: var(--akord-accent-light, #d97706) !important;
+  border: 2px solid #ffffff !important;
+}
+
+#hud-volume-popover .hud-vol-pop-slider::-moz-range-thumb {
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: 50% !important;
+  background: var(--akord-accent, #f59e0b) !important;
+  border: 2px solid #ffffff !important;
+}
+
+html[data-theme="light"] #hud-volume-popover .hud-vol-pop-slider::-moz-range-thumb {
+  background: var(--akord-accent-light, #d97706) !important;
+  border: 2px solid #ffffff !important;
+}
+
+/* Keep System Controls pill toggle thumb crisp without box-shadow */
+#hud-system-popover .hud-system-popover-toggle {
+  border-radius: 999px !important;
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  padding: 0 !important;
+}
+
+#hud-system-popover .hud-system-popover-toggle::before {
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
 }
 
 html:not([data-theme="light"]) .setlist-drawer-panel,

@@ -70,8 +70,8 @@ export class CustomPatchBrowserUI {
         <div class="browser-header">
           <h3>SETLIST</h3>
           <div class="browser-header-tools">
-            <button id="patch-prev-btn" class="patch-nav-btn" title="Previous Patch (Up)">◀</button>
-            <button id="patch-next-btn" class="patch-nav-btn" title="Next Patch (Down)">▶</button>
+            <button type="button" id="patch-prev-btn" class="patch-nav-btn" aria-label="Previous patch" title="Previous Patch (Up)">${sgIcon("chevronLeft", 12)}</button>
+            <button type="button" id="patch-next-btn" class="patch-nav-btn" aria-label="Next patch" title="Next Patch (Down)">${sgIcon("chevronRight", 12)}</button>
             <button id="save-patch-btn" class="save-btn" title="Save Current Mix as Patch">+ SAVE</button>
           </div>
         </div>
@@ -92,7 +92,7 @@ export class CustomPatchBrowserUI {
               <button id="drone-sync-btn" class="drone-sync-btn ${this.keySync ? 'active' : ''}" title="Auto-switch drone key when loading patch">
                 ${this.keySync ? 'SYNC ON' : 'SYNC OFF'}
               </button>
-              <button id="drone-stop-btn" class="drone-stop-btn" title="Fade Out Drone">■ FADE</button>
+              <button type="button" id="drone-stop-btn" class="drone-stop-btn" aria-label="Fade Out Drone" title="Fade Out Drone">FADE</button>
             </div>
           </div>
           <div class="drone-profile-bar">

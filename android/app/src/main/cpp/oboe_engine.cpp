@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -128,19 +129,79 @@ private:
 
 class SoundGigOboe : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
+    enum StreamFormat : int32_t {
+        kFmtFloat = 0,
+        kFmtI16   = 1,
+        kFmtI24   = 2,
+        kFmtI32   = 3,
+    };
+
     bool start() {
         std::lock_guard<std::mutex> lock(mMutex);
         mShuttingDown.store(false, std::memory_order_release);
         return startLocked(/*preserveEngine=*/true);
     }
 
+    void setRouteConfig(int32_t deviceId, int32_t sampleRate, int32_t burstMode) {
+        std::lock_guard<std::mutex> lock(mMutex);
+        mPreferredDeviceId = deviceId > 0 ? deviceId : oboe::kUnspecified;
+        mPreferredSampleRate = (sampleRate >= 8000 && sampleRate <= 192000) ? sampleRate : oboe::kUnspecified;
+        mBurstMode = (burstMode >= 0 && burstMode <= 3) ? burstMode : 0;
+    }
+
+    bool configureAndRestart(int32_t deviceId, int32_t sampleRate, int32_t burstMode) {
+        std::lock_guard<std::mutex> lock(mMutex);
+        mPreferredDeviceId = deviceId > 0 ? deviceId : oboe::kUnspecified;
+        mPreferredSampleRate = (sampleRate >= 8000 && sampleRate <= 192000) ? sampleRate : oboe::kUnspecified;
+        mBurstMode = (burstMode >= 0 && burstMode <= 3) ? burstMode : 0;
+        if (mShuttingDown.load(std::memory_order_acquire)) {
+            return false;
+        }
+        return startLocked(/*preserveEngine=*/true);
+    }
+
 private:
+    static inline float clampUnitFinite(float s) {
+        if (!std::isfinite(s)) return 0.0f;
+        return std::clamp(s, -1.0f, 1.0f);
+    }
+
+    static inline int32_t toStreamFormat(oboe::AudioFormat fmt) {
+        switch (fmt) {
+            case oboe::AudioFormat::Float: return kFmtFloat;
+            case oboe::AudioFormat::I16:   return kFmtI16;
+            case oboe::AudioFormat::I24:   return kFmtI24;
+            case oboe::AudioFormat::I32:   return kFmtI32;
+            default:                       return -1;
+        }
+    }
+
+    static inline size_t bytesPerSampleForFormat(int32_t fmt) {
+        switch (fmt) {
+            case kFmtI16: return sizeof(int16_t);
+            case kFmtI24: return 3u;
+            case kFmtI32: return sizeof(int32_t);
+            default:      return sizeof(float);
+        }
+    }
+
+    static inline const char* formatNameFor(int32_t fmt) {
+        switch (fmt) {
+            case kFmtI16: return "I16";
+            case kFmtI24: return "I24";
+            case kFmtI32: return "I32";
+            default:      return "Float";
+        }
+    }
+
     void closeStreamLocked() {
         if (mStream) {
             mStream->stop();
             mStream->close();
-            mStream.reset();
         }
+        mUseLatencyTuner.store(false, std::memory_order_release);
+        mLatencyTuner.reset();
+        mStream.reset();
     }
 
     bool startLocked(bool preserveEngine) {
@@ -152,61 +213,99 @@ private:
              ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
              ->setUsage(oboe::Usage::Game)
              ->setContentType(oboe::ContentType::Music)
+             ->setSpatializationBehavior(oboe::SpatializationBehavior::Never)
              ->setChannelCount(2)
              ->setDataCallback(this)
              ->setErrorCallback(this);
         };
 
-        // 3-tier stream open: prefer native Exclusive streams (no Oboe conversion wrapper) so
-        // USB-C OTG 3.5mm DACs that reject Float still lock onto Exclusive I16 before falling back.
-        oboe::Result r = oboe::Result::ErrorInternal;
-        {
-            // Attempt 1: Native Exclusive Float
-            oboe::AudioStreamBuilder b1;
-            configureBase(b1);
-            b1.setSharingMode(oboe::SharingMode::Exclusive)
-              ->setFormat(oboe::AudioFormat::Float);
-            r = b1.openStream(mStream);
-            if (r != oboe::Result::OK || !mStream ||
-                mStream->getSharingMode() != oboe::SharingMode::Exclusive) {
-                LOGI("Exclusive Float Oboe stream unavailable (res=%s, mode=%s); trying Exclusive I16",
+        auto tryOpenExclusive = [this, &configureBase](int32_t deviceId, int32_t sampleRate) -> bool {
+            static constexpr oboe::AudioFormat kProbeFormats[] = {
+                oboe::AudioFormat::Float,
+                oboe::AudioFormat::I16,
+                oboe::AudioFormat::I32,
+                oboe::AudioFormat::I24,
+                oboe::AudioFormat::Unspecified,
+            };
+            for (oboe::AudioFormat probeFmt : kProbeFormats) {
+                oboe::AudioStreamBuilder b;
+                configureBase(b);
+                b.setSharingMode(oboe::SharingMode::Exclusive)
+                 ->setFormat(probeFmt);
+                if (deviceId > 0) {
+                    b.setDeviceId(deviceId);
+                }
+                if (sampleRate > 0) {
+                    b.setSampleRate(sampleRate);
+                }
+                oboe::Result r = b.openStream(mStream);
+                if (r == oboe::Result::OK && mStream &&
+                    mStream->getSharingMode() == oboe::SharingMode::Exclusive &&
+                    toStreamFormat(mStream->getFormat()) >= 0) {
+                    return true;
+                }
+                LOGI("Exclusive %s unavailable (dev=%d, sr=%d, res=%s, mode=%s, fmt=%s)",
+                     oboe::convertToText(probeFmt),
+                     deviceId,
+                     sampleRate,
                      oboe::convertToText(r),
-                     mStream ? oboe::convertToText(mStream->getSharingMode()) : "none");
+                     mStream ? oboe::convertToText(mStream->getSharingMode()) : "none",
+                     mStream ? oboe::convertToText(mStream->getFormat()) : "none");
                 if (mStream) {
                     mStream->close();
                     mStream.reset();
                 }
+            }
+            return false;
+        };
 
-                // Attempt 2: Native Exclusive I16 (common USB-C 3.5mm DAC native format)
-                oboe::AudioStreamBuilder b2;
-                configureBase(b2);
-                b2.setSharingMode(oboe::SharingMode::Exclusive)
-                  ->setFormat(oboe::AudioFormat::I16);
-                r = b2.openStream(mStream);
-                if (r != oboe::Result::OK || !mStream ||
-                    mStream->getSharingMode() != oboe::SharingMode::Exclusive) {
-                    LOGI("Exclusive I16 Oboe stream unavailable (res=%s, mode=%s); falling back to Shared Float",
-                         oboe::convertToText(r),
-                         mStream ? oboe::convertToText(mStream->getSharingMode()) : "none");
+        // Multi-format native Exclusive cascade targeting the attached DAC / wired sink first.
+        bool opened = false;
+        if (mPreferredSampleRate > 0) {
+            opened = tryOpenExclusive(mPreferredDeviceId, mPreferredSampleRate);
+        }
+        if (!opened) {
+            opened = tryOpenExclusive(mPreferredDeviceId, oboe::kUnspecified);
+        }
+        if (!opened && mPreferredDeviceId > 0) {
+            opened = tryOpenExclusive(oboe::kUnspecified, oboe::kUnspecified);
+        }
+
+        oboe::Result r = oboe::Result::OK;
+        if (!opened) {
+            auto tryOpenShared = [this, &configureBase](int32_t deviceId, int32_t sampleRate) -> oboe::Result {
+                oboe::AudioStreamBuilder b;
+                configureBase(b);
+                b.setSharingMode(oboe::SharingMode::Shared)
+                 ->setFormat(oboe::AudioFormat::Float)
+                 ->setFormatConversionAllowed(true)
+                 ->setChannelConversionAllowed(true)
+                 ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium);
+                if (deviceId > 0) {
+                    b.setDeviceId(deviceId);
+                }
+                if (sampleRate > 0) {
+                    b.setSampleRate(sampleRate);
+                }
+                oboe::Result res = b.openStream(mStream);
+                if (res != oboe::Result::OK || !mStream) {
                     if (mStream) {
                         mStream->close();
                         mStream.reset();
                     }
-
-                    // Attempt 3: Safe Shared Float fallback with format/channel/rate conversion
-                    oboe::AudioStreamBuilder b3;
-                    configureBase(b3);
-                    b3.setSharingMode(oboe::SharingMode::Shared)
-                      ->setFormat(oboe::AudioFormat::Float)
-                      ->setFormatConversionAllowed(true)
-                      ->setChannelConversionAllowed(true)
-                      ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium);
-                    r = b3.openStream(mStream);
-                    if (r != oboe::Result::OK || !mStream) {
-                        LOGE("Failed to open Oboe stream (Shared fallback): %s", oboe::convertToText(r));
-                        return false;
-                    }
                 }
+                return res;
+            };
+
+            if (mPreferredDeviceId > 0 || mPreferredSampleRate > 0) {
+                r = tryOpenShared(mPreferredDeviceId, mPreferredSampleRate);
+            }
+            if (!mStream) {
+                r = tryOpenShared(oboe::kUnspecified, oboe::kUnspecified);
+            }
+            if (r != oboe::Result::OK || !mStream) {
+                LOGE("Failed to open Oboe stream (Shared fallback): %s", oboe::convertToText(r));
+                return false;
             }
         }
 
@@ -216,37 +315,64 @@ private:
         }
         mMaxSupportedFrames.store(maxFrames, std::memory_order_release);
 
-        bool newIsInt16 = (mStream->getFormat() == oboe::AudioFormat::I16);
-        if (newIsInt16) {
+        int32_t fmt = toStreamFormat(mStream->getFormat());
+        if (fmt < 0) fmt = kFmtFloat;
+        if (fmt != kFmtFloat) {
             const size_t needed = static_cast<size_t>(maxFrames) * 2u;
             if (mScratchFloat.size() < needed) {
                 mScratchFloat.assign(needed, 0.0f);
             }
         }
-        mIsInt16.store(newIsInt16, std::memory_order_release);
+        mStreamFormat.store(fmt, std::memory_order_release);
 
         bool newIsExclusive = (mStream->getSharingMode() == oboe::SharingMode::Exclusive);
         int32_t burst = mStream->getFramesPerBurst();
+        bool enableTuner = false;
         if (burst > 0) {
-            // In Shared mode AudioFlinger already buffers downstream, so cap at burst * 2.
-            // In Exclusive mode, keep 3x burst on ultra-small <=128-frame bursts (e.g. 96->288 = 6ms)
-            // to eliminate MIUI power-governor audio hiccups on 4-layer Combis.
-            int32_t targetBuf = newIsExclusive
-                ? ((burst <= 128) ? (burst * 3) : (burst * 2))
-                : (burst * 2);
             int32_t maxAllowed = static_cast<int32_t>(maxFrames);
-            if (targetBuf > maxAllowed) {
-                targetBuf = maxAllowed;
+            int32_t targetBuf = burst * 2;
+            switch (mBurstMode) {
+                case 1: // Ultra-Low: 1x burst fixed
+                    targetBuf = burst;
+                    break;
+                case 2: // Studio: 2x burst fixed
+                    targetBuf = burst * 2;
+                    break;
+                case 3: // Safe Stage: 3x burst fixed
+                    targetBuf = burst * 3;
+                    break;
+                default: // Auto: start tight and let LatencyTuner bump only on actual XRuns
+                    targetBuf = newIsExclusive ? (burst * 2) : burst;
+                    enableTuner = mStream->usesAAudio();
+                    break;
             }
+            if (targetBuf < burst) targetBuf = burst;
+            if (targetBuf > maxAllowed) targetBuf = maxAllowed;
             mStream->setBufferSizeInFrames(targetBuf);
+
+            if (enableTuner) {
+                int32_t maxTunerBuf = std::min<int32_t>(maxAllowed, burst * (newIsExclusive ? 4 : 3));
+                if (maxTunerBuf < targetBuf) maxTunerBuf = targetBuf;
+                mLatencyTuner = std::make_unique<oboe::LatencyTuner>(*mStream, maxTunerBuf);
+                mLatencyTuner->setMinimumBufferSize(targetBuf);
+                mLatencyTuner->setBufferSizeIncrement(burst);
+            }
         }
+        mUseLatencyTuner.store(enableTuner && mLatencyTuner != nullptr, std::memory_order_release);
+
+        // Enable ADPF / device CPU performance hint before starting stream (Oboe 1.9.3).
+        mStream->setPerformanceHintEnabled(true);
 
         int32_t newSampleRate = mStream->getSampleRate();
         int32_t newBufferFrames = mStream->getBufferSizeInFrames();
+        int32_t newDeviceId = mStream->getDeviceId();
         bool newIsAAudio = (mStream->getAudioApi() == oboe::AudioApi::AAudio);
         bool newIsLowLatency = (mStream->getPerformanceMode() == oboe::PerformanceMode::LowLatency);
+        bool newIsMMap = oboe::OboeExtensions::isMMapUsed(mStream.get());
         mBufferFrames.store(newBufferFrames, std::memory_order_release);
         mFramesPerBurst.store(burst > 0 ? burst : 0, std::memory_order_release);
+        mActualDeviceId.store(newDeviceId > 0 ? newDeviceId : 0, std::memory_order_release);
+        mIsMMap.store(newIsMMap, std::memory_order_release);
         mIsAAudio.store(newIsAAudio, std::memory_order_release);
         mIsExclusive.store(newIsExclusive, std::memory_order_release);
         mIsLowLatency.store(newIsLowLatency, std::memory_order_release);
@@ -356,12 +482,15 @@ private:
         }
 
         mRetryAttempts.store(0, std::memory_order_relaxed);
-        LOGI("Oboe started: %d Hz, burst=%d, buf=%d, api=%s, sharing=%s, fmt=%s, perf=%s",
+        LOGI("Oboe started: %d Hz, burst=%d, buf=%d, dev=%d, burstMode=%d, api=%s, sharing=%s, fmt=%s, mmap=%d, perf=%s",
              mSampleRate.load(std::memory_order_relaxed), burst,
              newBufferFrames,
+             newDeviceId,
+             mBurstMode,
              newIsAAudio ? "AAudio" : "OpenSLES",
              newIsExclusive ? "Exclusive" : "Shared",
-             newIsInt16 ? "I16" : "Float",
+             formatNameFor(fmt),
+             newIsMMap ? 1 : 0,
              newIsLowLatency ? "LowLatency" : "Other");
         return true;
     }
@@ -439,13 +568,13 @@ public:
         if (!audioData || numFrames <= 0) {
             return oboe::DataCallbackResult::Continue;
         }
-        const bool isInt16 = mIsInt16.load(std::memory_order_acquire);
-        const size_t sampleSize = isInt16 ? sizeof(int16_t) : sizeof(float);
+        const int32_t fmt = mStreamFormat.load(std::memory_order_acquire);
+        const size_t sampleSize = bytesPerSampleForFormat(fmt);
         uint32_t reqFrames = static_cast<uint32_t>(numFrames);
         if (reqFrames > mMaxSupportedFrames.load(std::memory_order_acquire)) {
             // Reject frame counts exceeding the shared MAX_SUPPORTED_FRAMES contract before
             // invoking FFI, zero-filling output so stale buffer memory is never played.
-            std::memset(audioData, 0, static_cast<size_t>(numFrames) * 2 * sampleSize);
+            std::memset(audioData, 0, static_cast<size_t>(numFrames) * 2u * sampleSize);
             return oboe::DataCallbackResult::Continue;
         }
         // Non-blocking try_to_lock: never stalls the real-time audio thread, yet guarantees
@@ -453,9 +582,10 @@ public:
         std::shared_lock<std::shared_mutex> lk(mEngineLock, std::try_to_lock);
         if (lk.owns_lock() && mEngine) {
             const size_t totalSamples = static_cast<size_t>(reqFrames) * 2u;
-            const bool canRenderInt16 = isInt16 && mScratchFloat.size() >= totalSamples;
-            float* renderDst = isInt16 ? mScratchFloat.data() : static_cast<float*>(audioData);
-            if (!isInt16 || canRenderInt16) {
+            const bool needsScratch = (fmt != kFmtFloat);
+            const bool canRenderScratch = needsScratch && mScratchFloat.size() >= totalSamples;
+            float* renderDst = needsScratch ? mScratchFloat.data() : static_cast<float*>(audioData);
+            if (!needsScratch || canRenderScratch) {
                 if ((mRenderTimingCounter++ & 15u) == 0u) {
                     auto t0 = std::chrono::steady_clock::now();
                     soundgig_engine_render(mEngine, renderDst, reqFrames);
@@ -466,18 +596,35 @@ public:
                 } else {
                     soundgig_engine_render(mEngine, renderDst, reqFrames);
                 }
-                if (isInt16) {
+                if (fmt == kFmtI16) {
                     int16_t* out = static_cast<int16_t*>(audioData);
                     for (size_t i = 0; i < totalSamples; ++i) {
-                        float s = std::clamp(renderDst[i], -1.0f, 1.0f);
-                        out[i] = static_cast<int16_t>(s * 32767.0f);
+                        out[i] = static_cast<int16_t>(clampUnitFinite(renderDst[i]) * 32767.0f);
+                    }
+                } else if (fmt == kFmtI24) {
+                    uint8_t* out = static_cast<uint8_t*>(audioData);
+                    for (size_t i = 0; i < totalSamples; ++i) {
+                        int32_t v = static_cast<int32_t>(clampUnitFinite(renderDst[i]) * 8388607.0f);
+                        out[i * 3u + 0u] = static_cast<uint8_t>(v & 0xFF);
+                        out[i * 3u + 1u] = static_cast<uint8_t>((v >> 8) & 0xFF);
+                        out[i * 3u + 2u] = static_cast<uint8_t>((v >> 16) & 0xFF);
+                    }
+                } else if (fmt == kFmtI32) {
+                    int32_t* out = static_cast<int32_t*>(audioData);
+                    for (size_t i = 0; i < totalSamples; ++i) {
+                        out[i] = static_cast<int32_t>(
+                            static_cast<double>(clampUnitFinite(renderDst[i])) * 2147483647.0
+                        );
                     }
                 }
             } else {
                 std::memset(audioData, 0, totalSamples * sampleSize);
             }
         } else {
-            std::memset(audioData, 0, static_cast<size_t>(reqFrames) * 2 * sampleSize);
+            std::memset(audioData, 0, static_cast<size_t>(reqFrames) * 2u * sampleSize);
+        }
+        if (mUseLatencyTuner.load(std::memory_order_acquire) && mLatencyTuner) {
+            mLatencyTuner->tune();
         }
         return oboe::DataCallbackResult::Continue;
     }
@@ -506,8 +653,22 @@ public:
     }
 
     int32_t sampleRate() const { return mSampleRate.load(std::memory_order_acquire); }
-    int32_t bufferFrames() const { return mBufferFrames.load(std::memory_order_acquire); }
+    int32_t bufferFrames() const {
+        std::lock_guard<std::mutex> lock(mMutex);
+        if (mStream) {
+            int32_t live = mStream->getBufferSizeInFrames();
+            if (live > 0) return live;
+        }
+        return mBufferFrames.load(std::memory_order_acquire);
+    }
     int32_t framesPerBurst() const { return mFramesPerBurst.load(std::memory_order_acquire); }
+    int32_t burstMode() const {
+        std::lock_guard<std::mutex> lock(mMutex);
+        return mBurstMode;
+    }
+    int32_t streamDeviceId() const { return mActualDeviceId.load(std::memory_order_acquire); }
+    bool isMMap() const { return mIsMMap.load(std::memory_order_acquire); }
+    const char* formatName() const { return formatNameFor(mStreamFormat.load(std::memory_order_acquire)); }
     bool isAAudio() const { return mIsAAudio.load(std::memory_order_acquire); }
     bool isExclusive() const { return mIsExclusive.load(std::memory_order_acquire); }
     bool isLowLatency() const { return mIsLowLatency.load(std::memory_order_acquire); }
@@ -699,6 +860,10 @@ private:
     std::shared_mutex mEngineLock;
     mutable std::mutex mCacheMutex;
     std::shared_ptr<oboe::AudioStream> mStream;
+    std::unique_ptr<oboe::LatencyTuner> mLatencyTuner;
+    int32_t mPreferredDeviceId = oboe::kUnspecified;
+    int32_t mPreferredSampleRate = oboe::kUnspecified;
+    int32_t mBurstMode = 0;
     SgEngine* mEngine = nullptr;
     std::string mAvailableBanksCsv;
     std::string mUserBanksDir;
@@ -735,7 +900,10 @@ private:
     std::atomic<int32_t> mFramesPerBurst{96};
     std::atomic<uint32_t> mMaxSupportedFrames{16384};
     std::vector<float> mScratchFloat;
-    std::atomic<bool> mIsInt16{false};
+    std::atomic<int32_t> mStreamFormat{kFmtFloat};
+    std::atomic<int32_t> mActualDeviceId{0};
+    std::atomic<bool> mIsMMap{false};
+    std::atomic<bool> mUseLatencyTuner{false};
     std::atomic<bool> mIsAAudio{true};
     std::atomic<bool> mIsExclusive{false};
     std::atomic<bool> mIsLowLatency{true};
@@ -773,6 +941,30 @@ Java_com_soundgig_app_NativeAudio_resume(JNIEnv*, jobject) {
 JNIEXPORT jboolean JNICALL
 Java_com_soundgig_app_NativeAudio_restartStream(JNIEnv*, jobject) {
     return gOboe.restartStream() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_soundgig_app_NativeAudio_setRouteConfig(JNIEnv*, jobject, jint deviceId, jint sampleRate, jint burstMode) {
+    gOboe.setRouteConfig(static_cast<int32_t>(deviceId), static_cast<int32_t>(sampleRate), static_cast<int32_t>(burstMode));
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_soundgig_app_NativeAudio_configureAudioRoute(JNIEnv*, jobject, jint deviceId, jint sampleRate, jint burstMode) {
+    return gOboe.configureAndRestart(
+        static_cast<int32_t>(deviceId),
+        static_cast<int32_t>(sampleRate),
+        static_cast<int32_t>(burstMode)
+    ) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_soundgig_app_NativeAudio_getStreamDeviceId(JNIEnv*, jobject) {
+    return static_cast<jint>(gOboe.streamDeviceId());
+}
+
+JNIEXPORT jint JNICALL
+Java_com_soundgig_app_NativeAudio_getBurstMode(JNIEnv*, jobject) {
+    return static_cast<jint>(gOboe.burstMode());
 }
 
 JNIEXPORT jfloat JNICALL
@@ -1134,10 +1326,14 @@ Java_com_soundgig_app_NativeAudio_getTelemetryJson(JNIEnv* env, jobject) {
     const int32_t sampleRateVal = gOboe.sampleRate();
     const int32_t bufferFramesVal = gOboe.bufferFrames();
     const int32_t burstVal = gOboe.framesPerBurst();
+    const int32_t burstModeVal = gOboe.burstMode();
+    const int32_t streamDeviceIdVal = gOboe.streamDeviceId();
     const int32_t xrunVal = gOboe.xrunCount();
     const bool aaudioVal = gOboe.isAAudio();
     const bool exclusiveVal = gOboe.isExclusive();
     const bool lowLatVal = gOboe.isLowLatency();
+    const bool mmapVal = gOboe.isMMap();
+    const char* fmtLabel = gOboe.formatName();
 
     uint32_t voices = 0;
     float pl = 0.0f, pr = 0.0f, ramMb = 0.0f;
@@ -1160,18 +1356,22 @@ Java_com_soundgig_app_NativeAudio_getTelemetryJson(JNIEnv* env, jobject) {
         : "Android OpenSL ES";
     const char* sharingLabel = exclusiveVal ? "Exclusive" : "Shared";
     const char* perfLabel = lowLatVal ? "LowLatency" : "Other";
-    char buf[640];
+    char buf[768];
     std::snprintf(
         buf, sizeof(buf),
         "{\"activeVoices\":%u,\"peakL\":%.4f,\"peakR\":%.4f,\"renderUs\":%u,"
         "\"latencyMs\":%.2f,\"sampleRate\":%d,\"bufferFrames\":%d,"
-        "\"framesPerBurst\":%d,\"sharingMode\":\"%s\",\"performanceMode\":\"%s\",\"xrunCount\":%d,"
+        "\"framesPerBurst\":%d,\"burstMode\":%d,\"streamDeviceId\":%d,"
+        "\"sharingMode\":\"%s\",\"audioFormat\":\"%s\",\"mmap\":%s,"
+        "\"performanceMode\":\"%s\",\"xrunCount\":%d,"
         "\"ramMb\":%.1f,\"ramBudgetMb\":512.0,\"audioDevice\":\"%s\","
         "\"heldNotesLo\":%u,\"heldNotesHi\":%u,\"heldNotes2\":%u,\"heldNotes3\":%u,"
         "\"loadedBanks\":%u,\"totalBanks\":342}",
         voices, pl, pr, renderUsVal,
         latMs, sampleRateVal, bufferFramesVal,
-        burstVal, sharingLabel, perfLabel, xrunVal,
+        burstVal, burstModeVal, streamDeviceIdVal,
+        sharingLabel, fmtLabel, mmapVal ? "true" : "false",
+        perfLabel, xrunVal,
         ramMb, deviceLabel,
         lo0, lo1, hi0, hi1, loadedBanks
     );

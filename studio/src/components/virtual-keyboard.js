@@ -2901,7 +2901,7 @@ export class VirtualKeyboardUI {
     pop.innerHTML = `
       <div class="curve-editor-head">
         <span class="curve-editor-title">VELOCITY CURVE</span>
-        <button type="button" class="curve-editor-close" id="sg-curve-editor-close" aria-label="Close velocity curve editor">×</button>
+        <button type="button" class="curve-editor-close" id="sg-curve-editor-close" aria-label="Close velocity curve editor">${sgIcon("close", 14)}</button>
       </div>
       <svg class="curve-editor-graph" id="sg-curve-graph" viewBox="0 0 120 80" width="120" height="80" aria-hidden="true">
         <line x1="6" y1="74" x2="114" y2="74" class="curve-editor-axis" />

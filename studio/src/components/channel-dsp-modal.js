@@ -6,6 +6,7 @@
 
 import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { batterySaver } from "../utils/battery-saver.js";
+import { sgIcon } from "../utils/icons.js";
 
 export class ChannelDspModal {
   constructor() {
@@ -67,7 +68,7 @@ export class ChannelDspModal {
             <button type="button" class="dsp-bypass-btn ${eqState.enabled ? "active" : ""}" id="eq-bypass-btn">
               ${eqState.enabled ? "EQ ON" : "BYPASS"}
             </button>
-            <button type="button" class="dsp-close-btn" id="dsp-close-btn" title="Close EQ">✕</button>
+            <button type="button" class="dsp-close-btn" id="dsp-close-btn" aria-label="Close EQ" title="Close EQ">${sgIcon("close", 14)}</button>
           </div>
         </div>
 
@@ -277,7 +278,7 @@ export class ChannelDspModal {
             <button type="button" class="dsp-bypass-btn ${compState.enabled ? "active" : ""}" id="comp-bypass-btn">
               ${compState.enabled ? "COMP ON" : "BYPASS"}
             </button>
-            <button type="button" class="dsp-close-btn" id="dsp-close-btn" title="Close Compressor">✕</button>
+            <button type="button" class="dsp-close-btn" id="dsp-close-btn" aria-label="Close Compressor" title="Close Compressor">${sgIcon("close", 14)}</button>
           </div>
         </div>
 

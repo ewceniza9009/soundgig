@@ -2117,7 +2117,10 @@ export class GigHudUI {
       if (volReadout) volReadout.innerText = `${val}%`;
       const popSlider = document.getElementById("hud-vol-pop-slider");
       const popVal = document.getElementById("hud-vol-pop-val");
-      if (popSlider) popSlider.value = String(val);
+      if (popSlider) {
+        popSlider.value = String(val);
+        popSlider.style.setProperty("--vol-pct", `${val}%`);
+      }
       if (popVal) popVal.textContent = `${val}%`;
       document.querySelectorAll("#hud-volume-popover .hud-vol-pop-preset").forEach((b) => {
         b.classList.toggle("active", Number(b.getAttribute("data-vol")) === val);
@@ -3153,7 +3156,10 @@ export class GigHudUI {
       return `<div class="latency-pop-row"><span class="latency-pop-key">${label}</span><span class="latency-pop-val">${total} ms — ${parts}</span></div>`;
     };
 
-    const outputModeNote = describeOutputMode(rustBridge.telemetry?.audioDevice);
+    const outputModeNote = describeOutputMode(
+      rustBridge.telemetry?.audioDevice,
+      rustBridge.telemetry,
+    );
     const rows = [
       ["BUFFER PROFILE", l.profileLabel || "Balanced Studio"],
       ...(outputModeNote ? [["OUTPUT MODE", outputModeNote]] : []),
@@ -3196,7 +3202,7 @@ export class GigHudUI {
               ? `<button type="button" class="latency-pop-back-btn" id="hud-latency-native-back" title="Return to Native Rust Audio &amp; MIDI Cockpit">NATIVE AUDIO</button>`
               : ""
           }
-          <button class="latency-pop-close" id="hud-latency-close" title="Close">✕</button>
+          <button class="latency-pop-close" id="hud-latency-close" aria-label="Close" title="Close">${sgIcon("close", 14)}</button>
         </div>
       </div>
       <div class="latency-pop-columns">
@@ -4521,12 +4527,12 @@ export class GigHudUI {
         <div class="hud-vol-pop-head">
           <span class="hud-vol-pop-title">MASTER VOLUME</span>
           <span class="hud-vol-pop-val" id="hud-vol-pop-val">${cur}%</span>
-          <button type="button" class="hud-vol-pop-close" id="hud-vol-pop-close" aria-label="Close Master Volume">${sgIcon("close", 13)}</button>
+          <button type="button" class="hud-vol-pop-close" id="hud-vol-pop-close" aria-label="Close Master Volume">${sgIcon("close", 14)}</button>
         </div>
         <div class="hud-vol-pop-slider-row">
-          <button type="button" class="hud-vol-pop-step" id="hud-vol-pop-down" aria-label="Decrease volume 5%">−5%</button>
-          <input type="range" id="hud-vol-pop-slider" class="hud-vol-pop-slider" min="0" max="100" step="1" value="${cur}" aria-label="Wide Master Volume slider" />
-          <button type="button" class="hud-vol-pop-step" id="hud-vol-pop-up" aria-label="Increase volume 5%">+5%</button>
+          <button type="button" class="hud-vol-pop-step" id="hud-vol-pop-down" aria-label="Decrease volume 5%">−5</button>
+          <input type="range" id="hud-vol-pop-slider" class="hud-vol-pop-slider" min="0" max="100" step="1" value="${cur}" style="--vol-pct: ${cur}%;" aria-label="Wide Master Volume slider" />
+          <button type="button" class="hud-vol-pop-step" id="hud-vol-pop-up" aria-label="Increase volume 5%">+5</button>
         </div>
         <div class="hud-vol-pop-presets">
           ${presets.map((p) => `<button type="button" class="hud-vol-pop-preset ${p === cur ? "active" : ""}" data-vol="${p}">${p}%</button>`).join("")}
@@ -4573,14 +4579,17 @@ export class GigHudUI {
     const cur = Math.round(Number(multiLayerEngine.settings?.masterVolumePct ?? 80));
     const popSlider = /** @type {HTMLInputElement | null} */ (pop.querySelector("#hud-vol-pop-slider"));
     const popVal = pop.querySelector("#hud-vol-pop-val");
-    if (popSlider) popSlider.value = String(cur);
+    if (popSlider) {
+      popSlider.value = String(cur);
+      popSlider.style.setProperty("--vol-pct", `${cur}%`);
+    }
     if (popVal) popVal.textContent = `${cur}%`;
     pop.querySelectorAll(".hud-vol-pop-preset").forEach((b) => {
       b.classList.toggle("active", Number(b.getAttribute("data-vol")) === cur);
     });
 
     const rect = (anchorEl || document.querySelector(".hud-volume-unit"))?.getBoundingClientRect?.();
-    const popW = Math.min(window.innerWidth * 0.92, 380);
+    const popW = Math.min(window.innerWidth * 0.92, 356);
     const left = rect
       ? Math.max(8, Math.min(window.innerWidth - popW - 8, rect.right - popW))
       : Math.max(8, (window.innerWidth - popW) / 2);

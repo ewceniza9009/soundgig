@@ -33,7 +33,16 @@ describe("WAV import root note", () => {
 describe("Audio output mode note", () => {
   it("explains Shared fallback and stays quiet for unknown devices", () => {
     expect(describeOutputMode("Android Oboe AAudio (Shared)")).toMatch(/Shared \(fallback\)/);
+    expect(
+      describeOutputMode("Android Oboe AAudio (Shared)", { audioRoute: "USB DAC" }),
+    ).toMatch(/Shared \(fallback\) on USB DAC/);
     expect(describeOutputMode("Android Oboe AAudio (Exclusive)")).toMatch(/Exclusive/);
+    expect(
+      describeOutputMode("Android Oboe AAudio (Exclusive)", {
+        audioFormat: "I24",
+        mmap: true,
+      }),
+    ).toBe("Exclusive I24 (MMAP · lowest latency)");
     expect(describeOutputMode("Native Rust WASAPI")).toBeNull();
     expect(describeOutputMode(undefined)).toBeNull();
   });

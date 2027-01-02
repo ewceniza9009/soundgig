@@ -98,4 +98,53 @@ describe("UI Theme, WCAG Contrast & Layout Stability Audit", () => {
     expect(mediaPlayerCss).toMatch(/border-radius\s*:/);
     expect(mediaPlayerCss).toMatch(/overflow\s*:\s*hidden/);
   });
+
+  it("unifies circular ghost close buttons, pill switches, crisp arrow steppers, and compact FADE button", () => {
+    const akordCss = readCss("akord-theme.css");
+    const controlsCss = readCss("studio-controls.css");
+    const multiLayerSrc = readFileSync(
+      resolve(import.meta.dirname, "../src/components/multi-layer-ui.js"),
+      "utf8",
+    );
+    const browserSrc = readFileSync(
+      resolve(import.meta.dirname, "../src/components/custom-patch-browser.js"),
+      "utf8",
+    );
+
+    // Unified circular ghost close button selectors
+    for (const sel of [
+      ".dialog-close-btn",
+      ".hud-vol-pop-close",
+      ".hud-system-popover-close",
+      ".setlist-btn-close",
+      "#sg-cockpit-close",
+      ".ak-select-close",
+      ".sg-shortcuts-close",
+    ]) {
+      expect(akordCss).toContain(sel);
+    }
+    expect(akordCss).toMatch(/border-radius:\s*999px\s*!important/);
+    expect(akordCss).toMatch(/background:\s*transparent\s*!important/);
+
+    // Pill toggle switch (no text-box OFF/ON button)
+    expect(popoversCss).toContain(".hud-system-popover-toggle::before");
+    expect(popoversCss).not.toContain("content: attr(data-off)");
+    expect(popoversCss).not.toContain("content: attr(data-on)");
+
+    // Crisp SVG arrows replacing raw Unicode triangles
+    expect(multiLayerSrc).toContain('id="combi-prev-btn"');
+    expect(multiLayerSrc).toContain('sgIcon("chevronLeft", 13)');
+    expect(multiLayerSrc).toContain('sgIcon("chevronRight", 13)');
+    expect(akordCss).toContain(".preset-arrow-btn:not(.stage-song-nav-btn)");
+
+    // Compact FADE button removed from Tier SM 28px list
+    const tierSmBlock = extractBlock(
+      controlsCss,
+      /Tier SM[\s\S]*?\.media-chip,([\s\S]*?)\{/,
+    );
+    expect(tierSmBlock).not.toContain(".drone-stop-btn");
+    expect(tierSmBlock).not.toContain(".save-btn");
+    expect(akordCss).toContain("#multi-layer-mount .drone-stop-btn");
+    expect(browserSrc).not.toContain("■ FADE");
+  });
 });

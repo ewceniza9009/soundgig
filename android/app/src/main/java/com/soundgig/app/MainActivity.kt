@@ -44,6 +44,70 @@ class MainActivity : ComponentActivity() {
         // several times while it crosses the WebView bridge.
         internal const val MAX_SYNC_JSON_LEN = 12 * 1024 * 1024 + 1024
         internal const val MAX_INST_NAME_LEN = 128
+        internal const val AUTO_AUDIO_ROUTE_LABEL = "Auto (Follow Active Output)"
+        internal const val AUDIO_PREFS_NAME = "soundgig_audio_prefs"
+        internal const val PREF_OBOE_BURST_MODE = "oboe_burst_mode"
+
+        internal fun sanitizeBurstMode(raw: Int): Int = if (raw in 0..3) raw else 0
+
+        internal fun pickPreferredSampleRate(rates: IntArray?): Int {
+            if (rates == null || rates.isEmpty()) return 0
+            if (48000 in rates) return 48000
+            if (44100 in rates) return 44100
+            if (96000 in rates) return 96000
+            return rates.firstOrNull { it in 8000..192000 } ?: 0
+        }
+
+        internal fun externalRoutePriority(deviceType: Int): Int = when (deviceType) {
+            android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
+            android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> 3
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> 2
+            android.media.AudioDeviceInfo.TYPE_LINE_ANALOG,
+            android.media.AudioDeviceInfo.TYPE_LINE_DIGITAL,
+            android.media.AudioDeviceInfo.TYPE_HDMI -> 1
+            else -> 0
+        }
+
+        internal fun isSelectableAudioSinkType(deviceType: Int): Boolean =
+            externalRoutePriority(deviceType) > 0 ||
+                deviceType == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+
+        internal fun shortAudioRouteName(deviceType: Int): String = when (deviceType) {
+            android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
+            android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> "USB DAC"
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "Wired Headphones"
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired Headset"
+            android.media.AudioDeviceInfo.TYPE_LINE_ANALOG,
+            android.media.AudioDeviceInfo.TYPE_LINE_DIGITAL -> "Line Out"
+            android.media.AudioDeviceInfo.TYPE_HDMI -> "HDMI Audio"
+            android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Built-in Speaker"
+            else -> "Audio Output"
+        }
+
+        internal fun formatAudioRouteLabel(deviceType: Int, productName: String?, id: Int): String {
+            val clean = productName?.trim()?.replace(Regex("\\s+"), " ") ?: ""
+            val base = when (deviceType) {
+                android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
+                android.media.AudioDeviceInfo.TYPE_USB_HEADSET ->
+                    if (clean.isNotEmpty()) "USB DAC: $clean" else "USB DAC"
+                android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "Wired Headphones"
+                android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired Headset"
+                android.media.AudioDeviceInfo.TYPE_LINE_ANALOG,
+                android.media.AudioDeviceInfo.TYPE_LINE_DIGITAL ->
+                    if (clean.isNotEmpty()) "Line Out: $clean" else "Line Out"
+                android.media.AudioDeviceInfo.TYPE_HDMI -> "HDMI Audio"
+                android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Built-in Speaker"
+                else -> clean.ifEmpty { "Audio Output" }
+            }
+            return "$base (#$id)"
+        }
+
+        internal fun parseRouteDeviceId(option: String?): Int {
+            if (option.isNullOrBlank()) return 0
+            val match = Regex("""\(#(\d+)\)\s*$""").find(option.trim()) ?: return 0
+            return match.groupValues[1].toIntOrNull()?.takeIf { it > 0 } ?: 0
+        }
 
         internal val ALLOWED_COMMANDS = setOf(
             "sg_note_on",
@@ -377,6 +441,7 @@ class MainActivity : ComponentActivity() {
     private val audioRouteHandler = Handler(Looper.getMainLooper())
     private val audioCallbackArmed = AtomicBoolean(false)
     private var pendingAudioRestart: Runnable? = null
+    private val manualAudioDeviceId = java.util.concurrent.atomic.AtomicInteger(0)
     private lateinit var banksDir: File
     private lateinit var userBanksDir: File
     private val allowedImportPaths = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -549,6 +614,16 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         hideSystemBars()
 
+        // Configure preferred external USB-C DAC / wired route & saved burst mode before start()
+        val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+        val initialBurstMode = getSavedBurstMode()
+        val initialExtDev = resolveBestExternalDevice(am)
+        NativeAudio.setRouteConfig(
+            initialExtDev?.id ?: 0,
+            pickPreferredSampleRate(initialExtDev?.sampleRates),
+            initialBurstMode
+        )
+
         // Boot native Rust + Oboe AAudio Low-Latency engine first, with visible fallback + bounded retry
         if (!NativeAudio.start()) {
             Log.e("SoundGig", "Initial NativeAudio.start() failed — scheduling bounded retries")
@@ -580,7 +655,6 @@ class MainActivity : ComponentActivity() {
 
         // Reopen Oboe cleanly on USB-OTG / external output hot-plug so Android negotiates
         // a direct LowLatency/Exclusive stream for the newly attached DAC while preserving engine state.
-        val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
         if (am != null) {
             val cb = object : android.media.AudioDeviceCallback() {
                 override fun onAudioDevicesAdded(addedDevices: Array<out android.media.AudioDeviceInfo>?) {
@@ -780,19 +854,48 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun isExternalAudioOutput(info: android.media.AudioDeviceInfo): Boolean {
-        if (!info.isSink) return false
-        return when (info.type) {
-            android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
-            android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
-            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
-            android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-            android.media.AudioDeviceInfo.TYPE_LINE_ANALOG,
-            android.media.AudioDeviceInfo.TYPE_LINE_DIGITAL,
-            android.media.AudioDeviceInfo.TYPE_HDMI -> true
-            else -> false
+    private fun getSavedBurstMode(): Int = runCatching {
+        val prefs = getSharedPreferences(AUDIO_PREFS_NAME, MODE_PRIVATE)
+        sanitizeBurstMode(prefs.getInt(PREF_OBOE_BURST_MODE, 0))
+    }.getOrDefault(0)
+
+    private fun saveBurstMode(mode: Int) {
+        val safe = sanitizeBurstMode(mode)
+        runCatching {
+            getSharedPreferences(AUDIO_PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putInt(PREF_OBOE_BURST_MODE, safe)
+                .apply()
         }
     }
+
+    private fun resolveBestExternalDevice(am: android.media.AudioManager?): android.media.AudioDeviceInfo? {
+        if (am == null) return null
+        return runCatching {
+            am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+                .filter { it.isSink && externalRoutePriority(it.type) > 0 }
+                .maxWithOrNull(compareBy<android.media.AudioDeviceInfo>({ externalRoutePriority(it.type) }, { it.id }))
+        }.getOrNull()
+    }
+
+    private fun resolveRouteTarget(am: android.media.AudioManager?): Pair<Int, Int> {
+        val manualId = manualAudioDeviceId.get()
+        if (manualId > 0 && am != null) {
+            val found = runCatching {
+                am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+                    .firstOrNull { it.isSink && it.id == manualId }
+            }.getOrNull()
+            if (found != null) {
+                return Pair(found.id, pickPreferredSampleRate(found.sampleRates))
+            }
+            manualAudioDeviceId.set(0)
+        }
+        val best = resolveBestExternalDevice(am)
+        return Pair(best?.id ?: 0, pickPreferredSampleRate(best?.sampleRates))
+    }
+
+    private fun isExternalAudioOutput(info: android.media.AudioDeviceInfo): Boolean =
+        info.isSink && externalRoutePriority(info.type) > 0
 
     private fun scheduleAudioStreamReopen(reason: String) {
         pendingAudioRestart?.let { audioRouteHandler.removeCallbacks(it) }
@@ -801,12 +904,16 @@ class MainActivity : ComponentActivity() {
             if (isFinishing || isDestroyed || !bridgeActive.get() || ioExec.isShutdown) return@Runnable
             if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return@Runnable
             ioExec.execute {
+                val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                val (targetId, targetRate) = resolveRouteTarget(am)
+                val burstMode = getSavedBurstMode()
+                NativeAudio.setRouteConfig(targetId, targetRate, burstMode)
                 val ok = NativeAudio.restartStream()
-                Log.i("SoundGig", "Audio route reopen ($reason): ok=$ok")
+                Log.i("SoundGig", "Audio route reopen ($reason): dev=$targetId sr=$targetRate burstMode=$burstMode ok=$ok")
             }
         }
         pendingAudioRestart = r
-        audioRouteHandler.postDelayed(r, 250L)
+        audioRouteHandler.postDelayed(r, 350L)
     }
 
     override fun onDestroy() {
@@ -1407,19 +1514,50 @@ class MainActivity : ComponentActivity() {
                     base.put("patchLoading", isPatchLoading)
                     base.put("patchLoadError", lastPatchLoadError.getAndSet(null) ?: JSONObject.NULL)
                     base.put("recording", activeRecordingPath.get() != null)
+                    val streamDevId = NativeAudio.getStreamDeviceId()
+                    if (streamDevId > 0) {
+                        val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                        val activeDev = runCatching {
+                            am?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+                                ?.firstOrNull { it.id == streamDevId }
+                        }.getOrNull()
+                        if (activeDev != null) {
+                            base.put("audioRoute", shortAudioRouteName(activeDev.type))
+                        }
+                    }
                     base.toString()
                 }
                 "sg_list_devices" -> {
-                    val audioName = if (NativeAudio.isAAudio()) {
-                        "Android Oboe AAudio (Low-Latency)"
-                    } else {
-                        "Android OpenSL ES"
+                    val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                    val sinks = runCatching {
+                        am?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+                            ?.filter { it.isSink && isSelectableAudioSinkType(it.type) }
+                            ?.sortedWith(
+                                compareByDescending<android.media.AudioDeviceInfo> { externalRoutePriority(it.type) }
+                                    .thenByDescending { it.id }
+                            )
+                            ?: emptyList()
+                    }.getOrDefault(emptyList())
+
+                    val audioArr = org.json.JSONArray()
+                    audioArr.put(AUTO_AUDIO_ROUTE_LABEL)
+                    val manualId = manualAudioDeviceId.get()
+                    var currentAudioName = AUTO_AUDIO_ROUTE_LABEL
+                    for (sink in sinks) {
+                        val label = formatAudioRouteLabel(sink.type, sink.productName?.toString(), sink.id)
+                        audioArr.put(label)
+                        if (manualId > 0 && sink.id == manualId) {
+                            currentAudioName = label
+                        }
                     }
+
                     val midiName = midiDeviceName.get()
                     val obj = JSONObject()
-                    obj.put("audioDevices", org.json.JSONArray().put(audioName))
-                    obj.put("currentAudioDevice", audioName)
+                    obj.put("audioDevices", audioArr)
+                    obj.put("currentAudioDevice", currentAudioName)
                     obj.put("bufferFrames", NativeAudio.getBufferFrames())
+                    obj.put("burstMode", NativeAudio.getBurstMode())
+                    obj.put("isAndroid", true)
                     val midiArr = org.json.JSONArray()
                     if (midiName != "No MIDI Device" && midiName != "No MIDI") {
                         midiArr.put(midiName)
@@ -1428,7 +1566,43 @@ class MainActivity : ComponentActivity() {
                     obj.put("currentMidiPort", midiName)
                     obj.toString()
                 }
-                "sg_set_audio_device" -> invoke("sg_list_devices", null)
+                "sg_set_audio_device" -> {
+                    val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                    val requestedDev = args.optString("device", "")
+                    val rawBuf = if (args.has("bufferFrames")) args.optInt("bufferFrames", -1) else -1
+                    val burstMode = if (rawBuf in 0..3) {
+                        saveBurstMode(rawBuf)
+                        rawBuf
+                    } else {
+                        getSavedBurstMode()
+                    }
+                    val parsedId = parseRouteDeviceId(requestedDev)
+                    val (targetId, targetRate) = if (
+                        requestedDev.isBlank() ||
+                        requestedDev == AUTO_AUDIO_ROUTE_LABEL ||
+                        parsedId <= 0
+                    ) {
+                        manualAudioDeviceId.set(0)
+                        val best = resolveBestExternalDevice(am)
+                        Pair(best?.id ?: 0, pickPreferredSampleRate(best?.sampleRates))
+                    } else {
+                        manualAudioDeviceId.set(parsedId)
+                        val found = runCatching {
+                            am?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+                                ?.firstOrNull { it.isSink && it.id == parsedId }
+                        }.getOrNull()
+                        if (found != null) {
+                            Pair(found.id, pickPreferredSampleRate(found.sampleRates))
+                        } else {
+                            manualAudioDeviceId.set(0)
+                            val best = resolveBestExternalDevice(am)
+                            Pair(best?.id ?: 0, pickPreferredSampleRate(best?.sampleRates))
+                        }
+                    }
+                    val ok = NativeAudio.configureAudioRoute(targetId, targetRate, burstMode)
+                    Log.i("SoundGig", "Audio route configured: dev=$targetId sr=$targetRate burstMode=$burstMode ok=$ok")
+                    invoke("sg_list_devices", null)
+                }
                 "sg_set_midi_device" -> {
                     midiManager?.stop()
                     midiManager?.start()

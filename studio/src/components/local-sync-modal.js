@@ -8,6 +8,7 @@ import { saveAutoGigBackupBeforeRiskyChange } from "../storage/auto-gig-backup.j
 import { recordSessionEvent } from "../storage/session-timeline.js";
 import { CustomModal } from "./custom-modal.js";
 import { escapeHtml } from "../utils/escape-html.js";
+import { sgIcon } from "../utils/icons.js";
 
 const PEERS_KEY = "soundgig_local_sync_peers_v1";
 
@@ -57,7 +58,7 @@ export class LocalSyncModal {
       <section class="sg-sync-dialog">
         <header class="sg-sync-header">
           <div><span class="sg-sync-eyebrow">SAME WI-FI · PIN + TOKEN</span><h2>GIG SYNC</h2><p>Keep this panel open on both devices during transfer.</p></div>
-          <button type="button" class="sg-sync-close" aria-label="Close sync">×</button>
+          <button type="button" class="sg-sync-close" aria-label="Close sync">${sgIcon("close", 14)}</button>
         </header>
         <div class="sg-sync-server">
           <div class="sg-sync-section-title">THIS DEVICE</div>

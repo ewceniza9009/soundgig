@@ -280,7 +280,7 @@ export class MultiLayerUI {
           </div>
 
           <div class="combi-selector-row">
-            <button type="button" class="preset-arrow-btn" id="combi-prev-btn" title="Previous preset">◀</button>
+            <button type="button" class="preset-arrow-btn" id="combi-prev-btn" aria-label="Previous preset" title="Previous preset">${sgIcon("chevronLeft", 13)}</button>
             <input type="text" id="combi-search-input" class="combi-search-input" placeholder="Search presets..." value="${this.combiSearchQuery && this.combiSearchQuery !== "undefined" ? esc(this.combiSearchQuery) : ""}" />
             <select class="combi-preset-select" id="combi-preset-select" title="Choose combi preset">
               ${catOrder
@@ -313,7 +313,7 @@ export class MultiLayerUI {
                 )
                 .join("")}
             </select>
-            <button type="button" class="preset-arrow-btn" id="combi-next-btn" title="Next preset">▶</button>
+            <button type="button" class="preset-arrow-btn" id="combi-next-btn" aria-label="Next preset" title="Next preset">${sgIcon("chevronRight", 13)}</button>
           </div>
 
           <div class="combi-header-actions">
@@ -927,8 +927,8 @@ export class MultiLayerUI {
           </div>
 
           <div style="display:flex;gap:4px;">
-            <button type="button" class="preset-arrow-btn" id="stage-song-prev" title="Previous Song">◀ PREV</button>
-            <button type="button" class="preset-arrow-btn" id="stage-song-next" title="Next Song">NEXT ▶</button>
+            <button type="button" class="preset-arrow-btn stage-song-nav-btn" id="stage-song-prev" title="Previous Song">${sgIcon("chevronLeft", 12)}<span>PREV</span></button>
+            <button type="button" class="preset-arrow-btn stage-song-nav-btn" id="stage-song-next" title="Next Song"><span>NEXT</span>${sgIcon("chevronRight", 12)}</button>
           </div>
         </div>
       </div>

@@ -13,6 +13,7 @@ import {
   midiLearnManager,
 } from "../midi/midi-learn.js";
 import { getVelocityCurve, setVelocityCurve } from "../midi/velocity-curve.js";
+import { sgIcon } from "../utils/icons.js";
 import { CustomModal } from "./custom-modal.js";
 
 class NativeAudioCockpit {
@@ -305,7 +306,7 @@ class NativeAudioCockpit {
           <span style="width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981"></span>
           <strong style="font-size:12px;letter-spacing:0.8px;color:${p.title}">NATIVE RUST AUDIO &amp; MIDI</strong>
         </div>
-        <button id="sg-cockpit-close" aria-label="Close Audio and MIDI Cockpit" style="background:none;border:none;color:${p.muted};font-size:16px;cursor:pointer;line-height:1;padding:4px 6px">X</button>
+        <button type="button" id="sg-cockpit-close" class="sg-cockpit-close" aria-label="Close Audio and MIDI Cockpit">${sgIcon("close", 14)}</button>
       </div>
 
       <div style="display:flex;gap:6px;margin-bottom:12px" role="tablist" aria-label="Audio and MIDI Cockpit Tabs">
@@ -351,16 +352,32 @@ class NativeAudioCockpit {
       audioDevices: [],
       currentAudioDevice: "Default Output",
       bufferFrames: 0,
+      burstMode: 0,
+      isAndroid: false,
       midiPorts: [],
       currentMidiPort: "No MIDI Device",
     };
+    const isAndroid = Boolean(
+      d.isAndroid ||
+        (typeof window !== "undefined" && window.__SOUNDGIG_ANDROID__) ||
+        (typeof document !== "undefined" &&
+          document.documentElement.classList.contains("sg-android-native")),
+    );
     const t = rustBridge.telemetry || {};
-    const bufOpts = [
-      { v: 0, label: "Auto (Native Default)" },
-      { v: 128, label: "128 smp (~2.7ms Ultra-Low)" },
-      { v: 256, label: "256 smp (~5.3ms Studio)" },
-      { v: 512, label: "512 smp (~10.7ms Safe)" },
-    ];
+    const bufOpts = isAndroid
+      ? [
+          { v: 0, label: "Auto (Smart Low-Latency)" },
+          { v: 1, label: "Ultra-Low (1× Burst · Snappiest)" },
+          { v: 2, label: "Studio (2× Burst · Balanced)" },
+          { v: 3, label: "Safe Stage (3× Burst · Max Headroom)" },
+        ]
+      : [
+          { v: 0, label: "Auto (Native Default)" },
+          { v: 128, label: "128 smp (~2.7ms Ultra-Low)" },
+          { v: 256, label: "256 smp (~5.3ms Studio)" },
+          { v: 512, label: "512 smp (~10.7ms Safe)" },
+        ];
+    const selectedBuf = isAndroid ? Number(d.burstMode ?? 0) : Number(d.bufferFrames ?? 0);
     const selStyle = this._selStyle();
     const p = this._palette();
 
@@ -402,7 +419,7 @@ class NativeAudioCockpit {
           ${bufOpts
             .map(
               (o) =>
-                `<option value="${o.v}" ${Number(d.bufferFrames) === o.v ? "selected" : ""}>${o.label}</option>`,
+                `<option value="${o.v}" ${selectedBuf === o.v ? "selected" : ""}>${o.label}</option>`,
             )
             .join("")}
         </select>
@@ -474,7 +491,7 @@ class NativeAudioCockpit {
 
       <div style="font-size:10px;color:${p.subtle};display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:6px;border-top:1px solid ${p.divider}">
         <span id="sg-cp-banks">${t.loadedBanks ?? 0} cached / ${t.totalBanks ?? 342} .sgig banks</span>
-        <span id="sg-cp-stream-meta" style="white-space:nowrap;font-variant-numeric:tabular-nums;color:${this._streamMetaColor(t, p)}">${this._esc(this._formatStreamMeta(t))}</span>
+        <span id="sg-cp-stream-meta" title="${this._esc(t.audioRoute || "")}" style="white-space:nowrap;font-variant-numeric:tabular-nums;color:${this._streamMetaColor(t, p)}">${this._esc(this._formatStreamMeta(t))}</span>
       </div>
     `;
 
@@ -489,16 +506,7 @@ class NativeAudioCockpit {
     };
 
     body.querySelector("#sg-cp-audio")?.addEventListener("change", applyAudio);
-    const bufSelect = body.querySelector("#sg-cp-buf");
-    if (
-      bufSelect &&
-      typeof document !== "undefined" &&
-      document.documentElement.classList.contains("sg-android-native")
-    ) {
-      bufSelect.disabled = true;
-      bufSelect.title = "Buffer size is auto-managed by Android Oboe/AAudio";
-    }
-    bufSelect?.addEventListener("change", applyAudio);
+    body.querySelector("#sg-cp-buf")?.addEventListener("change", applyAudio);
 
     body.querySelector("#sg-cp-midi")?.addEventListener("change", async (e) => {
       const port = e.target.value || null;
@@ -739,7 +747,9 @@ class NativeAudioCockpit {
   _formatStreamMeta(t) {
     const khz = t?.sampleRate ? `${Math.round(t.sampleRate / 1000)} kHz` : "48 kHz";
     if (t?.sharingMode) {
-      return `${khz} · ${t.sharingMode} · b${t.framesPerBurst ?? "?"}/${t.bufferFrames ?? "?"} · ${t.xrunCount ?? 0} xr`;
+      const fmtPart = t.audioFormat ? ` ${t.audioFormat}` : "";
+      const mmapPart = t.mmap === true ? " · MMAP" : "";
+      return `${khz} · ${t.sharingMode}${fmtPart}${mmapPart} · b${t.framesPerBurst ?? "?"}/${t.bufferFrames ?? "?"} · ${t.xrunCount ?? 0} xr`;
     }
     return `${khz} · Zero JS Audio`;
   }
@@ -775,6 +785,7 @@ class NativeAudioCockpit {
     }
     if (meta) {
       meta.textContent = this._formatStreamMeta(t);
+      meta.title = t.audioRoute || "";
       meta.style.color = this._streamMetaColor(t, this._palette());
     }
   }

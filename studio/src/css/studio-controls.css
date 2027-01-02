@@ -149,8 +149,6 @@ button,
 .tutor-pill-btn,
 .media-btn,
 .media-chip,
-.save-btn,
-.drone-stop-btn,
 .latency-prof-btn,
 .buffer-profile-btn,
 .midi-clock-btn,
@@ -217,8 +215,7 @@ html.sg-android-native .sfx-tab-toggle-btn {
 .license-secondary-btn,
 .user-import-primary-btn,
 .user-import-secondary-btn,
-.dsp-modal-close,
-.timbre-modal-close {
+.dsp-modal-close {
   display: inline-flex;
   align-items: center;
   justify-content: center;

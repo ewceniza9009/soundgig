@@ -22,6 +22,10 @@ object NativeAudio {
     external fun pause()
     external fun resume()
     external fun restartStream(): Boolean
+    external fun setRouteConfig(deviceId: Int, sampleRate: Int, burstMode: Int)
+    external fun configureAudioRoute(deviceId: Int, sampleRate: Int, burstMode: Int): Boolean
+    external fun getStreamDeviceId(): Int
+    external fun getBurstMode(): Int
     external fun getLatencyMs(): Float
     external fun getSampleRate(): Int
     external fun getBufferFrames(): Int

@@ -6,15 +6,19 @@
  * sound) but costs a few ms, so the latency popover should say so.
  *
  * @param {string | null | undefined} audioDevice Telemetry `audioDevice` label.
+ * @param {{ audioFormat?: string, mmap?: boolean, audioRoute?: string } | null | undefined} [telemetry] Optional stream telemetry details.
  * @returns {string | null} Human-readable note, or null when nothing to report.
  */
-export function describeOutputMode(audioDevice) {
+export function describeOutputMode(audioDevice, telemetry = null) {
   const label = String(audioDevice || "");
   if (/\(shared\)/i.test(label)) {
-    return "Shared (fallback) — a few ms higher latency. Close other audio apps to regain Exclusive.";
+    const route = telemetry?.audioRoute ? ` on ${telemetry.audioRoute}` : "";
+    return `Shared (fallback)${route} — device HAL did not grant Exclusive; try 1× Burst mode or close other audio apps.`;
   }
   if (/\(exclusive\)/i.test(label)) {
-    return "Exclusive (lowest latency)";
+    const fmt = telemetry?.audioFormat ? ` ${telemetry.audioFormat}` : "";
+    const mmap = telemetry?.mmap === true ? "MMAP · " : "";
+    return `Exclusive${fmt} (${mmap}lowest latency)`;
   }
   return null;
 }

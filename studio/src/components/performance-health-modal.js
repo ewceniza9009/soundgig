@@ -11,6 +11,7 @@ import { audioCore } from "../audio/audio-core.js";
 import { midiManager } from "../midi/midi-manager.js";
 import { batterySaver } from "../utils/battery-saver.js";
 import { escapeHtml } from "../utils/escape-html.js";
+import { sgIcon } from "../utils/icons.js";
 import { buildHealthSnapshot } from "../utils/performance-health.js";
 import {
   clearSessionTimeline,
@@ -124,7 +125,7 @@ export class PerformanceHealthModal {
               <h2>PERFORMANCE HEALTH</h2>
               <p>Live audio, MIDI, memory, bank, patch, battery, and crash status.</p>
             </div>
-            <button type="button" class="sg-health-close" aria-label="Close health dashboard">×</button>
+            <button type="button" class="sg-health-close" aria-label="Close health dashboard">${sgIcon("close", 14)}</button>
           </div>
           <div class="sg-health-warning" role="status"></div>
           <div class="sg-health-body"></div>
