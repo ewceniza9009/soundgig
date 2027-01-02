@@ -5,7 +5,6 @@
  * battery saver, battery level, and crash/recovery evidence.
  */
 
-import "../css/performance-health.css";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import { audioCore } from "../audio/audio-core.js";
 import { midiManager } from "../midi/midi-manager.js";

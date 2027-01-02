@@ -68,16 +68,15 @@
   height: 28px;
   padding: 0;
   border-radius: 6px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: none;
   background: transparent;
   color: #94a3b8;
   cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
 .crash-recovery-close:hover {
   background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(148, 163, 184, 0.36);
   color: #f8fafc;
 }
 

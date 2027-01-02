@@ -1,7 +1,6 @@
 // @ts-check
 /** Same-Wi-Fi gig transfer UI over the native, PIN/token-protected sync bridge. */
 
-import "../css/local-sync.css";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import {
   exportFullGigBackup,

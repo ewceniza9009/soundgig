@@ -20,6 +20,7 @@ import {
   chordSignature,
 } from "../utils/chord-detection.js";
 import { escapeHtml } from "../utils/escape-html.js";
+import { sgIcon } from "../utils/icons.js";
 
 export const LOOPER_TRACK_COUNT = 12;
 
@@ -1756,7 +1757,7 @@ export class ClipLooper {
           <div class="sg-ui-actions">
             <button type="button" class="sg-ui-btn sg-ui-btn--sm" id="looper-pr-q16">Q 1/16</button>
             <button type="button" class="sg-ui-btn sg-ui-btn--sm" id="looper-pr-q8">Q 1/8</button>
-            <button type="button" class="sg-ui-close" id="looper-pr-close" aria-label="Close">&times;</button>
+            <button type="button" class="sg-ui-close" id="looper-pr-close" aria-label="Close">${sgIcon("close", 15)}</button>
           </div>
         </div>
         <div class="looper-pr-grid">${rowsHtml}</div>

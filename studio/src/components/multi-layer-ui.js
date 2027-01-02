@@ -2506,7 +2506,7 @@ export class MultiLayerUI {
             <div class="sg-lm-title">L${idx + 1} · ${escapeHtml(getTimbreDisplayName(layer.inst, layer.name))}</div>
             <div class="sg-lm-sub">Advanced Mix, 3-Band EQ, Routing &amp; Zones</div>
           </div>
-          <button type="button" class="sg-ui-close" id="sg-lm-close" aria-label="Close">&times;</button>
+          <button type="button" class="sg-ui-close" id="sg-lm-close" aria-label="Close">${sgIcon("close", 15)}</button>
         </div>
 
         <div class="sg-lm-section">

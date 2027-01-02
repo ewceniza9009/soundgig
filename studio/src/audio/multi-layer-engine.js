@@ -283,6 +283,7 @@ export class MultiLayerEngine {
     }
     if (key === "theme") {
       document.documentElement.setAttribute("data-theme", s.theme);
+      document.body?.classList?.toggle("stage-sunlight-mode", s.theme === "light");
     }
   }
 

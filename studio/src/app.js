@@ -260,19 +260,45 @@ class SoundGigStudioApp {
         const STORAGE_KEY = "soundgig_license_pill_pos";
         let hasCustomPos = false;
         const placeLeftOfMasterVol = () => {
+          const drawer = document.getElementById("hud-tools-drawer");
+          const isDrawerExpanded = !!drawer?.classList.contains("expanded");
+          pill.classList.toggle("is-docked-in-drawer", isDrawerExpanded);
+          if (isDrawerExpanded) return;
+          if (hasCustomPos) return;
+
           const volUnit = document.querySelector(".hud-volume-unit");
           if (!volUnit) {
+            pill.classList.remove("is-crowded");
             pill.style.top = "6px";
             pill.style.bottom = "auto";
             pill.style.right = "10px";
             return;
           }
           const volRect = volUnit.getBoundingClientRect();
+          if (volRect.width <= 0 || volRect.left <= 0) {
+            pill.classList.add("is-crowded");
+            return;
+          }
+          const tabsEl =
+            document.querySelector(".ws-tabs-bar") ||
+            document.querySelector(".hud-center-group");
+          const tabsRect = tabsEl?.getBoundingClientRect();
+          pill.classList.remove("is-crowded");
           const pillRect = pill.getBoundingClientRect();
-          if (volRect.width <= 0 || volRect.left <= 0) return;
+          const pillWidth = pillRect.width || 68;
+          const gap =
+            tabsRect && tabsRect.width > 0
+              ? volRect.left - tabsRect.right
+              : volRect.left;
+          if (gap < pillWidth + 14) {
+            pill.classList.add("is-crowded");
+            return;
+          }
           const safeRight = Math.max(
             8,
-            Math.round(window.innerWidth - volRect.left + 8),
+            Math.round(
+              window.innerWidth - volRect.left + Math.floor((gap - pillWidth) / 2),
+            ),
           );
           const safeTop = Math.max(
             4,
@@ -302,12 +328,14 @@ class SoundGigStudioApp {
         } catch (e) {
           placeLeftOfMasterVol();
         }
-        if (!hasCustomPos) {
-          requestAnimationFrame(placeLeftOfMasterVol);
-          window.addEventListener("resize", () => {
-            if (!hasCustomPos) placeLeftOfMasterVol();
-          });
-        }
+        requestAnimationFrame(placeLeftOfMasterVol);
+        setTimeout(placeLeftOfMasterVol, 150);
+        window.addEventListener("resize", placeLeftOfMasterVol);
+        document.addEventListener("click", (ev) => {
+          if (ev.target?.closest?.("#btn-hud-toggle-tools, #hud-active-rig-chip")) {
+            requestAnimationFrame(placeLeftOfMasterVol);
+          }
+        });
 
         let dragStartX = 0, dragStartY = 0, startTop = 0, startRight = 0;
         let didDrag = false;

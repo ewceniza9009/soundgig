@@ -52,12 +52,17 @@
 }
 
 .sg-health-close {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  padding: 0;
   border-radius: 6px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(15, 23, 42, 0.72);
-  color: #e5e7eb;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
 
@@ -279,15 +284,14 @@
 }
 
 [data-theme="light"] .sg-health-close {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-  color: #0f172a;
+  background: transparent;
+  border: none;
+  color: #64748b;
 }
 
 [data-theme="light"] .sg-health-close:hover,
 [data-theme="light"] .sg-health-close:active {
-  background: #e2e8f0;
-  border-color: #94a3b8;
+  background: rgba(15, 23, 42, 0.06);
   color: #0f172a;
 }
 

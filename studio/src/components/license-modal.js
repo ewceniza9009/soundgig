@@ -8,6 +8,10 @@ import { multiLayerEngine } from "../audio/multi-layer-engine.js";
 import { rustBridge } from "../audio/rust-native-bridge.js";
 import { announceStatus } from "../utils/keyboard-note-helper.js";
 import { sgIcon } from "../utils/icons.js";
+import {
+  showBootLoaderPreview,
+  showSplashScreenPreview,
+} from "../utils/boot-splash-preview.js";
 import { batterySaver } from "../utils/battery-saver.js";
 import { isKeyRippleEnabled, toggleKeyRipple } from "../utils/key-ripple.js";
 import {
@@ -79,6 +83,7 @@ export class LicenseModalUI {
     this.container = document.getElementById(containerId);
     this.onActivationSuccess = onActivationSuccess;
     this.isOpen = false;
+    this.activeTab = "pro";
     this.promptReason = null;
     this.importing = false;
     this.machineCode = "LOADING…";
@@ -143,6 +148,11 @@ export class LicenseModalUI {
     const isRipple = isKeyRippleEnabled();
     const isChordTrace = isKeyboardChordTraceEnabled();
 
+    const activeTab = ["pro", "banks", "tools"].includes(this.activeTab)
+      ? this.activeTab
+      : "pro";
+    this.activeTab = activeTab;
+
     this.container.innerHTML = `
       <div class="license-modal-backdrop ${this.isOpen ? "open" : ""}" id="license-backdrop">
         <div class="license-dialog" role="dialog" aria-modal="true" aria-labelledby="license-dialog-title">
@@ -189,6 +199,10 @@ export class LicenseModalUI {
                     const budget = Math.round(t.ramBudgetMb || 512);
                     return t.loading ? `RAM ${used}MB ⏳` : `RAM ${used}/${budget}MB`;
                   }
+                  const s = multiLayerEngine.pcmEngine?.getDecodedBufferStats?.();
+                  if (s && Number.isFinite(s.bytes) && Number.isFinite(s.budget) && s.budget > 0) {
+                    return `MEM ${Math.round(s.bytes / 1024 / 1024)}/${Math.round(s.budget / 1024 / 1024)}MB`;
+                  }
                   return "MEM --";
                 })()}</span></span>
                 <span class="utility-btn-sub">RAM &amp; Logger</span>
@@ -217,12 +231,12 @@ export class LicenseModalUI {
             }
 
             <div class="license-modal-tabs" role="tablist" aria-label="System Settings Tabs">
-              <button type="button" class="license-tab-btn active" data-lic-tab="pro" role="tab" aria-selected="true">${sgIcon("star", 12)} PRO</button>
-              <button type="button" class="license-tab-btn" data-lic-tab="banks" role="tab" aria-selected="false">${sgIcon("download", 12)} BANKS</button>
-              <button type="button" class="license-tab-btn" data-lic-tab="tools" role="tab" aria-selected="false">${sgIcon("sliders", 12)} TOOLS</button>
+              <button type="button" class="license-tab-btn ${activeTab === "pro" ? "active" : ""}" data-lic-tab="pro" role="tab" aria-selected="${activeTab === "pro" ? "true" : "false"}">${sgIcon("star", 12)} PRO</button>
+              <button type="button" class="license-tab-btn ${activeTab === "banks" ? "active" : ""}" data-lic-tab="banks" role="tab" aria-selected="${activeTab === "banks" ? "true" : "false"}">${sgIcon("download", 12)} BANKS</button>
+              <button type="button" class="license-tab-btn ${activeTab === "tools" ? "active" : ""}" data-lic-tab="tools" role="tab" aria-selected="${activeTab === "tools" ? "true" : "false"}">${sgIcon("sliders", 12)} TOOLS</button>
             </div>
 
-            <div class="license-tab-pane" data-lic-pane="pro">
+            <div class="license-tab-pane" data-lic-pane="pro" ${activeTab === "pro" ? "" : "hidden"}>
             <div class="license-card hardware-id-card">
               <div class="card-header-row">
                 <label>NATIVE MACHINE CODE</label>
@@ -244,7 +258,7 @@ export class LicenseModalUI {
               <div class="status-meta">
                 <div class="status-title-row">
                   <span class="status-title">${statusTitle}</span>
-                  <span class="status-tag">${access.isLicensed ? "PRO UNLOCKED" : access.isTrial ? "30-DAY TRIAL" : "FREE MODE"}</span>
+                  <span class="status-tag">${access.isLicensed ? "PRO UNLOCKED" : access.isTrial ? "30-DAY TRIAL" : "FREE TIER"}</span>
                 </div>
                 <div class="status-desc">${statusDesc}</div>
               </div>
@@ -280,38 +294,55 @@ export class LicenseModalUI {
                 ? `
               <div class="activation-form">
                 <div class="form-group">
-                  <label for="license-file-input">IMPORT PROVIDER-ISSUED LICENSE (.sglic)</label>
-                  <div class="key-input-row">
-                    <input type="file" id="license-file-input" accept=".sglic,application/json" />
-                    <button class="activate-submit-btn" id="license-file-btn">IMPORT FILE</button>
+                  <label for="license-file-choose-btn">IMPORT PROVIDER-ISSUED LICENSE (.sglic)</label>
+                  <div class="key-input-row license-file-row">
+                    <div class="license-file-picker">
+                      <input type="file" id="license-file-input" class="sr-only" accept=".sglic,application/json" />
+                      <button type="button" class="lic-tool-btn license-file-choose-btn" id="license-file-choose-btn">${sgIcon("folder", 12)}<span>CHOOSE .SGLIC</span></button>
+                      <span class="license-file-name" id="license-file-name">No file selected</span>
+                    </div>
+                    <button type="button" class="activate-submit-btn" id="license-file-btn">IMPORT FILE</button>
                   </div>
                   <div class="key-help-hint">Select the .sglic file your provider sent you. Verification happens offline in native code.</div>
                 </div>
-                <div class="form-group" style="margin-top: 10px;">
+                <div class="form-group" style="margin-top: 7px;">
                   <label for="license-code-input">OR PASTE LICENSE CODE</label>
-                  <textarea id="license-code-input" class="license-code-input" rows="3" spellcheck="false" autocomplete="off" placeholder="{&quot;schema&quot;:&quot;sglic-v1&quot;,...}"></textarea>
-                  <button class="activate-submit-btn" id="license-code-btn">IMPORT CODE</button>
+                  <textarea id="license-code-input" class="license-code-input" rows="2" spellcheck="false" autocomplete="off" placeholder="{&quot;schema&quot;:&quot;sglic-v1&quot;,...}"></textarea>
+                  <button type="button" class="activate-submit-btn" id="license-code-btn">IMPORT CODE</button>
                 </div>
-                <div class="form-group" style="margin-top: 10px;">
-                  <label>ACCESSIBILITY</label>
-                  <div class="key-input-row" style="gap:8px;flex-wrap:wrap">
-                    <label for="license-a11y-text-size">TEXT SIZE</label>
-                    <select id="license-a11y-text-size">
-                      <option value="normal">NORMAL</option>
-                      <option value="large">LARGE</option>
-                      <option value="xl">EXTRA LARGE</option>
+                <div class="license-card license-settings-card" role="group" aria-label="Accessibility settings">
+                  <div class="license-settings-title">ACCESSIBILITY</div>
+                  <div class="license-setting-row">
+                    <label class="license-setting-label" for="license-a11y-text-size">Text Size</label>
+                    <select id="license-a11y-text-size" class="license-setting-select">
+                      <option value="normal">Normal</option>
+                      <option value="large">Large</option>
+                      <option value="xl">Extra Large</option>
                     </select>
-                    <label><input type="checkbox" id="license-a11y-no-motion" /> NO MOTION</label>
-                    <label><input type="checkbox" id="license-a11y-high-contrast" /> HIGH CONTRAST</label>
                   </div>
+                  <label class="license-setting-row license-setting-toggle">
+                    <span class="license-setting-label">Reduce / Disable Motion</span>
+                    <input type="checkbox" id="license-a11y-no-motion" />
+                  </label>
+                  <label class="license-setting-row license-setting-toggle">
+                    <span class="license-setting-label">High Contrast Mode</span>
+                    <input type="checkbox" id="license-a11y-high-contrast" />
+                  </label>
                 </div>
-                <div class="form-group" style="margin-top: 10px;">
-                  <label>TOUCH GESTURES</label>
-                  <div class="key-input-row" style="gap:8px;flex-wrap:wrap">
-                    <label><input type="checkbox" id="license-gesture-media" /> Media swipe track skip</label>
-                    <label><input type="checkbox" id="license-gesture-setlist" /> Setlist swipe next/prev</label>
-                    <label><input type="checkbox" id="license-gesture-pan" /> Keybed pan rail touch</label>
-                  </div>
+                <div class="license-card license-settings-card" role="group" aria-label="Touch gesture settings">
+                  <div class="license-settings-title">TOUCH GESTURES</div>
+                  <label class="license-setting-row license-setting-toggle">
+                    <span class="license-setting-label">Media swipe track skip</span>
+                    <input type="checkbox" id="license-gesture-media" />
+                  </label>
+                  <label class="license-setting-row license-setting-toggle">
+                    <span class="license-setting-label">Setlist swipe next / prev</span>
+                    <input type="checkbox" id="license-gesture-setlist" />
+                  </label>
+                  <label class="license-setting-row license-setting-toggle">
+                    <span class="license-setting-label">Keybed pan rail touch</span>
+                    <input type="checkbox" id="license-gesture-pan" />
+                  </label>
                 </div>
                 <div class="activation-msg" id="activation-msg"></div>
               </div>
@@ -324,12 +355,12 @@ export class LicenseModalUI {
             }
             </div>
 
-            <div class="license-tab-pane" data-lic-pane="banks" hidden>
+            <div class="license-tab-pane" data-lic-pane="banks" ${activeTab === "banks" ? "" : "hidden"}>
               <div class="activation-form">
                 <div class="form-group">
                   <label>SOUNDBANK LIBRARY MANAGER (THIN INSTALLER PACKS)</label>
                   <div class="key-input-row license-bank-check-row" style="align-items:center;gap:6px;">
-                    <button type="button" class="activate-submit-btn" id="license-sb-check-btn" style="width:auto;height:34px;padding:0 12px;">CHECK PACKS</button>
+                    <button type="button" class="activate-submit-btn" id="license-sb-check-btn" style="width:auto;height:28px;padding:0 10px;">CHECK PACKS</button>
                     <span class="key-help-hint" id="license-sb-summary" style="margin:0;flex:1 1 auto;">Download or repair .sgig packs on demand.</span>
                   </div>
                   <div id="license-sb-list" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
@@ -337,7 +368,7 @@ export class LicenseModalUI {
               </div>
             </div>
 
-            <div class="license-tab-pane" data-lic-pane="tools" hidden>
+            <div class="license-tab-pane" data-lic-pane="tools" ${activeTab === "tools" ? "" : "hidden"}>
               <div class="activation-form">
                 <div class="form-group">
                   ${(() => {
@@ -361,23 +392,25 @@ export class LicenseModalUI {
                         : "No API key set — offline Smart Chord Chart active. (For Gemini AI, use a new Google AI Studio key restricted to Gemini API with no referrer restriction.)";
                     return `
                   <label for="license-gemini-key-input" id="license-ai-key-label">${labelText}</label>
-                  <div class="key-input-row" style="margin-bottom:6px;align-items:center;gap:6px;">
-                    <label for="license-ai-provider-select" style="margin:0;flex:0 0 auto;font-size:10px;opacity:0.8;">PROVIDER</label>
-                    <select id="license-ai-provider-select" style="flex:1 1 auto;min-width:0;height:32px;border-radius:6px;padding:0 8px;">
+                  <div class="key-input-row license-ai-field-row">
+                    <label class="license-ai-field-label" for="license-ai-provider-select">PROVIDER</label>
+                    <select id="license-ai-provider-select" class="license-ai-select">
                       ${AI_PROVIDERS.map(
                         (p) => `<option value="${esc(p.id)}" ${provider === p.id ? "selected" : ""}>${esc(p.label)}</option>`,
                       ).join("")}
                     </select>
                   </div>
-                  <div class="key-input-row license-gemini-key-row" style="align-items:center;gap:6px;">
-                    <input type="password" id="license-gemini-key-input" style="flex:1 1 auto;min-width:0;height:34px;box-sizing:border-box;" value="${esc(currentKey)}" spellcheck="false" autocomplete="off" placeholder="${esc(placeholder)}" />
-                    <button type="button" class="activate-submit-btn" id="license-gemini-save-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">SAVE</button>
-                    <button type="button" class="lic-tool-btn lic-tool-btn--compact" id="license-ai-test-btn">TEST</button>
-                    <button type="button" class="deactivate-btn" id="license-gemini-clear-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">CLEAR</button>
+                  <div class="key-input-row license-gemini-key-row">
+                    <input type="password" id="license-gemini-key-input" value="${esc(currentKey)}" spellcheck="false" autocomplete="off" placeholder="${esc(placeholder)}" />
+                    <div class="license-ai-key-actions">
+                      <button type="button" class="activate-submit-btn license-ai-action-btn" id="license-gemini-save-btn">SAVE</button>
+                      <button type="button" class="lic-tool-btn lic-tool-btn--compact license-ai-action-btn" id="license-ai-test-btn">TEST</button>
+                      <button type="button" class="deactivate-btn license-ai-action-btn" id="license-gemini-clear-btn">CLEAR</button>
+                    </div>
                   </div>
-                  <div class="key-input-row" style="margin-top:6px;align-items:center;gap:6px;">
-                    <label for="license-gemini-model-select" style="margin:0;flex:0 0 auto;font-size:10px;opacity:0.8;">MODEL</label>
-                    <select id="license-gemini-model-select" style="flex:1 1 auto;min-width:0;height:32px;border-radius:6px;padding:0 8px;">
+                  <div class="key-input-row license-ai-field-row license-ai-field-row--spaced">
+                    <label class="license-ai-field-label" for="license-gemini-model-select">MODEL</label>
+                    <select id="license-gemini-model-select" class="license-ai-select">
                       ${currentModels
                         .map((m) => `<option value="${esc(m.id)}" ${currentModel === m.id ? "selected" : ""}>${esc(m.label)}</option>`)
                         .join("")}
@@ -387,15 +420,17 @@ export class LicenseModalUI {
                     `;
                   })()}
                 </div>
-                <div class="form-group" style="margin-top: 10px;">
-                  <label>FULL GIG BACKUP (RIGS · SETLISTS · SAVED FX · PLAYLIST)</label>
+                <div class="form-group" style="margin-top: 7px;">
+                  <label>FULL GIG BACKUP · BOOT &amp; SPLASH</label>
                   <div class="key-input-row license-backup-actions">
-                    <button type="button" class="lic-tool-btn lic-tool-btn--primary" id="license-backup-export-btn">${sgIcon("download", 13)}<span>EXPORT BACKUP</span></button>
-                    <button type="button" class="lic-tool-btn" id="license-backup-import-btn">${sgIcon("upload", 13)}<span>IMPORT BACKUP</span></button>
-                    <button type="button" class="lic-tool-btn" id="license-backup-restore-last-btn" ${hasAutoGigBackup() ? "" : "disabled"}>${sgIcon("refresh", 13)}<span>RESTORE LAST GIG</span></button>
-                    <button type="button" class="lic-tool-btn" id="license-backup-sync-btn">${sgIcon("radio", 13)}<span>SYNC OVER WI-FI</span></button>
-                    <input type="file" id="license-backup-file-input" accept=".json,.sgbackup.json,application/json" style="display:none;" />
+                    <button type="button" class="lic-tool-btn lic-tool-btn--primary" id="license-backup-export-btn">${sgIcon("download", 12)}<span>EXPORT BACKUP</span></button>
+                    <button type="button" class="lic-tool-btn" id="license-backup-import-btn">${sgIcon("upload", 12)}<span>IMPORT BACKUP</span></button>
+                    <button type="button" class="lic-tool-btn" id="license-show-boot-btn" title="Preview the Akord Hardware Boot Loader">${sgIcon("loader", 12)}<span>SHOW BOOT</span></button>
+                    <button type="button" class="lic-tool-btn" id="license-backup-restore-last-btn" ${hasAutoGigBackup() ? "" : "disabled"}>${sgIcon("refresh", 12)}<span>RESTORE LAST GIG</span></button>
+                    <button type="button" class="lic-tool-btn" id="license-backup-sync-btn">${sgIcon("radio", 12)}<span>SYNC OVER WI-FI</span></button>
+                    <button type="button" class="lic-tool-btn" id="license-show-splash-btn" title="Preview the SoundGig Launch Splash Screen">${sgIcon("spark", 12)}<span>SHOW SPLASH</span></button>
                   </div>
+                  <input type="file" id="license-backup-file-input" accept=".json,.sgbackup.json,application/json" style="display:none;" />
                   <div class="key-help-hint" id="license-backup-status">${(() => {
                     const info = getAutoGigBackupInfo();
                     return info?.timestamp
@@ -490,6 +525,8 @@ export class LicenseModalUI {
     const backupImportBtn = document.getElementById("license-backup-import-btn");
     const backupRestoreLastBtn = document.getElementById("license-backup-restore-last-btn");
     const backupSyncBtn = document.getElementById("license-backup-sync-btn");
+    const showBootBtn = document.getElementById("license-show-boot-btn");
+    const showSplashBtn = document.getElementById("license-show-splash-btn");
     const backupFileInput = document.getElementById("license-backup-file-input");
     const backupStatus = document.getElementById("license-backup-status");
     const a11ySettings = getAccessibilitySettings();
@@ -529,6 +566,7 @@ export class LicenseModalUI {
       tabBtn.addEventListener("click", () => {
         const target = tabBtn.getAttribute("data-lic-tab");
         if (!target) return;
+        this.activeTab = target;
         this.container?.querySelectorAll(".license-tab-btn").forEach((b) => {
           const isAct = b === tabBtn;
           b.classList.toggle("active", isAct);
@@ -1030,6 +1068,14 @@ export class LicenseModalUI {
       void this.localSyncModal?.open();
     });
 
+    showBootBtn?.addEventListener("click", () => {
+      showBootLoaderPreview();
+    });
+
+    showSplashBtn?.addEventListener("click", () => {
+      showSplashScreenPreview();
+    });
+
     backupRestoreLastBtn?.addEventListener("click", async () => {
       const confirmed = await CustomModal.confirm(
         "Restore Last Gig",
@@ -1178,6 +1224,19 @@ export class LicenseModalUI {
       }
     };
 
+    const fileChooseBtn = document.getElementById("license-file-choose-btn");
+    const fileInputEl = document.getElementById("license-file-input");
+    const fileNameEl = document.getElementById("license-file-name");
+    fileChooseBtn?.addEventListener("click", () => {
+      fileInputEl?.click();
+    });
+    fileInputEl?.addEventListener("change", () => {
+      const f = fileInputEl instanceof HTMLInputElement ? fileInputEl.files?.[0] : null;
+      if (fileNameEl) {
+        fileNameEl.textContent = f?.name || "No file selected";
+      }
+    });
+
     fileBtn?.addEventListener("click", async () => {
       const input = document.getElementById("license-file-input");
       const file = input?.files?.[0];
@@ -1246,6 +1305,7 @@ export class LicenseModalUI {
 
   close() {
     this.isOpen = false;
+    this.activeTab = "pro";
     this.promptReason = null;
     if (this._sbPollTimer) {
       clearInterval(this._sbPollTimer);

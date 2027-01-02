@@ -43,7 +43,20 @@
 .sg-sync-header h2 { margin: 4px 0; font-size: 22px; letter-spacing: 0.08em; }
 .sg-sync-header p, .sg-sync-hint { margin: 4px 0 0; color: var(--text-secondary, #94a3b8); font-size: 12px; }
 .sg-sync-eyebrow, .sg-sync-section-title { color: var(--akord-accent, #f59e0b); font-size: 10px; font-weight: 800; letter-spacing: 0.1em; }
-.sg-sync-close { width: 36px; height: 36px; flex: 0 0 36px; border: 1px solid var(--border-color, #334155); border-radius: 7px; color: inherit; background: transparent; font-size: 24px; cursor: pointer; }
+.sg-sync-close {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  color: #94a3b8;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
 .sg-sync-server, .sg-sync-peer { padding: 14px; border: 1px solid var(--border-color, #334155); border-radius: 9px; }
 .sg-sync-peer { margin-top: 12px; }
 .sg-sync-section-title { margin-bottom: 10px; }
@@ -68,15 +81,14 @@
 .sg-sync-status.error { color: #fecaca; background: rgba(220, 38, 38, 0.14); }
 
 [data-theme="light"] .sg-sync-close {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-  color: #0f172a;
+  background: transparent;
+  border: none;
+  color: #64748b;
 }
 
 [data-theme="light"] .sg-sync-close:hover,
 [data-theme="light"] .sg-sync-close:active {
-  background: #e2e8f0;
-  border-color: #94a3b8;
+  background: rgba(15, 23, 42, 0.06);
   color: #0f172a;
 }
 

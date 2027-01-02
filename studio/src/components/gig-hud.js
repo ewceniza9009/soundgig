@@ -1666,6 +1666,11 @@ export class GigHudUI {
     const pillWrap = document.getElementById("hud-mem-logger");
     const pill = document.getElementById("license-mem-readout") || pillWrap;
     if (!pill || !pillWrap) return;
+    if (this._lastMemPillEl !== pill) {
+      this._lastMemPillEl = pill;
+      this._lastState.memText = undefined;
+      this._lastState.memState = undefined;
+    }
     let usedMB = null;
     let budgetMB = null;
     try {
@@ -1920,7 +1925,7 @@ export class GigHudUI {
       pop.innerHTML = `
         <div class="bpm-pop-header">
           <span class="bpm-pop-title">TEMPO</span>
-          <button type="button" class="bpm-pop-close" id="hud-bpm-close" aria-label="Close Tempo Editor">&times;</button>
+          <button type="button" class="bpm-pop-close" id="hud-bpm-close" aria-label="Close Tempo Editor">${sgIcon("close", 15)}</button>
         </div>
         <div class="bpm-pop-readout-row">
           <button type="button" class="bpm-step-btn" id="hud-bpm-dec" aria-label="Decrease BPM">−</button>

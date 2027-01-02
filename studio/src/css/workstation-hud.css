@@ -601,6 +601,10 @@ body.piano-collapsed .keyboard-controls-bar {
 html.sg-android-native .floating-license-pill {
   display: none !important;
 }
+.floating-license-pill.is-crowded,
+.floating-license-pill.is-docked-in-drawer {
+  display: none !important;
+}
 html.sg-android-native .hud-tools-license-pill {
   display: inline-flex !important;
 }

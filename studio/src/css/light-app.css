@@ -697,12 +697,6 @@
   color: #0f172a;
 }
 
-[data-theme="light"] .triton-sheet-close {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #0f172a;
-}
-
 [data-theme="light"] .triton-sheet-cat {
   background: #f1f5f9;
   border-color: #cbd5e1;
@@ -924,9 +918,9 @@
 
 [data-theme="light"] .setlist-btn-close:hover:not(:disabled),
 [data-theme="light"] .setlist-btn-close:active:not(:disabled) {
-  background: #fee2e2;
-  border-color: #fca5a5;
-  color: #b91c1c;
+  background: rgba(15, 23, 42, 0.06);
+  border: none;
+  color: #0f172a;
 }
 
 [data-theme="light"] .setlist-song-row {
@@ -1411,7 +1405,7 @@
   color: #525a6e !important;
 }
 [data-theme="light"] .logger-modal-close {
-  color: #334155 !important;
+  color: #64748b !important;
 }
 
 /* ---- Locked setlist sidebar ---- */
@@ -1535,7 +1529,6 @@
   color: #0369a1 !important;
   border-color: #93c5fd !important;
 }
-[data-theme="light"] .timbre-modal-close,
 [data-theme="light"] .timbre-modal-clear,
 [data-theme="light"] .timbre-pills-arrow {
   background: #f1f5f9 !important;
@@ -1641,7 +1634,6 @@
 [data-theme="light"] .layer-power-btn:hover,
 [data-theme="light"] .oct-mini-btn:hover,
 [data-theme="light"] .slot-toggle:hover,
-[data-theme="light"] .timbre-modal-close:hover,
 [data-theme="light"] .timbre-pills-arrow:hover,
 [data-theme="light"] .timbre-cat-chip:hover,
 [data-theme="light"] .snapshot-btn:hover,
@@ -1656,8 +1648,7 @@
   color: #0f172a !important;
   box-shadow: none !important;
 }
-[data-theme="light"] .stage-pad-fade-btn:hover,
-[data-theme="light"] .triton-sheet-close:hover {
+[data-theme="light"] .stage-pad-fade-btn:hover {
   background: #fee2e2 !important;
   border-color: #fca5a5 !important;
   color: #b91c1c !important;
@@ -1725,7 +1716,6 @@
 }
 [data-theme="light"] .triton-search-sheet-input-wrap,
 [data-theme="light"] .triton-sheet-cat,
-[data-theme="light"] .triton-sheet-close,
 [data-theme="light"] .setlist-search-wrap {
   background: #f8fafc !important;
   border-color: #cbd5e1 !important;
@@ -3240,26 +3230,6 @@
 [data-theme="light"] .logger-panel-overlay {
   background: rgba(15, 23, 42, 0.45) !important;
 }
-[data-theme="light"] .logger-close-btn {
-  background: #ffffff !important;
-  border-color: #cbd5e1 !important;
-  color: #334155 !important;
-}
-[data-theme="light"] .logger-close-btn:hover {
-  background: #fee2e2 !important;
-  border-color: #fca5a5 !important;
-  color: #b91c1c !important;
-}
-[data-theme="light"] .logger-modal-close {
-  background: #ffffff !important;
-  border-color: #cbd5e1 !important;
-  color: #334155 !important;
-}
-[data-theme="light"] .logger-modal-close:hover {
-  background: #fee2e2 !important;
-  border-color: #fca5a5 !important;
-  color: #b91c1c !important;
-}
 
 /* ---- Patch buttons: structure divider + tidy tone in light ---- */
 [data-theme="light"] .triton-prog-cell .prog-num {
@@ -3547,16 +3517,6 @@
   border: 1px solid #7dd3fc !important;
   color: #0369a1 !important;
 }
-[data-theme="light"] .dsp-close-btn {
-  background: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
-  color: #334155 !important;
-}
-[data-theme="light"] .dsp-close-btn:hover {
-  background: #fee2e2 !important;
-  border-color: #fca5a5 !important;
-  color: #b91c1c !important;
-}
 [data-theme="light"] .dsp-bypass-btn {
   background: #f1f5f9 !important;
   border: 1px solid #cbd5e1 !important;
@@ -3651,11 +3611,6 @@
   background: #ffffff !important;
   border: 1px solid #cbd5e1 !important;
   color: #0f172a !important;
-}
-[data-theme="light"] .sg-shortcuts-close {
-  background: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
-  color: #334155 !important;
 }
 [data-theme="light"] .sg-shortcuts-tour-btn {
   background: #fff7ed !important;

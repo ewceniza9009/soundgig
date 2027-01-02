@@ -17,10 +17,16 @@
   -webkit-tap-highlight-color: transparent !important;
 }
 
+html.sg-preview-lock,
+html.sg-preview-lock body {
+  overflow: hidden !important;
+}
+
 /* Seamless #030712 Hardware Boot Reveal (matches Android OS splash, GPU-composited, tap to skip) */
 .app-startup-loader {
   position: fixed;
   inset: 0;
+  overflow: hidden;
   background-color: #030712;
   background-image: radial-gradient(circle at 50% 42%, rgba(99, 102, 241, 0.10) 0%, #030712 62%);
   color: #e8e9f0;
@@ -28,7 +34,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  z-index: 99999;
+  z-index: 100100;
   opacity: 1;
   transform: scale(1);
   transition: opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1),
@@ -281,6 +287,10 @@
   transform: translateY(0);
 }
 
+[data-theme="light"] .loader-telemetry-row {
+  opacity: 0.72;
+}
+
 .app-startup-loader.is-animating .loader-telemetry-row {
   animation: loaderRowActivate 0.28s ease-out forwards;
 }
@@ -325,7 +335,7 @@
 }
 
 [data-theme="light"] .loader-tel-val {
-  color: #059669;
+  color: #047857;
 }
 
 .loader-status {
@@ -360,6 +370,153 @@
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+}
+
+/* On-demand Launch Splash Preview (matches Android launch_splash.xml + ic_splash_branding.png) */
+.app-splash-preview {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 100100;
+  background-color: #030712;
+  background-image: radial-gradient(circle at 50% 44%, rgba(99, 102, 241, 0.12) 0%, #030712 64%);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+              visibility 0.24s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  will-change: opacity, transform;
+}
+
+.app-splash-preview.fade-out {
+  opacity: 0;
+  transform: scale(1.02);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.splash-preview-emblem {
+  margin: auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.splash-preview-logo {
+  width: min(44vw, 38dvh, 200px);
+  height: min(44vw, 38dvh, 200px);
+  border-radius: 24%;
+  object-fit: contain;
+  display: block;
+}
+
+.splash-preview-branding {
+  padding-bottom: max(28px, env(safe-area-inset-bottom, 28px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.splash-preview-accent-bar {
+  width: 34px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: #818cf8;
+  margin-bottom: 4px;
+}
+
+.splash-preview-credit-label {
+  text-transform: uppercase;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  color: #94a3b8;
+}
+
+.splash-preview-credit-name {
+  text-transform: uppercase;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  color: #f8fafc;
+}
+
+.splash-preview-hint {
+  margin-top: 10px;
+  font-family: var(--font-family-mono, "JetBrains Mono", monospace);
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+  color: #64748b;
+  opacity: 0.78;
+}
+
+@media (max-height: 460px) {
+  .app-splash-preview {
+    padding: 12px 16px;
+    gap: 6px;
+  }
+
+  .splash-preview-logo {
+    width: min(34vw, 34dvh, 148px);
+    height: min(34vw, 34dvh, 148px);
+  }
+
+  .splash-preview-branding {
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 10px));
+    gap: 3px;
+  }
+
+  .splash-preview-hint {
+    margin-top: 4px;
+  }
+
+  .app-startup-loader .loader-content {
+    padding: 14px 18px 12px;
+    width: min(92vw, 344px);
+  }
+
+  .app-startup-loader .loader-emblem,
+  .app-startup-loader .loader-wave-bars {
+    width: 52px;
+    height: 52px;
+    border-radius: 13px;
+  }
+
+  .app-startup-loader .loader-emblem {
+    margin-bottom: 8px;
+  }
+
+  .app-startup-loader .loader-subtitle {
+    margin-bottom: 10px;
+  }
+
+  .app-startup-loader .loader-credit {
+    margin-top: -4px;
+    margin-bottom: 10px;
+  }
+
+  .app-startup-loader .loader-progress-track {
+    margin-bottom: 10px;
+  }
+
+  .app-startup-loader .loader-telemetry {
+    padding: 7px 10px;
+    gap: 4px;
+    margin-bottom: 8px;
   }
 }
 

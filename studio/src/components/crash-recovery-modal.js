@@ -4,7 +4,6 @@
  * Shows what was recovered, missing linked assets, and Keep / Restore / Export / Clear actions.
  */
 
-import "../css/crash-recovery.css";
 import { setlistStore } from "../storage/setlist-store.js";
 import { mediaPlayer } from "../audio/media-player-engine.js";
 import { getComponent } from "./component-registry.js";

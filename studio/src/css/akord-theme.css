@@ -2413,6 +2413,8 @@ input[type="checkbox"]:not(.sr-only) {
   -webkit-appearance: none !important;
   appearance: none !important;
   position: relative !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
   width: 36px !important;
   height: 20px !important;
   min-width: 36px !important;
@@ -2447,6 +2449,7 @@ input[type="checkbox"]:not(.sr-only)::after {
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
+html:not([data-theme="light"]) input[type="checkbox"]:not(.sr-only):checked,
 input[type="checkbox"]:not(.sr-only):checked {
   background-color: var(--akord-accent, #7c5cff) !important;
   border-color: var(--akord-accent, #7c5cff) !important;
@@ -2569,10 +2572,10 @@ html:not([data-theme="light"]) .ak-select-panel {
 }
 
 .ak-select-close {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 6px;
-  border: 1px solid transparent;
+  border: none;
   background: transparent;
   color: inherit;
   font-size: 16px;
@@ -5882,18 +5885,23 @@ html[data-theme="light"] .triton-prog-cell.active {
 .dialog-close-btn,
 .hud-vol-pop-close,
 .hud-system-popover-close,
+.bpm-pop-close,
 .setlist-btn-close,
 .sg-health-close,
 .sg-sync-close,
+.crash-recovery-close,
 .latency-pop-close,
 .timbre-modal-close,
 .triton-sheet-close,
 .logger-modal-close,
+.logger-close-btn,
 .dsp-close-btn,
 .curve-editor-close,
 .sg-shortcuts-close,
 .ak-select-close,
-#sg-cockpit-close {
+.sg-cockpit-close,
+#sg-cockpit-close,
+.sg-ui-close {
   width: 28px !important;
   height: 28px !important;
   min-width: 28px !important;
@@ -5902,8 +5910,9 @@ html[data-theme="light"] .triton-prog-cell.active {
   max-height: 28px !important;
   flex: 0 0 28px !important;
   padding: 0 !important;
-  border-radius: 999px !important;
-  border: 1px solid transparent !important;
+  margin: 0 !important;
+  border-radius: 6px !important;
+  border: none !important;
   background: transparent !important;
   box-shadow: none !important;
   display: inline-flex !important;
@@ -5917,113 +5926,224 @@ html[data-theme="light"] .triton-prog-cell.active {
 html:not([data-theme="light"]) .dialog-close-btn,
 html:not([data-theme="light"]) .hud-vol-pop-close,
 html:not([data-theme="light"]) .hud-system-popover-close,
+html:not([data-theme="light"]) .bpm-pop-close,
 html:not([data-theme="light"]) .setlist-btn-close,
 html:not([data-theme="light"]) .sg-health-close,
 html:not([data-theme="light"]) .sg-sync-close,
+html:not([data-theme="light"]) .crash-recovery-close,
 html:not([data-theme="light"]) .latency-pop-close,
 html:not([data-theme="light"]) .timbre-modal-close,
 html:not([data-theme="light"]) .triton-sheet-close,
 html:not([data-theme="light"]) .logger-modal-close,
+html:not([data-theme="light"]) .logger-close-btn,
 html:not([data-theme="light"]) .dsp-close-btn,
 html:not([data-theme="light"]) .curve-editor-close,
 html:not([data-theme="light"]) .sg-shortcuts-close,
 html:not([data-theme="light"]) .ak-select-close,
-html:not([data-theme="light"]) #sg-cockpit-close {
+html:not([data-theme="light"]) .sg-cockpit-close,
+html:not([data-theme="light"]) #sg-cockpit-close,
+html:not([data-theme="light"]) .sg-ui-close {
   color: #94a3b8 !important;
+  background: transparent !important;
+  border: none !important;
 }
 
 html:not([data-theme="light"]) .dialog-close-btn:hover,
 html:not([data-theme="light"]) .hud-vol-pop-close:hover,
 html:not([data-theme="light"]) .hud-system-popover-close:hover,
+html:not([data-theme="light"]) .bpm-pop-close:hover,
 html:not([data-theme="light"]) .setlist-btn-close:hover,
 html:not([data-theme="light"]) .sg-health-close:hover,
 html:not([data-theme="light"]) .sg-sync-close:hover,
+html:not([data-theme="light"]) .crash-recovery-close:hover,
 html:not([data-theme="light"]) .latency-pop-close:hover,
 html:not([data-theme="light"]) .timbre-modal-close:hover,
 html:not([data-theme="light"]) .triton-sheet-close:hover,
 html:not([data-theme="light"]) .logger-modal-close:hover,
+html:not([data-theme="light"]) .logger-close-btn:hover,
 html:not([data-theme="light"]) .dsp-close-btn:hover,
 html:not([data-theme="light"]) .curve-editor-close:hover,
 html:not([data-theme="light"]) .sg-shortcuts-close:hover,
 html:not([data-theme="light"]) .ak-select-close:hover,
-html:not([data-theme="light"]) #sg-cockpit-close:hover {
-  background: rgba(255, 255, 255, 0.10) !important;
+html:not([data-theme="light"]) .sg-cockpit-close:hover,
+html:not([data-theme="light"]) #sg-cockpit-close:hover,
+html:not([data-theme="light"]) .sg-ui-close:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
   color: #f8fafc !important;
+  border: none !important;
 }
 
-html[data-theme="light"] .dialog-close-btn,
-html[data-theme="light"] .hud-vol-pop-close,
-html[data-theme="light"] .hud-system-popover-close,
-html[data-theme="light"] .setlist-btn-close,
-html[data-theme="light"] .sg-health-close,
-html[data-theme="light"] .sg-sync-close,
-html[data-theme="light"] .latency-pop-close,
-html[data-theme="light"] .timbre-modal-close,
-html[data-theme="light"] .triton-sheet-close,
-html[data-theme="light"] .logger-modal-close,
-html[data-theme="light"] .dsp-close-btn,
-html[data-theme="light"] .curve-editor-close,
-html[data-theme="light"] .sg-shortcuts-close,
-html[data-theme="light"] .ak-select-close,
-html[data-theme="light"] #sg-cockpit-close {
+:root[data-theme="light"] .dialog-close-btn,
+:root[data-theme="light"] .hud-vol-pop-close,
+:root[data-theme="light"] .hud-system-popover-close,
+:root[data-theme="light"] .bpm-pop-close,
+:root[data-theme="light"] .setlist-btn-close,
+:root[data-theme="light"] .sg-health-close,
+:root[data-theme="light"] .sg-sync-close,
+:root[data-theme="light"] .crash-recovery-close,
+:root[data-theme="light"] .latency-pop-close,
+:root[data-theme="light"] .timbre-modal-close,
+:root[data-theme="light"] .triton-sheet-close,
+:root[data-theme="light"] .logger-modal-close,
+:root[data-theme="light"] .logger-close-btn,
+:root[data-theme="light"] .dsp-close-btn,
+:root[data-theme="light"] .curve-editor-close,
+:root[data-theme="light"] .sg-shortcuts-close,
+:root[data-theme="light"] .ak-select-close,
+:root[data-theme="light"] .sg-cockpit-close,
+:root[data-theme="light"] #sg-cockpit-close,
+:root[data-theme="light"] .sg-ui-close {
   color: #64748b !important;
+  background: transparent !important;
+  border: none !important;
 }
 
-html[data-theme="light"] .dialog-close-btn:hover,
-html[data-theme="light"] .hud-vol-pop-close:hover,
-html[data-theme="light"] .hud-system-popover-close:hover,
-html[data-theme="light"] .setlist-btn-close:hover,
-html[data-theme="light"] .sg-health-close:hover,
-html[data-theme="light"] .sg-sync-close:hover,
-html[data-theme="light"] .latency-pop-close:hover,
-html[data-theme="light"] .timbre-modal-close:hover,
-html[data-theme="light"] .triton-sheet-close:hover,
-html[data-theme="light"] .logger-modal-close:hover,
-html[data-theme="light"] .dsp-close-btn:hover,
-html[data-theme="light"] .curve-editor-close:hover,
-html[data-theme="light"] .sg-shortcuts-close:hover,
-html[data-theme="light"] .ak-select-close:hover,
-html[data-theme="light"] #sg-cockpit-close:hover {
-  background: rgba(15, 23, 42, 0.08) !important;
+:root[data-theme="light"] .dialog-close-btn:hover,
+:root[data-theme="light"] .hud-vol-pop-close:hover,
+:root[data-theme="light"] .hud-system-popover-close:hover,
+:root[data-theme="light"] .bpm-pop-close:hover,
+:root[data-theme="light"] .setlist-btn-close:hover,
+:root[data-theme="light"] .sg-health-close:hover,
+:root[data-theme="light"] .sg-sync-close:hover,
+:root[data-theme="light"] .crash-recovery-close:hover,
+:root[data-theme="light"] .latency-pop-close:hover,
+:root[data-theme="light"] .timbre-modal-close:hover,
+:root[data-theme="light"] .triton-sheet-close:hover,
+:root[data-theme="light"] .logger-modal-close:hover,
+:root[data-theme="light"] .logger-close-btn:hover,
+:root[data-theme="light"] .dsp-close-btn:hover,
+:root[data-theme="light"] .curve-editor-close:hover,
+:root[data-theme="light"] .sg-shortcuts-close:hover,
+:root[data-theme="light"] .ak-select-close:hover,
+:root[data-theme="light"] .sg-cockpit-close:hover,
+:root[data-theme="light"] #sg-cockpit-close:hover,
+:root[data-theme="light"] .sg-ui-close:hover {
+  background: rgba(15, 23, 42, 0.06) !important;
   color: #0f172a !important;
+  border: none !important;
 }
 
 .dialog-close-btn:active,
 .hud-vol-pop-close:active,
 .hud-system-popover-close:active,
+.bpm-pop-close:active,
 .setlist-btn-close:active,
 .sg-health-close:active,
 .sg-sync-close:active,
+.crash-recovery-close:active,
 .latency-pop-close:active,
 .timbre-modal-close:active,
 .triton-sheet-close:active,
 .logger-modal-close:active,
+.logger-close-btn:active,
 .dsp-close-btn:active,
 .curve-editor-close:active,
 .sg-shortcuts-close:active,
 .ak-select-close:active,
-#sg-cockpit-close:active {
+.sg-cockpit-close:active,
+#sg-cockpit-close:active,
+.sg-ui-close:active {
   transform: scale(0.92);
+}
+
+.dialog-close-btn:focus-visible,
+.hud-vol-pop-close:focus-visible,
+.hud-system-popover-close:focus-visible,
+.bpm-pop-close:focus-visible,
+.setlist-btn-close:focus-visible,
+.sg-health-close:focus-visible,
+.sg-sync-close:focus-visible,
+.crash-recovery-close:focus-visible,
+.latency-pop-close:focus-visible,
+.timbre-modal-close:focus-visible,
+.triton-sheet-close:focus-visible,
+.logger-modal-close:focus-visible,
+.logger-close-btn:focus-visible,
+.dsp-close-btn:focus-visible,
+.curve-editor-close:focus-visible,
+.sg-shortcuts-close:focus-visible,
+.ak-select-close:focus-visible,
+.sg-cockpit-close:focus-visible,
+#sg-cockpit-close:focus-visible,
+.sg-ui-close:focus-visible {
+  outline: 2px solid var(--focus-ring-color, #ff8a65) !important;
+  outline-offset: 2px !important;
 }
 
 .dialog-close-btn .sg-svg-ico,
 .hud-vol-pop-close .sg-svg-ico,
 .hud-system-popover-close .sg-svg-ico,
+.bpm-pop-close .sg-svg-ico,
 .setlist-btn-close .sg-svg-ico,
 .sg-health-close .sg-svg-ico,
 .sg-sync-close .sg-svg-ico,
+.crash-recovery-close .sg-svg-ico,
 .latency-pop-close .sg-svg-ico,
 .timbre-modal-close .sg-svg-ico,
 .triton-sheet-close .sg-svg-ico,
 .logger-modal-close .sg-svg-ico,
+.logger-close-btn .sg-svg-ico,
 .dsp-close-btn .sg-svg-ico,
 .curve-editor-close .sg-svg-ico,
 .sg-shortcuts-close .sg-svg-ico,
 .ak-select-close .sg-svg-ico,
-#sg-cockpit-close .sg-svg-ico {
-  width: 14px;
-  height: 14px;
-  stroke-width: 2;
+.sg-cockpit-close .sg-svg-ico,
+#sg-cockpit-close .sg-svg-ico,
+.sg-ui-close .sg-svg-ico {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (pointer: coarse) {
+  .dialog-close-btn,
+  .hud-vol-pop-close,
+  .hud-system-popover-close,
+  .bpm-pop-close,
+  .setlist-btn-close,
+  .sg-health-close,
+  .sg-sync-close,
+  .crash-recovery-close,
+  .latency-pop-close,
+  .timbre-modal-close,
+  .triton-sheet-close,
+  .logger-close-btn,
+  .dsp-close-btn,
+  .curve-editor-close,
+  .sg-shortcuts-close,
+  .ak-select-close,
+  .sg-cockpit-close,
+  #sg-cockpit-close,
+  .sg-ui-close {
+    position: relative;
+  }
+
+  .dialog-close-btn::after,
+  .hud-vol-pop-close::after,
+  .hud-system-popover-close::after,
+  .bpm-pop-close::after,
+  .setlist-btn-close::after,
+  .sg-health-close::after,
+  .sg-sync-close::after,
+  .crash-recovery-close::after,
+  .latency-pop-close::after,
+  .timbre-modal-close::after,
+  .triton-sheet-close::after,
+  .logger-modal-close::after,
+  .logger-close-btn::after,
+  .dsp-close-btn::after,
+  .curve-editor-close::after,
+  .sg-shortcuts-close::after,
+  .ak-select-close::after,
+  .sg-cockpit-close::after,
+  #sg-cockpit-close::after,
+  .sg-ui-close::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
 }
 
 /* Compact square & pill arrow steppers (Combi header, Stage songs, Setlist sidebar) */

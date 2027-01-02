@@ -99,7 +99,7 @@ describe("UI Theme, WCAG Contrast & Layout Stability Audit", () => {
     expect(mediaPlayerCss).toMatch(/overflow\s*:\s*hidden/);
   });
 
-  it("unifies circular ghost close buttons, pill switches, crisp arrow steppers, and compact FADE button", () => {
+  it("unifies plain borderless close buttons, pill switches, crisp arrow steppers, and compact FADE button", () => {
     const akordCss = readCss("akord-theme.css");
     const controlsCss = readCss("studio-controls.css");
     const multiLayerSrc = readFileSync(
@@ -111,20 +111,39 @@ describe("UI Theme, WCAG Contrast & Layout Stability Audit", () => {
       "utf8",
     );
 
-    // Unified circular ghost close button selectors
+    // Unified plain borderless icon close button selectors
     for (const sel of [
       ".dialog-close-btn",
       ".hud-vol-pop-close",
       ".hud-system-popover-close",
+      ".bpm-pop-close",
       ".setlist-btn-close",
-      "#sg-cockpit-close",
-      ".ak-select-close",
+      ".sg-health-close",
+      ".sg-sync-close",
+      ".crash-recovery-close",
+      ".latency-pop-close",
+      ".timbre-modal-close",
+      ".triton-sheet-close",
+      ".logger-modal-close",
+      ".logger-close-btn",
+      ".dsp-close-btn",
+      ".curve-editor-close",
       ".sg-shortcuts-close",
+      ".ak-select-close",
+      ".sg-cockpit-close",
+      "#sg-cockpit-close",
+      ".sg-ui-close",
     ]) {
       expect(akordCss).toContain(sel);
     }
-    expect(akordCss).toMatch(/border-radius:\s*999px\s*!important/);
-    expect(akordCss).toMatch(/background:\s*transparent\s*!important/);
+    const closeBlock = extractBlock(
+      akordCss,
+      /\.dialog-close-btn,[\s\S]*?\.sg-ui-close\s*\{([\s\S]*?)\}/,
+    );
+    expect(closeBlock).toContain("border: none !important;");
+    expect(closeBlock).toContain("background: transparent !important;");
+    expect(closeBlock).toContain("border-radius: 6px !important;");
+    expect(closeBlock).not.toContain("999px");
 
     // Pill toggle switch (no text-box OFF/ON button)
     expect(popoversCss).toContain(".hud-system-popover-toggle::before");

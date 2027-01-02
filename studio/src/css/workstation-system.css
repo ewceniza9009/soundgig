@@ -487,25 +487,24 @@ html.sg-android-native #btn-toggle-fullscreen {
   position: absolute;
   top: 10px;
   right: 12px;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
-  color: #cbd5e1;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: #94a3b8;
   cursor: pointer;
   padding: 0;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition: background 0.12s ease, color 0.12s ease;
   touch-action: manipulation;
 }
 
 .logger-modal-close:hover {
-  background: rgba(239, 68, 68, 0.18);
-  border-color: rgba(248, 113, 113, 0.6);
-  color: #fecaca;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
 }
 
 /* Performance Logger overlay (RAM modal) */
@@ -531,26 +530,22 @@ html.sg-android-native #btn-toggle-fullscreen {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   margin-left: 4px;
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(248, 113, 113, 0.5);
-  border-radius: 8px;
-  color: #fca5a5;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: #94a3b8;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .logger-close-btn:hover {
-  background: #ef4444;
-  border-color: #ef4444;
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
 }
 
 .logger-close-btn:focus-visible,

@@ -118,7 +118,7 @@ export class LoggerUI {
             <button id="logger-clear" class="logger-btn">CLEAR</button>
             <button id="logger-export" class="logger-btn">EXPORT</button>
             <button id="logger-pause" class="logger-btn logger-btn-accent">PAUSE</button>
-            ${this._onClose ? `<button id="logger-close" type="button" class="logger-close-btn" aria-label="Close Performance Logger" title="Close (Esc)">${sgIcon("close", 14)}<span>CLOSE</span></button>` : ""}
+            ${this._onClose ? `<button id="logger-close" type="button" class="logger-close-btn" aria-label="Close Performance Logger" title="Close (Esc)">${sgIcon("close", 15)}</button>` : ""}
           </div>
         </div>
 

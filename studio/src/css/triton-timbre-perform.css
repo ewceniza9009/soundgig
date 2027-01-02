@@ -146,21 +146,24 @@
 }
 
 .timbre-modal-close {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border: none;
   color: #94a3b8;
-  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  padding: 4px 10px;
   border-radius: 6px;
-  transition: all 0.12s ease;
+  transition: background-color 0.12s ease, color 0.12s ease;
   flex-shrink: 0;
 }
 
 .timbre-modal-close:hover {
-  color: #fff;
-  background: rgba(255, 118, 77, 0.2);
-  border-color: rgba(255, 118, 77, 0.4);
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .timbre-modal-search-row {
