@@ -64,6 +64,32 @@
 .sg-sync-status { min-height: 36px; margin-top: 12px; padding: 9px 10px; border-radius: 6px; color: var(--text-secondary, #cbd5e1); background: rgba(148, 163, 184, 0.1); font-size: 12px; line-height: 1.45; }
 .sg-sync-status.error { color: #fecaca; background: rgba(220, 38, 38, 0.14); }
 
+[data-theme="light"] .sg-sync-close {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+[data-theme="light"] .sg-sync-close:hover,
+[data-theme="light"] .sg-sync-close:active {
+  background: #e2e8f0;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+[data-theme="light"] .sg-sync-backdrop button:not(.sg-sync-close):not(.sg-sync-server-toggle):not(.sg-sync-pair-btn) {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+[data-theme="light"] .sg-sync-backdrop button:not(.sg-sync-close):not(.sg-sync-server-toggle):not(.sg-sync-pair-btn):hover:not(:disabled),
+[data-theme="light"] .sg-sync-backdrop button:not(.sg-sync-close):not(.sg-sync-server-toggle):not(.sg-sync-pair-btn):active:not(:disabled) {
+  background: #e2e8f0;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
 @media (max-width: 520px) {
   .sg-sync-backdrop { padding: 8px; }
   .sg-sync-dialog { padding: 14px; max-height: 94vh; }

@@ -156,6 +156,29 @@
   color: #64748b;
 }
 
+.loader-credit {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  margin-top: -10px;
+  margin-bottom: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.loader-credit-name {
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+[data-theme="light"] .loader-credit {
+  color: #64748b;
+}
+
+[data-theme="light"] .loader-credit-name {
+  color: #0f172a;
+}
+
 .loader-progress-track {
   width: 100%;
   height: 2px;

@@ -478,12 +478,9 @@ describe("Virtual Keyboard Controls — Felt Pan Rail, Key-Width Popover & Deskt
     expect(classes.has("sg-key-ripple-off")).toBe(false);
   });
 
-  it("uses crisp VectorDrawable for Android OS cold-boot splash instead of raster ic_launcher", () => {
+  it("uses dedicated high-res splash emblem for Android OS cold-boot splash instead of raster ic_launcher", () => {
     const resDir = path.resolve(__dirname, "../../android/app/src/main/res");
-    const vectorXml = fs.readFileSync(
-      path.join(resDir, "drawable/ic_splash_vector.xml"),
-      "utf8",
-    );
+    const emblemPath = path.join(resDir, "drawable-nodpi/ic_splash_emblem.png");
     const launchSplashXml = fs.readFileSync(
       path.join(resDir, "drawable/launch_splash.xml"),
       "utf8",
@@ -493,10 +490,10 @@ describe("Virtual Keyboard Controls — Felt Pan Rail, Key-Width Popover & Deskt
       "utf8",
     );
 
-    expect(vectorXml).toContain("<vector");
-    expect(launchSplashXml).toContain("@drawable/ic_splash_vector");
+    expect(fs.existsSync(emblemPath)).toBe(true);
+    expect(launchSplashXml).toContain("@drawable/ic_splash_emblem");
     expect(launchSplashXml).not.toContain("@mipmap/ic_launcher");
-    expect(stylesV31Xml).toContain("@drawable/ic_splash_vector");
+    expect(stylesV31Xml).toContain("@drawable/ic_splash_emblem");
     expect(stylesV31Xml).not.toContain("@mipmap/ic_launcher");
   });
 

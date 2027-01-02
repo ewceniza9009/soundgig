@@ -1550,22 +1550,48 @@ export class SetlistDrawer {
       .querySelector("#btn-setlist-print-sheet")
       ?.addEventListener("click", async () => {
         if (setlistStore.songs.length === 0) return;
-        const stamp = new Date().toISOString().slice(0, 10);
-        const blob = new Blob([buildPrintableGigSheetHtml(setlistStore.songs)], {
-          type: "text/html;charset=utf-8",
-        });
-        await downloadBlob(`soundgig-gig-sheet-${stamp}.html`, blob);
+        try {
+          const stamp = new Date().toISOString().slice(0, 10);
+          const filename = `soundgig-gig-sheet-${stamp}.html`;
+          const blob = new Blob([buildPrintableGigSheetHtml(setlistStore.songs)], {
+            type: "text/html;charset=utf-8",
+          });
+          const exportedTarget = await downloadBlob(filename, blob);
+          const location =
+            typeof exportedTarget === "string" && exportedTarget.includes("/")
+              ? exportedTarget
+              : filename;
+          await CustomModal.alert("Gig Sheet Exported", `Saved to:\n${location}`);
+        } catch (err) {
+          await CustomModal.alert(
+            "Export Failed",
+            `Could not export gig sheet: ${err?.message || "error"}`,
+          );
+        }
       });
 
     this._backdrop
       .querySelector("#btn-setlist-export")
       ?.addEventListener("click", async () => {
         if (setlistStore.songs.length === 0) return;
-        const stamp = new Date().toISOString().slice(0, 10);
-        const blob = new Blob([setlistStore.exportJson()], {
-          type: "application/json",
-        });
-        await downloadBlob(`soundgig-setlist-${stamp}.json`, blob);
+        try {
+          const stamp = new Date().toISOString().slice(0, 10);
+          const filename = `soundgig-setlist-${stamp}.json`;
+          const blob = new Blob([setlistStore.exportJson()], {
+            type: "application/json",
+          });
+          const exportedTarget = await downloadBlob(filename, blob);
+          const location =
+            typeof exportedTarget === "string" && exportedTarget.includes("/")
+              ? exportedTarget
+              : filename;
+          await CustomModal.alert("Setlist Exported", `Saved to:\n${location}`);
+        } catch (err) {
+          await CustomModal.alert(
+            "Export Failed",
+            `Could not export setlist: ${err?.message || "error"}`,
+          );
+        }
       });
 
     const importFileInput = this._backdrop.querySelector("#setlist-import-file");

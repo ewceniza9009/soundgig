@@ -540,12 +540,7 @@ export class GigHudUI {
           <div class="hud-section hud-left-group">
             <div class="brand-logo">
               <span class="brand-mark" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M4 14V10" />
-                  <path d="M9 18V6" />
-                  <path d="M14 15V9" />
-                  <path d="M19 17V7" />
-                </svg>
+                <img src="./soundgig-logo.png" width="22" height="22" alt="" style="width:22px;height:22px;border-radius:6px;object-fit:contain;display:block;overflow:hidden;" />
               </span>
               <span class="brand-lockup">
                 <span class="brand-logo-main"><span class="logo-accent">SOUNDGIG</span><span class="brand-sub">PRO</span></span>

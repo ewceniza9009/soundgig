@@ -2,7 +2,7 @@
 <resources>
     <style name="Theme.SoundGigStudio" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@drawable/launch_splash</item>
-        <item name="android:statusBarColor">#14151c</item>
-        <item name="android:navigationBarColor">#14151c</item>
+        <item name="android:statusBarColor">#030712</item>
+        <item name="android:navigationBarColor">#030712</item>
     </style>
 </resources>

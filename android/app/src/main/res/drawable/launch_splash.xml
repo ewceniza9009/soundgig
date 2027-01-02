@@ -3,12 +3,18 @@
     <item android:drawable="@android:color/transparent" />
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#14151c" />
+            <solid android:color="#030712" />
         </shape>
     </item>
     <item
         android:width="240dp"
         android:height="240dp"
         android:gravity="center"
-        android:drawable="@drawable/ic_splash_vector" />
+        android:drawable="@drawable/ic_splash_emblem" />
+    <item
+        android:width="200dp"
+        android:height="80dp"
+        android:gravity="bottom|center_horizontal"
+        android:bottom="28dp"
+        android:drawable="@drawable/ic_splash_branding" />
 </layer-list>

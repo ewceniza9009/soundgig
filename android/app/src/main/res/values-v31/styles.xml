@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.SoundGigStudio" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#14151c</item>
-        <item name="android:windowSplashScreenBackground">#14151c</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_vector</item>
-        <item name="android:statusBarColor">#14151c</item>
-        <item name="android:navigationBarColor">#14151c</item>
+        <item name="android:windowBackground">#030712</item>
+        <item name="android:windowSplashScreenBackground">#030712</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_emblem</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/ic_splash_branding</item>
+        <item name="android:statusBarColor">#030712</item>
+        <item name="android:navigationBarColor">#030712</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>

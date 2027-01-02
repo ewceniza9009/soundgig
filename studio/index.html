@@ -40,19 +40,15 @@
   <!-- Stage Boot Loader Screen (Akord Hardware Reveal, ~0.95s, tap to skip) -->
   <div id="app-startup-loader" class="app-startup-loader" role="status" aria-live="polite" aria-label="Starting SoundGig Studio">
     <div class="loader-content">
-      <div class="loader-emblem" aria-hidden="true">
-        <svg class="loader-wave-bars" viewBox="0 0 64 40" width="64" height="40">
-          <rect class="loader-bar loader-bar-1" x="6"  y="12" width="10" height="24" rx="3" />
-          <rect class="loader-bar loader-bar-2" x="21" y="4"  width="10" height="32" rx="3" />
-          <rect class="loader-bar loader-bar-3" x="36" y="10" width="10" height="26" rx="3" />
-          <rect class="loader-bar loader-bar-4" x="51" y="16" width="10" height="20" rx="3" />
-        </svg>
+      <div class="loader-emblem" aria-hidden="true" style="width:76px;height:76px;border-radius:18px;overflow:hidden;">
+        <img src="./soundgig-logo.png" class="loader-wave-bars" width="76" height="76" alt="" style="border-radius:18px;display:block;object-fit:contain;overflow:hidden;" />
       </div>
       <div class="loader-brand-row">
         <span class="loader-brand-name">SOUNDGIG</span>
         <span class="loader-pro-badge">PRO</span>
       </div>
-      <div class="loader-subtitle">BY EWC &middot; LIVE WORKSTATION</div>
+      <div class="loader-subtitle">KEYBOARD LIVESTAGE DAW</div>
+      <div class="loader-credit">Created by <span class="loader-credit-name">Erwin Wilson Ceniza</span></div>
       <div class="loader-progress-track">
         <div class="loader-progress-bar" id="loader-progress-bar"></div>
       </div>

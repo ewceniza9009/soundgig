@@ -1,26 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="288dp"
     android:height="288dp"
     android:viewportWidth="288"
     android:viewportHeight="288">
-    <!-- Rounded emblem tile centered safely inside Android 12+ 160dp circular mask -->
+    <!-- Crisp symmetric Hexagon Piano-Stage Emblem inside Android 12+ 160dp circular mask -->
     <path
-        android:fillColor="#1c1e29"
-        android:strokeColor="#2b2e40"
-        android:strokeWidth="2"
-        android:pathData="M114,92 L174,92 A22,22 0 0,1 196,114 L196,174 A22,22 0 0,1 174,196 L114,196 A22,22 0 0,1 92,174 L92,114 A22,22 0 0,1 114,92 Z" />
-    <!-- 4-bar Akord Wave Emblem -->
+        android:fillColor="@android:color/transparent"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M132,95 L96,116 L96,166 L144,194 L192,166 L192,116 L156,95">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="144"
+                android:startY="94"
+                android:endX="144"
+                android:endY="194"
+                android:type="linear">
+                <item android:color="#38BDF8" android:offset="0.0" />
+                <item android:color="#2563EB" android:offset="0.55" />
+                <item android:color="#4F46E5" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Symmetric converging stage perspective beams -->
+    <path android:fillColor="#0EA5E9" android:pathData="M140.0,92 L141.3,92 L116.0,150 L106.0,150 Z" />
+    <path android:fillColor="#2563EB" android:pathData="M141.9,92 L143.1,92 L130.5,150 L120.5,150 Z" />
+    <path android:fillColor="#3B82F6" android:pathData="M143.5,92 L144.5,92 L149.0,150 L139.0,150 Z" />
+    <path android:fillColor="#2563EB" android:pathData="M144.9,92 L146.1,92 L167.5,150 L157.5,150 Z" />
+    <path android:fillColor="#0EA5E9" android:pathData="M146.7,92 L148.0,92 L182.0,150 L172.0,150 Z" />
+
+    <!-- White piano keybed (7 natural keys, C-B) clipped cleanly to chevron -->
     <path
-        android:fillColor="#7b5ce6"
-        android:pathData="M118,136 L122,136 A3,3 0 0,1 125,139 L125,163 A3,3 0 0,1 122,166 L118,166 A3,3 0 0,1 115,163 L115,139 A3,3 0 0,1 118,136 Z" />
+        android:fillColor="#F8FAFC"
+        android:pathData="M106,150 L182,150 L182,165 L144,186 L106,165 Z" />
+
+    <!-- White key dividers clipped to exact chevron bottom edge -->
     <path
-        android:fillColor="#9579f7"
-        android:pathData="M134,122 L138,122 A3,3 0 0,1 141,125 L141,163 A3,3 0 0,1 138,166 L134,166 A3,3 0 0,1 131,163 L131,125 A3,3 0 0,1 134,122 Z" />
+        android:fillColor="#111216"
+        android:pathData="M116.0,150 h1.7 v21.0 h-1.7 z M126.9,150 h1.7 v27.0 h-1.7 z M137.7,150 h1.7 v33.0 h-1.7 z M148.6,150 h1.7 v33.0 h-1.7 z M159.4,150 h1.7 v27.0 h-1.7 z M170.3,150 h1.7 v21.0 h-1.7 z" />
+
+    <!-- Classic 2 + 3 black piano keys (C#, D#, F#, G#, A#) -->
     <path
-        android:fillColor="#7b5ce6"
-        android:pathData="M150,132 L154,132 A3,3 0 0,1 157,135 L157,163 A3,3 0 0,1 154,166 L150,166 A3,3 0 0,1 147,163 L147,135 A3,3 0 0,1 150,132 Z" />
-    <path
-        android:fillColor="#7b5ce6"
-        android:pathData="M166,142 L170,142 A3,3 0 0,1 173,145 L173,163 A3,3 0 0,1 170,166 L166,166 A3,3 0 0,1 163,163 L163,145 A3,3 0 0,1 166,142 Z" />
+        android:fillColor="#111216"
+        android:pathData="M113.7,150 h6.4 v15 h-6.4 z M124.5,150 h6.4 v15 h-6.4 z M146.2,150 h6.4 v15 h-6.4 z M157.1,150 h6.4 v15 h-6.4 z M167.9,150 h6.4 v15 h-6.4 z" />
 </vector>
