@@ -201,6 +201,20 @@
   display: none !important;
 }
 
+.ableton-device-box.fx-device-active {
+  border-left: 3px solid var(--akord-accent, #f59e0b);
+}
+
+.ableton-device-box.fx-device-bypassed {
+  opacity: 0.64;
+  transition: opacity 0.14s ease;
+}
+
+.ableton-device-box.fx-device-bypassed:hover,
+.ableton-device-box.fx-device-bypassed:focus-within {
+  opacity: 1;
+}
+
 .fx-filter-empty {
   grid-column: 1 / -1;
   flex: 1 1 100%;
@@ -446,6 +460,8 @@
   overflow-x: hidden;
   overflow-y: auto;
   padding: 4px 6px 14px 2px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 12px), transparent 100%);
 }
 
 #app-root.piano-collapsed .ableton-device-box {
@@ -475,6 +491,8 @@
   scroll-snap-type: x proximity;
   overscroll-behavior-x: contain;
   padding: 4px 4px 8px 2px;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 14px), transparent 100%);
 }
 
 #app-root:not(.piano-collapsed) .ableton-device-box {

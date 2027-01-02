@@ -5035,22 +5035,22 @@
 }
 
 [data-theme="light"] .stage-fader-track {
-  background: #e2e8f0 !important;
-  border-color: #cbd5e1 !important;
+  background: #e2e8f0;
+  border-color: #cbd5e1;
 }
 
 [data-theme="light"] .stage-fader-fill {
-  background: #10b981 !important;
+  background: var(--akord-accent-light, #d97706);
 }
 
 [data-theme="light"] .stage-fader-cap {
-  background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%) !important;
-  border-color: #94a3b8 !important;
-  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.16) !important;
+  background: #ffffff;
+  border: 1px solid #94a3b8;
+  box-shadow: none;
 }
 
 [data-theme="light"] .stage-fader-cap::after {
-  background: #059669 !important;
+  background: var(--akord-accent-light, #d97706);
 }
 
 [data-theme="light"] .knob-face {

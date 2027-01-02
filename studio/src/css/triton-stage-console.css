@@ -487,9 +487,9 @@
   height: 14px;
   border-radius: 50%;
   margin-top: -5px;
-  background: #38bdf8;
-  border: 1.5px solid #e0f2fe;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  background: var(--akord-accent, #f59e0b);
+  border: 2px solid #0f121a;
+  box-shadow: none;
 }
 
 .stage-send-slider::-moz-range-track {
@@ -502,11 +502,12 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #38bdf8;
-  border: 1.5px solid #e0f2fe;
+  background: var(--akord-accent, #f59e0b);
+  border: 2px solid #0f121a;
+  box-shadow: none;
 }
 
-/* Pro Studio Hardware Stage Fader Deck & LED Meter (B4 Console Well Upgrade) */
+/* Pro Studio Hardware Stage Fader Deck & LED Meter (Flat-Matte Akord Console) */
 .stage-fader-deck {
   display: flex;
   align-items: stretch;
@@ -517,17 +518,9 @@
   height: 100%;
   padding: 8px 10px;
   border-radius: var(--radius-sm, 5px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0.045) 0px,
-      rgba(255, 255, 255, 0.045) 1px,
-      transparent 1px,
-      transparent 18px
-    ),
-    linear-gradient(180deg, #090c12 0%, #06080d 100%);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0d1017;
+  box-shadow: none;
   box-sizing: border-box;
   position: relative;
   overflow: visible;
@@ -570,15 +563,15 @@
   user-select: none;
 }
 
-/* Deep Recessed Slot Milled into Aluminum Console Chassis */
+/* Deep Recessed Slot Milled into Console Chassis */
 .stage-fader-slot {
   width: 8px;
   height: 100%;
   min-height: 60px;
-  background: #06090e;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #080a0f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 4px;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 1px rgba(0, 0, 0, 0.8);
+  box-shadow: none;
   position: relative;
   box-sizing: border-box;
 }
@@ -595,7 +588,7 @@
   background: rgba(0, 0, 0, 0.9);
 }
 
-/* Heavyweight Brushed Aluminum Fader Cap (Mathematically Locked inside Slot) */
+/* Flat-Matte Akord Fader Cap (Mathematically Locked inside Slot) */
 .stage-fader-cap {
   position: absolute;
   left: 50%;
@@ -603,13 +596,10 @@
   width: 36px;
   height: 24px;
   bottom: calc(var(--fader-pct, 66) * 0.01 * (100% - 24px));
-  background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 18%, #94a3b8 42%, #64748b 58%, #334155 85%, #1e293b 100%);
-  border: 1px solid #1e293b;
-  border-radius: 3px;
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.95),
-    0 1px 0 rgba(255, 255, 255, 0.85) inset,
-    0 -1px 0 rgba(0, 0, 0, 0.6) inset;
+  background: #2b3040;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 4px;
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -618,17 +608,15 @@
   box-sizing: border-box;
   cursor: grab;
   z-index: 10;
-  transition: box-shadow 0.1s ease, border-color 0.1s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease;
 }
 
 .stage-fader-cap:hover,
 .stage-fader-cap.dragging {
   cursor: grabbing;
-  border-color: #00e5ff;
-  box-shadow:
-    0 4px 14px rgba(0, 0, 0, 0.95),
-    0 0 10px rgba(0, 229, 255, 0.5),
-    0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  background: #353b4f;
+  border-color: var(--akord-accent, #f59e0b);
+  box-shadow: none;
 }
 
 /* Cap Tactile Milled Grips */
@@ -645,11 +633,11 @@
   border-radius: 1px;
 }
 
-/* Glowing Laser Center Index Indicator */
+/* Center Index Indicator */
 .stage-cap-line {
   width: 100%;
   height: 2px;
-  background: #00e5ff;
+  background: var(--akord-accent, #f59e0b);
   box-shadow: none;
 }
 

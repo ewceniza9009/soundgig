@@ -117,5 +117,5 @@ recorded baselines below using `cargo llvm-cov` (Rust) and Vitest v8
 |---|---:|---:|---|
 | `RUST_LINE_BASELINE_PCT` | `70.0%` | `>= 65.0%` | `soundgig-core`, `soundgig-ffi`, `soundgig-host --all-features` |
 | `STUDIO_LINE_BASELINE_PCT` | `12.5%` | `>= 7.5%` | Total `studio/src/` lines (baseline originally observed at `12.96%` across 23 test files / 99 tests; suite now has 48 test files / 284 tests) |
-| `STUDIO_SECURITY_BRANCH_BASELINE_PCT` | `48.0%` | `>= 43.0%` | Aggregate branch coverage under `studio/src/security/` (observed `48.62%`; `setlist-validation.js` is currently uncovered) |
+| `STUDIO_SECURITY_BRANCH_BASELINE_PCT` | `48.0%` | `>= 43.0%` | Aggregate branch coverage under `studio/src/security/` (observed `48.62%`; dedicated Vitest branch suites now cover `setlist-validation.js`, `entitlement-service.js`, and `persistent-trial-vault.js`) |
 | `STUDIO_UTILS_LINE_BASELINE_PCT` | `60.0%` | `>= 55.0%` | Aggregate line coverage under `studio/src/utils/` (observed `65.46%`) |

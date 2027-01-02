@@ -135,10 +135,18 @@ function summarizeFxSnapshot(snapshot) {
   return parts.length > 0 ? parts.join(" · ") : "Clean / All FX Bypassed";
 }
 
+const FX_FILTER_STORAGE_KEY = "soundgig_fx_filter_mode";
+
 export class FxRackUI {
   constructor(containerId) {
     this.container = document.getElementById(containerId);
-    this._deviceFilter = "all";
+    let savedFilter = "all";
+    try {
+      if (localStorage.getItem(FX_FILTER_STORAGE_KEY) === "active") {
+        savedFilter = "active";
+      }
+    } catch {}
+    this._deviceFilter = savedFilter;
     this._twoFingerPanning = false;
     this._twoFingerCooldownUntil = 0;
     this._activeKnobAbort = null;
@@ -1333,6 +1341,9 @@ export class FxRackUI {
         const next = btn.getAttribute("data-fx-filter") === "active" ? "active" : "all";
         if (this._deviceFilter === next) return;
         this._deviceFilter = next;
+        try {
+          localStorage.setItem(FX_FILTER_STORAGE_KEY, next);
+        } catch {}
         this._applyDeviceFilter();
       });
     });
@@ -1347,6 +1358,8 @@ export class FxRackUI {
       if (isActive) activeCount += 1;
       const hidden = this._deviceFilter === "active" && !isActive;
       box.classList.toggle("fx-device-filtered-out", hidden);
+      box.classList.toggle("fx-device-active", isActive);
+      box.classList.toggle("fx-device-bypassed", !isActive);
     });
 
     const allBtn = this.container.querySelector("#fx-filter-all");

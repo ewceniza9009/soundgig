@@ -1085,76 +1085,76 @@ html:not([data-theme="light"]) .keyboard-controls-bar .panic-unit .hud-btn {
 
 /* 12. TRITON TOP HEADER — Compact, Flush Equal-Height Realtime Bay & LCD Display */
 .triton-top-header {
-  align-items: stretch !important;
-  padding: 5px 10px !important;
-  gap: 10px !important;
-  box-shadow: none !important;
-  background-image: none !important;
+  align-items: stretch;
+  padding: 3px 8px;
+  gap: 8px;
+  box-shadow: none;
+  background-image: none;
 }
 
 .triton-top-header > * {
-  box-shadow: none !important;
+  box-shadow: none;
 }
 
 .triton-realtime-bay,
 .triton-lcd-display {
-  align-self: stretch !important;
-  margin: 0 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: center !important;
-  border-radius: 8px !important;
-  box-sizing: border-box !important;
-  min-height: 0 !important;
+  align-self: stretch;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 8px;
+  box-sizing: border-box;
+  min-height: 0;
 }
 
 .triton-realtime-bay {
-  padding: 4px 10px !important;
-  gap: 2px !important;
+  padding: 3px 8px;
+  gap: 2px;
 }
 
 .triton-realtime-bay .rt-bay-label {
-  font-size: 8px !important;
-  line-height: 1 !important;
-  letter-spacing: 0.08em !important;
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: 0.08em;
 }
 
 .triton-realtime-bay .rt-knobs-row {
-  gap: 10px !important;
+  gap: 10px;
 }
 
 .triton-realtime-bay .rt-knob-unit {
-  gap: 1px !important;
+  gap: 1px;
 }
 
 .triton-realtime-bay .rt-knob-num {
-  display: none !important;
+  display: none;
 }
 
 .triton-realtime-bay .triton-silver-knob {
-  width: 22px !important;
-  height: 22px !important;
-  box-shadow: none !important;
+  width: 22px;
+  height: 22px;
+  box-shadow: none;
 }
 
 .triton-realtime-bay .rt-label {
-  font-size: 8px !important;
-  line-height: 1.05 !important;
+  font-size: 8px;
+  line-height: 1.05;
 }
 
 .triton-lcd-display {
-  padding: 5px 12px !important;
-  gap: 2px !important;
+  padding: 4px 10px;
+  gap: 2px;
 }
 
 .triton-lcd-display .lcd-main-title {
-  line-height: 1.15 !important;
+  line-height: 1.15;
 }
 
 .triton-realtime-bay *,
 .triton-lcd-display * {
-  box-shadow: none !important;
-  filter: none !important;
+  box-shadow: none;
+  filter: none;
 }
 
 /* 13. UNIVERSAL FLAT-MATTE SWEEP — STAGE & All Tabs (Zero Shadows/Protrusions) */
@@ -6091,44 +6091,44 @@ html[data-theme="light"] .preset-arrow-btn:hover {
 
 /* Compact Setlist sidebar controls (arrows, + SAVE, SYNC, FADE) */
 #multi-layer-mount .patch-nav-btn {
-  width: 22px !important;
-  height: 22px !important;
-  min-width: 22px !important;
-  min-height: 22px !important;
-  padding: 0 !important;
-  border-radius: 5px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 #multi-layer-mount .save-btn {
-  height: 22px !important;
-  min-height: 22px !important;
-  max-height: 22px !important;
-  padding: 0 7px !important;
-  border-radius: 5px !important;
-  font-size: 9.5px !important;
-  font-weight: 800 !important;
-  line-height: 1 !important;
-  white-space: nowrap !important;
+  height: 22px;
+  min-height: 22px;
+  max-height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 #multi-layer-mount .drone-sync-btn,
 #multi-layer-mount .drone-stop-btn {
-  height: 20px !important;
-  min-height: 20px !important;
-  max-height: 20px !important;
-  padding: 0 6px !important;
-  border-radius: 4px !important;
-  font-size: 9px !important;
-  font-weight: 800 !important;
-  letter-spacing: 0.04em !important;
-  line-height: 1 !important;
-  white-space: nowrap !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
+  height: 20px;
+  min-height: 20px;
+  max-height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Keep Master Volume popover live accent-filled slider track in both themes */
@@ -6160,30 +6160,30 @@ html[data-theme="light"] #hud-volume-popover .hud-vol-pop-slider {
 }
 
 #hud-volume-popover .hud-vol-pop-slider::-webkit-slider-thumb {
-  width: 18px !important;
-  height: 18px !important;
-  margin-top: -6px !important;
-  border-radius: 50% !important;
-  background: var(--akord-accent, #f59e0b) !important;
-  border: 2px solid #ffffff !important;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--akord-accent, #f59e0b);
+  border: 2px solid #ffffff;
 }
 
 html[data-theme="light"] #hud-volume-popover .hud-vol-pop-slider::-webkit-slider-thumb {
-  background: var(--akord-accent-light, #d97706) !important;
-  border: 2px solid #ffffff !important;
+  background: var(--akord-accent-light, #d97706);
+  border: 2px solid #ffffff;
 }
 
 #hud-volume-popover .hud-vol-pop-slider::-moz-range-thumb {
-  width: 18px !important;
-  height: 18px !important;
-  border-radius: 50% !important;
-  background: var(--akord-accent, #f59e0b) !important;
-  border: 2px solid #ffffff !important;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--akord-accent, #f59e0b);
+  border: 2px solid #ffffff;
 }
 
 html[data-theme="light"] #hud-volume-popover .hud-vol-pop-slider::-moz-range-thumb {
-  background: var(--akord-accent-light, #d97706) !important;
-  border: 2px solid #ffffff !important;
+  background: var(--akord-accent-light, #d97706);
+  border: 2px solid #ffffff;
 }
 
 /* Keep System Controls pill toggle thumb crisp without box-shadow */
