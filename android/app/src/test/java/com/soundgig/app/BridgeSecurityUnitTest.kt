@@ -86,10 +86,24 @@ class BridgeSecurityUnitTest {
 
     @Test
     fun commandAllowList_acceptsDocumentedCommandsAndRejectsUnknowns() {
-        assertEquals(49, MainActivity.ALLOWED_COMMANDS.size)
+        assertEquals(51, MainActivity.ALLOWED_COMMANDS.size)
         for (cmd in MainActivity.ALLOWED_COMMANDS) {
             assertTrue("Expected command to be allowed: $cmd", MainActivity.isAllowedCommand(cmd))
         }
+        assertTrue("Export file command must be allowed", MainActivity.isAllowedCommand("sg_export_file"))
+        assertTrue(MainActivity.isValidExportFilename("SoundGig-GigBackup-2027-01-02.sgbackup.json"))
+        assertFalse(MainActivity.isValidExportFilename("../evil.json"))
+        assertFalse(MainActivity.isValidExportFilename("a/b.json"))
+        assertTrue("AI chat completion command must be allowed", MainActivity.isAllowedCommand("sg_ai_chat_completion"))
+        assertTrue(MainActivity.isValidAiModelId("nvidia/nemotron-3.5-lightning-30b-a3b"))
+        assertTrue(MainActivity.isValidAiModelId("google/gemma-3-12b-it"))
+        assertTrue(MainActivity.isValidAiModelId("gemini-flash-lite-latest"))
+        assertTrue(MainActivity.isValidAiModelId("gemini-3.8-flash"))
+        assertFalse(MainActivity.isValidAiModelId("../bad"))
+        assertFalse(MainActivity.isValidAiModelId("bad model"))
+        assertTrue(MainActivity.isValidAiApiKey("nvapi-valid-key-123"))
+        assertFalse(MainActivity.isValidAiApiKey("nvapi-bad\r\nX-Test: 1"))
+        assertFalse(MainActivity.isValidAiApiKey("nvapi-bad\u0000"))
         assertTrue("Speaker relief command must be allowed", MainActivity.isAllowedCommand("sg_set_speaker_relief"))
         assertTrue("Soundbank status command must be allowed", MainActivity.isAllowedCommand("sg_soundbank_status"))
         assertTrue("Soundbank download command must be allowed", MainActivity.isAllowedCommand("sg_download_soundbank_pack"))

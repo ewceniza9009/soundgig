@@ -103,7 +103,15 @@ export class MediaPlayerUI {
     this._tickTimer = 0;
     this._renderQueue = [];
     this.searchQuery = "";
-    this.activeGroup = "all";
+    this.activeGroup = (() => {
+      try {
+        const raw = localStorage.getItem("soundgig_media_prefs_v1");
+        const parsed = raw ? JSON.parse(raw) : null;
+        const grp = parsed?.folderFilter;
+        if (grp === "all" || grp === "backing" || grp === "songs") return grp;
+      } catch {}
+      return "all";
+    })();
     this.vizMode = this._loadVizMode();
     this.trancePreset = this._loadTrancePreset();
     this._activeRandomTrance = TRANCE_PRESETS[Math.floor(Math.random() * TRANCE_PRESETS.length)];
@@ -163,6 +171,43 @@ export class MediaPlayerUI {
     if (clrBtn) {
       clrBtn.disabled = this._loopA === null && this._loopB === null;
     }
+    this._syncSeekMarkers();
+  }
+
+  _syncSeekMarkers() {
+    const abEl = this.container?.querySelector("#media-seek-ab-range");
+    const pinsEl = this.container?.querySelector("#media-seek-cue-pins");
+    const dur = mediaPlayer.audioEl?.duration;
+    const validDur = Number.isFinite(dur) && dur > 0 ? dur : 0;
+
+    if (abEl) {
+      if (validDur > 0 && this._loopA !== null && this._loopB !== null) {
+        const startPct = Math.max(0, Math.min(100, (this._loopA / validDur) * 100));
+        const endPct = Math.max(startPct, Math.min(100, (this._loopB / validDur) * 100));
+        abEl.style.left = `${startPct.toFixed(2)}%`;
+        abEl.style.width = `${Math.max(0.8, endPct - startPct).toFixed(2)}%`;
+        abEl.hidden = false;
+      } else {
+        abEl.hidden = true;
+      }
+    }
+
+    if (pinsEl) {
+      const track = mediaPlayer.current;
+      const cues = track ? this._cuesByTrack[track.id] || [] : [];
+      if (!track || validDur <= 0 || cues.length === 0) {
+        pinsEl.replaceChildren();
+      } else {
+        pinsEl.replaceChildren();
+        for (const cue of cues) {
+          const pin = document.createElement("span");
+          pin.className = "media-seek-cue-pin";
+          const pct = Math.max(0, Math.min(100, (cue.time / validDur) * 100));
+          pin.style.left = `${pct.toFixed(2)}%`;
+          pinsEl.appendChild(pin);
+        }
+      }
+    }
   }
 
   _cancelFade(restore = false) {
@@ -216,6 +261,7 @@ export class MediaPlayerUI {
     if (!track || cues.length === 0) {
       strip.hidden = true;
       strip.innerHTML = "";
+      this._syncSeekMarkers();
       return;
     }
     strip.hidden = false;
@@ -247,6 +293,7 @@ export class MediaPlayerUI {
       wrap.append(jumpBtn, delBtn);
       strip.appendChild(wrap);
     }
+    this._syncSeekMarkers();
   }
 
   _loadVizMode() {
@@ -419,7 +466,13 @@ export class MediaPlayerUI {
 
               <div class="media-seek-row">
                 <span class="media-time" id="media-time-cur">0:00</span>
-                <input type="range" class="media-seek" id="media-seek" min="0" max="1000" value="0" />
+                <div class="media-seek-wrap">
+                  <div class="media-seek-markers" aria-hidden="true">
+                    <span class="media-seek-ab-range" id="media-seek-ab-range" hidden></span>
+                    <span class="media-seek-cue-pins" id="media-seek-cue-pins"></span>
+                  </div>
+                  <input type="range" class="media-seek" id="media-seek" min="0" max="1000" value="0" />
+                </div>
                 <span class="media-time" id="media-time-total">0:00</span>
               </div>
 
@@ -459,6 +512,7 @@ export class MediaPlayerUI {
                 <button type="button" class="media-stage-tool-btn" id="btn-media-duck" aria-pressed="false" title="Smoothly dip backing track to 50% for talkover or piano solo">DUCK</button>
                 <button type="button" class="media-stage-tool-btn" id="btn-media-fadeout" aria-pressed="false" title="3-second smooth fade-out to pause">FADE OUT</button>
                 <button type="button" class="media-stage-tool-btn" id="btn-media-add-cue" title="Save cue marker at current timestamp">+ CUE</button>
+                <button type="button" class="media-stage-tool-btn ${mediaPlayer.stopAtEnd ? "active" : ""}" id="btn-media-stop-end" aria-pressed="${mediaPlayer.stopAtEnd ? "true" : "false"}" title="Stop after current track ends instead of auto-playing the next song">STOP AT END</button>
                 <button type="button" class="media-stage-tool-btn" id="btn-media-link-setlist" title="Link current track to the active Setlist song">LINK SETLIST</button>
               </div>
               <div class="media-cue-strip" id="media-cue-strip" hidden></div>
@@ -469,9 +523,9 @@ export class MediaPlayerUI {
             <div class="media-pl-header media-pl-header-compact">
               <span class="media-pl-title">PLAYLIST</span>
               <div class="media-folder-tabs" id="media-folder-tabs" role="tablist" aria-label="Playlist folders">
-                <button type="button" class="media-folder-tab active" data-group="all" role="tab" aria-selected="true">ALL <span class="media-folder-count" id="media-folder-count-all">0</span></button>
-                <button type="button" class="media-folder-tab" data-group="backing" role="tab" aria-selected="false">BACKING <span class="media-folder-count" id="media-folder-count-backing">0</span></button>
-                <button type="button" class="media-folder-tab" data-group="songs" role="tab" aria-selected="false">SONGS <span class="media-folder-count" id="media-folder-count-songs">0</span></button>
+                <button type="button" class="media-folder-tab ${this.activeGroup === "all" ? "active" : ""}" data-group="all" role="tab" aria-selected="${this.activeGroup === "all" ? "true" : "false"}">ALL <span class="media-folder-count" id="media-folder-count-all">0</span></button>
+                <button type="button" class="media-folder-tab ${this.activeGroup === "backing" ? "active" : ""}" data-group="backing" role="tab" aria-selected="${this.activeGroup === "backing" ? "true" : "false"}">BACKING <span class="media-folder-count" id="media-folder-count-backing">0</span></button>
+                <button type="button" class="media-folder-tab ${this.activeGroup === "songs" ? "active" : ""}" data-group="songs" role="tab" aria-selected="${this.activeGroup === "songs" ? "true" : "false"}">SONGS <span class="media-folder-count" id="media-folder-count-songs">0</span></button>
               </div>
             </div>
             <div class="media-pl-search-row">
@@ -721,6 +775,14 @@ export class MediaPlayerUI {
       this._renderCueStrip();
     });
 
+    const stopEndBtn = this.container.querySelector("#btn-media-stop-end");
+    stopEndBtn?.addEventListener("click", () => {
+      const next = !mediaPlayer.stopAtEnd;
+      mediaPlayer.setStopAtEnd(next);
+      stopEndBtn.classList.toggle("active", next);
+      stopEndBtn.setAttribute("aria-pressed", next ? "true" : "false");
+    });
+
     const linkBtn = this.container.querySelector("#btn-media-link-setlist");
     linkBtn?.addEventListener("click", () => {
       const track = mediaPlayer.current;
@@ -784,6 +846,7 @@ export class MediaPlayerUI {
         const grp = btn.getAttribute("data-group") || "all";
         this.activeGroup = grp;
         mediaPlayer._defaultImportGroup = grp === "backing" ? "backing" : null;
+        mediaPlayer._savePrefs?.({ folderFilter: grp });
         this.container.querySelectorAll(".media-folder-tab[data-group]").forEach((b) => {
           const isActive = b.getAttribute("data-group") === grp;
           b.classList.toggle("active", isActive);

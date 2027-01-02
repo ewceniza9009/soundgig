@@ -223,4 +223,14 @@ describe("Saved Splits UI & Recall Wiring", () => {
     expect(lightCss).toContain('[data-theme="light"] .split-preset-btn-primary');
     expect(lightCss).toContain('[data-theme="light"] .split-preset-btn-danger');
   });
+
+  it("includes LEARN SPLIT, SWAP, per-zone SUSTAIN toggle, and activity LEDs in SplitConsoleUI", () => {
+    const src = readSrc("src/components/split-console-ui.js");
+    expect(src).toContain('id="btn-split-learn"');
+    expect(src).toContain('id="btn-split-swap"');
+    expect(src).toContain("split-sustain-btn");
+    expect(src).toContain("split-zone-led");
+    expect(src).toContain("swapSplitZones");
+    expect(src).toContain("setSplitZoneSustain");
+  });
 });

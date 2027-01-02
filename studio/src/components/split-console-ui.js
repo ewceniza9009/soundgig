@@ -32,6 +32,39 @@ const splitMapPct = (point) =>
 export class SplitConsoleUI {
   constructor(containerId) {
     this.container = document.getElementById(containerId);
+    this._learnSplitArmed = false;
+    this._ledTimers = { lower: null, upper: null };
+    this._noteHook = (midiNote, isDown) => {
+      if (!isDown) return;
+      if (this._learnSplitArmed) {
+        this._learnSplitArmed = false;
+        const clamped = Math.max(SPLIT_MIN_MIDI, Math.min(SPLIT_MAX_MIDI, midiNote));
+        splitPresetStore.clearActiveIfFactory();
+        saveAutoGigBackupBeforeRiskyChange();
+        multiLayerEngine.setSplitPointMidi(clamped);
+        const learnBtn = this.container?.querySelector("#btn-split-learn");
+        if (learnBtn) {
+          learnBtn.classList.remove("is-armed");
+          learnBtn.setAttribute("aria-pressed", "false");
+          learnBtn.textContent = "LEARN SPLIT";
+        }
+        announceStatus(`Split point learned: ${midiName(clamped)}`);
+        return;
+      }
+      if (!multiLayerEngine.isSplitMode) return;
+      const zoneKey = midiNote < multiLayerEngine.splitPointMidi ? "lower" : "upper";
+      const led = this.container?.querySelector(`#split-led-${zoneKey}`);
+      if (led) {
+        led.classList.add("is-lit");
+        if (this._ledTimers[zoneKey]) clearTimeout(this._ledTimers[zoneKey]);
+        this._ledTimers[zoneKey] = setTimeout(() => {
+          led.classList.remove("is-lit");
+          this._ledTimers[zoneKey] = null;
+        }, 140);
+      }
+    };
+    multiLayerEngine.registerNoteHook?.(this._noteHook);
+
     this.render();
     this._bindDocClickOutside();
     this.bindCombos();
@@ -165,7 +198,10 @@ export class SplitConsoleUI {
       return `
         <div class="split-card ${isLower ? "split-card-lower" : "split-card-upper"}">
           <div class="split-card-side">
-            <span class="split-card-tag">${isLower ? "LEFT / LOW KEYS" : "RIGHT / HIGH KEYS"}</span>
+            <span class="split-card-tag-row">
+              <span class="split-zone-led" id="split-led-${zk}" aria-hidden="true"></span>
+              <span class="split-card-tag">${isLower ? "LEFT / LOW KEYS" : "RIGHT / HIGH KEYS"}</span>
+            </span>
             <h3 class="split-card-title">${isLower ? "LOWER ZONE" : "UPPER ZONE"}</h3>
             <p class="split-card-hint">${isLower ? "Plays any note BELOW the split point" : "Plays any note AT or ABOVE the split point"}</p>
           </div>
@@ -196,6 +232,7 @@ export class SplitConsoleUI {
               <label class="split-label">VOLUME</label>
               <input type="range" class="split-vol" data-zone="${zk}" min="0" max="1.5" step="0.05" value="${z.gain}" />
               <span class="split-vol-val" id="split-card-vol-${zk}">${Math.round(z.gain * 100)}%</span>
+              <button type="button" class="split-sustain-btn ${z.sustain !== false ? "on" : ""}" data-zone="${zk}" aria-pressed="${z.sustain !== false ? "true" : "false"}" title="Allow sustain pedal for ${isLower ? "Lower" : "Upper"} zone">SUS ${z.sustain !== false ? "ON" : "OFF"}</button>
             </div>
             <div class="split-card-current" id="split-card-current-${zk}">${this.currentLabel(zk, z)}</div>
           </div>
@@ -229,6 +266,7 @@ export class SplitConsoleUI {
                 .map(m => `<option value="${m}" ${m === point ? "selected" : ""}>${midiName(m)}</option>`)
                 .join("")}
             </select>
+            <button type="button" class="split-preset-btn split-learn-btn ${this._learnSplitArmed ? "is-armed" : ""}" id="btn-split-learn" aria-pressed="${this._learnSplitArmed ? "true" : "false"}" title="Tap then press any key to set split point">${this._learnSplitArmed ? "PRESS KEY…" : "LEARN SPLIT"}</button>
           </div>
         </div>
 
@@ -238,6 +276,7 @@ export class SplitConsoleUI {
             ${presetOptionsHtml}
           </select>
           <div class="split-presets-actions">
+            <button type="button" class="split-preset-btn" id="btn-split-swap" title="Swap Lower and Upper zone sounds">⇄ SWAP</button>
             <button type="button" class="split-preset-btn split-preset-btn-primary" id="btn-split-save" title="Save current split combination">+ SAVE</button>
             <button type="button" class="split-preset-btn" id="btn-split-update" title="Update selected saved split" ${userSelected ? "" : "disabled"}>UPDATE</button>
             <button type="button" class="split-preset-btn" id="btn-split-rename" title="Rename selected saved split" ${userSelected ? "" : "disabled"}>RENAME</button>
@@ -595,6 +634,44 @@ export class SplitConsoleUI {
       range.addEventListener("input", () => {
         splitPresetStore.clearActiveIfFactory();
         multiLayerEngine.setSplitZoneGain(range.dataset.zone, parseFloat(range.value));
+      });
+    });
+
+    this.container?.querySelector("#btn-split-swap")?.addEventListener("click", () => {
+      if (isStageLocked()) return;
+      splitPresetStore.clearActiveIfFactory();
+      saveAutoGigBackupBeforeRiskyChange();
+      multiLayerEngine.swapSplitZones();
+      this.syncFromEngine();
+      announceStatus("Swapped Lower and Upper split zones");
+    });
+
+    this.container?.querySelector("#btn-split-learn")?.addEventListener("click", () => {
+      if (isStageLocked()) return;
+      this._learnSplitArmed = !this._learnSplitArmed;
+      const btn = this.container?.querySelector("#btn-split-learn");
+      if (btn) {
+        btn.classList.toggle("is-armed", this._learnSplitArmed);
+        btn.setAttribute("aria-pressed", this._learnSplitArmed ? "true" : "false");
+        btn.textContent = this._learnSplitArmed ? "PRESS KEY…" : "LEARN SPLIT";
+      }
+      announceStatus(
+        this._learnSplitArmed
+          ? "Learn split armed — press any key"
+          : "Learn split cancelled",
+      );
+    });
+
+    this.container?.querySelectorAll(".split-sustain-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const zk = btn.dataset.zone;
+        const cur = multiLayerEngine.splitZones?.[zk]?.sustain !== false;
+        const next = !cur;
+        splitPresetStore.clearActiveIfFactory();
+        multiLayerEngine.setSplitZoneSustain(zk, next);
+        btn.classList.toggle("on", next);
+        btn.setAttribute("aria-pressed", next ? "true" : "false");
+        btn.textContent = next ? "SUS ON" : "SUS OFF";
       });
     });
   }

@@ -129,8 +129,11 @@ describe("Phase 0 — Real Stage Lock & Rig Backup Label Clarity", () => {
     expect(hud).toContain("z-index: 10060");
     expect(hud).toContain('if (sysBtn && !this._systemPopoverBound)');
     expect(hud).not.toContain('sgIcon("activity"');
-    expect(hud).toContain("sys-license-btn");
-    expect(hud).toContain("soundgig-open-license-modal");
+    expect(hud).toContain("sys-live-safety-toggle");
+    expect(hud).toContain("sys-stage-lock-toggle");
+    expect(hud).toContain("sys-health-btn");
+    expect(hud).not.toContain("sys-license-btn");
+    expect(hud).not.toContain("sys-fullscreen-btn");
     expect(hud).toContain("window.innerWidth - popW - 8");
     const renderSysStart = hud.indexOf("_renderSystemPopover() {");
     const renderSysSlice = hud.slice(renderSysStart, renderSysStart + 600);

@@ -12,48 +12,31 @@ import { CustomModal } from "./custom-modal.js";
 import { escapeHtml } from "../utils/escape-html.js";
 import { buildCrashRecoverySummary } from "../utils/crash-recovery.js";
 import { hasAutoGigBackup, restoreAutoGigBackup } from "../storage/auto-gig-backup.js";
+import { patchStorage } from "../storage/patch-storage-manager.js";
+import { resolveMissingSetlistAssets } from "../utils/patch-asset-resolver.js";
 
 export class CrashRecoveryModal {
   constructor() {
     this.isOpen = false;
     this._el = null;
+    this._savedCustomPatches = [];
   }
 
   _missingAssets() {
     const songs = setlistStore.load();
     const groups =
       getComponent("gigHud")?.getPerformancePresetGroups?.() || [];
-    const savedPatches =
+    const mountedPatches =
       getComponent("multiLayerConsole")?.customPatchBrowser?.patches || [];
-    const missing = [];
-    for (const song of songs) {
-      if (song.patchId) {
-        const foundGroup = groups.some((group) =>
-          Array.isArray(group?.items)
-            ? group.items.some((item) => item?.id === song.patchId)
-            : false,
-        );
-        const foundCustom =
-          song.patchId.startsWith("custom:") &&
-          savedPatches.some((p) => `custom:${p?.id}` === song.patchId);
-        if (!foundGroup && !foundCustom) {
-          missing.push({
-            type: "patch",
-            label: song.patchName || song.patchId,
-          });
-        }
-      }
-      if (
-        song.backingTrackId &&
-        !mediaPlayer.playlist.some((track) => track.id === song.backingTrackId)
-      ) {
-        missing.push({
-          type: "track",
-          label: song.backingTrackName || song.backingTrackId,
-        });
-      }
-    }
-    return missing;
+    const savedPatches =
+      Array.isArray(mountedPatches) && mountedPatches.length > 0
+        ? mountedPatches
+        : this._savedCustomPatches || [];
+    return resolveMissingSetlistAssets(songs, {
+      groups,
+      savedPatches,
+      playlist: mediaPlayer.playlist,
+    });
   }
 
   _render(restoredSession) {
@@ -159,6 +142,15 @@ export class CrashRecoveryModal {
     this.isOpen = true;
     this._el.classList.add("open");
     this._render(restoredSession);
+    patchStorage
+      .getAllPatches()
+      .then((all) => {
+        if (Array.isArray(all)) {
+          this._savedCustomPatches = all;
+          if (this.isOpen) this._render(restoredSession);
+        }
+      })
+      .catch(() => {});
     mediaPlayer.restore().then(() => this._render(restoredSession)).catch(() => {});
   }
 

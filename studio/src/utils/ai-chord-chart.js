@@ -1,13 +1,24 @@
 /**
  * Smart Chord Chart & Lyrics Generator for Setlist Stage Mode.
  *
- * Uses the user's own Gemini AI Studio API key (stored locally in localStorage)
- * when present and online, with an automatic 100% offline music-theory fallback
- * so live performers are never blocked on stage without internet.
+ * Uses the user's own Gemini AI Studio or NVIDIA NIM API key (stored locally in
+ * localStorage) when present and online, with an automatic 100% offline
+ * music-theory fallback so live performers are never blocked on stage.
  */
 
+import { rustBridge } from "../audio/rust-native-bridge.js";
+
+const AI_PROVIDER_STORAGE = "soundgig_ai_provider";
 const GEMINI_KEY_STORAGE = "soundgig_gemini_api_key";
 const GEMINI_MODEL_STORAGE = "soundgig_gemini_model";
+const NVIDIA_KEY_STORAGE = "soundgig_nvidia_api_key";
+const NVIDIA_MODEL_STORAGE = "soundgig_nvidia_model";
+
+export const AI_PROVIDERS = [
+  { id: "gemini", label: "Google Gemini AI Studio" },
+  { id: "nvidia", label: "NVIDIA NIM (Free Tier · nvapi-...)" },
+];
+
 export const GEMINI_MODELS = [
   { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Recommended · Fast)" },
   { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash (Fast)" },
@@ -16,6 +27,93 @@ export const GEMINI_MODELS = [
   { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Legacy · Stable)" },
 ];
 const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+
+export const NVIDIA_MODELS = [
+  { id: "google/gemma-3-12b-it", label: "Google Gemma 3 12B (Recommended · Fast & Clean)" },
+  { id: "google/gemma-3-4b-it", label: "Google Gemma 3 4B (Fastest)" },
+  { id: "minimaxai/minimax-m3.1-flash", label: "MiniMax M3.1 Flash (Fast & Clean)" },
+  { id: "nvidia/nemotron-3.5-lightning-30b-a3b", label: "NVIDIA Nemotron 3.5 Lightning (Reasoning)" },
+  { id: "qwen/qwen4-35b-a3b", label: "Qwen 4 35B-A3B (Fast · Detailed)" },
+  { id: "z-ai/glm-5.3-flash", label: "GLM 5.3 Flash (Fast)" },
+  { id: "moonshotai/kimi-k3.1-pro", label: "Kimi K3.1 Pro (Best Quality)" },
+];
+const DEFAULT_NVIDIA_MODEL = "google/gemma-3-12b-it";
+
+export function getAiProvider() {
+  try {
+    const saved = (localStorage.getItem(AI_PROVIDER_STORAGE) || "").trim();
+    if (AI_PROVIDERS.some((p) => p.id === saved)) return saved;
+    if (getNvidiaApiKey() && !getGeminiApiKey()) return "nvidia";
+  } catch {}
+  return "gemini";
+}
+
+export function setAiProvider(providerId) {
+  const clean = AI_PROVIDERS.some((p) => p.id === providerId) ? providerId : "gemini";
+  try {
+    localStorage.setItem(AI_PROVIDER_STORAGE, clean);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function normalizeApiKey(key) {
+  return String(key || "")
+    .trim()
+    .replace(/^["']+|["']+$/g, "")
+    .trim()
+    .replace(/^bearer\s+/i, "")
+    .trim();
+}
+
+export function getNvidiaApiKey() {
+  try {
+    return normalizeApiKey(localStorage.getItem(NVIDIA_KEY_STORAGE));
+  } catch {
+    return "";
+  }
+}
+
+export function setNvidiaApiKey(key) {
+  const clean = normalizeApiKey(key);
+  try {
+    if (clean) {
+      localStorage.setItem(NVIDIA_KEY_STORAGE, clean);
+    } else {
+      localStorage.removeItem(NVIDIA_KEY_STORAGE);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearNvidiaApiKey() {
+  return setNvidiaApiKey("");
+}
+
+export function getNvidiaModel() {
+  try {
+    const saved = (localStorage.getItem(NVIDIA_MODEL_STORAGE) || "").trim();
+    if (NVIDIA_MODELS.some((m) => m.id === saved)) return saved;
+  } catch {}
+  return DEFAULT_NVIDIA_MODEL;
+}
+
+export function setNvidiaModel(modelId) {
+  const clean = NVIDIA_MODELS.some((m) => m.id === modelId) ? modelId : DEFAULT_NVIDIA_MODEL;
+  try {
+    localStorage.setItem(NVIDIA_MODEL_STORAGE, clean);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function hasConfiguredAiKey() {
+  return Boolean(getGeminiApiKey() || getNvidiaApiKey());
+}
 
 export function getGeminiModel() {
   try {
@@ -43,14 +141,14 @@ const KEY_INDEX = {
 
 export function getGeminiApiKey() {
   try {
-    return (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
+    return normalizeApiKey(localStorage.getItem(GEMINI_KEY_STORAGE));
   } catch {
     return "";
   }
 }
 
 export function setGeminiApiKey(key) {
-  const clean = String(key || "").trim();
+  const clean = normalizeApiKey(key);
   try {
     if (clean) {
       localStorage.setItem(GEMINI_KEY_STORAGE, clean);
@@ -236,6 +334,7 @@ export async function fetchRealLyrics(query) {
 
 export function preservesVerifiedLyrics(aiText, verifiedLyrics) {
   const hay = String(aiText || "")
+    .replace(/\[[A-G][#b]?[^\]]{0,10}\]/g, " ")
     .toLowerCase()
     .replace(/[^a-z0-9\s]+/g, " ")
     .replace(/\s+/g, " ");
@@ -328,116 +427,140 @@ export function normalizeStageChartFormat(rawText) {
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-export async function generateChordChart({
-  title = "",
-  key = "C",
-  prompt = "",
-  style = "pop",
-} = {}) {
-  const apiKey = getGeminiApiKey();
-  const cleanTitle = String(title || "").trim() || "Untitled Song";
-  const cleanKey = String(key || "C").trim() || "C";
+function parseAiErrorBody(status, errBody) {
+  let parsedMsg = "";
+  try {
+    const errJson = JSON.parse(errBody);
+    parsedMsg = String(errJson?.detail || errJson?.error?.message || errJson?.title || "").trim();
+  } catch {}
+  const detail = parsedMsg
+    ? `: ${parsedMsg.slice(0, 180)}`
+    : errBody
+      ? `: ${errBody.replace(/\s+/g, " ").trim().slice(0, 140)}`
+      : "";
+  return `HTTP ${status}${detail}`;
+}
 
-  if (!apiKey) {
-    return {
-      text: generateOfflineChordChart({ title: cleanTitle, key: cleanKey, style }),
-      source: "offline",
-      note: "Generated offline (add a Gemini AI Studio API key in License/Settings for AI lyrics & chords).",
-    };
+function extractNvidiaChartFromReasoning(reasoning) {
+  const clean = String(reasoning || "").trim();
+  if (!clean) return "";
+  if (!/(?:^|\n)(?:Patch:|Cue:|Note:|\[(?:INTRO|VERSE|CHORUS))/i.test(clean)) {
+    return "";
+  }
+  const fullStarts = [...clean.matchAll(/(?:^|\n)(?=Patch:|\[INTRO\]|\[VERSE(?:\s*1)?\])/gi)];
+  for (let i = fullStarts.length - 1; i >= 0; i--) {
+    const startIdx = fullStarts[i].index + (fullStarts[i][0].startsWith("\n") ? 1 : 0);
+    const candidate = clean.slice(startIdx).trim();
+    if (
+      candidate.length >= 40 &&
+      (candidate.includes("|") || /\[(?:CHORUS|VERSE)/i.test(candidate))
+    ) {
+      return candidate;
+    }
+  }
+  const fallbackMatch = clean.match(/(?:^|\n)(?=Cue:|Note:|\[(?:INTRO|VERSE|CHORUS))/i);
+  if (fallbackMatch && typeof fallbackMatch.index === "number") {
+    const startIdx = fallbackMatch.index + (fallbackMatch[0].startsWith("\n") ? 1 : 0);
+    const candidate = clean.slice(startIdx).trim();
+    if (candidate.length >= 40 && (candidate.includes("[") || candidate.includes("|"))) {
+      return candidate;
+    }
+  }
+  return "";
+}
+
+function extractNvidiaText(json) {
+  const topError = String(json?.error?.message || json?.detail || json?.title || "").trim();
+  if (topError) {
+    throw new Error(topError.slice(0, 180));
+  }
+  const choice = json?.choices?.[0];
+  const content = choice?.message?.content;
+  let rawText = "";
+  if (typeof content === "string") {
+    rawText = content;
+  } else if (Array.isArray(content)) {
+    rawText = content
+      .map((part) => {
+        if (typeof part === "string") return part;
+        if (typeof part?.text === "string") return part.text;
+        if (typeof part?.content === "string") return part.content;
+        return "";
+      })
+      .join("");
+  } else if (typeof choice?.text === "string") {
+    rawText = choice.text;
   }
 
-  const songQuery = extractSongQuery(cleanTitle, prompt);
-  const fetched = songQuery ? await fetchRealLyrics(songQuery) : null;
-  const resolvedTitle =
-    fetched && (fetched.artistName || fetched.trackName)
-      ? [fetched.artistName, fetched.trackName].filter(Boolean).join(" - ")
-      : songQuery || cleanTitle;
+  let stripped = rawText.replace(/<think>[\s\S]*?<\/think>/gi, "");
+  const unclosedIdx = stripped.search(/<think>/i);
+  if (unclosedIdx !== -1) {
+    stripped = stripped.slice(0, unclosedIdx);
+  }
+  stripped = stripped.trim();
+  if (stripped) return stripped;
 
-  const userInstructions = String(prompt || "").trim()
-    || "Generate an accurate live-stage chord chart for this exact song with section headers ([Intro], [Verse 1], [Pre-Chorus], [Chorus], [Bridge], [Outro]), exact chord progressions per bar, tempo/feel cues, and short 3-5 word vocal entry cues for each section.";
+  const reasoning = String(
+    choice?.message?.reasoning_content || choice?.message?.reasoning || "",
+  ).trim();
+  if (reasoning) {
+    const recovered = extractNvidiaChartFromReasoning(reasoning);
+    if (recovered) return recovered;
+  }
 
-  const fullPrompt = fetched?.lyrics
-    ? [
-        `You are a professional live keyboardist's stage chart assistant.`,
-        `Song: "${resolvedTitle}"`,
-        `Preferred Key: ${cleanKey}`,
-        `User Request: ${userInstructions}`,
-        `VERIFIED LYRICS (keep EVERY lyric line verbatim in exact order — do NOT alter, omit, or invent lyrics):`,
-        fetched.lyrics,
-        ``,
-        `STRICT OUTPUT FORMAT (follow this exact style):`,
-        `Patch: <recommended keyboard/layer patch>`,
-        `Cue: <tempo, feel & dynamics>`,
-        `[INTRO]`,
-        `<chords separated by | >`,
-        `[VERSE 1]`,
-        `<chords aligned above each exact lyric line>`,
-        `[CHORUS]`,
-        `<chords aligned above each exact lyric line>`,
-        `Tip: <short playing tip>`,
-        ``,
-        `IMPORTANT RULES:`,
-        `1. Put section headers strictly in square brackets on their own line: [INTRO], [VERSE 1], [PRE-CHORUS], [CHORUS], [BRIDGE], [OUTRO] (NEVER use parentheses).`,
-        `2. Start every performance direction with "Patch:", "Rig:", "Cue:", "Note:", or "Tip:".`,
-        `3. Keep every lyric line verbatim in key ${cleanKey}. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
-      ].join("\n")
-    : [
-        `You are a professional live keyboardist's stage chart assistant.`,
-        `Song Title / Artist: "${resolvedTitle}"`,
-        `Preferred Key: ${cleanKey}`,
-        `User Request: ${userInstructions}`,
-        `STRICT OUTPUT FORMAT (follow this exact style):`,
-        `Patch: <recommended keyboard/layer patch>`,
-        `Cue: <tempo, feel & dynamics>`,
-        `[INTRO]`,
-        `| Gmaj7 | Cmaj7 | Gmaj7 | Cmaj7 |`,
-        `[VERSE 1]`,
-        `| ... | ... | ... | ... |`,
-        `Tip: <short playing tip>`,
-        `IMPORTANT RULES:`,
-        `1. Base the chord progression, structure, and key changes STRICTLY on the real song "${resolvedTitle}".`,
-        `2. Put section headers strictly in square brackets on their own line: [INTRO], [VERSE 1], [PRE-CHORUS], [CHORUS], [BRIDGE], [OUTRO] (NEVER use parentheses).`,
-        `3. Start every performance direction with "Patch:", "Rig:", "Cue:", "Note:", or "Tip:".`,
-        `4. DO NOT write or invent any song lyrics. Output ONLY section headers, callout cues, and bar-by-bar chord progressions.`,
-        `5. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
-      ].join("\n");
+  if (!choice) {
+    const keys = Object.keys(json || {}).slice(0, 4).join(",") || "none";
+    throw new Error(`empty_response (no_choices, keys=${keys})`);
+  }
+  const tags = [`finish=${choice?.finish_reason || "none"}`];
+  if (reasoning) {
+    tags.push("reasoning_only");
+  }
+  throw new Error(`empty_response (${tags.join(", ")})`);
+}
 
-  const maxOutputTokens = fetched?.lyrics ? 2048 : 1600;
-
-  const tryModel = async (modelId) => {
+async function callGeminiOnce(modelId, apiKey, promptText, maxOutputTokens) {
+  let status = 0;
+  let rawBody = "";
+  if (rustBridge.enabled) {
+    const res = await rustBridge.aiChatCompletion({
+      provider: "gemini",
+      apiKey,
+      model: modelId,
+      prompt: promptText,
+      maxTokens: maxOutputTokens,
+      temperature: 0.1,
+    });
+    if (!res?.ok) {
+      throw new Error(res?.error || "native_ai_proxy_failed");
+    }
+    status = Number(res.status) || 0;
+    rawBody = String(res.body || "");
+  } else {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
     try {
-      const res = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey)}`, {
+      const res = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        referrerPolicy: "no-referrer",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
         signal: controller?.signal,
         body: JSON.stringify({
-          contents: [{ parts: [{ text: fullPrompt }] }],
+          contents: [{ parts: [{ text: promptText }] }],
           generationConfig: { temperature: 0.1, maxOutputTokens },
         }),
       });
-      if (!res.ok) {
-        const errBody = await res.text().catch(() => "");
-        const detail = errBody ? ` (${errBody.slice(0, 80)})` : "";
-        throw new Error(`HTTP ${res.status}${detail}`);
+      status = typeof res.status === "number" ? res.status : res.ok ? 200 : 500;
+      if (typeof res.text === "function") {
+        rawBody = await res.text().catch(() => "");
+      } else if (typeof res.json === "function") {
+        const parsed = await res.json().catch(() => null);
+        rawBody = parsed ? JSON.stringify(parsed) : "";
       }
-      const json = await res.json();
-      const candidate = json?.candidates?.[0];
-      const aiText = candidate?.content?.parts
-        ?.map((p) => p?.text || "")
-        .join("")
-        .trim();
-      if (!aiText) {
-        if (candidate?.finishReason === "RECITATION") {
-          throw new Error(
-            "Gemini blocked verbatim copyrighted lyrics — paste your lyrics to align chords, or ask for chords & cues",
-          );
-        }
-        throw new Error(candidate?.finishReason ? `empty_response (${candidate.finishReason})` : "empty_response");
-      }
-      return aiText;
     } catch (e) {
       if (e?.name === "AbortError") {
         throw new Error("request timed out (15s)");
@@ -446,42 +569,414 @@ export async function generateChordChart({
     } finally {
       if (timer) clearTimeout(timer);
     }
-  };
-
+  }
+  if (status < 200 || status >= 300) {
+    throw new Error(parseAiErrorBody(status, rawBody));
+  }
+  let json = {};
   try {
-    const primaryModel = getGeminiModel();
-    let usedModel = primaryModel;
-    let aiText = "";
+    json = JSON.parse(rawBody || "{}");
+  } catch {
+    throw new Error("invalid_json_response");
+  }
+  const candidate = json?.candidates?.[0];
+  const aiText = candidate?.content?.parts
+    ?.map((p) => p?.text || "")
+    .join("")
+    .trim();
+  if (!aiText) {
+    if (candidate?.finishReason === "RECITATION") {
+      throw new Error(
+        "Gemini blocked verbatim copyrighted lyrics — paste your lyrics to align chords, or ask for chords & cues",
+      );
+    }
+    throw new Error(candidate?.finishReason ? `empty_response (${candidate.finishReason})` : "empty_response");
+  }
+  return aiText;
+}
+
+async function callNvidiaOnce(modelId, apiKey, promptText, maxOutputTokens) {
+  let status = 0;
+  let rawBody = "";
+  if (rustBridge.enabled) {
+    const res = await rustBridge.aiChatCompletion({
+      provider: "nvidia",
+      apiKey,
+      model: modelId,
+      prompt: promptText,
+      maxTokens: maxOutputTokens,
+      temperature: 0.2,
+    });
+    if (!res?.ok) {
+      throw new Error(res?.error || "native_ai_proxy_failed");
+    }
+    status = Number(res.status) || 0;
+    rawBody = String(res.body || "");
+  } else {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 35000) : null;
     try {
-      aiText = await tryModel(primaryModel);
-    } catch (firstErr) {
-      const msg = String(firstErr?.message || "");
-      if (primaryModel !== "gemini-3.5-flash-lite" && (msg.includes("503") || msg.includes("429") || msg.includes("404"))) {
-        usedModel = "gemini-3.5-flash-lite";
-        aiText = await tryModel(usedModel);
-      } else {
-        throw firstErr;
+      const res = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+        method: "POST",
+        referrerPolicy: "no-referrer",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        signal: controller?.signal,
+        body: JSON.stringify({
+          model: modelId,
+          messages: [{ role: "user", content: promptText }],
+          temperature: 0.2,
+          max_tokens: maxOutputTokens,
+          stream: false,
+        }),
+      });
+      status = typeof res.status === "number" ? res.status : res.ok ? 200 : 500;
+      if (typeof res.text === "function") {
+        rawBody = await res.text().catch(() => "");
+      } else if (typeof res.json === "function") {
+        const parsed = await res.json().catch(() => null);
+        rawBody = parsed ? JSON.stringify(parsed) : "";
       }
+    } catch (e) {
+      if (e?.name === "AbortError") {
+        throw new Error("request timed out (35s)");
+      }
+      throw e;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    if (fetched?.lyrics && !preservesVerifiedLyrics(aiText, fetched.lyrics)) {
-      return {
-        text: `Note: ${resolvedTitle} (Key: ${cleanKey})\nPatch: Warm EP / Pad matching song feel\n\n${fetched.lyrics}`,
-        source: "gemini",
-        note: `Verified lyrics loaded (${resolvedTitle}) — model altered lyrics, so exact lyrics were preserved.`,
-      };
-    }
+  }
+  if (status < 200 || status >= 300) {
+    throw new Error(parseAiErrorBody(status, rawBody));
+  }
+  let json = {};
+  try {
+    json = JSON.parse(rawBody || "{}");
+  } catch {
+    throw new Error("invalid_json_response");
+  }
+  return extractNvidiaText(json);
+}
+
+function getProviderCandidates(providerId) {
+  const isNvidia = providerId === "nvidia";
+  const primaryModel = isNvidia ? getNvidiaModel() : getGeminiModel();
+  return isNvidia
+    ? [
+        ...new Set([
+          primaryModel,
+          "google/gemma-3-12b-it",
+          "google/gemma-3-4b-it",
+          "minimaxai/minimax-m3.1-flash",
+          "z-ai/glm-5.3-flash",
+          "qwen/qwen4-35b-a3b",
+        ]),
+      ]
+    : [...new Set([primaryModel, "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-flash-lite-latest"])];
+}
+
+function canFallbackProviderModel(isNvidia, msg) {
+  if (isNvidia) {
+    return !/\bHTTP (401|403)\b/.test(msg);
+  }
+  return (
+    msg.includes("503") ||
+    msg.includes("429") ||
+    msg.includes("404") ||
+    (msg.includes("403") &&
+      !/leaked|blocked|unrestricted|invalid|verification|billing|referrer|suspended/i.test(msg))
+  );
+}
+
+/**
+ * Sends a tiny connectivity check against the selected (or specified) AI provider.
+ * @param {string} [providerOverride]
+ * @returns {Promise<{ ok: boolean, provider: string, model: string, message: string }>}
+ */
+export async function testAiConnection(providerOverride) {
+  const provider =
+    providerOverride === "nvidia" || providerOverride === "gemini"
+      ? providerOverride
+      : getAiProvider();
+  const isNvidia = provider === "nvidia";
+  const apiKey = isNvidia ? getNvidiaApiKey() : getGeminiApiKey();
+  const model = isNvidia ? getNvidiaModel() : getGeminiModel();
+  if (!apiKey) {
     return {
-      text: normalizeStageChartFormat(aiText),
-      source: "gemini",
-      note: fetched?.lyrics
-        ? `Generated with Gemini (${usedModel}) + verified lyrics (${resolvedTitle}).`
-        : `Generated with Gemini AI Studio (${usedModel}).`,
-    };
-  } catch (err) {
-    return {
-      text: generateOfflineChordChart({ title: resolvedTitle, key: cleanKey, style }),
-      source: "offline",
-      note: `Gemini unavailable (${err instanceof Error ? err.message : "offline"}) — used offline chart generator.`,
+      ok: false,
+      provider,
+      model,
+      message: isNvidia ? "Paste an nvapi-... key first." : "Paste a Gemini API key first.",
     };
   }
+  const maxTokens = isNvidia ? 256 : 64;
+  if (!isNvidia) {
+    try {
+      await callGeminiOnce(model, apiKey, "Reply OK", maxTokens);
+      return {
+        ok: true,
+        provider,
+        model,
+        message: `✓ Connected (Gemini · ${model})`,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err || "unknown_error");
+      return {
+        ok: false,
+        provider,
+        model,
+        message: `Connection failed (Gemini · ${model}): ${msg}`,
+      };
+    }
+  }
+  const probeModels = [
+    ...new Set([model, "google/gemma-3-12b-it", "google/gemma-3-4b-it", "minimaxai/minimax-m3.1-flash"]),
+  ].slice(0, 3);
+  const failures = [];
+  for (let i = 0; i < probeModels.length; i++) {
+    const candidate = probeModels[i];
+    try {
+      await callNvidiaOnce(candidate, apiKey, "Reply OK", maxTokens);
+      return {
+        ok: true,
+        provider,
+        model: candidate,
+        message: `✓ Connected (NVIDIA NIM · ${candidate})`,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err || "unknown_error");
+      failures.push(`${candidate}: ${msg}`);
+      if (!canFallbackProviderModel(true, msg) || i === probeModels.length - 1) {
+        return {
+          ok: false,
+          provider,
+          model,
+          message: `Connection failed (NVIDIA NIM · ${model}): ${failures.length > 1 ? failures.join("; ") : msg}`,
+        };
+      }
+    }
+  }
+  return {
+    ok: false,
+    provider,
+    model,
+    message: `Connection failed (NVIDIA NIM · ${model}): ${failures.join("; ")}`,
+  };
+}
+
+export async function generateChordChart({
+  title = "",
+  key = "",
+  prompt = "",
+  style = "pop",
+} = {}) {
+  const preferredProvider = getAiProvider();
+  const geminiKey = getGeminiApiKey();
+  const nvidiaKey = getNvidiaApiKey();
+  /** @type {Array<{ id: "gemini" | "nvidia", apiKey: string }>} */
+  const providerOrder = (
+    preferredProvider === "nvidia" ? ["nvidia", "gemini"] : ["gemini", "nvidia"]
+  )
+    .map((id) => ({
+      id: /** @type {"gemini" | "nvidia"} */ (id),
+      apiKey: id === "nvidia" ? nvidiaKey : geminiKey,
+    }))
+    .filter((entry) => Boolean(entry.apiKey));
+  const cleanTitle = String(title || "").trim() || "Untitled Song";
+  const cleanKey = String(key || "").trim();
+  const offlineKey = cleanKey || "C";
+
+  if (providerOrder.length === 0) {
+    return {
+      text: generateOfflineChordChart({ title: cleanTitle, key: offlineKey, style }),
+      source: "offline",
+      note: "Generated offline (add a Gemini AI Studio or NVIDIA NIM API key in License/Tools for AI lyrics & chords).",
+    };
+  }
+
+  const songQuery = extractSongQuery(cleanTitle, prompt);
+  const fetched = songQuery ? await fetchRealLyrics(songQuery) : null;
+  const resolvedTitle = (() => {
+    if (fetched && (fetched.artistName || fetched.trackName)) {
+      const artist = fetched.artistName.trim();
+      const track = fetched.trackName.trim();
+      if (artist && track) {
+        if (track.toLowerCase().startsWith(artist.toLowerCase())) return track;
+        return `${artist} - ${track}`;
+      }
+      return artist || track;
+    }
+    return songQuery || cleanTitle;
+  })();
+
+  const userInstructions = String(prompt || "").trim()
+    || "Generate an accurate live-stage chord chart for this exact song with section headers ([INTRO], [VERSE 1], [PRE-CHORUS], [CHORUS], [BRIDGE], [OUTRO]), exact chord progressions, and specific per-section live stage cues.";
+
+  const keyDirective = cleanKey
+    ? `Preferred Key: ${cleanKey}`
+    : `Key: Original recorded key of "${resolvedTitle}" (state the exact original key and any real modulation/key change)`;
+  const keyRuleText = cleanKey ? `key ${cleanKey}` : "the original recorded key";
+
+  const fullPrompt = fetched?.lyrics
+    ? [
+        `You are a professional live keyboardist's stage chart assistant.`,
+        `Song: "${resolvedTitle}"`,
+        keyDirective,
+        `User Request: ${userInstructions}`,
+        `VERIFIED LYRICS (keep EVERY lyric line verbatim in exact order — do NOT alter, omit, or invent lyrics):`,
+        fetched.lyrics,
+        ``,
+        `STRICT OUTPUT FORMAT (follow this exact style):`,
+        `Patch: <recommended primary keyboard sound/layer>`,
+        `Note: <exact key, BPM, groove/feel, and any key change / modulation>`,
+        `[INTRO]`,
+        `Cue: <specific intro cue — instruments, dynamics, count-in, or hook>`,
+        `<chords separated by | >`,
+        `[VERSE 1]`,
+        `Cue: <specific verse cue — groove entry, dynamic level, comping style>`,
+        `<chords on their own line directly above each exact lyric line>`,
+        `[PRE-CHORUS]`,
+        `Cue: <specific pre-chorus cue — build, pad/strings swell, push into chorus>`,
+        `<chords on their own line directly above each exact lyric line>`,
+        `[CHORUS]`,
+        `Cue: <specific chorus cue — full texture, layer/patch switch, accents>`,
+        `<chords on their own line directly above each exact lyric line>`,
+        `[BRIDGE]`,
+        `Cue: <specific bridge cue — breakdown, stops/hits, modulation or climax>`,
+        `<chords on their own line directly above each exact lyric line>`,
+        `[OUTRO]`,
+        `Cue: <specific outro cue — fade, ritardando, final hold>`,
+        `<chords separated by | >`,
+        `Tip: <one concise stage playing tip specific to this song>`,
+        ``,
+        `IMPORTANT RULES:`,
+        `1. Put section headers strictly in square brackets on their own line: [INTRO], [VERSE 1], [PRE-CHORUS], [CHORUS], [BRIDGE], [OUTRO] (NEVER use parentheses).`,
+        `2. REQUIRED PER-SECTION CUES: Put a specific "Cue:" line immediately under EVERY section header ([INTRO], [VERSE 1], [PRE-CHORUS], [CHORUS], [BRIDGE], [OUTRO]) with real live-band directions for that section (dynamics, swells, drum/bass drops, stops/hits, patch/layer switches, modulation/key-change warnings, vocal entry cues). NEVER output only a single tempo cue at the top.`,
+        `3. Start every performance direction with "Patch:", "Rig:", "Cue:", "Note:", or "Tip:".`,
+        `4. Place chords on their own line directly ABOVE each lyric line (never inserted inside lyric words). Keep every lyric line verbatim in ${keyRuleText}. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
+      ].join("\n")
+    : [
+        `You are a professional live keyboardist's stage chart assistant.`,
+        `Song Title / Artist: "${resolvedTitle}"`,
+        keyDirective,
+        `User Request: ${userInstructions}`,
+        `STRICT OUTPUT FORMAT (follow this exact style):`,
+        `Patch: <recommended primary keyboard sound/layer>`,
+        `Note: <exact key, BPM, groove/feel, and any key change / modulation>`,
+        `[INTRO]`,
+        `Cue: <specific intro cue — instruments, dynamics, count-in, or hook>`,
+        `| Gmaj7 | Cmaj7 | Gmaj7 | Cmaj7 |`,
+        `[VERSE 1]`,
+        `Cue: <specific verse cue — groove entry, dynamic level, comping style>`,
+        `| ... | ... | ... | ... |`,
+        `[PRE-CHORUS]`,
+        `Cue: <specific pre-chorus cue — build, pad/strings swell, push into chorus>`,
+        `| ... | ... | ... | ... |`,
+        `[CHORUS]`,
+        `Cue: <specific chorus cue — full texture, layer/patch switch, accents>`,
+        `| ... | ... | ... | ... |`,
+        `[BRIDGE]`,
+        `Cue: <specific bridge cue — breakdown, stops/hits, modulation or climax>`,
+        `| ... | ... | ... | ... |`,
+        `[OUTRO]`,
+        `Cue: <specific outro cue — fade, ritardando, final hold>`,
+        `| ... | ... | ... | ... |`,
+        `Tip: <one concise stage playing tip specific to this song>`,
+        `IMPORTANT RULES:`,
+        `1. Base the chord progression, structure, and key changes STRICTLY on the real song "${resolvedTitle}" in ${keyRuleText}.`,
+        `2. REQUIRED PER-SECTION CUES: Put a specific "Cue:" line immediately under EVERY section header ([INTRO], [VERSE 1], [PRE-CHORUS], [CHORUS], [BRIDGE], [OUTRO]) with real live-band directions for that section (dynamics, swells, drum/bass drops, stops/hits, patch/layer switches, modulation/key-change warnings, vocal entry cues). NEVER output only a single tempo cue at the top.`,
+        `3. Start every performance direction with "Patch:", "Rig:", "Cue:", "Note:", or "Tip:".`,
+        `4. DO NOT write or invent any song lyrics. Output ONLY section headers, callout cues, and bar-by-bar chord progressions.`,
+        `5. Output clean plain text only (no markdown code fences, no intro/outro chatter).`,
+      ].join("\n");
+
+  const maxOutputTokens = fetched?.lyrics ? 4096 : 2400;
+
+  const errors = [];
+  for (const entry of providerOrder) {
+    const isNvidia = entry.id === "nvidia";
+    const providerLabel = isNvidia ? "NVIDIA NIM" : "Gemini";
+    const candidates = getProviderCandidates(entry.id);
+    const providerMaxTokens = isNvidia ? 4096 : maxOutputTokens;
+    const modelFailures = [];
+    try {
+      let usedModel = candidates[0];
+      let aiText = "";
+      /** @type {unknown} */
+      let lastErr = null;
+      for (let i = 0; i < candidates.length; i++) {
+        usedModel = candidates[i];
+        try {
+          aiText = isNvidia
+            ? await callNvidiaOnce(usedModel, entry.apiKey, fullPrompt, providerMaxTokens)
+            : await callGeminiOnce(usedModel, entry.apiKey, fullPrompt, providerMaxTokens);
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          const msg = String(err instanceof Error ? err.message : err || "");
+          modelFailures.push(`${usedModel}: ${msg}`);
+          if (!canFallbackProviderModel(isNvidia, msg) || i === candidates.length - 1) {
+            if (modelFailures.length > 1) {
+              throw new Error(modelFailures.join("; "));
+            }
+            throw err;
+          }
+        }
+      }
+      if (lastErr) throw lastErr;
+      if (fetched?.lyrics && !preservesVerifiedLyrics(aiText, fetched.lyrics)) {
+        return {
+          text: `Note: ${resolvedTitle} (Key: ${offlineKey})\nPatch: Warm EP / Pad matching song feel\n\n${fetched.lyrics}`,
+          source: isNvidia ? "nvidia" : "gemini",
+          note: `Verified lyrics loaded (${resolvedTitle}) — model altered lyrics, so exact lyrics were preserved.`,
+        };
+      }
+      return {
+        text: normalizeStageChartFormat(aiText),
+        source: isNvidia ? "nvidia" : "gemini",
+        note: fetched?.lyrics
+          ? `Generated with ${providerLabel} (${usedModel}) + verified lyrics (${resolvedTitle}).`
+          : isNvidia
+            ? `Generated with NVIDIA NIM (${usedModel}).`
+            : `Generated with Gemini AI Studio (${usedModel}).`,
+      };
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : "offline";
+      const hint = isNvidia
+        ? errMsg.includes("HTTP 401") || errMsg.includes("HTTP 403")
+          ? " — Check your nvapi-... key at build.nvidia.com."
+          : ""
+        : errMsg.includes("HTTP 403")
+          ? " — Check your key at aistudio.google.com/api-keys (use a new Auth key or restrict to Gemini API with no website/referrer restriction, and verify your project)."
+          : "";
+      errors.push(`${providerLabel} unavailable (${errMsg})${hint}`);
+    }
+  }
+  return {
+    text: generateOfflineChordChart({ title: resolvedTitle, key: offlineKey, style }),
+    source: "offline",
+    note: `${errors.join(" | ")} — used offline chart generator.`,
+  };
+}
+
+/**
+ * Extracts musical key and BPM from an AI-generated stage chart header/note.
+ * @param {string} chartText
+ * @returns {{ key: string | null, bpm: number | null }}
+ */
+export function extractChartMetadata(chartText) {
+  const text = String(chartText || "");
+  if (!text) return { key: null, bpm: null };
+  const keyMatch = text.match(/\bKey\s*:\s*([A-G][#b]?m?)\b/i);
+  const rawKey = keyMatch ? keyMatch[1] : null;
+  const key = rawKey
+    ? `${rawKey[0].toUpperCase()}${rawKey.slice(1).replace(/M$/, "m")}`
+    : null;
+  const bpmMatch = text.match(/\b(?:Tempo[:\s]+)?(\d{2,3})\s*BPM\b/i);
+  const bpmNum = bpmMatch ? Number(bpmMatch[1]) : Number.NaN;
+  const bpm = Number.isFinite(bpmNum) && bpmNum >= 40 && bpmNum <= 240 ? Math.round(bpmNum) : null;
+  return { key, bpm };
 }

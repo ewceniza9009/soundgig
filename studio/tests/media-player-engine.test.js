@@ -180,5 +180,35 @@ describe("MediaPlayerEngine", () => {
     expect(uiSrc).toContain('id="btn-media-add-cue"');
     expect(uiSrc).toContain('id="btn-media-link-setlist"');
     expect(uiSrc).toContain("soundgig_media_cues_v1");
+    expect(uiSrc).toContain('id="btn-media-stop-end"');
+    expect(uiSrc).toContain('id="media-seek-ab-range"');
+    expect(uiSrc).toContain('id="media-seek-cue-pins"');
+  });
+
+  it("persists stopAtEnd, loopMode, and rate in soundgig_media_prefs_v1 and stops instead of advancing", () => {
+    player.playlist = [
+      { id: "a", name: "Song A.mp3", url: null, source: "blob" },
+      { id: "b", name: "Song B.wav", url: null, source: "blob" },
+    ];
+    player.currentIndex = 0;
+    player.isPlaying = true;
+    player._wantsPlayback = true;
+    player.audioEl = { pause: vi.fn(), currentTime: 42, loop: false, playbackRate: 1 };
+
+    player.setStopAtEnd(true);
+    player.setLoop("all");
+    player.setRate(1.25);
+
+    const reloaded = new MediaPlayerEngine();
+    expect(reloaded.stopAtEnd).toBe(true);
+    expect(reloaded.loopMode).toBe("all");
+    expect(reloaded.rate).toBe(1.25);
+
+    const nextSpy = vi.spyOn(player, "next");
+    player._handleEnded();
+    expect(nextSpy).not.toHaveBeenCalled();
+    expect(player.isPlaying).toBe(false);
+    expect(player.audioEl.pause).toHaveBeenCalledTimes(1);
+    expect(player.audioEl.currentTime).toBe(0);
   });
 });

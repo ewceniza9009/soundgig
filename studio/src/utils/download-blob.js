@@ -1,7 +1,8 @@
 /**
  * Universal blob download helper.
- * On native (Capacitor/Android): writes to cache and opens the system share
- * sheet (fallback to <a download> if anything fails).
+ * On native Android WebView (`window.__SOUNDGIG_ANDROID__`): saves directly to
+ * `Downloads/SoundGig/<filename>` (via MediaStore) and returns the saved path.
+ * On Capacitor native: writes to cache and opens the system share sheet.
  * On desktop/web: standard <a download>; returns "download".
  */
 
@@ -37,7 +38,39 @@ function triggerAnchorDownload(filename, blob) {
   }, 2000);
 }
 
+async function saveViaAndroidBridge(filename, blob) {
+  if (
+    typeof window === "undefined" ||
+    typeof window.__SOUNDGIG_ANDROID__?.invoke !== "function"
+  ) {
+    return null;
+  }
+  try {
+    const base64Data = await blobToBase64(blob);
+    const raw = window.__SOUNDGIG_ANDROID__.invoke(
+      "sg_export_file",
+      JSON.stringify({
+        filename,
+        mimeType: blob?.type || "application/octet-stream",
+        base64Data,
+      }),
+    );
+    const res = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (res?.ok) {
+      return res.path || `Downloads/SoundGig/${filename}`;
+    }
+    console.warn("Android export failed:", res?.error || "unknown");
+  } catch (e) {
+    console.warn("Android export threw:", e);
+  }
+  return null;
+}
+
 export async function downloadBlob(filename, blob) {
+  const androidPath = await saveViaAndroidBridge(filename, blob);
+  if (androidPath) {
+    return androidPath;
+  }
   if (isNative()) {
     try {
       const data = await blobToBase64(blob);

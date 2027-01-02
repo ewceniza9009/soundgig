@@ -247,9 +247,11 @@ export class MediaPlayerEngine {
     this.isPlaying = false;
     this._wantsPlayback = false;
     this.volume = DEFAULT_MEDIA_VOLUME;
-    this.rate = 1.0;
-    this.loopMode = "off"; // off | one | all
-    this.playbackRate = 1.0;
+    const savedPrefs = this._loadPrefs();
+    this.rate = savedPrefs.rate;
+    this.loopMode = savedPrefs.loopMode; // off | one | all
+    this.stopAtEnd = savedPrefs.stopAtEnd;
+    this.playbackRate = this.rate;
     this.audioEl = null;
     this.mediaSource = null;
     this._audioContext = null;
@@ -1063,15 +1065,75 @@ export class MediaPlayerEngine {
     this._onState();
   }
 
+  _loadPrefs() {
+    const defaults = { rate: 1.0, loopMode: "off", stopAtEnd: false };
+    try {
+      if (typeof localStorage === "undefined") return defaults;
+      const raw = localStorage.getItem("soundgig_media_prefs_v1");
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return defaults;
+      const rateRaw = Number(parsed.rate);
+      const rate = Number.isFinite(rateRaw)
+        ? Math.max(0.25, Math.min(2.0, rateRaw))
+        : defaults.rate;
+      const loopMode =
+        parsed.loopMode === "off" ||
+        parsed.loopMode === "one" ||
+        parsed.loopMode === "all"
+          ? parsed.loopMode
+          : defaults.loopMode;
+      const stopAtEnd = Boolean(parsed.stopAtEnd);
+      return { rate, loopMode, stopAtEnd };
+    } catch {
+      return defaults;
+    }
+  }
+
+  _savePrefs(extra = {}) {
+    try {
+      if (typeof localStorage === "undefined") return;
+      let prev = {};
+      try {
+        const raw = localStorage.getItem("soundgig_media_prefs_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            prev = parsed;
+          }
+        }
+      } catch {}
+      localStorage.setItem(
+        "soundgig_media_prefs_v1",
+        JSON.stringify({
+          ...prev,
+          rate: this.rate,
+          loopMode: this.loopMode,
+          stopAtEnd: this.stopAtEnd,
+          ...extra,
+        }),
+      );
+    } catch {}
+  }
+
   setRate(r) {
     this.rate = Math.max(0.25, Math.min(2.0, r));
+    this.playbackRate = this.rate;
     if (this.audioEl) this.audioEl.playbackRate = this.rate;
+    this._savePrefs();
     this._onState();
   }
 
   setLoop(mode) {
     this.loopMode = mode;
     if (this.audioEl) this.audioEl.loop = mode === "one";
+    this._savePrefs();
+    this._onState();
+  }
+
+  setStopAtEnd(flag) {
+    this.stopAtEnd = Boolean(flag);
+    this._savePrefs();
     this._onState();
   }
 
@@ -1086,6 +1148,15 @@ export class MediaPlayerEngine {
   _handleEnded() {
     if (this.loopMode === "one") {
       this.play(this.current.id);
+    } else if (this.stopAtEnd) {
+      this.isPlaying = false;
+      this._wantsPlayback = false;
+      if (this.audioEl) {
+        this.audioEl.pause();
+        this.audioEl.currentTime = 0;
+      }
+      rustBridge.setMediaPlaybackState(false);
+      this._onState();
     } else if (this.loopMode === "all") {
       this.next();
     } else if (this.currentIndex < this.playlist.length - 1) {

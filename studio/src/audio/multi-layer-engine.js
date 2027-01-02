@@ -69,8 +69,9 @@ export class MultiLayerEngine {
         fx: "clean",
         gain: 1.0,
         oct: 0,
+        sustain: true,
       },
-      upper: { inst: null, name: null, fx: "clean", gain: 1.0, oct: 0 }, // inst null = follow current stack
+      upper: { inst: null, name: null, fx: "clean", gain: 1.0, oct: 0, sustain: true }, // inst null = follow current stack
     };
     this.onSplitChangeCallback = null;
     this.splitChangeListeners = new Set();
@@ -2087,6 +2088,23 @@ export class MultiLayerEngine {
     this.notifySplitChange();
   }
 
+  setSplitZoneSustain(zoneKey, enabled) {
+    const zone = this.splitZone(zoneKey);
+    if (!zone) return;
+    zone.sustain = Boolean(enabled);
+    this.notifySplitChange();
+  }
+
+  swapSplitZones() {
+    const lower = this.splitZones.lower;
+    const upper = this.splitZones.upper;
+    if (!lower || !upper) return;
+    this.splitZones.lower = { ...upper };
+    this.splitZones.upper = { ...lower };
+    this.syncSplitFx();
+    this.notifySplitChange();
+  }
+
   syncSplitFx() {
     if (this.pcmEngine && this.pcmEngine.splitZoneInserts) {
       ["lower", "upper"].forEach((key) => {
@@ -2449,6 +2467,7 @@ export class MultiLayerEngine {
     if (this.isSplitMode) {
       const isLower = midiNote < this.splitPointMidi;
       const zone = this.splitZone(isLower ? "lower" : "upper");
+      const bypassSustain = this.sustainPedalActive && zone?.sustain === false;
 
       if (
         zone &&
@@ -2461,12 +2480,18 @@ export class MultiLayerEngine {
           Math.min(108, midiNote + (zone.oct || 0) * 12),
         );
         if (zone.vaProg) {
-          this.getVaEngineFor(zone.vaProg, zone.gain, isLower ? 4 : 5).noteOff(
-            transposedMidi,
-            when,
-          );
+          const va = this.getVaEngineFor(zone.vaProg, zone.gain, isLower ? 4 : 5);
+          if (bypassSustain && typeof va.forceNoteOff === "function") {
+            va.forceNoteOff(transposedMidi, when);
+          } else {
+            va.noteOff(transposedMidi, when);
+          }
         } else if (this.pcmEngine) {
-          this.pcmEngine.stopNote(zone.inst, transposedMidi, when);
+          if (bypassSustain && typeof this.pcmEngine.fastStopNote === "function") {
+            this.pcmEngine.fastStopNote(zone.inst, transposedMidi, when, isLower ? 4 : 5);
+          } else {
+            this.pcmEngine.stopNote(zone.inst, transposedMidi, when);
+          }
         }
         return;
       }

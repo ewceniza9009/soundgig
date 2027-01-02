@@ -617,10 +617,10 @@ export class GigHudUI {
           <!-- RIGHT: Master Volume, Keys, Tools Drawer Toggle, Shortcuts & Fullscreen -->
           <div class="hud-section hud-right-group">
             <!-- Master Volume Console (Proper studio fader + readout) -->
-            <div class="hud-volume-unit" data-midi-param="master_vol" title="Master Volume (Right-click to MIDI Learn)">
-              <span class="hud-vol-icon" aria-hidden="true">${sgIcon("volume", 13)}</span>
+            <div class="hud-volume-unit" data-midi-param="master_vol" title="Master Volume (Tap icon or % for wide slider · Right-click to MIDI Learn)">
+              <span class="hud-vol-icon" id="hud-vol-pop-trigger" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-label="Open wide Master Volume slider" title="Tap for wide Master Volume slider">${sgIcon("volume", 13)}</span>
               <input type="range" id="hud-master-vol" min="0" max="100" value="${multiLayerEngine.settings?.masterVolumePct ?? 80}" class="hud-vol-slider" aria-label="Master Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${multiLayerEngine.settings?.masterVolumePct ?? 80}" />
-              <span class="hud-vol-readout" id="hud-master-vol-val">${multiLayerEngine.settings?.masterVolumePct ?? 80}%</span>
+              <span class="hud-vol-readout" id="hud-master-vol-val" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" title="Tap for wide Master Volume slider">${multiLayerEngine.settings?.masterVolumePct ?? 80}%</span>
             </div>
 
             <div class="hud-quick-actions">
@@ -2108,15 +2108,42 @@ export class GigHudUI {
     // 8. Master Volume Slider (sync persisted/default volume to native + Web Audio immediately on boot)
     const volSlider = document.getElementById("hud-master-vol");
     const volReadout = document.getElementById("hud-master-vol-val");
+    const volPopTrigger = document.getElementById("hud-vol-pop-trigger");
     const initialVolPct = multiLayerEngine.settings?.masterVolumePct ?? 80;
     multiLayerEngine.setMasterVolumePct(initialVolPct);
-    volSlider?.addEventListener("input", (e) => {
-      const val = parseInt(e.target.value);
+    const applyMasterVol = (rawVal) => {
+      const val = Math.max(0, Math.min(100, Math.round(Number(rawVal) || 0)));
       audioCore.ensureRunning();
       multiLayerEngine.setMasterVolumePct(val);
-      volSlider.setAttribute("aria-valuenow", String(val));
+      if (volSlider) {
+        volSlider.value = String(val);
+        volSlider.setAttribute("aria-valuenow", String(val));
+      }
       if (volReadout) volReadout.innerText = `${val}%`;
-    });
+      const popSlider = document.getElementById("hud-vol-pop-slider");
+      const popVal = document.getElementById("hud-vol-pop-val");
+      if (popSlider) popSlider.value = String(val);
+      if (popVal) popVal.textContent = `${val}%`;
+      document.querySelectorAll("#hud-volume-popover .hud-vol-pop-preset").forEach((b) => {
+        b.classList.toggle("active", Number(b.getAttribute("data-vol")) === val);
+      });
+    };
+    this._applyMasterVol = applyMasterVol;
+    volSlider?.addEventListener("input", (e) => applyMasterVol(e.target.value));
+    const openVolPop = (e) => {
+      e.stopPropagation();
+      this._toggleVolumePopover(volReadout || volPopTrigger);
+    };
+    volPopTrigger?.addEventListener("click", openVolPop);
+    volReadout?.addEventListener("click", openVolPop);
+    for (const trg of [volPopTrigger, volReadout]) {
+      trg?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openVolPop(e);
+        }
+      });
+    }
 
     // 9. Top HUD Piano Keys Toggle Button
     const topKeysBtn = document.getElementById("btn-hud-toggle-keys");
@@ -4356,7 +4383,6 @@ export class GigHudUI {
 
     const isLiveSafety = isLiveGigSafety();
     const stageLocked = isStageLocked();
-    const access = licenseManager.getAccessStatus();
 
     const pop = document.createElement("div");
     pop.className = "hud-system-popover";
@@ -4397,22 +4423,6 @@ export class GigHudUI {
             <button type="button" class="hud-system-popover-btn" id="sys-health-btn">
               <span class="hud-system-popover-btn-icon">${sgIcon("synth", 14)}</span>
               <span class="hud-system-popover-btn-text">Performance Health Dashboard</span>
-              <span class="hud-system-popover-btn-chevron">${sgIcon("chevronRight", 12)}</span>
-            </button>
-          </div>
-          <div class="hud-system-popover-divider"></div>
-          <div class="hud-system-popover-section">
-            <button type="button" class="hud-system-popover-btn hud-system-popover-license" id="sys-license-btn">
-              <span class="hud-system-popover-license-dot ${escapeAttr(access.badgeClass || "")}"></span>
-              <span class="hud-system-popover-license-text">${escapeHtml(access.badgeText || "FREE")}</span>
-              <span class="hud-system-popover-btn-chevron">${sgIcon("chevronRight", 12)}</span>
-            </button>
-          </div>
-          <div class="hud-system-popover-divider"></div>
-          <div class="hud-system-popover-section">
-            <button type="button" class="hud-system-popover-btn" id="sys-fullscreen-btn">
-              <span class="hud-system-popover-btn-icon">${sgIcon("maximize", 14)}</span>
-              <span class="hud-system-popover-btn-text">Toggle Fullscreen</span>
               <span class="hud-system-popover-btn-chevron">${sgIcon("chevronRight", 12)}</span>
             </button>
           </div>
@@ -4490,24 +4500,100 @@ export class GigHudUI {
       this._closeSystemPopover();
     });
 
-    // License button
-    const licenseBtn = pop.querySelector("#sys-license-btn");
-    licenseBtn?.addEventListener("click", () => {
-      this._closeSystemPopover();
-      window.dispatchEvent(new CustomEvent("soundgig-open-license-modal"));
-    });
-
-    // Fullscreen button
-    const fsBtn = pop.querySelector("#sys-fullscreen-btn");
-    fsBtn?.addEventListener("click", () => {
-      const fsBtn2 = document.getElementById("btn-toggle-fullscreen");
-      fsBtn2?.click();
-      this._closeSystemPopover();
-    });
-
     this._systemPopoverCleanup = () => {
       document.removeEventListener("click", onDocClick);
       window.removeEventListener("keydown", onKeyDown);
     };
+  }
+
+  _toggleVolumePopover(anchorEl) {
+    let pop = document.getElementById("hud-volume-popover");
+    const closePop = () => {
+      if (!pop) return;
+      pop.classList.remove("open");
+      document.getElementById("hud-vol-pop-trigger")?.setAttribute("aria-expanded", "false");
+      document.getElementById("hud-master-vol-val")?.setAttribute("aria-expanded", "false");
+    };
+    if (!pop) {
+      pop = document.createElement("div");
+      pop.id = "hud-volume-popover";
+      pop.className = "hud-volume-popover";
+      pop.setAttribute("role", "dialog");
+      pop.setAttribute("aria-label", "Master Volume");
+      const cur = Math.round(Number(multiLayerEngine.settings?.masterVolumePct ?? 80));
+      const presets = [0, 25, 50, 75, 85, 100];
+      pop.innerHTML = `
+        <div class="hud-vol-pop-head">
+          <span class="hud-vol-pop-title">MASTER VOLUME</span>
+          <span class="hud-vol-pop-val" id="hud-vol-pop-val">${cur}%</span>
+          <button type="button" class="hud-vol-pop-close" id="hud-vol-pop-close" aria-label="Close Master Volume">${sgIcon("close", 13)}</button>
+        </div>
+        <div class="hud-vol-pop-slider-row">
+          <button type="button" class="hud-vol-pop-step" id="hud-vol-pop-down" aria-label="Decrease volume 5%">−5%</button>
+          <input type="range" id="hud-vol-pop-slider" class="hud-vol-pop-slider" min="0" max="100" step="1" value="${cur}" aria-label="Wide Master Volume slider" />
+          <button type="button" class="hud-vol-pop-step" id="hud-vol-pop-up" aria-label="Increase volume 5%">+5%</button>
+        </div>
+        <div class="hud-vol-pop-presets">
+          ${presets.map((p) => `<button type="button" class="hud-vol-pop-preset ${p === cur ? "active" : ""}" data-vol="${p}">${p}%</button>`).join("")}
+        </div>
+      `;
+      document.body.appendChild(pop);
+      const popSlider = /** @type {HTMLInputElement | null} */ (pop.querySelector("#hud-vol-pop-slider"));
+      popSlider?.addEventListener("input", (e) => {
+        this._applyMasterVol?.(/** @type {HTMLInputElement} */ (e.target).value);
+      });
+      pop.querySelector("#hud-vol-pop-down")?.addEventListener("click", () => {
+        const curVal = Number(popSlider?.value ?? multiLayerEngine.settings?.masterVolumePct ?? 80);
+        this._applyMasterVol?.(curVal - 5);
+      });
+      pop.querySelector("#hud-vol-pop-up")?.addEventListener("click", () => {
+        const curVal = Number(popSlider?.value ?? multiLayerEngine.settings?.masterVolumePct ?? 80);
+        this._applyMasterVol?.(curVal + 5);
+      });
+      pop.querySelectorAll(".hud-vol-pop-preset").forEach((b) => {
+        b.addEventListener("click", () => {
+          this._applyMasterVol?.(Number(b.getAttribute("data-vol")));
+        });
+      });
+      pop.querySelector("#hud-vol-pop-close")?.addEventListener("click", closePop);
+      document.addEventListener("pointerdown", (e) => {
+        if (!pop?.classList.contains("open")) return;
+        const target = /** @type {Node | null} */ (e.target);
+        if (pop.contains(target)) return;
+        if (target && document.querySelector(".hud-volume-unit")?.contains(target)) return;
+        closePop();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && pop?.classList.contains("open")) {
+          closePop();
+        }
+      });
+    }
+
+    if (pop.classList.contains("open")) {
+      closePop();
+      return;
+    }
+
+    const cur = Math.round(Number(multiLayerEngine.settings?.masterVolumePct ?? 80));
+    const popSlider = /** @type {HTMLInputElement | null} */ (pop.querySelector("#hud-vol-pop-slider"));
+    const popVal = pop.querySelector("#hud-vol-pop-val");
+    if (popSlider) popSlider.value = String(cur);
+    if (popVal) popVal.textContent = `${cur}%`;
+    pop.querySelectorAll(".hud-vol-pop-preset").forEach((b) => {
+      b.classList.toggle("active", Number(b.getAttribute("data-vol")) === cur);
+    });
+
+    const rect = (anchorEl || document.querySelector(".hud-volume-unit"))?.getBoundingClientRect?.();
+    const popW = Math.min(window.innerWidth * 0.92, 380);
+    const left = rect
+      ? Math.max(8, Math.min(window.innerWidth - popW - 8, rect.right - popW))
+      : Math.max(8, (window.innerWidth - popW) / 2);
+    const top = rect ? Math.max(8, Math.min(window.innerHeight - 160, rect.bottom + 8)) : 56;
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+    pop.classList.add("open");
+    document.getElementById("hud-vol-pop-trigger")?.setAttribute("aria-expanded", "true");
+    document.getElementById("hud-master-vol-val")?.setAttribute("aria-expanded", "true");
   }
 }

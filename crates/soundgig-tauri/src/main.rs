@@ -23,8 +23,31 @@ use std::time::{Duration, Instant};
 use tauri::ipc::Response;
 use tauri::{Manager, State};
 
+mod ai_proxy;
 mod licensing;
 mod local_sync;
+
+#[tauri::command]
+async fn sg_ai_chat_completion(
+    provider: String,
+    api_key: String,
+    model: String,
+    prompt: String,
+    max_tokens: Option<u32>,
+    temperature: Option<f32>,
+) -> Result<serde_json::Value, String> {
+    let req = ai_proxy::AiChatRequest {
+        provider,
+        api_key,
+        model,
+        prompt,
+        max_tokens,
+        temperature,
+    };
+    tauri::async_runtime::spawn_blocking(move || ai_proxy::run_ai_chat_completion(req))
+        .await
+        .map_err(|_| "ai_proxy_task_failed".to_owned())
+}
 
 #[tauri::command]
 fn sg_sync_server_start(
@@ -2017,6 +2040,7 @@ fn main() {
             sg_sync_peer_pair,
             sg_sync_peer_fetch,
             sg_sync_peer_send,
+            sg_ai_chat_completion,
             sg_show_window,
             sg_note_on,
             sg_note_off,

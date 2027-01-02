@@ -94,8 +94,25 @@ class MainActivity : ComponentActivity() {
             "sg_sync_server_take_pending",
             "sg_sync_peer_pair",
             "sg_sync_peer_fetch",
-            "sg_sync_peer_send"
+            "sg_sync_peer_send",
+            "sg_ai_chat_completion",
+            "sg_export_file"
         )
+
+        internal const val NVIDIA_CHAT_COMPLETIONS_URL =
+            "https://integrate.api.nvidia.com/v1/chat/completions"
+
+        internal fun isValidAiModelId(model: String): Boolean =
+            model.length in 2..120 &&
+                !model.contains("..") &&
+                model.all { it.isLetterOrDigit() || it in "._/-" }
+
+        internal fun isValidAiApiKey(apiKey: String): Boolean =
+            apiKey.isNotBlank() &&
+                apiKey.length <= 256 &&
+                !apiKey.contains('\r') &&
+                !apiKey.contains('\n') &&
+                !apiKey.contains('\u0000')
 
         private fun hasUnsafeUrlTraversal(url: String): Boolean {
             val lowerFull = url.lowercase()
@@ -200,7 +217,19 @@ class MainActivity : ComponentActivity() {
             cmd != null && cmd in ALLOWED_COMMANDS
 
         internal fun isArgsSizeAllowed(argsJson: String?, cmd: String? = null): Boolean =
-            argsJson == null || argsJson.length <= if (cmd == "sg_sync_server_set_backup" || cmd == "sg_sync_peer_send") MAX_SYNC_JSON_LEN else MAX_BRIDGE_ARGS_LEN
+            argsJson == null || argsJson.length <= if (
+                cmd == "sg_sync_server_set_backup" ||
+                cmd == "sg_sync_peer_send" ||
+                cmd == "sg_export_file"
+            ) MAX_SYNC_JSON_LEN else MAX_BRIDGE_ARGS_LEN
+
+        internal fun isValidExportFilename(name: String): Boolean =
+            name.isNotBlank() &&
+                name.length <= 120 &&
+                !name.contains('/') &&
+                !name.contains('\\') &&
+                !name.contains("..") &&
+                name.all { it.code in 32..126 && it !in ":*?\"<>|" }
 
         internal fun isPatchPayloadSizeAllowed(payload: String?): Boolean =
             payload != null && payload.length <= MAX_PATCH_JSON_LEN
@@ -355,6 +384,7 @@ class MainActivity : ComponentActivity() {
     private val sfxExec = Executors.newSingleThreadExecutor()
     private val soundbankExec = Executors.newSingleThreadExecutor()
     private val syncExec = Executors.newSingleThreadExecutor()
+    private val aiExec = Executors.newCachedThreadPool()
     private val localSyncServer = LocalSyncServer()
     private val midiDeviceName = AtomicReference("No MIDI Device")
     private val midiActivityPulse = AtomicBoolean(false)
@@ -783,6 +813,7 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         localSyncServer.stop()
         syncExec.shutdownNow()
+        aiExec.shutdownNow()
         bridgeActive.set(false)
         trustedOriginActive.set(false)
         audioCallbackArmed.set(false)
@@ -1567,8 +1598,230 @@ class MainActivity : ComponentActivity() {
                     LicenseVault.clearLicense(applicationContext)
                     "null"
                 }
+                "sg_ai_chat_completion" -> {
+                    val provider = args.optString("provider", "").trim().lowercase()
+                    val apiKey = args.optString("apiKey", "")
+                        .trim()
+                        .trim('"', '\'')
+                        .trim()
+                        .replace(Regex("(?i)^bearer\\s+"), "")
+                        .trim()
+                    val model = args.optString("model", "").trim()
+                    val prompt = args.optString("prompt", "").trim()
+                    val maxTokens = args.optInt("maxTokens", 1600).coerceIn(64, 8192)
+                    val tempRaw = args.optDouble("temperature", 0.15)
+                    val temperature = if (tempRaw.isFinite()) tempRaw.coerceIn(0.0, 1.0) else 0.15
+                    when {
+                        provider != "nvidia" && provider != "gemini" ->
+                            """{"ok":false,"error":"unsupported_ai_provider"}"""
+                        !isValidAiApiKey(apiKey) ->
+                            """{"ok":false,"error":"invalid_ai_api_key"}"""
+                        !isValidAiModelId(model) || (provider == "gemini" && model.contains('/')) ->
+                            """{"ok":false,"error":"invalid_ai_model"}"""
+                        prompt.isBlank() || prompt.length > 32_768 ->
+                            """{"ok":false,"error":"invalid_ai_prompt"}"""
+                        else -> try {
+                            aiExec.submit<String> {
+                                if (provider == "gemini") {
+                                    executeGeminiGenerateContent(apiKey, model, prompt, maxTokens, temperature)
+                                } else {
+                                    executeNvidiaChatCompletion(apiKey, model, prompt, maxTokens, temperature)
+                                }
+                            }.get(40, java.util.concurrent.TimeUnit.SECONDS)
+                        } catch (error: Exception) {
+                            JSONObject()
+                                .put("ok", false)
+                                .put(
+                                    "error",
+                                    "${error.javaClass.simpleName}: ${error.message ?: ""}".trim().trimEnd(':')
+                                )
+                                .toString()
+                        }
+                    }
+                }
+                "sg_export_file" -> {
+                    val filename = args.optString("filename", "").trim()
+                    val mimeType = args.optString("mimeType", "application/octet-stream").trim()
+                        .ifBlank { "application/octet-stream" }
+                    val base64Data = args.optString("base64Data", "")
+                    if (!isValidExportFilename(filename)) {
+                        """{"ok":false,"error":"invalid_export_filename"}"""
+                    } else if (base64Data.isBlank()) {
+                        """{"ok":false,"error":"empty_export_data"}"""
+                    } else {
+                        try {
+                            val bytes = android.util.Base64.decode(base64Data, android.util.Base64.DEFAULT)
+                            if (bytes.size > 4 * 1024 * 1024) {
+                                """{"ok":false,"error":"export_too_large"}"""
+                            } else {
+                                val savedPath = exportFileToDownloads(filename, mimeType, bytes)
+                                JSONObject()
+                                    .put("ok", true)
+                                    .put("path", savedPath)
+                                    .toString()
+                            }
+                        } catch (error: Exception) {
+                            JSONObject()
+                                .put("ok", false)
+                                .put("error", error.message ?: error.javaClass.simpleName)
+                                .toString()
+                        }
+                    }
+                }
                 else -> "null"
             }
+        }
+
+        private fun executeJsonPost(
+            url: String,
+            authHeaderName: String,
+            authHeaderValue: String,
+            payload: ByteArray
+        ): String {
+            var conn: java.net.HttpURLConnection? = null
+            return try {
+                conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    instanceFollowRedirects = false
+                    connectTimeout = 12_000
+                    readTimeout = 35_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty(authHeaderName, authHeaderValue)
+                }
+                conn.outputStream.use { out ->
+                    out.write(payload)
+                    out.flush()
+                }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val cap = 256 * 1024
+                val body = if (stream == null) {
+                    ""
+                } else {
+                    stream.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(4096)
+                        while (out.size() < cap) {
+                            val remaining = cap - out.size()
+                            val n = input.read(buf, 0, minOf(buf.size, remaining))
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                        }
+                        out.toByteArray().toString(Charsets.UTF_8)
+                    }
+                }
+                JSONObject()
+                    .put("ok", true)
+                    .put("status", code)
+                    .put("body", body)
+                    .toString()
+            } catch (error: Exception) {
+                JSONObject()
+                    .put("ok", false)
+                    .put("error", error.message ?: error.javaClass.simpleName)
+                    .toString()
+            } finally {
+                runCatching { conn?.disconnect() }
+            }
+        }
+
+        private fun executeGeminiGenerateContent(
+            apiKey: String,
+            model: String,
+            prompt: String,
+            maxTokens: Int,
+            temperature: Double
+        ): String {
+            val payload = JSONObject()
+                .put(
+                    "contents",
+                    org.json.JSONArray().put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put(
+                                "parts",
+                                org.json.JSONArray().put(JSONObject().put("text", prompt))
+                            )
+                    )
+                )
+                .put(
+                    "generationConfig",
+                    JSONObject()
+                        .put("temperature", temperature)
+                        .put("maxOutputTokens", maxTokens)
+                )
+                .toString()
+                .toByteArray(Charsets.UTF_8)
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
+            return executeJsonPost(url, "x-goog-api-key", apiKey, payload)
+        }
+
+        private fun executeNvidiaChatCompletion(
+            apiKey: String,
+            model: String,
+            prompt: String,
+            maxTokens: Int,
+            temperature: Double
+        ): String {
+            val payload = JSONObject()
+                .put("model", model)
+                .put(
+                    "messages",
+                    org.json.JSONArray().put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put("content", prompt)
+                    )
+                )
+                .put("temperature", temperature)
+                .put("max_tokens", maxTokens)
+                .put("stream", false)
+                .toString()
+                .toByteArray(Charsets.UTF_8)
+            return executeJsonPost(NVIDIA_CHAT_COMPLETIONS_URL, "Authorization", "Bearer $apiKey", payload)
+        }
+
+        private fun exportFileToDownloads(
+            filename: String,
+            mimeType: String,
+            bytes: ByteArray
+        ): String {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                runCatching {
+                    val resolver = applicationContext.contentResolver
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.Downloads.DISPLAY_NAME, filename)
+                        put(android.provider.MediaStore.Downloads.MIME_TYPE, mimeType)
+                        put(
+                            android.provider.MediaStore.Downloads.RELATIVE_PATH,
+                            "${android.os.Environment.DIRECTORY_DOWNLOADS}/SoundGig"
+                        )
+                        put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val uri = resolver.insert(
+                        android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        values
+                    )
+                    if (uri != null) {
+                        resolver.openOutputStream(uri)?.use { out ->
+                            out.write(bytes)
+                            out.flush()
+                        }
+                        values.clear()
+                        values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null)
+                        return "Downloads/SoundGig/$filename"
+                    }
+                }.onFailure { e ->
+                    Log.w("SoundGig", "MediaStore Downloads export failed: ${e.message}")
+                }
+            }
+            val exportsDir = File(filesDir, "exports")
+            if (!exportsDir.exists()) exportsDir.mkdirs()
+            File(exportsDir, filename).writeBytes(bytes)
+            return "App Storage/exports/$filename"
         }
 
         private fun runSyncRequest(block: () -> String): String = try {

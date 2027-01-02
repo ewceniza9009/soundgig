@@ -171,6 +171,8 @@ export const ALLOWED_NATIVE_COMMANDS = new Set([
   "import_license_code",
   "import_license_file",
   "clear_license",
+  "sg_ai_chat_completion",
+  "sg_export_file",
 ]);
 
 /** @returns {((cmd: string, args?: Record<string, unknown>) => Promise<any>) | null} */
@@ -1616,6 +1618,28 @@ class RustNativeBridge {
   async syncPeerSend(url, token, backup) {
     if (!this.enabled || typeof backup !== "string") return { ok: false, error: "backup_unavailable" };
     return this._invoke("sg_sync_peer_send", { url: String(url || ""), token: String(token || ""), backup });
+  }
+
+  /**
+   * @param {{ provider: string, apiKey: string, model: string, prompt: string, maxTokens?: number, temperature?: number }} params
+   */
+  async aiChatCompletion({
+    provider,
+    apiKey,
+    model,
+    prompt,
+    maxTokens = 1600,
+    temperature = 0.15,
+  }) {
+    if (!this.enabled) return { ok: false, error: "native_ai_proxy_unavailable" };
+    return this._invoke("sg_ai_chat_completion", {
+      provider: String(provider || ""),
+      apiKey: String(apiKey || ""),
+      model: String(model || ""),
+      prompt: String(prompt || ""),
+      maxTokens: Number(maxTokens) || 1600,
+      temperature: Number.isFinite(temperature) ? temperature : 0.15,
+    });
   }
 
   async deleteUserBank(id) {

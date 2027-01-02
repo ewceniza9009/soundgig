@@ -61,6 +61,11 @@ import {
   syncActivePatchFxMemory,
 } from "../storage/fx-patch-memory-runtime.js";
 
+const TRITON_SUBTAB_KEY = "soundgig_triton_active_subtab";
+const EASY_EDIT_STORAGE_KEY = "soundgig_easy_edit_v1";
+const VALID_TRITON_SUBTABS = new Set(["BROWSER", "EASY", "IFX/MFX", "ARP"]);
+const EASY_EDIT_FIELDS = ["cutoff", "Q", "attack", "decay", "sustain", "release"];
+
 export class TritonWorkstationUI {
   constructor(containerId, skipEngineBoot = false) {
     this.container = document.getElementById(containerId);
@@ -103,7 +108,15 @@ export class TritonWorkstationUI {
       window.addEventListener("sg-user-banks-changed", this._refreshMyUserHandler);
       window.addEventListener("sg-split-presets-changed", this._refreshMyUserHandler);
     }
-    this.activeSubTab = "BROWSER"; // 'BROWSER', 'EASY', 'IFX/MFX', 'ARP'
+    let savedSubTab = "BROWSER";
+    try {
+      const storedTab = localStorage.getItem(TRITON_SUBTAB_KEY);
+      if (storedTab && VALID_TRITON_SUBTABS.has(storedTab)) {
+        savedSubTab = storedTab;
+      }
+    } catch (_e) {}
+    this.activeSubTab = savedSubTab; // 'BROWSER', 'EASY', 'IFX/MFX', 'ARP'
+    this._easyEditSaveTimer = null;
 
     let savedBrowseMode = "BANKS";
     let savedInstrumentCat = "grand_piano";
@@ -148,6 +161,7 @@ export class TritonWorkstationUI {
     }
 
     this.activeProg = initialProg;
+    this._restoreEasyEditForProg(initialProg);
     this.focusedProgramId = initialProg.id;
     this._pendingSpaceProgramCell = null;
     this._persistSelection();
@@ -1387,6 +1401,9 @@ export class TritonWorkstationUI {
           (SUBTAB_ORDER[nextTab] ?? 0) >= (SUBTAB_ORDER[prevTab] ?? 0) ? 1 : -1;
         try { multiLayerEngine.allNotesOff(); } catch (err) {}
         this.activeSubTab = nextTab;
+        try {
+          localStorage.setItem(TRITON_SUBTAB_KEY, nextTab);
+        } catch (_e) {}
         // Don't full render - just update sub-tab buttons and content area
         this.container.querySelectorAll(".triton-subtab").forEach(b => {
           b.classList.toggle("active", b.getAttribute("data-tab") === this.activeSubTab);
@@ -2633,6 +2650,7 @@ export class TritonWorkstationUI {
 
   applyTritonProgram(prog, _isUserExplicit = false) {
     if (!prog) return;
+    this._restoreEasyEditForProg(prog);
     if (_isUserExplicit && prog.id && prog.name) {
       this._recordRecentProg(prog);
     }
@@ -3374,6 +3392,75 @@ export class TritonWorkstationUI {
     }
   }
 
+  _loadEasyEditMap() {
+    try {
+      if (typeof localStorage === "undefined") return {};
+      const raw = localStorage.getItem(EASY_EDIT_STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : {};
+    } catch (_e) {
+      return {};
+    }
+  }
+
+  _saveEasyEditForProg(prog, immediate = false) {
+    const id = prog?.id;
+    if (!id || typeof localStorage === "undefined") return;
+    const writeNow = () => {
+      this._easyEditSaveTimer = null;
+      try {
+        const map = this._loadEasyEditMap();
+        const entry = {};
+        for (const field of EASY_EDIT_FIELDS) {
+          const val = Number(prog[field]);
+          if (Number.isFinite(val)) entry[field] = val;
+        }
+        delete map[id];
+        map[id] = entry;
+        const keys = Object.keys(map);
+        if (keys.length > 64) {
+          for (const oldKey of keys.slice(0, keys.length - 64)) {
+            delete map[oldKey];
+          }
+        }
+        localStorage.setItem(EASY_EDIT_STORAGE_KEY, JSON.stringify(map));
+      } catch (_e) {}
+    };
+    if (this._easyEditSaveTimer) {
+      clearTimeout(this._easyEditSaveTimer);
+      this._easyEditSaveTimer = null;
+    }
+    if (immediate) {
+      writeNow();
+    } else {
+      this._easyEditSaveTimer = setTimeout(writeNow, 120);
+    }
+  }
+
+  _restoreEasyEditForProg(prog) {
+    const id = prog?.id;
+    if (!id) return;
+    const map = this._loadEasyEditMap();
+    const saved = map[id];
+    if (!saved || typeof saved !== "object") return;
+    for (const field of EASY_EDIT_FIELDS) {
+      const val = Number(saved[field]);
+      if (!Number.isFinite(val)) continue;
+      prog[field] = val;
+      if (multiLayerEngine.activeTritonVaProg?.id === id) {
+        multiLayerEngine.activeTritonVaProg[field] = val;
+      }
+      if (synthEngine.activePatch) {
+        if (field === "cutoff") synthEngine.activePatch.filterCutoff = val;
+        else if (field === "Q") synthEngine.activePatch.filterQ = val;
+        else synthEngine.activePatch[field] = val;
+      }
+    }
+  }
+
   bindEasyEditControls() {
     const fmtFreq = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`);
     const fmtTime = (v) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(2)} s`);
@@ -3442,25 +3529,47 @@ export class TritonWorkstationUI {
     };
 
     const cutoff = document.getElementById("easy-cutoff-slider");
-    cutoff?.addEventListener("input", e => applyCutoff(parseFloat(e.target.value)));
+    cutoff?.addEventListener("input", e => {
+      applyCutoff(parseFloat(e.target.value));
+      this._saveEasyEditForProg(this.activeProg);
+    });
+    cutoff?.addEventListener("change", () => this._saveEasyEditForProg(this.activeProg, true));
 
     const reso = document.getElementById("easy-reso-slider");
-    reso?.addEventListener("input", e => applyReso(parseFloat(e.target.value)));
+    reso?.addEventListener("input", e => {
+      applyReso(parseFloat(e.target.value));
+      this._saveEasyEditForProg(this.activeProg);
+    });
+    reso?.addEventListener("change", () => this._saveEasyEditForProg(this.activeProg, true));
 
     const attack = document.getElementById("easy-attack-slider");
     attack?.addEventListener("input", e => {
       applyAttack(parseFloat(e.target.value));
       updateAdsrSvg();
+      this._saveEasyEditForProg(this.activeProg);
     });
+    attack?.addEventListener("change", () => this._saveEasyEditForProg(this.activeProg, true));
 
     const decay = document.getElementById("easy-decay-slider");
-    decay?.addEventListener("input", e => applyDecay(parseFloat(e.target.value)));
+    decay?.addEventListener("input", e => {
+      applyDecay(parseFloat(e.target.value));
+      this._saveEasyEditForProg(this.activeProg);
+    });
+    decay?.addEventListener("change", () => this._saveEasyEditForProg(this.activeProg, true));
 
     const sustain = document.getElementById("easy-sustain-slider");
-    sustain?.addEventListener("input", e => applySustain(parseFloat(e.target.value)));
+    sustain?.addEventListener("input", e => {
+      applySustain(parseFloat(e.target.value));
+      this._saveEasyEditForProg(this.activeProg);
+    });
+    sustain?.addEventListener("change", () => this._saveEasyEditForProg(this.activeProg, true));
 
     const release = document.getElementById("easy-release-slider");
-    release?.addEventListener("input", e => applyRelease(parseFloat(e.target.value)));
+    release?.addEventListener("input", e => {
+      applyRelease(parseFloat(e.target.value));
+      this._saveEasyEditForProg(this.activeProg);
+    });
+    release?.addEventListener("change", () => this._saveEasyEditForProg(this.activeProg, true));
 
     this.container.querySelectorAll("[data-easy-reset]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -3485,6 +3594,7 @@ export class TritonWorkstationUI {
           release.value = "0.35";
           applyRelease(0.35);
         }
+        this._saveEasyEditForProg(this.activeProg, true);
       });
     });
   }

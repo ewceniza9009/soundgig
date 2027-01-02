@@ -21,14 +21,25 @@ import { LocalSyncModal } from "./local-sync-modal.js";
 import { animateInputShake } from "../utils/motion.js";
 import { APP_VERSION, BUILD_NUMBER, getFullVersionString } from "../version.js";
 import {
+  AI_PROVIDERS,
   GEMINI_MODELS,
+  NVIDIA_MODELS,
   clearGeminiApiKey,
+  clearNvidiaApiKey,
+  getAiProvider,
   getGeminiApiKey,
   getGeminiModel,
+  getNvidiaApiKey,
+  getNvidiaModel,
+  setAiProvider,
   setGeminiApiKey,
   setGeminiModel,
+  setNvidiaApiKey,
+  setNvidiaModel,
+  testAiConnection,
 } from "../utils/ai-chord-chart.js";
 import { exportFullGigBackup, importFullGigBackup } from "../storage/full-gig-backup.js";
+import { downloadBlob } from "../utils/download-blob.js";
 import {
   getAccessibilitySettings,
   setAccessibilitySetting,
@@ -329,21 +340,52 @@ export class LicenseModalUI {
             <div class="license-tab-pane" data-lic-pane="tools" hidden>
               <div class="activation-form">
                 <div class="form-group">
-                  <label for="license-gemini-key-input">GEMINI AI STUDIO API KEY (OPTIONAL — SETLIST CHORD &amp; LYRIC GENERATOR)</label>
+                  ${(() => {
+                    const provider = getAiProvider();
+                    const isNvidia = provider === "nvidia";
+                    const currentKey = isNvidia ? getNvidiaApiKey() : getGeminiApiKey();
+                    const currentModels = isNvidia ? NVIDIA_MODELS : GEMINI_MODELS;
+                    const currentModel = isNvidia ? getNvidiaModel() : getGeminiModel();
+                    const labelText = isNvidia
+                      ? "NVIDIA NIM API KEY (FREE TIER — SETLIST CHORD &amp; LYRIC GENERATOR)"
+                      : "GEMINI AI STUDIO API KEY (OPTIONAL — SETLIST CHORD &amp; LYRIC GENERATOR)";
+                    const placeholder = isNvidia
+                      ? "nvapi-... (stored locally on this device only)"
+                      : "AIza... or AQ... (stored locally on this device only)";
+                    const statusText = currentKey
+                      ? isNvidia
+                        ? `NVIDIA NIM key saved locally (${currentModel}) — Setlist ✨ AI Generate is armed.`
+                        : `Gemini AI key saved locally (${currentModel}) — Setlist ✨ AI Generate is armed.`
+                      : isNvidia
+                        ? "No NVIDIA key set — get a free nvapi-... key at build.nvidia.com, or offline chart generator stays active."
+                        : "No API key set — offline Smart Chord Chart active. (For Gemini AI, use a new Google AI Studio key restricted to Gemini API with no referrer restriction.)";
+                    return `
+                  <label for="license-gemini-key-input" id="license-ai-key-label">${labelText}</label>
+                  <div class="key-input-row" style="margin-bottom:6px;align-items:center;gap:6px;">
+                    <label for="license-ai-provider-select" style="margin:0;flex:0 0 auto;font-size:10px;opacity:0.8;">PROVIDER</label>
+                    <select id="license-ai-provider-select" style="flex:1 1 auto;min-width:0;height:32px;border-radius:6px;padding:0 8px;">
+                      ${AI_PROVIDERS.map(
+                        (p) => `<option value="${esc(p.id)}" ${provider === p.id ? "selected" : ""}>${esc(p.label)}</option>`,
+                      ).join("")}
+                    </select>
+                  </div>
                   <div class="key-input-row license-gemini-key-row" style="align-items:center;gap:6px;">
-                    <input type="password" id="license-gemini-key-input" style="flex:1 1 auto;min-width:0;height:34px;box-sizing:border-box;" value="${esc(getGeminiApiKey())}" spellcheck="false" autocomplete="off" placeholder="AIza... (stored locally on this device only)" />
+                    <input type="password" id="license-gemini-key-input" style="flex:1 1 auto;min-width:0;height:34px;box-sizing:border-box;" value="${esc(currentKey)}" spellcheck="false" autocomplete="off" placeholder="${esc(placeholder)}" />
                     <button type="button" class="activate-submit-btn" id="license-gemini-save-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">SAVE</button>
+                    <button type="button" class="activate-submit-btn" id="license-ai-test-btn" style="width:auto;min-width:58px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 10px;margin:0;box-sizing:border-box;">TEST</button>
                     <button type="button" class="deactivate-btn" id="license-gemini-clear-btn" style="width:auto;min-width:68px;height:34px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;margin:0;box-sizing:border-box;">CLEAR</button>
                   </div>
                   <div class="key-input-row" style="margin-top:6px;align-items:center;gap:6px;">
                     <label for="license-gemini-model-select" style="margin:0;flex:0 0 auto;font-size:10px;opacity:0.8;">MODEL</label>
                     <select id="license-gemini-model-select" style="flex:1 1 auto;min-width:0;height:32px;border-radius:6px;padding:0 8px;">
-                      ${GEMINI_MODELS.map(
-                        (m) => `<option value="${esc(m.id)}" ${getGeminiModel() === m.id ? "selected" : ""}>${esc(m.label)}</option>`,
-                      ).join("")}
+                      ${currentModels
+                        .map((m) => `<option value="${esc(m.id)}" ${currentModel === m.id ? "selected" : ""}>${esc(m.label)}</option>`)
+                        .join("")}
                     </select>
                   </div>
-                  <div class="key-help-hint" id="license-gemini-status">${getGeminiApiKey() ? `Gemini AI key saved locally (${esc(getGeminiModel())}) — Setlist ✨ AI Generate is armed.` : "No API key set — Setlist will automatically use the 100% offline Smart Chord Chart generator."}</div>
+                  <div class="key-help-hint" id="license-gemini-status">${esc(statusText)}</div>
+                    `;
+                  })()}
                 </div>
                 <div class="form-group" style="margin-top: 10px;">
                   <label>FULL GIG BACKUP (RIGS · SETLISTS · SAVED FX · PLAYLIST)</label>
@@ -384,19 +426,65 @@ export class LicenseModalUI {
     const rippleBtn = document.getElementById("license-key-ripple-btn");
     const traceBtn = document.getElementById("license-key-trace-btn");
     const memBtn = document.getElementById("hud-mem-logger");
+    const aiProviderSelect = document.getElementById("license-ai-provider-select");
+    const aiKeyLabel = document.getElementById("license-ai-key-label");
     const geminiInput = document.getElementById("license-gemini-key-input");
     const geminiModelSelect = document.getElementById("license-gemini-model-select");
     const geminiSaveBtn = document.getElementById("license-gemini-save-btn");
+    const aiTestBtn = document.getElementById("license-ai-test-btn");
     const geminiClearBtn = document.getElementById("license-gemini-clear-btn");
     const geminiStatus = document.getElementById("license-gemini-status");
 
+    const syncAiProviderUi = () => {
+      const provider = getAiProvider();
+      const isNvidia = provider === "nvidia";
+      const key = isNvidia ? getNvidiaApiKey() : getGeminiApiKey();
+      const models = isNvidia ? NVIDIA_MODELS : GEMINI_MODELS;
+      const model = isNvidia ? getNvidiaModel() : getGeminiModel();
+      if (aiKeyLabel) {
+        aiKeyLabel.textContent = isNvidia
+          ? "NVIDIA NIM API KEY (FREE TIER — SETLIST CHORD & LYRIC GENERATOR)"
+          : "GEMINI AI STUDIO API KEY (OPTIONAL — SETLIST CHORD & LYRIC GENERATOR)";
+      }
+      if (geminiInput) {
+        geminiInput.value = key;
+        geminiInput.placeholder = isNvidia
+          ? "nvapi-... (stored locally on this device only)"
+          : "AIza... or AQ... (stored locally on this device only)";
+      }
+      if (geminiModelSelect) {
+        geminiModelSelect.innerHTML = models
+          .map((m) => `<option value="${esc(m.id)}" ${model === m.id ? "selected" : ""}>${esc(m.label)}</option>`)
+          .join("");
+      }
+      if (geminiStatus) {
+        geminiStatus.textContent = key
+          ? isNvidia
+            ? `NVIDIA NIM key saved locally (${model}) — Setlist ✨ AI Generate is armed.`
+            : `Gemini AI key saved locally (${model}) — Setlist ✨ AI Generate is armed.`
+          : isNvidia
+            ? "No NVIDIA key set — get a free nvapi-... key at build.nvidia.com, or offline chart generator stays active."
+            : "No API key set — offline Smart Chord Chart active. (For Gemini AI, use a new Google AI Studio key restricted to Gemini API with no referrer restriction.)";
+      }
+    };
+
+    aiProviderSelect?.addEventListener("change", () => {
+      const p = aiProviderSelect.value;
+      setAiProvider(p);
+      syncAiProviderUi();
+      announceStatus(`AI provider set to ${p === "nvidia" ? "NVIDIA NIM" : "Google Gemini"}`);
+    });
+
     geminiModelSelect?.addEventListener("change", () => {
       const m = geminiModelSelect.value;
-      setGeminiModel(m);
-      if (geminiStatus && getGeminiApiKey()) {
-        geminiStatus.textContent = `Gemini AI key saved locally (${m}) — Setlist ✨ AI Generate is armed.`;
+      const isNvidia = getAiProvider() === "nvidia";
+      if (isNvidia) {
+        setNvidiaModel(m);
+      } else {
+        setGeminiModel(m);
       }
-      announceStatus(`Gemini model set to ${m}`);
+      syncAiProviderUi();
+      announceStatus(`${isNvidia ? "NVIDIA" : "Gemini"} model set to ${m}`);
     });
     const backupExportBtn = document.getElementById("license-backup-export-btn");
     const backupImportBtn = document.getElementById("license-backup-import-btn");
@@ -811,43 +899,91 @@ export class LicenseModalUI {
 
     geminiSaveBtn?.addEventListener("click", () => {
       const val = geminiInput?.value?.trim() || "";
-      setGeminiApiKey(val);
-      if (geminiStatus) {
-        geminiStatus.textContent = val
-          ? "Gemini AI key saved locally — Setlist ✨ AI Generate is armed."
-          : "API key cleared — Setlist will use offline Smart Chord Chart generator.";
+      let targetProvider = getAiProvider();
+      if (/^nvapi-/i.test(val)) {
+        targetProvider = "nvidia";
+        setAiProvider("nvidia");
+        setNvidiaApiKey(val);
+      } else if (/^(AIza|AQ\.)/.test(val)) {
+        targetProvider = "gemini";
+        setAiProvider("gemini");
+        setGeminiApiKey(val);
+      } else if (targetProvider === "nvidia") {
+        setNvidiaApiKey(val);
+      } else {
+        setGeminiApiKey(val);
       }
-      announceStatus(val ? "Gemini AI Studio API key saved" : "Gemini AI Studio API key cleared");
+      if (aiProviderSelect) aiProviderSelect.value = getAiProvider();
+      const isNvidia = targetProvider === "nvidia";
+      syncAiProviderUi();
+      announceStatus(
+        val
+          ? `${isNvidia ? "NVIDIA NIM" : "Gemini AI Studio"} API key saved`
+          : `${isNvidia ? "NVIDIA NIM" : "Gemini AI Studio"} API key cleared`,
+      );
+    });
+
+    aiTestBtn?.addEventListener("click", async () => {
+      const val = geminiInput?.value?.trim() || "";
+      if (val) {
+        if (/^nvapi-/i.test(val)) {
+          setAiProvider("nvidia");
+          setNvidiaApiKey(val);
+        } else if (/^(AIza|AQ\.)/.test(val)) {
+          setAiProvider("gemini");
+          setGeminiApiKey(val);
+        } else if (getAiProvider() === "nvidia") {
+          setNvidiaApiKey(val);
+        } else {
+          setGeminiApiKey(val);
+        }
+        if (aiProviderSelect) aiProviderSelect.value = getAiProvider();
+      }
+      aiTestBtn.disabled = true;
+      if (geminiStatus) geminiStatus.textContent = "Testing AI connection...";
+      try {
+        const res = await testAiConnection();
+        if (geminiStatus) geminiStatus.textContent = res.message;
+        announceStatus(res.ok ? "AI connection succeeded" : "AI connection failed");
+      } finally {
+        aiTestBtn.disabled = false;
+      }
     });
 
     geminiClearBtn?.addEventListener("click", () => {
-      clearGeminiApiKey();
-      if (geminiInput) geminiInput.value = "";
-      if (geminiStatus) {
-        geminiStatus.textContent = "API key cleared — Setlist will use offline Smart Chord Chart generator.";
+      const isNvidia = getAiProvider() === "nvidia";
+      if (isNvidia) {
+        clearNvidiaApiKey();
+      } else {
+        clearGeminiApiKey();
       }
-      announceStatus("Gemini AI Studio API key cleared");
+      syncAiProviderUi();
+      announceStatus(`${isNvidia ? "NVIDIA NIM" : "Gemini AI Studio"} API key cleared`);
     });
 
-    backupExportBtn?.addEventListener("click", () => {
+    backupExportBtn?.addEventListener("click", async () => {
       try {
         const bundle = exportFullGigBackup();
         const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
         const stamp = new Date().toISOString().slice(0, 10);
-        a.href = url;
-        a.download = `SoundGig-GigBackup-${stamp}.sgbackup.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        const filename = `SoundGig-GigBackup-${stamp}.sgbackup.json`;
+        const exportedTarget = await downloadBlob(filename, blob);
+        const location =
+          typeof exportedTarget === "string" && exportedTarget.includes("/")
+            ? exportedTarget
+            : filename;
         if (backupStatus) {
-          backupStatus.textContent = `Exported ${bundle.keyCount} gig data sections to SoundGig-GigBackup-${stamp}.sgbackup.json`;
+          backupStatus.textContent = `Exported ${bundle.keyCount} gig data sections to ${location}`;
         }
-        announceStatus("Full gig backup exported");
+        announceStatus(`Full gig backup exported to ${location}`);
+        await CustomModal.alert(
+          "Backup Exported",
+          `Saved ${bundle.keyCount} gig sections to:\n${location}`,
+        );
       } catch (err) {
-        if (backupStatus) backupStatus.textContent = `Backup export failed: ${err?.message || "error"}`;
+        const msg = err?.message || "error";
+        if (backupStatus) backupStatus.textContent = `Backup export failed: ${msg}`;
+        await CustomModal.alert("Export Failed", `Could not export backup: ${msg}`);
       }
     });
 
@@ -882,14 +1018,23 @@ export class LicenseModalUI {
         const res = importFullGigBackup(text);
         if (!res.ok) {
           if (backupStatus) backupStatus.textContent = `Import rejected: ${res.error}`;
+          await CustomModal.alert("Import Failed", res.error);
           return;
         }
         if (backupStatus) {
-          backupStatus.textContent = `Restored ${res.restoredCount} gig sections! Reload the app to refresh all views.`;
+          backupStatus.textContent = `Restored ${res.restoredCount} gig sections from ${file.name}! Reload to refresh all views.`;
         }
         announceStatus(`Restored ${res.restoredCount} gig backup sections`);
+        const shouldReload = await CustomModal.confirm(
+          "Backup Imported",
+          `Restored ${res.restoredCount} gig sections from ${file.name}.\n\nReload SoundGig Studio now to apply all restored settings?`,
+          { confirmLabel: "RELOAD NOW", cancelLabel: "LATER" },
+        );
+        if (shouldReload) window.location.reload();
       } catch (err) {
-        if (backupStatus) backupStatus.textContent = `Import failed: ${err?.message || "error"}`;
+        const msg = err?.message || "error";
+        if (backupStatus) backupStatus.textContent = `Import failed: ${msg}`;
+        await CustomModal.alert("Import Failed", `Could not import backup: ${msg}`);
       } finally {
         e.target.value = "";
       }

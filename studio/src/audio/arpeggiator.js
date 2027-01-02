@@ -34,14 +34,16 @@ export const ARP_RATES = {
 
 const NATIVE_ARP_PATTERNS = new Set(["up", "down", "up_down", "random"]);
 const NATIVE_ARP_RATES = new Set(["1/4", "1/8", "1/16", "1/8T"]);
+const ARP_PREFS_STORAGE_KEY = "soundgig_arp_prefs_v1";
 
 export class Arpeggiator {
   constructor() {
     this.enabled = false;
     this.bpm = 120;
-    this.rate = "1/8";
-    this.pattern = ARP_PATTERNS.UP;
-    this.octaves = 1; // 1, 2, or 3 octaves
+    const saved = this._loadPrefs();
+    this.rate = saved.rate;
+    this.pattern = saved.pattern;
+    this.octaves = saved.octaves; // 1, 2, or 3 octaves
     this.gate = 0.75; // Note duration ratio (50% to 90%)
     this.swing = 0.25; // Gospel swing offset ratio
 
@@ -59,6 +61,51 @@ export class Arpeggiator {
     this._stateListeners = new Set();
     this._refill = null;
     this._visualTimers = [];
+  }
+
+  _loadPrefs() {
+    const defaults = {
+      rate: "1/8",
+      pattern: ARP_PATTERNS.UP,
+      octaves: 1,
+    };
+    try {
+      if (typeof localStorage === "undefined") return defaults;
+      const raw = localStorage.getItem(ARP_PREFS_STORAGE_KEY);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return defaults;
+      const rate =
+        typeof parsed.rate === "string" && ARP_RATES[parsed.rate] !== undefined
+          ? parsed.rate
+          : defaults.rate;
+      const pattern =
+        typeof parsed.pattern === "string" &&
+        Object.values(ARP_PATTERNS).includes(parsed.pattern)
+          ? parsed.pattern
+          : defaults.pattern;
+      const octRaw = Number(parsed.octaves);
+      const octaves = Number.isFinite(octRaw)
+        ? Math.max(1, Math.min(3, Math.round(octRaw)))
+        : defaults.octaves;
+      return { rate, pattern, octaves };
+    } catch {
+      return defaults;
+    }
+  }
+
+  _savePrefs() {
+    try {
+      if (typeof localStorage === "undefined") return;
+      localStorage.setItem(
+        ARP_PREFS_STORAGE_KEY,
+        JSON.stringify({
+          rate: this.rate,
+          pattern: this.pattern,
+          octaves: this.octaves,
+        }),
+      );
+    } catch {}
   }
 
   addStateChangeListener(listener) {
@@ -130,6 +177,7 @@ export class Arpeggiator {
   setRate(rateKey) {
     if (ARP_RATES[rateKey] !== undefined) {
       this.rate = rateKey;
+      this._savePrefs();
       if (this.isNativeDelegated()) {
         this.stop();
       } else if (this.enabled && this.heldNotes.size > 0 && !this._refill) {
@@ -143,6 +191,7 @@ export class Arpeggiator {
   setPattern(patternKey) {
     if (Object.values(ARP_PATTERNS).includes(patternKey)) {
       this.pattern = patternKey;
+      this._savePrefs();
       this.rebuildSequence();
       if (this.isNativeDelegated()) {
         this.stop();
@@ -156,6 +205,7 @@ export class Arpeggiator {
 
   setOctaves(oct) {
     this.octaves = Math.max(1, Math.min(3, Math.round(oct)));
+    this._savePrefs();
     this.rebuildSequence();
     this._syncNative();
   }
